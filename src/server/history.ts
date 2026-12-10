@@ -25,6 +25,8 @@ export interface History {
   filesTotal: number;
   /** Files read from disk this load; the rest came from the parse cache. */
   filesRead: number;
+  /** Newest modification time among each session's own file and its subagent run files, by session id. */
+  activity: Record<string, number>;
 }
 
 interface Source {
@@ -79,12 +81,20 @@ async function listSources(logDir: string): Promise<Source[]> {
   return sources;
 }
 
+/** The path and modification time of every transcript: when it is unchanged, so is the history a load would build. */
+export async function scanSignature(logDir: string): Promise<string> {
+  const sources = await listSources(logDir);
+  const mtimes = await Promise.all(sources.map((s) => stat(s.path).then((st) => st.mtimeMs, () => 0)));
+  return sources.map((s, i) => `${s.path}:${mtimes[i]}`).join('\n');
+}
+
 export async function loadHistory(logDir: string, homeDir: string): Promise<History> {
   const prices = await loadPrices(homeDir);
   const cache = await loadParseCache(homeDir);
   const next: ParseCache = {};
   const sources = await listSources(logDir);
   const parsedBy = new Map<Source, ParsedFile>();
+  const mtimeOf = new Map<Source, number>();
   let filesRead = 0;
 
   for (const source of sources) {
@@ -97,6 +107,7 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
     }
     next[source.path] = { mtimeMs, parsed };
     parsedBy.set(source, parsed);
+    mtimeOf.set(source, mtimeMs);
   }
   if (filesRead > 0 || Object.keys(cache).length !== sources.length) await saveParseCache(homeDir, next);
 
@@ -113,15 +124,16 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
   }
 
   const sessions: SessionView[] = [];
+  const activity: Record<string, number> = {};
   for (const [source, parsed] of parsedBy) {
     if (source.parentId) continue;
-    const children = sources
-      .filter((s) => s.parentId === source.id && s.project === source.project)
-      .map((s) => ({ id: s.id, parsed: parsedBy.get(s) as ParsedFile }));
+    const runs = sources.filter((s) => s.parentId === source.id && s.project === source.project);
+    const children = runs.map((s) => ({ id: s.id, parsed: parsedBy.get(s) as ParsedFile }));
     const { view, counts } = buildSession(source.id, source.project, parsed, children, prices);
     sessions.push(view);
+    activity[source.id] = Math.max(...[source, ...runs].map((s) => mtimeOf.get(s) ?? 0));
     report.negativeGaps += counts.negativeGaps;
     for (const cause of WAKE_CAUSES) report.wakeCauses[cause] += counts.wakeCauses[cause];
   }
-  return { logDir, found: sessions.length > 0, sessions, report, prices, filesTotal: sources.length, filesRead };
+  return { logDir, found: sessions.length > 0, sessions, report, prices, filesTotal: sources.length, filesRead, activity };
 }

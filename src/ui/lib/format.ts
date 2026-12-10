@@ -1,11 +1,21 @@
 import type { Money, ModelPrice } from '../../core/pricing';
 import type { CostInputs, RequestView } from '../../core/sessions';
 
-export const usd = (n: number): string => `$${n.toFixed(n < 1 ? 4 : 2)}`;
+/** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
+export const usd = (n: number, decimals = n < 1 ? 4 : 2): string => `$${n.toFixed(decimals)}`;
 
-export const formatMoney = (m: Money): string => (m.low === m.high ? usd(m.point) : `${usd(m.low)} to ${usd(m.high)}`);
+export const formatMoney = (m: Money, decimals?: number): string =>
+  m.low === m.high ? usd(m.point, decimals) : `${usd(m.low, decimals)} to ${usd(m.high, decimals)}`;
 
 export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
+
+export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
+
+/** Minutes and seconds, as a countdown reads. */
+export function formatCountdown(ms: number): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
 
 export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);

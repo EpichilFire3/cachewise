@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { HookRecord } from '../../core/live';
 import type { ModelPrice } from '../../core/pricing';
 import { costInputs, type AwayGapView, type RequestView, type RunView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
@@ -111,6 +112,26 @@ function Gap({ gap }: { gap: AwayGapView }) {
   );
 }
 
+function Notify({ record }: { record: HookRecord }) {
+  const costs = record.wakeNow === null || record.wakeCold === null ? '' : `, wake cost now ${formatMoney(record.wakeNow, 2)}, after expiry ${formatMoney(record.wakeCold, 2)}`;
+  const outcome =
+    record.kind === 'missed'
+      ? 'missed: server not running'
+      : record.delivered
+        ? 'notified'
+        : record.tabOpen
+          ? 'not delivered: the tab did not show it'
+          : 'not delivered: no tab open';
+  return (
+    <li>
+      <Tip tip={`the notify for the away gap from ${formatTime(record.awayStart)} was due at ${formatTime(record.dueAt)}`}>
+        {formatTime(record.at)}: {outcome}
+      </Tip>
+      {costs}
+    </li>
+  );
+}
+
 function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice> }) {
   const requests = run.timelines.flatMap((t) => t.requests);
   return (
@@ -170,6 +191,8 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       <Timelines timelines={data.timelines} prices={data.prices} />
       <h2>Away gaps</h2>
       {data.awayGaps.length === 0 ? <p>No away gaps.</p> : <ul>{data.awayGaps.map((g) => <Gap key={g.start} gap={g} />)}</ul>}
+      <h2>Notifications</h2>
+      {data.notifies.length === 0 ? <p>No notifications.</p> : <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} />)}</ul>}
       <h2>Subagent runs</h2>
       {data.subagents.length === 0 ? <p>No subagent runs.</p> : data.subagents.map((run) => <Run key={run.id} run={run} prices={data.prices} />)}
     </section>

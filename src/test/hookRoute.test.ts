@@ -1,0 +1,116 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createServer, type Server, type Socket } from 'node:net';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { LiveResponse } from '../server/liveRoutes';
+import { startServer } from '../server/start';
+import { fixtureDirs, tempDir } from './jsonl';
+import { closeRigs, liveOf, runHookCommand, sendJson, snippetCommand, snippetHooks, startRig } from './liveFixtures';
+
+// Spec Behaviour 27 and Failure 42: Settings shows the exact hook snippet to paste; the hook command
+// posts to the local server with a 1-second timeout and always exits with status 0, so a stopped
+// server never blocks Claude Code; a hook event with an unknown session or a malformed body is
+// ignored and answered with success. Ruling 4: "within about 1 second" is asserted as under 2 s.
+
+const hanging: { server: Server; sockets: Socket[] }[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    hanging.splice(0).map(
+      ({ server, sockets }) =>
+        new Promise<void>((resolve) => {
+          sockets.forEach((s) => s.destroy());
+          server.close(() => resolve());
+        }),
+    ),
+  );
+  await closeRigs();
+});
+
+/** A server on 127.0.0.1 that accepts connections and never answers. */
+function neverAnswers(): Promise<number> {
+  const sockets: Socket[] = [];
+  const server = createServer((socket) => {
+    sockets.push(socket);
+  });
+  hanging.push({ server, sockets });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        reject(new Error('no port'));
+        return;
+      }
+      resolve(address.port);
+    });
+  });
+}
+
+describe('POST /api/hook', () => {
+  const bodies: { name: string; body: string }[] = [
+    { name: 'an unknown session', body: '{"session_id":"no-such-session","hook_event_name":"Stop"}' },
+    { name: 'a body that is not JSON', body: 'not json{' },
+    { name: 'an empty body', body: '' },
+    { name: 'an array body', body: '[]' },
+    { name: 'no session id', body: '{"hook_event_name":"Stop"}' },
+    { name: 'a numeric session id', body: '{"session_id":42}' },
+  ];
+
+  it.each(bodies)('answers 200 ok to a hook event with $name', async ({ body }) => {
+    const rig = await startRig(await fixtureDirs({}));
+
+    const response = await sendJson(rig.app, 'POST', '/api/hook', body);
+
+    expect({ status: response.status, body: (await response.json()) as unknown }).toEqual({ status: 200, body: { ok: true } });
+  });
+
+  it('adds no card for a hook event with an unknown session', async () => {
+    const rig = await startRig(await fixtureDirs({}));
+    await sendJson(rig.app, 'POST', '/api/hook', '{"session_id":"no-such-session","hook_event_name":"Stop"}');
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards).toEqual([]);
+  });
+});
+
+describe('hook snippet', () => {
+  const hookEvents: { hook: string }[] = [{ hook: 'Stop' }, { hook: 'UserPromptSubmit' }];
+
+  it.each(hookEvents)('offers a $hook command hook', async ({ hook }) => {
+    const rig = await startRig(await fixtureDirs({}));
+
+    const body = await liveOf(rig.app);
+
+    expect(snippetHooks(body.hookSnippet, hook).map((h) => h.type)).toEqual(['command']);
+  });
+
+  it.each(hookEvents)('runs the $hook command to exit 0 within about 1 second with the server stopped', async ({ hook }) => {
+    const root = await tempDir();
+    const dirs = { logDir: join(root, 'logs'), homeDir: join(root, 'home') };
+    const uiDir = join(root, 'ui');
+    await mkdir(dirs.logDir, { recursive: true });
+    await mkdir(dirs.homeDir, { recursive: true });
+    await mkdir(uiDir, { recursive: true });
+    await writeFile(join(uiDir, 'index.html'), '<!doctype html><title>cachewise</title>');
+    const running = await startServer({ port: 0, ...dirs }, uiDir);
+    const snippet = ((await (await fetch(`http://127.0.0.1:${running.port}/api/live`)).json()) as LiveResponse).hookSnippet;
+    await running.close();
+
+    const run = await runHookCommand(snippetCommand(snippet, hook));
+
+    expect({ code: run.code, underTwoSeconds: run.ms < 2_000 }).toEqual({ code: 0, underTwoSeconds: true });
+  }, 10_000);
+
+  it('runs the Stop command to exit 0 within about 1 second against a server that never answers', async () => {
+    const port = await neverAnswers();
+    const rig = await startRig(await fixtureDirs({}));
+    const response = await rig.app.request(`http://127.0.0.1:${port}/api/live`, { headers: { host: `127.0.0.1:${port}` } });
+    const snippet = ((await response.json()) as LiveResponse).hookSnippet;
+
+    const run = await runHookCommand(snippetCommand(snippet, 'Stop'));
+
+    expect({ code: run.code, underTwoSeconds: run.ms < 2_000 }).toEqual({ code: 0, underTwoSeconds: true });
+  }, 10_000);
+});
