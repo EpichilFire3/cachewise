@@ -50,7 +50,8 @@ export function Settings() {
       <dl className="report">
         <dt>Files</dt>
         <dd>
-          <Tip tip="files found under the log folder; the rest of them came from the parse cache">{data.filesTotal}</Tip>, read from disk this start: {data.filesRead}
+          <Tip tip="files found under the log folder; the rest of them came from the parse cache">{data.filesTotal}</Tip>, read from disk this start:{' '}
+          <Tip tip={`files read from disk this start; the other ${data.filesTotal - data.filesRead} of ${data.filesTotal} files found were reused from the parse cache`}>{data.filesRead}</Tip>
         </dd>
         <dt>Lines read</dt>
         <dd>
