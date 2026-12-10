@@ -62,11 +62,6 @@ export interface Notice {
 export const MAX_MINUTES = 24 * 60;
 export const isMinutes = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MINUTES;
 
-/** A wake cost in the hook log: a line written before the band was kept holds the point figure alone. */
-export type LoggedMoney = Money | number;
-
-export const asMoney = (m: LoggedMoney): Money => (typeof m === 'number' ? { point: m, low: m, high: m } : m);
-
 /** One line of the hook log; numbers and ids only, no text. */
 export interface HookRecord {
   kind: 'fired' | 'cancelled' | 'missed';
@@ -78,8 +73,8 @@ export interface HookRecord {
   at: number;
   /** fired: whether a tab was open to show it; null for the other kinds. */
   delivered: boolean | null;
-  wakeNow: LoggedMoney | null;
-  wakeCold: LoggedMoney | null;
+  wakeNow: Money | null;
+  wakeCold: Money | null;
 }
 
 /** What the replay says about advice: recomputed when an away gap finishes (Behaviour 33). */

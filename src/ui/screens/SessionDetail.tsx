@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { asMoney, type HookRecord } from '../../core/live';
+import type { HookRecord } from '../../core/live';
 import type { ModelPrice } from '../../core/pricing';
 import { costInputs, type AwayGapView, type RequestView, type RunView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
@@ -113,7 +113,7 @@ function Gap({ gap }: { gap: AwayGapView }) {
 }
 
 function Notify({ record }: { record: HookRecord }) {
-  const costs = record.wakeNow === null || record.wakeCold === null ? '' : `, wake cost now ${formatMoney(asMoney(record.wakeNow), 2)}, after expiry ${formatMoney(asMoney(record.wakeCold), 2)}`;
+  const costs = record.wakeNow === null || record.wakeCold === null ? '' : `, wake cost now ${formatMoney(record.wakeNow, 2)}, after expiry ${formatMoney(record.wakeCold, 2)}`;
   const outcome =
     record.kind === 'missed'
       ? 'missed: server not running'
