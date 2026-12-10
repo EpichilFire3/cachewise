@@ -6,7 +6,7 @@ import { buildApp } from './start';
 
 // One port in development too: /api goes to Hono, everything else to Vite's reload middleware.
 const config = readConfig();
-const app = await buildApp(config);
+const { app } = await buildApp(config);
 const vite = await createVite({ server: { middlewareMode: true }, appType: 'spa' });
 const handleApi = getRequestListener(app.fetch);
 
