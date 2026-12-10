@@ -21,13 +21,13 @@ export type LineId = PolicyId | 'noCaching';
 
 const NO_CACHING_LABEL = 'No caching (reference)';
 
-const POLICIES: { id: PolicyId; label: string }[] = [
-  { id: 'actual', label: 'Actual' },
-  { id: 'all5m', label: 'All 5-minute' },
-  { id: 'all1h', label: 'All 1-hour' },
-  { id: 'fixedPings', label: 'Fixed 4.5-minute pings' },
-  { id: 'smartKeepWarm', label: 'Smart keep-warm' },
-];
+export const POLICY_LABELS: Record<PolicyId, string> = {
+  actual: 'Actual',
+  all5m: 'All 5-minute',
+  all1h: 'All 1-hour',
+  fixedPings: 'Fixed 4.5-minute pings',
+  smartKeepWarm: 'Smart keep-warm',
+};
 
 export interface PolicyResult {
   id: PolicyId;
@@ -251,7 +251,7 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
 
   const priced = requests.filter((r) => r.cost).map((r) => ({ prefix: prefixOf(r.tokens), model: r.model }));
   return {
-    policies: POLICIES.map(({ id, label }) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
+    policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
     noCaching: { label: NO_CACHING_LABEL, total: sumCost(bills.noCaching), inputs: costInputs(bills.noCaching, prices) },
     cumulative: sampleCumulative(bills, prices),
     charts: buildCharts(closed, priced, prices),

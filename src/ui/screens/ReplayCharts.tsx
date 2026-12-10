@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { MINUTE } from '../../core/keepWarm';
-import type { LineId, ReplayResult } from '../../core/replay';
+import { POLICY_LABELS, type LineId, type ReplayResult } from '../../core/replay';
 import type { Charts, MedianPrefix } from '../../core/replayCharts';
 import { Histogram } from '../components/Histogram';
 import { LineChart } from '../components/LineChart';
@@ -44,7 +44,7 @@ function curveInputs(m: MedianPrefix): string {
   return `median prefix ${m.tokens} tokens (${m.model})\n${priceTip(m.model, m.price)}`;
 }
 
-export function BreakEvenChart({ charts, median, fixedLabel }: { charts: Charts; median: MedianPrefix; fixedLabel: string }) {
+export function BreakEvenChart({ charts, median }: { charts: Charts; median: MedianPrefix }) {
   const { price, tokens } = median;
   const base = `$${price.inputPerM}/M`;
   const point = (m: number, y: number, what: string) => ({ x: m, y, tip: `gap of ${formatMinutes(m)}: ${usd(y)}\n${what}\n${curveInputs(median)}` });
@@ -66,7 +66,7 @@ export function BreakEvenChart({ charts, median, fixedLabel }: { charts: Charts;
     },
     {
       id: 'fixedPings',
-      label: fixedLabel,
+      label: POLICY_LABELS.fixedPings,
       points: charts.breakEven.map((p) =>
         point(p.minutes, p.fixedPings, `${p.pings} pings at ${usd(charts.pingCost)} each (a read of ${tokens} plus 10 output tokens), then ${read}`),
       ),
