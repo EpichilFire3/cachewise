@@ -1,7 +1,7 @@
 import type { Money, ModelPrice } from '../../core/pricing';
 import type { CostInputs, RequestView } from '../../core/sessions';
 
-const usd = (n: number): string => `$${n.toFixed(n < 1 ? 4 : 2)}`;
+export const usd = (n: number): string => `$${n.toFixed(n < 1 ? 4 : 2)}`;
 
 export const formatMoney = (m: Money): string => (m.low === m.high ? usd(m.point) : `${usd(m.low)} to ${usd(m.high)}`);
 
@@ -14,6 +14,10 @@ export function formatDuration(ms: number): string {
 
 const checkedLine = (price: ModelPrice): string =>
   `price checked ${price.checked}, ${price.verified ? 'verified' : 'unverified: shown as a band, 0.8x to 1.25x'}`;
+
+/** One model's prices and multipliers, for a hover. */
+export const priceTip = (model: string, p: ModelPrice): string =>
+  `${model}: input $${p.inputPerM}/M, output $${p.outputPerM}/M, 5-minute writes x${p.write5mMult}, 1-hour writes x${p.write1hMult}, reads x${p.readMult}, ${checkedLine(p)}`;
 
 /** The inputs of one request's cost, for its hover. */
 export function requestTip(r: RequestView, price: ModelPrice | undefined): string {
@@ -36,10 +40,7 @@ export function requestTip(r: RequestView, price: ModelPrice | undefined): strin
 /** The inputs of a summed cost, for its hover: requests priced, token totals, and the prices and multipliers used. */
 export function costTip(what: string, inputs: CostInputs): string {
   const t = inputs.tokens;
-  const models = Object.entries(inputs.prices).map(
-    ([model, p]) =>
-      `${model}: input $${p.inputPerM}/M, output $${p.outputPerM}/M, 5-minute writes x${p.write5mMult}, 1-hour writes x${p.write1hMult}, reads x${p.readMult}, ${checkedLine(p)}`,
-  );
+  const models = Object.entries(inputs.prices).map(([model, p]) => priceTip(model, p));
   return [
     what,
     `${inputs.priced} priced requests${inputs.unpriced > 0 ? `, ${inputs.unpriced} with no price left out` : ''}`,

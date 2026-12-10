@@ -8,6 +8,12 @@
   --cold: #b45309;
   --uncached: #57534e;
   --space: 0.75rem;
+  --s0: #1d4ed8;
+  --s1: #b45309;
+  --s2: #15803d;
+  --s3: #7e22ce;
+  --s4: #be123c;
+  --s5: #57534e;
   font-family: system-ui, sans-serif;
   color: var(--fg);
   background: var(--bg);
@@ -36,3 +42,21 @@ button.link { background: none; border: 0; color: var(--accent); text-decoration
 .report dd { margin: 0; }
 .report .row { display: contents; }
 small { color: var(--muted); font-weight: 400; }
+.chart { width: 100%; max-width: 46rem; height: auto; }
+.chart .grid { stroke: var(--line); }
+.chart .zero { stroke: var(--fg); stroke-dasharray: 4 3; }
+.chart .mark { stroke: var(--accent); stroke-width: 2; }
+.chart .axis { fill: var(--muted); font-size: 11px; }
+.chart .line { fill: none; stroke: currentcolor; stroke-width: 2; }
+.chart .hit { fill: transparent; }
+.chart .hit:hover { fill: currentcolor; }
+.series-0 { color: var(--s0); }
+.series-1 { color: var(--s1); }
+.series-2 { color: var(--s2); }
+.series-3 { color: var(--s3); }
+.series-4 { color: var(--s4); }
+.series-5 { color: var(--s5); }
+.chart .bar { fill: currentcolor; }
+.series-5 .line { stroke-dasharray: 6 4; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--space); list-style: none; padding: 0; }
+.legend .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; background: currentcolor; vertical-align: middle; }

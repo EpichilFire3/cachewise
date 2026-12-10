@@ -1,0 +1,87 @@
+export interface ChartPoint {
+  x: number;
+  y: number;
+  /** The inputs of this number, shown on hover. */
+  tip: string;
+}
+
+export interface ChartSeries {
+  id: string;
+  label: string;
+  points: ChartPoint[];
+}
+
+export interface ChartMark {
+  x: number;
+  tip: string;
+}
+
+interface LineChartProps {
+  title: string;
+  series: ChartSeries[];
+  formatX: (x: number) => string;
+  formatY: (y: number) => string;
+  /** Ticks drawn on the x axis, for example the user's own away gaps. */
+  marks?: ChartMark[];
+  /** Draw the line y = 0. */
+  zeroLine?: boolean;
+}
+
+const [W, H] = [720, 300];
+const PAD = { left: 70, right: 16, top: 12, bottom: 36 };
+const TICKS = 5;
+
+export function LineChart({ title, series, formatX, formatY, marks = [], zeroLine = false }: LineChartProps) {
+  const points = series.flatMap((s) => s.points);
+  if (points.length === 0) return <p className="empty">Nothing to draw yet.</p>;
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+  const [y0, y1] = [Math.min(0, ...ys), Math.max(0, ...ys)];
+  const sx = (x: number) => PAD.left + (x1 === x0 ? 0 : ((x - x0) / (x1 - x0)) * (W - PAD.left - PAD.right));
+  const sy = (y: number) => H - PAD.bottom - (y1 === y0 ? 0 : ((y - y0) / (y1 - y0)) * (H - PAD.top - PAD.bottom));
+  const ticks = Array.from({ length: TICKS + 1 }, (_, i) => i / TICKS);
+
+  return (
+    <figure>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} className="chart">
+        {ticks.map((f) => (
+          <g key={f}>
+            <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={sy(y0 + f * (y1 - y0))} y2={sy(y0 + f * (y1 - y0))} />
+            <text className="axis" x={PAD.left - 6} y={sy(y0 + f * (y1 - y0))} textAnchor="end" dominantBaseline="middle">
+              {formatY(y0 + f * (y1 - y0))}
+            </text>
+            <text className="axis" x={sx(x0 + f * (x1 - x0))} y={H - PAD.bottom + 16} textAnchor="middle">
+              {formatX(x0 + f * (x1 - x0))}
+            </text>
+          </g>
+        ))}
+        {zeroLine && <line className="zero" x1={PAD.left} x2={W - PAD.right} y1={sy(0)} y2={sy(0)} />}
+        {marks.map((m, i) => (
+          <line key={`${m.x}-${i}`} className="mark" x1={sx(m.x)} x2={sx(m.x)} y1={H - PAD.bottom} y2={H - PAD.bottom - 8}>
+            <title>{m.tip}</title>
+          </line>
+        ))}
+        {series.map((s, i) => (
+          <g key={s.id} className={`series-${i}`}>
+            <polyline className="line" points={s.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />
+            {s.points.map((p, j) => (
+              <circle key={j} className="hit" cx={sx(p.x)} cy={sy(p.y)} r={4}>
+                <title>{p.tip}</title>
+              </circle>
+            ))}
+          </g>
+        ))}
+      </svg>
+      <figcaption>
+        <ul className="legend">
+          {series.map((s, i) => (
+            <li key={s.id} className={`series-${i}`}>
+              <span className="swatch" /> {s.label}
+            </li>
+          ))}
+        </ul>
+      </figcaption>
+    </figure>
+  );
+}
