@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
-import type { SessionView } from '../core/sessions';
+import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 
 export interface SessionSummary {
@@ -15,13 +15,15 @@ export interface SessionSummary {
   /** Own cost, so the hover can show the roll-up. */
   ownCost: Money;
   checkedDates: string[];
+  /** The priced request count, token totals and prices behind the cost, for its hover. */
+  inputs: CostInputs;
 }
 
 export interface SessionsResponse {
   logDir: string;
   found: boolean;
   sessions: SessionSummary[];
-  totals: { cost: Money; unpriced: number };
+  totals: { cost: Money; unpriced: number; inputs: CostInputs };
 }
 
 export interface SettingsResponse {
@@ -46,6 +48,7 @@ function summarise(s: SessionView): SessionSummary {
     unpriced: s.unpriced,
     ownCost: { point: own('point'), low: own('low'), high: own('high') },
     checkedDates: [...new Set(Object.values(s.prices).map((p) => p.checked))].sort(),
+    inputs: costInputs([...s.timelines, ...s.subagents.flatMap((r) => r.timelines)].flatMap((t) => t.requests), s.prices),
   };
 }
 
@@ -57,6 +60,7 @@ export function createApp(history: History, homeDir: string): Hono {
     const totals = {
       cost: sessions.reduce((sum, s) => addMoney(sum, s.cost), NO_MONEY),
       unpriced: sessions.reduce((sum, s) => sum + s.unpriced, 0),
+      inputs: sessions.reduce((sum, s) => addCostInputs(sum, s.inputs), NO_INPUTS),
     };
     const body: SessionsResponse = { logDir: history.logDir, found: history.found, sessions, totals };
     return c.json(body);

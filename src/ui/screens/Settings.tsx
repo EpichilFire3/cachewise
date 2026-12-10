@@ -65,15 +65,23 @@ export function Settings() {
           <Tip tip="user entries no classification rule matched">{r.otherUser}</Tip>
         </dd>
         <dt>Task notifications with no starting tool call</dt>
-        <dd>{r.orphanNotifications}</dd>
+        <dd>
+          <Tip tip="task notifications with no tool-use id, or whose id names no earlier background tool call">{r.orphanNotifications}</Tip>
+        </dd>
         <dt>Requests with cache writes but no TTL split</dt>
-        <dd>{r.unsplitWrites}</dd>
+        <dd>
+          <Tip tip="requests with cache writes the log gave without a 5-minute and 1-hour split">{r.unsplitWrites}</Tip>
+        </dd>
         <dt>Negative request gaps treated as zero</dt>
-        <dd>{r.negativeGaps}</dd>
+        <dd>
+          <Tip tip="requests whose timestamp is earlier than the request before them in the log">{r.negativeGaps}</Tip>
+        </dd>
         {WAKE_CAUSES.map((cause) => (
           <div key={cause} className="row">
             <dt>Wakeups: {cause}</dt>
-            <dd>{r.wakeCauses[cause]}</dd>
+            <dd>
+              <Tip tip={`wakeups in away gaps whose cause is ${cause}`}>{r.wakeCauses[cause]}</Tip>
+            </dd>
           </div>
         ))}
       </dl>

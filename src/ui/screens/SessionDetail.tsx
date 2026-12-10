@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import type { ModelPrice } from '../../core/pricing';
-import type { AwayGapView, RunView, TimelineView } from '../../core/sessions';
+import { costInputs, type AwayGapView, type RequestView, type RunView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { ApiError } from '../lib/api';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { formatDuration, formatMoney, formatTime, requestTip } from '../lib/format';
+import { costTip, formatDuration, formatMoney, formatTime, requestTip, unpricedTip } from '../lib/format';
 
 const ROW_LIMIT = 200;
+
+function gapTip(r: RequestView): string {
+  if (r.prevTs === null) return '';
+  const lines = [`between the request at ${formatTime(r.prevTs)} and this one at ${formatTime(r.ts)}`];
+  if (r.ts < r.prevTs) lines.push('this timestamp runs backwards in the log, so the gap is counted as zero');
+  return lines.join('\n');
+}
 
 interface TimelineProps {
   timeline: TimelineView;
@@ -41,7 +48,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
                   <span className={`badge ${r.badge}`}>{r.badge}</span>
                 </Tip>
               </td>
-              <td className="num">{r.gapMs === null ? '-' : <Tip tip="time since the previous request on this timeline">{formatDuration(r.gapMs)}</Tip>}</td>
+              <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
               <td>{r.stop}</td>
               <td className="num">
                 <Tip tip={requestTip(r, prices[r.model])}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
@@ -65,7 +72,10 @@ function Timelines({ timelines, prices }: { timelines: TimelineView[]; prices: R
       {timelines.map((t) => (
         <div key={t.segment}>
           <h3>
-            Segment {t.segment + 1} <small>{t.requests.length} requests, cache timeline starts cold</small>
+            Segment {t.segment + 1}{' '}
+            <small>
+              <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
+            </small>
           </h3>
           <Timeline timeline={t} prices={prices} />
         </div>
@@ -83,7 +93,7 @@ function Gap({ gap }: { gap: AwayGapView }) {
       {gap.busy && (
         <>
           {' '}
-          <Tip tip="a background task was running during this gap">
+          <Tip tip={`background task time overlapping this gap, from ${formatTime(gap.start)} to ${gap.end ? formatTime(gap.end) : 'the end of the log'}: ${formatDuration(gap.overlapMs)}`}>
             <span className="badge busy">busy {formatDuration(gap.overlapMs)}</span>
           </Tip>
         </>
@@ -102,11 +112,18 @@ function Gap({ gap }: { gap: AwayGapView }) {
 }
 
 function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice> }) {
+  const requests = run.timelines.flatMap((t) => t.requests);
   return (
     <details>
       <summary>
-        {run.id}: {run.requestCount} requests, <Tip tip="sum of this run's priced requests">{formatMoney(run.cost)}</Tip>
-        {run.unpriced > 0 && <span className="warn"> - {run.unpriced} no price</span>}
+        {run.id}: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
+        <Tip tip={costTip("sum of this run's priced requests", costInputs(requests, prices))}>{formatMoney(run.cost)}</Tip>
+        {run.unpriced > 0 && (
+          <span className="warn">
+            {' '}
+            - <Tip tip={unpricedTip(requests)}>{run.unpriced}</Tip> no price
+          </span>
+        )}
       </summary>
       <Timelines timelines={run.timelines} prices={prices} />
     </details>
@@ -131,6 +148,8 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
   }
   if (error) return <p role="alert">Could not load session: {error.message}</p>;
 
+  const allRequests = [...data.timelines, ...data.subagents.flatMap((r) => r.timelines)].flatMap((t) => t.requests);
+
   return (
     <section>
       <button type="button" onClick={onBack}>
@@ -138,11 +157,14 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       </button>
       <h1>{data.project}</h1>
       <p>
-        {data.id}, {data.requestCount} requests, actual cost{' '}
-        <Tip tip={`own requests plus ${data.subagents.length} subagent runs\nprices checked ${[...new Set(Object.values(data.prices).map((p) => p.checked))].join(', ') || 'n/a'}`}>
-          {formatMoney(data.cost)}
-        </Tip>
-        {data.unpriced > 0 && <span className="warn"> - {data.unpriced} requests have no price and are left out</span>}
+        {data.id}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
+        <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, costInputs(allRequests, data.prices))}>{formatMoney(data.cost)}</Tip>
+        {data.unpriced > 0 && (
+          <span className="warn">
+            {' '}
+            - <Tip tip={unpricedTip(allRequests)}>{data.unpriced}</Tip> requests have no price and are left out
+          </span>
+        )}
       </p>
       <h2>Requests</h2>
       <Timelines timelines={data.timelines} prices={data.prices} />

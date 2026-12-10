@@ -3,15 +3,16 @@ import type { SessionSummary } from '../../server/app';
 import { useSessions } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { formatMoney, formatTime } from '../lib/format';
+import { costTip, formatMoney, formatTime } from '../lib/format';
 
-type SortKey = 'project' | 'startTs' | 'requestCount' | 'cost';
+type SortKey = 'project' | 'startTs' | 'requestCount' | 'cost' | 'subagentCount';
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'project', label: 'Project' },
   { key: 'startTs', label: 'Started' },
   { key: 'requestCount', label: 'Requests' },
   { key: 'cost', label: 'Actual cost' },
+  { key: 'subagentCount', label: 'Subagent runs' },
 ];
 
 const sortValue = (s: SessionSummary, key: SortKey): number | string => (key === 'cost' ? s.cost.point : s[key]);
@@ -42,7 +43,6 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 </button>
               </th>
             ))}
-            <th>Subagent runs</th>
           </tr>
         </thead>
         <tbody>
@@ -60,14 +60,17 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
               </td>
               <td className="num">
-                <Tip
-                  tip={`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs\nprice file checked ${s.checkedDates.join(', ') || 'n/a'}${s.unpriced ? `\n${s.unpriced} requests have no price and are left out` : ''}`}
-                >
-                  {formatMoney(s.cost)}
-                </Tip>
-                {s.unpriced > 0 && <span className="warn"> - {s.unpriced} no price</span>}
+                <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
+                {s.unpriced > 0 && (
+                  <span className="warn">
+                    {' '}
+                    - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
+                  </span>
+                )}
               </td>
-              <td className="num">{s.subagentCount}</td>
+              <td className="num">
+                <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -75,8 +78,13 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
           <tr>
             <td colSpan={3}>Total</td>
             <td className="num">
-              <Tip tip="sum of the session costs above, price-less requests left out">{formatMoney(data.totals.cost)}</Tip>
-              {data.totals.unpriced > 0 && <span className="warn"> - {data.totals.unpriced} requests have no price and are left out</span>}
+              <Tip tip={costTip('sum of the session costs above', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
+              {data.totals.unpriced > 0 && (
+                <span className="warn">
+                  {' '}
+                  - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
+                </span>
+              )}
             </td>
             <td />
           </tr>

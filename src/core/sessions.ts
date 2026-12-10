@@ -13,6 +13,8 @@ export interface RequestView {
   window: Window;
   /** Gap since the previous request on the timeline, null for the first. */
   gapMs: number | null;
+  /** Time of the request the gap is measured from, in log order; null for the first. */
+  prevTs: number | null;
   tokens: { input: number; read: number; write5m: number; write1h: number; writeUnsplit: number; output: number };
   /** null: the model has no price-file entry. */
   cost: Money | null;
@@ -58,6 +60,51 @@ export interface SessionView {
   unpriced: number;
   /** Prices of the models this session used, for the hover. */
   prices: PriceFile;
+}
+
+/** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
+export interface CostInputs {
+  priced: number;
+  unpriced: number;
+  tokens: RequestView['tokens'];
+  prices: PriceFile;
+}
+
+export const NO_INPUTS: CostInputs = {
+  priced: 0,
+  unpriced: 0,
+  tokens: { input: 0, read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: 0 },
+  prices: {},
+};
+
+export function addCostInputs(a: CostInputs, b: CostInputs): CostInputs {
+  const [x, y] = [a.tokens, b.tokens];
+  return {
+    priced: a.priced + b.priced,
+    unpriced: a.unpriced + b.unpriced,
+    tokens: {
+      input: x.input + y.input,
+      read: x.read + y.read,
+      write5m: x.write5m + y.write5m,
+      write1h: x.write1h + y.write1h,
+      writeUnsplit: x.writeUnsplit + y.writeUnsplit,
+      output: x.output + y.output,
+    },
+    prices: { ...a.prices, ...b.prices },
+  };
+}
+
+/** The inputs of the cost of these requests; only the prices of the models they used are kept. */
+export function costInputs(requests: RequestView[], prices: PriceFile): CostInputs {
+  return requests.reduce<CostInputs>((sum, r) => {
+    const price = prices[r.model];
+    return addCostInputs(sum, {
+      priced: r.cost ? 1 : 0,
+      unpriced: r.cost ? 0 : 1,
+      tokens: r.tokens,
+      prices: price ? { [r.model]: price } : {},
+    });
+  }, NO_INPUTS);
 }
 
 export interface DerivedCounts {
@@ -118,6 +165,7 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
         badge: badgeOf(r),
         window,
         gapMs: prev ? Math.max(0, r.ts - prev.ts) : null,
+        prevTs: prev ? prev.ts : null,
         tokens: { input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output },
         cost,
       };
