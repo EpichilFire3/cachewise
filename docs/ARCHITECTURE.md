@@ -2,25 +2,49 @@
 
 ## What this repo is
 
-cachewise is a tool idea for making the memory of LLM sessions visible:
-what a session's cache is worth, how long it lasts, and what it costs in
-money and waiting to rebuild, with controls for keeping, saving or
-dropping it. It is at the idea stage and holds no source code yet. The
-design lives in `docs/PROJECT_IDEA.md`, the repo's one design document; this
-section gets its real paragraph when the first code lands.
+cachewise is a local tool that makes the memory of LLM sessions visible: it
+reads the Claude Code transcripts on disk, prices every request from a dated
+price file, and shows sessions, their requests, cache timelines and away gaps
+in a browser dashboard. It is one TypeScript package: a Node server (Hono,
+bound to 127.0.0.1) that serves the JSON API and the built UI on one port, and
+a React and Vite UI. The history dashboard is built; replay, the live view and
+the hooks are not yet. The design is in `docs/PROJECT_IDEA.md`.
 
 ## Codemap
 
-None yet. Modules are listed here as they appear, at module level, not
-file level.
-
+- `src/core/`: pure functions with no I/O, shared by the server and the UI.
+  `transcript.ts` parses one transcript's text into numbers (requests,
+  prompts, background tasks, parse counts). `pricing.ts` prices a request from
+  a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
+  builds a session's view (timelines, away gaps, wakeups, costs) from parsed
+  files.
+- `src/server/`: everything that touches the disk or the network. `history.ts`
+  lists the log folder, reads or reuses each file, and assembles the history.
+  `parseCache.ts` is the per-file parse cache in the home folder.
+  `prices.json` is the shipped price file. `app.ts` is the Hono app with the
+  read-only API. `start.ts` serves the API and the built UI; `main.ts` is the
+  start command and `dev.ts` the development command with reload.
+  `config.ts` reads the port, log folder and home folder.
+- `src/ui/`: the React app. `screens/` holds Sessions, Session detail and
+  Settings; `api/` the query hooks; `components/` and `lib/` the shared
+  pieces, among them the hover that shows every number's inputs.
+- `src/test/`: the black-box suite; `src/core` and `src/server` also hold
+  colocated `*.test.ts` files.
 - `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
   the interface sketch, prior art and open questions.
-- `README.md`: the one-paragraph pitch and the status line.
+- `docs/CONTEXT.md`: the glossary of the terms the build uses.
 
 ## Boundaries and entry points
 
-None yet.
+- Entry points: `npm start` builds the UI and serves everything on one port
+  (4178 by default); `npm run dev` runs the same server with reload;
+  `npm test` runs the suite.
+- Parsing, pricing and view building in `src/core/` do no I/O; the server
+  feeds them text and a price file.
+- The server only reads the log folder and writes only in the cachewise home
+  folder. It binds to 127.0.0.1.
+- Only numbers and labels leave the parser: no transcript text reaches the
+  parse cache, the API or the UI.
 
 ## Invariants
 
@@ -34,14 +58,17 @@ None yet.
 
 ## Vocabulary
 
-None yet in code. The design's own terms (the Ledger, the Warmth Clock,
-the Save Catalogue, Memory Hooks and the rest) are defined in
-`docs/PROJECT_IDEA.md`, section 3. The terms the build uses (session, away gap,
-wakeup and the rest) are defined in `docs/CONTEXT.md`.
+The terms the build uses (session, subagent run, segment, cache timeline,
+request, request gap, away gap, human prompt, wakeup, background task, busy
+away gap, policy, replay, price file) are defined in `docs/CONTEXT.md`. The
+design's own terms (the Ledger, the Warmth Clock, the Save Catalogue, Memory
+Hooks and the rest) are defined in `docs/PROJECT_IDEA.md`, section 3.
 
 ## Setup and CI
 
 - Commit gate: `.pre-commit-config.yaml`, run by prek. Install the hooks
   once per clone with `prek install`; check the whole tree with
   `prek run --all-files`.
-- No build, no test suite and no CI pipeline yet.
+- Install with `npm ci`; check types with `npm run typecheck`; build with
+  `npm run build`; run the suite with `npm test` (vitest).
+- No CI pipeline yet.
