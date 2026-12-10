@@ -2,6 +2,7 @@ import { WAKE_CAUSES } from '../../core/sessions';
 import { useSettings } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
+import { LiveSettings } from './LiveSettings';
 
 export function Settings() {
   const { data, isPending, error } = useSettings();
@@ -14,6 +15,7 @@ export function Settings() {
     <section>
       <h1>Settings</h1>
       {!data.found && <NoLogs logDir={data.logDir} />}
+      <LiveSettings />
       <h2>Price file</h2>
       <p>
         Prices per million tokens. A user copy at <code>{data.homeDir}/prices.json</code> replaces the shipped file.

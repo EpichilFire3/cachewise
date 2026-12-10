@@ -7,6 +7,20 @@ export const formatMoney = (m: Money): string => (m.low === m.high ? usd(m.point
 
 export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
 
+export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
+
+/** A wake cost to the cent: the card is read at a glance, and the hover carries the inputs. */
+export function formatWake(m: Money): string {
+  const cents = (n: number): string => `$${n.toFixed(2)}`;
+  return m.low === m.high ? cents(m.point) : `${cents(m.low)} to ${cents(m.high)}`;
+}
+
+/** Minutes and seconds, as a countdown reads. */
+export function formatCountdown(ms: number): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;

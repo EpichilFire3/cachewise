@@ -7,8 +7,8 @@ reads the Claude Code transcripts on disk, prices every request from a dated
 price file, and shows sessions, their requests, cache timelines and away gaps
 in a browser dashboard. It is one TypeScript package: a Node server (Hono,
 bound to 127.0.0.1) that serves the JSON API and the built UI on one port, and
-a React and Vite UI. The history dashboard and the replay are built; the live view and
-the hooks are not yet. The design is in `docs/PROJECT_IDEA.md`.
+a React and Vite UI. The history dashboard, the replay, the live warmth view and
+the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 
 ## Codemap
 
@@ -20,15 +20,21 @@ the hooks are not yet. The design is in `docs/PROJECT_IDEA.md`.
   files. `replay.ts` re-prices every timeline under each policy (actual, all
   5-minute, all 1-hour, fixed pings, smart keep-warm) and `replayCharts.ts`
   builds the histogram and the two curves; `keepWarm.ts` holds their shared
-  ping arithmetic.
+  ping arithmetic. `live.ts` builds a live session's card (state, countdown,
+  wake costs, recommendation), the replay gate behind the advice and the hook
+  snippet.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.
   `prices.json` is the shipped price file. `app.ts` is the Hono app with the
   read-only API. `start.ts` serves the API and the built UI; `main.ts` is the
   start command and `dev.ts` the development command with reload.
-  `config.ts` reads the port, log folder and home folder.
-- `src/ui/`: the React app. `screens/` holds Sessions, Session detail,
+  `config.ts` reads the port, log folder and home folder. `live.ts` re-reads
+  changed transcripts (file watcher plus a 5-second scan), keeps the notify
+  timers and pushes state to open tabs by server-sent events; `liveRoutes.ts`
+  is its API and the hook endpoint; `liveSettings.ts` and `hookLog.ts` are the
+  settings file and the hook log in the home folder.
+- `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
   Replay and Settings; `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the hover that shows every number's inputs.
 - `src/test/`: the black-box suite; `src/core` and `src/server` also hold
@@ -45,7 +51,9 @@ the hooks are not yet. The design is in `docs/PROJECT_IDEA.md`.
 - Parsing, pricing and view building in `src/core/` do no I/O; the server
   feeds them text and a price file.
 - The server only reads the log folder and writes only in the cachewise home
-  folder. It binds to 127.0.0.1.
+  folder (parse cache, settings, hook log). It binds to 127.0.0.1. It never
+  writes under the Claude Code configuration folder; the hook snippet is shown,
+  not installed.
 - Only numbers and labels leave the parser: no transcript text reaches the
   parse cache, the API or the UI.
 

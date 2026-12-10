@@ -60,3 +60,8 @@ small { color: var(--muted); font-weight: 400; }
 .series-5 .line { stroke-dasharray: 6 4; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space); list-style: none; padding: 0; }
 .legend .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; background: currentcolor; vertical-align: middle; }
+.card { border: 1px solid var(--line); border-radius: 0.25rem; padding: 0 var(--space); margin-bottom: var(--space); }
+.badge.state-working { color: var(--accent); }
+.badge.state-waiting { color: var(--warm); }
+.badge.state-cold { color: var(--cold); }
+pre { overflow-x: auto; padding: var(--space); border: 1px solid var(--line); }

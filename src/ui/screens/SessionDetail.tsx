@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { ModelPrice } from '../../core/pricing';
+import type { HookRecord } from '../../core/live';
 import { costInputs, type AwayGapView, type RequestView, type RunView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { ApiError } from '../lib/api';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { costTip, formatDuration, formatMoney, formatTime, requestTip, unpricedTip } from '../lib/format';
+import { costTip, formatDuration, formatMoney, formatTime, requestTip, unpricedTip, usd } from '../lib/format';
 
 const ROW_LIMIT = 200;
 
@@ -111,6 +112,24 @@ function Gap({ gap }: { gap: AwayGapView }) {
   );
 }
 
+function Notify({ record }: { record: HookRecord }) {
+  const costs = record.wakeNow === null || record.wakeCold === null ? '' : `, wake cost now ${usd(record.wakeNow)}, after expiry ${usd(record.wakeCold)}`;
+  const outcome =
+    record.kind === 'missed'
+      ? 'missed: server not running'
+      : record.delivered
+        ? 'notified'
+        : 'not delivered: no tab open';
+  return (
+    <li>
+      <Tip tip={`the notify for the away gap from ${formatTime(record.awayStart)} was due at ${formatTime(record.dueAt)}`}>
+        {formatTime(record.at)}: {outcome}
+      </Tip>
+      {costs}
+    </li>
+  );
+}
+
 function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice> }) {
   const requests = run.timelines.flatMap((t) => t.requests);
   return (
@@ -170,6 +189,8 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       <Timelines timelines={data.timelines} prices={data.prices} />
       <h2>Away gaps</h2>
       {data.awayGaps.length === 0 ? <p>No away gaps.</p> : <ul>{data.awayGaps.map((g) => <Gap key={g.start} gap={g} />)}</ul>}
+      <h2>Notifications</h2>
+      {data.notifies.length === 0 ? <p>No notifications.</p> : <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} />)}</ul>}
       <h2>Subagent runs</h2>
       {data.subagents.length === 0 ? <p>No subagent runs.</p> : data.subagents.map((run) => <Run key={run.id} run={run} prices={data.prices} />)}
     </section>
