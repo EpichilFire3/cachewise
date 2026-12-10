@@ -1,0 +1,263 @@
+// Pure: re-prices every cache timeline in the loaded history under each policy (spec Behaviour 13 to 18).
+import {
+  fixedPingCount,
+  insertSorted,
+  MIN_HISTORY,
+  PING_EVERY_MS,
+  penalty,
+  pingCost,
+  pingTokens,
+  prefixOf,
+  returnProbability,
+  staysWarm,
+  WINDOW_MS,
+} from './keepWarm';
+import { addMoney, NO_MONEY, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
+import { buildCharts, type Charts, type ClosedAway } from './replayCharts';
+import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView, type SessionView } from './sessions';
+
+export type PolicyId = 'actual' | 'all5m' | 'all1h' | 'fixedPings' | 'smartKeepWarm';
+export type LineId = PolicyId | 'noCaching';
+
+const NO_CACHING_LABEL = 'No caching (reference)';
+
+export const POLICY_LABELS: Record<PolicyId, string> = {
+  actual: 'Actual',
+  all5m: 'All 5-minute',
+  all1h: 'All 1-hour',
+  fixedPings: 'Fixed 4.5-minute pings',
+  smartKeepWarm: 'Smart keep-warm',
+};
+
+export interface PolicyResult {
+  id: PolicyId;
+  label: string;
+  total: Money;
+  pings: number;
+  /** The requests and pings the total is made of, for its hover. */
+  inputs: CostInputs;
+}
+
+export interface CumulativePoint {
+  ts: number;
+  /** Point figures, money only. */
+  costs: Record<LineId, number>;
+  /** The requests and pings each cost sums up to this time, for its hover. */
+  inputs: Record<LineId, CostInputs>;
+}
+
+export interface ReplayResult {
+  policies: PolicyResult[];
+  /** Every prompt token priced as uncached input: a reference line, not a policy. */
+  noCaching: { label: string; total: Money; inputs: CostInputs };
+  cumulative: CumulativePoint[];
+  charts: Charts;
+}
+
+/** A request or a ping, as one line of a policy's bill. */
+interface Charge {
+  ts: number;
+  model: string;
+  tokens: Tokens;
+  /** null: the model has no price-file entry. */
+  cost: Money | null;
+}
+
+interface GapPlan {
+  pings: number;
+  warm: boolean;
+}
+
+interface Gap {
+  /** The request buildSession measured the gap from: its predecessor in log order, at the next request's prevTs. */
+  from: RequestView;
+  durationMs: number;
+  /** from.ts + durationMs, not the next request's ts, which runs earlier when the log's timestamps run backwards. */
+  end: number;
+  /** Start of the non-busy away gap this request gap begins inside; null for every other request gap. */
+  awayStart: number | null;
+  smart: GapPlan;
+}
+
+interface Line {
+  /** In log order, the order buildSession measures request gaps in. */
+  requests: RequestView[];
+  /** gaps[i] lies between requests[i] and requests[i + 1]. */
+  gaps: Gap[];
+}
+
+interface Spec {
+  window: Window;
+  plan: (gap: Gap) => GapPlan;
+}
+
+const SPECS: Record<Exclude<PolicyId, 'actual'>, Spec> = {
+  all5m: { window: '5m', plan: (gap) => ({ pings: 0, warm: staysWarm(gap.durationMs, '5m') }) },
+  all1h: { window: '1h', plan: (gap) => ({ pings: 0, warm: staysWarm(gap.durationMs, '1h') }) },
+  fixedPings: { window: '5m', plan: (gap) => ({ pings: fixedPingCount(gap.durationMs), warm: true }) },
+  smartKeepWarm: { window: '5m', plan: (gap) => gap.smart },
+};
+
+const COLD: GapPlan = { pings: 0, warm: false };
+
+/** Each timeline with the request gaps the Session detail shows; away gaps exist only on a session's own timelines. */
+function buildLines(sessions: SessionView[]): Line[] {
+  const lines: Line[] = [];
+  const add = (byTime: RequestView[], awayGaps: SessionView['awayGaps']) => {
+    const requests = [...byTime].sort((a, b) => a.logIndex - b.logIndex);
+    const gaps = requests.flatMap((to, i): Gap[] => {
+      const from = requests[i - 1];
+      // Only the first request in log order has no gap; it is the timeline's first, and cold (Behaviour 15).
+      if (!from || to.gapMs === null) return [];
+      const away = awayGaps.find((g) => !g.busy && g.start <= from.ts && (g.end === null || from.ts < g.end));
+      return [{ from, durationMs: to.gapMs, end: from.ts + to.gapMs, awayStart: away ? away.start : null, smart: COLD }];
+    });
+    lines.push({ requests, gaps });
+  };
+  for (const s of sessions) {
+    for (const t of s.timelines) add(t.requests, s.awayGaps);
+    for (const run of s.subagents) for (const t of run.timelines) add(t.requests, []);
+  }
+  return lines;
+}
+
+function closedAwayGaps(sessions: SessionView[]): ClosedAway[] {
+  return sessions.flatMap((s) =>
+    s.awayGaps.flatMap((g) => (g.end === null ? [] : [{ end: g.end, durationMs: g.end - g.start, busy: g.busy }])),
+  );
+}
+
+/**
+ * Smart keep-warm's plan for every gap, in time order so each gap sees only the gaps that had ended by its start
+ * (walk-forward). A gap that ended exactly at the start is known by then: it is the request gap just before.
+ */
+function planSmartKeepWarm(lines: Line[], closed: ClosedAway[], prices: PriceFile): void {
+  const gaps = lines.flatMap((l) => l.gaps).sort((a, b) => a.from.ts - b.from.ts);
+  const away = { entries: closed.filter((g) => !g.busy).sort((a, b) => a.end - b.end), next: 0, sorted: [] as number[] };
+  const other = {
+    entries: gaps.filter((g) => g.awayStart === null).sort((a, b) => a.end - b.end),
+    next: 0,
+    sorted: [] as number[],
+  };
+
+  for (const gap of gaps) {
+    for (let a = away.entries[away.next]; a && a.end <= gap.from.ts; a = away.entries[++away.next]) insertSorted(away.sorted, a.durationMs);
+    for (let o = other.entries[other.next]; o && o.end <= gap.from.ts; o = other.entries[++other.next]) insertSorted(other.sorted, o.durationMs);
+    const history = gap.awayStart === null ? other.sorted : away.sorted;
+    const price = prices[gap.from.model];
+    const prefix = prefixOf(gap.from.tokens);
+    let pings = 0;
+    if (price && !staysWarm(gap.durationMs, '5m') && history.length >= MIN_HISTORY) {
+      const worth = penalty(prefix, price);
+      const cost = pingCost(prefix, price).point;
+      const awayFor = gap.awayStart === null ? 0 : gap.from.ts - gap.awayStart;
+      // Once a ping is not worth it, the rest of the request gap goes unpinged.
+      while ((pings + 1) * PING_EVERY_MS < gap.durationMs && returnProbability(history, awayFor + (pings + 1) * PING_EVERY_MS) * worth > cost) pings++;
+    }
+    gap.smart = { pings, warm: gap.durationMs <= pings * PING_EVERY_MS + WINDOW_MS['5m'] };
+  }
+}
+
+function charge(ts: number, model: string, tokens: Tokens, window: Window, prices: PriceFile): Charge {
+  const price = prices[model];
+  return { ts, model, tokens, cost: price ? priceRequest(tokens, window, price) : null };
+}
+
+/** Re-prices one timeline: a warm request reads the smaller of the previous prefix and its own and writes the rest. */
+function replayLine(line: Line, spec: Spec, prices: PriceFile, out: Charge[]): number {
+  let pings = 0;
+  let warm = false;
+  let previousPrefix = 0;
+  line.requests.forEach((r, i) => {
+    const prefix = prefixOf(r.tokens);
+    const read = warm ? Math.min(previousPrefix, prefix) : 0;
+    const written = prefix - read;
+    const tokens: Tokens = {
+      input: r.tokens.input,
+      read,
+      write5m: spec.window === '5m' ? written : 0,
+      write1h: spec.window === '1h' ? written : 0,
+      writeUnsplit: 0,
+      output: r.tokens.output,
+    };
+    out.push(charge(r.ts, r.model, tokens, spec.window, prices));
+    const gap = line.gaps[i];
+    if (!gap) return;
+    const plan = spec.plan(gap);
+    if (prices[r.model]) {
+      for (let n = 1; n <= plan.pings; n++) out.push(charge(r.ts + n * PING_EVERY_MS, r.model, pingTokens(prefix), '5m', prices));
+      pings += plan.pings;
+    }
+    warm = plan.warm;
+    previousPrefix = prefix;
+  });
+  return pings;
+}
+
+const sumCost = (charges: Charge[]): Money => charges.reduce((sum, c) => (c.cost ? addMoney(sum, c.cost) : sum), NO_MONEY);
+
+const SAMPLES = 240;
+const ZERO_COSTS: Record<LineId, number> = { actual: 0, all5m: 0, all1h: 0, fixedPings: 0, smartKeepWarm: 0, noCaching: 0 };
+const ZERO_INPUTS: Record<LineId, CostInputs> = {
+  actual: NO_INPUTS,
+  all5m: NO_INPUTS,
+  all1h: NO_INPUTS,
+  fixedPings: NO_INPUTS,
+  smartKeepWarm: NO_INPUTS,
+  noCaching: NO_INPUTS,
+};
+
+/** Each line's running total at evenly spaced times, so the chart stays small however long the history is. */
+function sampleCumulative(bills: Record<LineId, Charge[]>, prices: PriceFile): CumulativePoint[] {
+  const ids = Object.keys(bills) as LineId[];
+  const all = ids.flatMap((id) => bills[id]);
+  if (all.length === 0) return [];
+  const first = Math.min(...all.map((c) => c.ts));
+  const last = Math.max(...all.map((c) => c.ts));
+  const times = Array.from({ length: SAMPLES + 1 }, (_, i) => first + ((last - first) * i) / SAMPLES);
+  const points: CumulativePoint[] = times.map((ts) => ({ ts, costs: { ...ZERO_COSTS }, inputs: { ...ZERO_INPUTS } }));
+  for (const id of ids) {
+    const sorted = [...bills[id]].sort((a, b) => a.ts - b.ts);
+    let next = 0;
+    let running = 0;
+    let inputs = NO_INPUTS;
+    for (const point of points) {
+      for (let c = sorted[next]; c && c.ts <= point.ts; c = sorted[++next]) {
+        running += c.cost?.point ?? 0;
+        inputs = addCostInputs(inputs, costInputs([c], prices));
+      }
+      point.costs[id] = running;
+      point.inputs[id] = inputs;
+    }
+  }
+  return points;
+}
+
+export function replayHistory(sessions: SessionView[], prices: PriceFile): ReplayResult {
+  const lines = buildLines(sessions);
+  const closed = closedAwayGaps(sessions);
+  planSmartKeepWarm(lines, closed, prices);
+  const requests = lines.flatMap((l) => l.requests);
+
+  const bills = {} as Record<LineId, Charge[]>;
+  const pings = {} as Record<PolicyId, number>;
+  // Actual sums the costs the pricing already attached to the logged tokens; it is never re-derived.
+  bills.actual = requests.map((r) => ({ ts: r.ts, model: r.model, tokens: r.tokens, cost: r.cost }));
+  pings.actual = 0;
+  for (const [id, spec] of Object.entries(SPECS) as [Exclude<PolicyId, 'actual'>, Spec][]) {
+    bills[id] = [];
+    pings[id] = lines.reduce((sum, line) => sum + replayLine(line, spec, prices, bills[id]), 0);
+  }
+  bills.noCaching = requests.map((r) => {
+    const t = r.tokens;
+    return charge(r.ts, r.model, { input: t.input + prefixOf(t), read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: t.output }, '5m', prices);
+  });
+
+  const priced = requests.filter((r) => r.cost).map((r) => ({ prefix: prefixOf(r.tokens), model: r.model }));
+  return {
+    policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
+    noCaching: { label: NO_CACHING_LABEL, total: sumCost(bills.noCaching), inputs: costInputs(bills.noCaching, prices) },
+    cumulative: sampleCumulative(bills, prices),
+    charts: buildCharts(closed, priced, prices),
+  };
+}

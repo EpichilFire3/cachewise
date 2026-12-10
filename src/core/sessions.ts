@@ -15,6 +15,8 @@ export interface RequestView {
   gapMs: number | null;
   /** Time of the request the gap is measured from, in log order; null for the first. */
   prevTs: number | null;
+  /** Position on the timeline in log order, the order gapMs and prevTs are worked out in; requests are listed by time. */
+  logIndex: number;
   tokens: { input: number; read: number; write5m: number; write1h: number; writeUnsplit: number; output: number };
   /** null: the model has no price-file entry. */
   cost: Money | null;
@@ -95,7 +97,7 @@ export function addCostInputs(a: CostInputs, b: CostInputs): CostInputs {
 }
 
 /** The inputs of the cost of these requests; only the prices of the models they used are kept. */
-export function costInputs(requests: RequestView[], prices: PriceFile): CostInputs {
+export function costInputs(requests: Pick<RequestView, 'model' | 'tokens' | 'cost'>[], prices: PriceFile): CostInputs {
   return requests.reduce<CostInputs>((sum, r) => {
     const price = prices[r.model];
     return addCostInputs(sum, {
@@ -166,6 +168,7 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
         window,
         gapMs: prev ? Math.max(0, r.ts - prev.ts) : null,
         prevTs: prev ? prev.ts : null,
+        logIndex: i,
         tokens: { input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output },
         cost,
       };

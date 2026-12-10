@@ -2,6 +2,9 @@ import type { RawRequest } from './transcript';
 
 export type Window = '5m' | '1h';
 
+/** The token counts a price applies to: a logged request, or a replayed one. */
+export type Tokens = Pick<RawRequest, 'input' | 'read' | 'write5m' | 'write1h' | 'writeUnsplit' | 'output'>;
+
 export interface ModelPrice {
   inputPerM: number;
   outputPerM: number;
@@ -27,7 +30,7 @@ const BAND_HIGH = 1.25;
 
 export const NO_MONEY: Money = { point: 0, low: 0, high: 0 };
 
-export function priceRequest(request: RawRequest, window: Window, price: ModelPrice): Money {
+export function priceRequest(request: Tokens, window: Window, price: ModelPrice): Money {
   const unsplitMult = window === '5m' ? price.write5mMult : price.write1hMult;
   const inputSide =
     request.input +

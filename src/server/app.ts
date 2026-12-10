@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
+import { replayHistory, type ReplayResult } from '../core/replay';
 import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 
@@ -24,6 +25,12 @@ export interface SessionsResponse {
   found: boolean;
   sessions: SessionSummary[];
   totals: { cost: Money; unpriced: number; inputs: CostInputs };
+}
+
+export interface ReplayResponse {
+  logDir: string;
+  found: boolean;
+  replay: ReplayResult;
 }
 
 export interface SettingsResponse {
@@ -54,6 +61,8 @@ function summarise(s: SessionView): SessionSummary {
 
 export function createApp(history: History, homeDir: string): Hono {
   const app = new Hono();
+  // The history never changes after load, and the replay walks every timeline five times.
+  let replay: ReplayResult | undefined;
 
   app.get('/api/sessions', (c) => {
     const sessions = history.sessions.map(summarise);
@@ -69,6 +78,12 @@ export function createApp(history: History, homeDir: string): Hono {
   app.get('/api/sessions/:id', (c) => {
     const session = history.sessions.find((s) => s.id === c.req.param('id'));
     return session ? c.json(session) : c.json({ error: 'session not found' }, 404);
+  });
+
+  app.get('/api/replay', (c) => {
+    replay ??= replayHistory(history.sessions, history.prices);
+    const body: ReplayResponse = { logDir: history.logDir, found: history.found, replay };
+    return c.json(body);
   });
 
   app.get('/api/settings', (c) => {
