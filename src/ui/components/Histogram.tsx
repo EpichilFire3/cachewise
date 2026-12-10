@@ -1,4 +1,7 @@
-export interface Bar {
+const [W, H] = [720, 260];
+const PAD = { left: 40, right: 16, top: 12, bottom: 36 };
+
+interface Bar {
   label: string;
   nonBusy: { value: number; tip: string };
   busy: { value: number; tip: string };
@@ -8,9 +11,6 @@ interface HistogramProps {
   title: string;
   bars: Bar[];
 }
-
-const [W, H] = [720, 260];
-const PAD = { left: 40, right: 16, top: 12, bottom: 36 };
 
 export function Histogram({ title, bars }: HistogramProps) {
   const top = Math.max(1, ...bars.flatMap((b) => [b.nonBusy.value, b.busy.value]));

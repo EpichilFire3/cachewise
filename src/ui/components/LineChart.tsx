@@ -1,17 +1,21 @@
-export interface ChartPoint {
+const [W, H] = [720, 300];
+const PAD = { left: 70, right: 16, top: 12, bottom: 36 };
+const TICKS = 5;
+
+interface ChartPoint {
   x: number;
   y: number;
   /** The inputs of this number, shown on hover. */
   tip: string;
 }
 
-export interface ChartSeries {
+interface ChartSeries {
   id: string;
   label: string;
   points: ChartPoint[];
 }
 
-export interface ChartMark {
+interface ChartMark {
   x: number;
   tip: string;
 }
@@ -26,10 +30,6 @@ interface LineChartProps {
   /** Draw the line y = 0. */
   zeroLine?: boolean;
 }
-
-const [W, H] = [720, 300];
-const PAD = { left: 70, right: 16, top: 12, bottom: 36 };
-const TICKS = 5;
 
 export function LineChart({ title, series, formatX, formatY, marks = [], zeroLine = false }: LineChartProps) {
   const points = series.flatMap((s) => s.points);
