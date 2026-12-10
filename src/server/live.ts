@@ -13,6 +13,8 @@ const SCAN_MS = 5000;
 const DEBOUNCE_MS = 50;
 /** The replay gate is rebuilt at most this often, however many away gaps finish (Behaviour 33). */
 const GATE_EVERY_MS = MINUTE;
+/** How long a fired notify waits for its open tabs to report whether they showed it. */
+const REPORT_WAIT_MS = 3000;
 
 export interface LiveSnapshot {
   logDir: string;
@@ -32,6 +34,8 @@ export interface Live {
   /** A Claude Code hook event: reads the named session early when the hook route is on; anything else is ignored. */
   hookEvent: (sessionId: string) => Promise<void>;
   updateSettings: (patch: SettingsPatch) => Promise<LiveSettings>;
+  /** A tab's report of whether it showed the notification just fired for the session; resolves once the fire is recorded. */
+  reportNotice: (sessionId: string, shown: boolean) => Promise<void>;
   /** Cancels the session's pending notify for its current away gap; false when none is pending. */
   cancel: (sessionId: string) => Promise<boolean>;
   subscribe: (listener: (event: LiveEvent) => void) => () => void;
@@ -45,6 +49,14 @@ interface Pending {
   timer: NodeJS.Timeout;
 }
 
+/** A fired notify waiting for its tabs: it is recorded when one shows it, when all say they did not, or when the wait ends. */
+interface Awaiting {
+  pending: Omit<Pending, 'timer'>;
+  tabs: number;
+  reports: number;
+  timer: NodeJS.Timeout;
+}
+
 const keyOf = (sessionId: string, awayStart: number): string => `${sessionId}:${awayStart}`;
 const report = (error: unknown): void => console.error('cachewise live:', error);
 
@@ -55,6 +67,7 @@ export async function startLive(config: Config): Promise<Live> {
   // At most one record per away gap, whatever its kind.
   const recorded = new Set(records.map((r) => keyOf(r.sessionId, r.awayStart)));
   const pending = new Map<string, Pending>();
+  const awaiting = new Map<string, Awaiting>();
   const listeners = new Set<(event: LiveEvent) => void>();
   let signature = await scanSignature(logDir);
   let history = await loadHistory(logDir, homeDir);
@@ -148,15 +161,25 @@ export async function startLive(config: Config): Promise<Live> {
       if (wanted.get(key)?.dueAt !== p.dueAt) clear(key);
     }
     for (const c of cancelled) {
-      await record({ kind: 'cancelled', ...c, delivered: null });
+      await record({ kind: 'cancelled', ...c, delivered: null, tabOpen: null });
     }
-    for (const m of missed) await record({ kind: 'missed', ...m, delivered: null });
+    for (const m of missed) await record({ kind: 'missed', ...m, delivered: null, tabOpen: null });
     for (const [key, w] of wanted) {
       if (pending.has(key)) continue;
       const timer = setTimeout(() => void fire(key).catch(report), Math.max(0, w.dueAt - Date.now()));
       timer.unref();
       pending.set(key, { ...w, timer });
     }
+  }
+
+  function recordFired(a: Awaiting, delivered: boolean): Promise<void> {
+    return exclusive(async () => {
+      if (awaiting.get(a.pending.sessionId) !== a) return;
+      clearTimeout(a.timer);
+      awaiting.delete(a.pending.sessionId);
+      await record({ kind: 'fired', ...a.pending, delivered, tabOpen: a.tabs > 0 });
+      broadcast();
+    });
   }
 
   async function fire(key: string): Promise<void> {
@@ -167,11 +190,19 @@ export async function startLive(config: Config): Promise<Live> {
       const session = p && history.sessions.find((s) => s.id === p.sessionId);
       if (!p || !session) return;
       clear(key);
-      const at = Date.now();
-      const delivered = listeners.size > 0;
-      await record({ kind: 'fired', sessionId: p.sessionId, awayStart: p.awayStart, dueAt: p.dueAt, delivered });
-      const notice = buildNotice(session, at);
-      if (notice) emit({ type: 'notify', notice });
+      // Marked now, not when the record is written, so a reload during the wait does not call it missed.
+      recorded.add(key);
+      const notice = buildNotice(session, Date.now());
+      const entry = { sessionId: p.sessionId, awayStart: p.awayStart, dueAt: p.dueAt };
+      const tabs = listeners.size;
+      if (tabs === 0 || !notice) {
+        await record({ kind: 'fired', ...entry, delivered: false, tabOpen: tabs > 0 });
+      } else {
+        const a: Awaiting = { pending: entry, tabs, reports: 0, timer: setTimeout(() => void recordFired(a, false).catch(report), REPORT_WAIT_MS) };
+        a.timer.unref();
+        awaiting.set(p.sessionId, a);
+        emit({ type: 'notify', notice });
+      }
       broadcast();
     });
   }
@@ -225,12 +256,18 @@ export async function startLive(config: Config): Promise<Live> {
         broadcast();
         return settings;
       }),
+    reportNotice: async (sessionId, shown) => {
+      const a = awaiting.get(sessionId);
+      if (!a) return;
+      a.reports += 1;
+      if (shown || a.reports >= a.tabs) await recordFired(a, shown);
+    },
     cancel: (sessionId) =>
       exclusive(async () => {
         const p = [...pending.values()].find((x) => x.sessionId === sessionId);
         if (!p) return false;
         clear(keyOf(p.sessionId, p.awayStart));
-        await record({ kind: 'cancelled', sessionId: p.sessionId, awayStart: p.awayStart, dueAt: p.dueAt, delivered: null });
+        await record({ kind: 'cancelled', sessionId: p.sessionId, awayStart: p.awayStart, dueAt: p.dueAt, delivered: null, tabOpen: null });
         broadcast();
         return true;
       }),
@@ -244,6 +281,8 @@ export async function startLive(config: Config): Promise<Live> {
       clearTimeout(debounce);
       clearTimeout(gateTimer);
       for (const key of [...pending.keys()]) clear(key);
+      for (const a of awaiting.values()) clearTimeout(a.timer);
+      awaiting.clear();
       listeners.clear();
     },
   };

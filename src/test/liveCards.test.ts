@@ -39,6 +39,20 @@ describe('buildLiveCards', () => {
     expect(card?.state).toBe(state);
   });
 
+  // Behaviour 24, as ruled: the state comes from the last request's stop reason alone, whatever user entry follows it.
+  const afterRows: { name: string; stop: string; state: string }[] = [
+    { name: 'a human prompt followed an end of turn', stop: 'end_turn', state: 'waiting' },
+    { name: 'a human prompt followed a tool use', stop: 'tool_use', state: 'working' },
+  ];
+
+  it.each(afterRows)('reads $state when $name', ({ stop, state }) => {
+    const view = liveSession([humanPrompt(T0 - MIN), liveReq('msg_1', T0, WAKE_1H, stop), humanPrompt(T0 + 30 * SEC)]);
+
+    const [card] = buildLiveCards([view], { 'sess-1': T0 + 30 * SEC }, ctxAt(T0 + 2 * MIN));
+
+    expect(card?.state).toBe(state);
+  });
+
   // Behaviour 24 with requirement 9: the countdown runs from the last request to the end of its window.
   const L = T0;
   const windowRows: { name: string; lines: string[]; window: string; expiresAt: number }[] = [

@@ -42,6 +42,14 @@ export function liveRoutes(live: Live): Hono {
     return (await live.cancel(sessionId)) ? c.json({ ok: true }) : c.json({ error: 'no pending notify for that session' }, 404);
   });
 
+  // The tab's report of whether it showed the notification of a fired notify (Data flow, Notify fire 3).
+  app.post('/live/notified', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (typeof body?.sessionId !== 'string' || typeof body.shown !== 'boolean') return c.json({ error: 'not a notice report' }, 400);
+    await live.reportNotice(body.sessionId, body.shown);
+    return c.json({ ok: true });
+  });
+
   // Claude Code waits on this command: every outcome, a malformed body and an unknown session included, is a success.
   app.post('/hook', async (c) => {
     const body: unknown = await c.req.json().catch(() => null);

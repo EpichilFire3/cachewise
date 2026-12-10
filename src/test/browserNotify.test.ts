@@ -70,6 +70,19 @@ describe('showNotice', () => {
 
     expect(shown.length).toBe(0);
   });
+
+  // Behaviour 32 and Data flow "Notify fire" step 3, as ruled: the tab reports whether it showed the
+  // notification, so a refused permission reports not shown.
+  const permissions: { permission: NotificationPermission; shown: boolean }[] = [
+    { permission: 'granted', shown: true },
+    { permission: 'denied', shown: false },
+  ];
+
+  it.each(permissions)('answers $shown for whether it showed the notification under permission $permission', ({ permission, shown }) => {
+    fakeNotification(permission);
+
+    expect(showNotice(noticeAt(T0 + 10 * MIN))).toBe(shown);
+  });
 });
 
 describe('notification permission', () => {

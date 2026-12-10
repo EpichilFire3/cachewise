@@ -17,6 +17,11 @@ const RECONNECT_MS = 2000;
 export function useLiveStream(): void {
   const queryClient = useQueryClient();
   const refreshSessions = useRefreshSessions();
+  // The server records a fire as delivered only when a tab says it showed the notification.
+  const { mutate: reportNotice } = useMutation({
+    mutationFn: (report: { sessionId: string; shown: boolean }) => apiSend<{ ok: true }>('POST', '/api/live/notified', report),
+    onSettled: () => refreshSessions(),
+  });
   useEffect(() => {
     let source: EventSource | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -28,8 +33,8 @@ export function useLiveStream(): void {
         queryClient.setQueryData(keys.live, (old?: LiveResponse) => old && { ...old, ...snapshot });
       });
       source.addEventListener('notify', (e) => {
-        showNotice(JSON.parse((e as MessageEvent<string>).data) as Notice);
-        void refreshSessions();
+        const notice = JSON.parse((e as MessageEvent<string>).data) as Notice;
+        reportNotice({ sessionId: notice.sessionId, shown: showNotice(notice) });
       });
       source.onerror = () => {
         if (source?.readyState === EventSource.CLOSED) retry = setTimeout(open, RECONNECT_MS);
@@ -40,7 +45,7 @@ export function useLiveStream(): void {
       clearTimeout(retry);
       source?.close();
     };
-  }, [queryClient, refreshSessions]);
+  }, [queryClient, reportNotice]);
 }
 
 export function useUpdateLiveSettings() {

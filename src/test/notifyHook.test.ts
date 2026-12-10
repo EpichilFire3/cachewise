@@ -1,14 +1,29 @@
+import { utimes } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notice } from '../core/live';
 import type { SessionDetailResponse } from '../server/app';
 import { loadHookLog } from '../server/hookLog';
-import { assistant, detailPath, getJson, humanPrompt, SEC, taskNotification, toolResult, toolUse } from './jsonl';
+import {
+  assistant,
+  detailPath,
+  fixtureDirs,
+  getJson,
+  humanPrompt,
+  jsonl,
+  SEC,
+  taskNotification,
+  toolResult,
+  toolUse,
+  type Dirs,
+} from './jsonl';
 import {
   appendLines,
   closeRigs,
   deadline,
   LIVE_NOW,
   liveOf,
+  nextHookRecord,
   nextLive,
   openEvents,
   seedSettings,
@@ -140,7 +155,55 @@ describe('notify hook on the server', () => {
 
     expect(body.cards.map((c) => c.notifyDue)).toEqual([null]);
   });
+
+  // A notify that fired leaves no pending one either, so the old gap is watched for a fire. sess-1's away
+  // gap is 20 minutes old; sess-2's notify comes due 4 s after LIVE_NOW under N = 10. An overdue fire of
+  // sess-1 would be pushed before sess-2's (Ruling 19).
+  it('fires no notify for an away gap older than N when the hook is switched on, before a younger gap fires', async () => {
+    const oldEnd = LIVE_NOW - 20 * MIN;
+    const youngEnd = LIVE_NOW - 10 * MIN + 4 * SEC;
+    const rig = await startRig(await twoSessionDirs(oldEnd, youngEnd));
+    const events = await openEvents(rig.app);
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyMinutes: 10 }));
+
+    const first = await deadline(10_000, events.next((e) => e.event === 'notify'), 'the first notify event');
+
+    expect((JSON.parse(first.data) as Notice).sessionId).toBe('sess-2');
+  }, 20_000);
+
+  // Behaviour 30, as ruled: lowering N mid away gap keeps the pending notify counting from the away gap's start.
+  it('moves the pending notify to N minutes after the away gap start when N is lowered', async () => {
+    const end = LIVE_NOW - 2 * MIN;
+    const rig = await waitingRig(end, 10);
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyMinutes: 5 }));
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards[0]?.notifyDue).toBe(end + 5 * MIN);
+  });
+
+  // Away for 5 minutes with N = 10, then N = 3: the notify is overdue under the new N and fires, never dropped (Ruling 18).
+  it('fires the pending notify when N is lowered below the time already away', async () => {
+    const rig = await waitingRig(LIVE_NOW - 5 * MIN, 10);
+    const events = await openEvents(rig.app);
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyMinutes: 3 }));
+
+    const fired = await deadline(5_000, events.next((e) => e.event === 'notify'), 'the notify event');
+
+    expect((JSON.parse(fired.data) as Notice).sessionId).toBe('sess-1');
+  }, 15_000);
 });
+
+/** Two sessions of proj-a waiting for the user, sess-1 since oldEnd and sess-2 since youngEnd, each file last written then. */
+async function twoSessionDirs(oldEnd: number, youngEnd: number): Promise<Dirs> {
+  const dirs = await fixtureDirs({
+    'proj-a/sess-1.jsonl': jsonl(...waitingLines(oldEnd)),
+    'proj-a/sess-2.jsonl': jsonl(...waitingLines(youngEnd)),
+  });
+  await utimes(join(dirs.logDir, 'proj-a/sess-1.jsonl'), new Date(oldEnd), new Date(oldEnd));
+  await utimes(join(dirs.logDir, 'proj-a/sess-2.jsonl'), new Date(youngEnd), new Date(youngEnd));
+  return dirs;
+}
 
 describe('notify fire', () => {
   // N = 1 and the turn ended 57.5 s before LIVE_NOW: the notify comes due 2.5 s after the clock is set, with a tab open.
@@ -151,20 +214,68 @@ describe('notify fire', () => {
     return { rig, notice: JSON.parse(fired.data) as Notice };
   }
 
+  /** The open tab's report of whether it showed the notification just fired for sess-1. */
+  const report = (rig: LiveRig, shown: boolean) =>
+    sendJson(rig.app, 'POST', '/api/live/notified', JSON.stringify({ sessionId: 'sess-1', shown }));
+
   it('pushes the fired notify to the open tab', async () => {
     const { notice } = await firedRig();
 
     expect({ sessionId: notice.sessionId, project: notice.project }).toEqual({ sessionId: 'sess-1', project: 'proj-a' });
   }, 15_000);
 
-  // Behaviour 31: every fired notify is listed in that session's timeline, from the hook log.
+  // Behaviour 31: every fired notify is listed in that session's timeline, from the hook log. Data flow
+  // "Notify fire" step 3: the tab reports that it showed the notification, which answers once the fire is recorded.
   it('lists the fired notify, delivered, in the session timeline', async () => {
     const { rig } = await firedRig();
+    await report(rig, true);
 
     const detail = await getJson<SessionDetailResponse>(rig.app, detailPath('sess-1'));
 
     expect(detail.notifies.map((n) => ({ kind: n.kind, delivered: n.delivered }))).toEqual([{ kind: 'fired', delivered: true }]);
   }, 15_000);
+
+  // Behaviour 32 and Data flow "Notify fire" step 3, as ruled: a tab open with permission refused reports
+  // that it did not show the notification, and the fire is recorded "not delivered".
+  const reports: { shown: boolean }[] = [{ shown: true }, { shown: false }];
+
+  it.each(reports)('records the fired notify delivered $shown when the open tab reports shown $shown', async ({ shown }) => {
+    const { rig } = await firedRig();
+    const response = await report(rig, shown);
+
+    const detail = await getJson<SessionDetailResponse>(rig.app, detailPath('sess-1'));
+
+    expect({
+      status: response.status,
+      notifies: detail.notifies.map((n) => ({ kind: n.kind, delivered: n.delivered, tabOpen: n.tabOpen })),
+    }).toEqual({ status: 200, notifies: [{ kind: 'fired', delivered: shown, tabOpen: true }] });
+  }, 15_000);
+
+  // The server waits a bounded time for the tab's report; the bound is not specified (Ruling 17).
+  it('records the fired notify not delivered, with a tab open, when the open tab reports nothing', async () => {
+    const { rig } = await firedRig();
+
+    const fired = await deadline(20_000, nextHookRecord(rig.homeDir, (r) => r.kind === 'fired'), 'the fired record');
+
+    expect({ sessionId: fired.sessionId, delivered: fired.delivered, tabOpen: fired.tabOpen }).toEqual({
+      sessionId: 'sess-1',
+      delivered: false,
+      tabOpen: true,
+    });
+  }, 35_000);
+
+  // Behaviour 31: with no tab open, the record reads "not delivered: no tab open". Nothing subscribes here.
+  it('records the fired notify not delivered, with no tab open, when no tab is open', async () => {
+    const rig = await waitingRig(LIVE_NOW - MIN + 2_500, 1);
+
+    const fired = await deadline(20_000, nextHookRecord(rig.homeDir, (r) => r.kind === 'fired'), 'the fired record');
+
+    expect({ sessionId: fired.sessionId, delivered: fired.delivered, tabOpen: fired.tabOpen }).toEqual({
+      sessionId: 'sess-1',
+      delivered: false,
+      tabOpen: false,
+    });
+  }, 30_000);
 });
 
 describe('missed notify', () => {

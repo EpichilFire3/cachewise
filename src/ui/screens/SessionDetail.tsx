@@ -119,7 +119,9 @@ function Notify({ record }: { record: HookRecord }) {
       ? 'missed: server not running'
       : record.delivered
         ? 'notified'
-        : 'not delivered: no tab open';
+        : record.tabOpen
+          ? 'not delivered: the tab did not show it'
+          : 'not delivered: no tab open';
   return (
     <li>
       <Tip tip={`the notify for the away gap from ${formatTime(record.awayStart)} was due at ${formatTime(record.dueAt)}`}>

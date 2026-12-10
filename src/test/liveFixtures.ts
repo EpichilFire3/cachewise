@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process';
+import { watch, type FSWatcher } from 'node:fs';
 import { appendFile, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Hono } from 'hono';
 import { vi } from 'vitest';
-import type { Gate } from '../core/live';
+import type { Gate, HookRecord } from '../core/live';
 import type { ModelPrice, PriceFile } from '../core/pricing';
 import { buildSession, type SessionView } from '../core/sessions';
 import { parseTranscript } from '../core/transcript';
+import { loadHookLog } from '../server/hookLog';
 import type { Live, LiveSnapshot } from '../server/live';
 import type { LiveResponse } from '../server/liveRoutes';
 import { saveSettings, type LiveSettings } from '../server/liveSettings';
@@ -181,6 +183,7 @@ export interface LiveRig extends Dirs {
 
 const lives: Live[] = [];
 const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
+const watchers: FSWatcher[] = [];
 
 export async function startRig(dirs: Dirs): Promise<LiveRig> {
   const { app, live } = await buildApp({ port: 0, logDir: dirs.logDir, homeDir: dirs.homeDir });
@@ -196,6 +199,7 @@ export function stopRig(rig: LiveRig): void {
 }
 
 export async function closeRigs(): Promise<void> {
+  watchers.splice(0).forEach((watcher) => watcher.close());
   await Promise.all(readers.splice(0).map((reader) => reader.cancel()));
   lives.splice(0).forEach((live) => live.close());
   await removeTempDirs();
@@ -243,6 +247,36 @@ export function nextLive(live: Live, pred: (snapshot: LiveSnapshot) => boolean):
       resolve(event.snapshot);
     });
     if (state.done) state.off?.();
+  });
+}
+
+/**
+ * The first hook-log record that satisfies pred, read through loadHookLog now and again on every change
+ * under the home folder, so a record the server writes later is seen without polling. The watch is
+ * closed by closeRigs.
+ */
+export function nextHookRecord(homeDir: string, pred: (record: HookRecord) => boolean): Promise<HookRecord> {
+  return new Promise((resolve, reject) => {
+    const state = { done: false };
+    const watcher = watch(homeDir, { recursive: true });
+    watchers.push(watcher);
+    const check = (): void => {
+      if (state.done) return;
+      loadHookLog(homeDir).then(
+        (records) => {
+          const hit = records.find(pred);
+          if (hit === undefined || state.done) return;
+          state.done = true;
+          watcher.close();
+          resolve(hit);
+        },
+        // Before the server writes its first record there may be no hook log to read.
+        () => undefined,
+      );
+    };
+    watcher.on('change', check);
+    watcher.on('error', (error) => reject(error));
+    check();
   });
 }
 

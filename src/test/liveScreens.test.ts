@@ -104,10 +104,11 @@ const UNVERIFIED_COLD: Money = { point: 0.6, low: 0.48, high: 0.75 };
 function record(
   kind: HookRecord['kind'],
   delivered: boolean | null,
+  tabOpen: boolean | null,
   wakeNow: Money = verified(0.03),
   wakeCold: Money = verified(0.6),
 ): HookRecord {
-  return { kind, sessionId: SESSION_ID, awayStart: T0, dueAt: T0 + 10 * MIN, at: T0 + 30 * MIN, delivered, wakeNow, wakeCold };
+  return { kind, sessionId: SESSION_ID, awayStart: T0, dueAt: T0 + 10 * MIN, at: T0 + 30 * MIN, delivered, tabOpen, wakeNow, wakeCold };
 }
 
 function seededDetail(notifies: HookRecord[]): QueryClient {
@@ -144,20 +145,31 @@ function timeline(client: QueryClient): string {
 describe('SessionDetail notify lines', () => {
   // Behaviour 30 quotes "missed: server not running"; Behaviour 31 lists every missed notify in the timeline.
   it('lists a notify that came due while the server was down as missed: server not running', () => {
-    const client = seededDetail([record('missed', null)]);
+    const client = seededDetail([record('missed', null, null)]);
 
     expect(timeline(client)).toContain('missed: server not running');
   });
 
   // Behaviour 31 quotes "not delivered: no tab open".
   it('lists a fired notify with no tab open as not delivered: no tab open', () => {
-    const client = seededDetail([record('fired', false)]);
+    const client = seededDetail([record('fired', false, false)]);
 
     expect(timeline(client)).toContain('not delivered: no tab open');
   });
 
+  // As ruled: a tab open that did not show the notification (permission refused) records "not delivered";
+  // a tab was open, so the line does not say there was none (Ruling 20).
+  it('lists a fired notify an open tab did not show as not delivered, not as no tab open', () => {
+    const client = seededDetail([record('fired', false, true)]);
+
+    const text = timeline(client);
+
+    expect(text).toContain('not delivered');
+    expect(text).not.toContain('no tab open');
+  });
+
   it('does not list a fired notify shown in an open tab as not delivered', () => {
-    const client = seededDetail([record('fired', true)]);
+    const client = seededDetail([record('fired', true, true)]);
 
     expect(timeline(client)).not.toContain('not delivered');
   });
@@ -165,7 +177,7 @@ describe('SessionDetail notify lines', () => {
   // Behaviour 25: the wake costs are priced with requirement 11's band; Behaviour 11: a verified entry
   // is shown as the point figure.
   it('shows the wake costs of a fired notify priced from a verified entry as the point figures', () => {
-    const client = seededDetail([record('fired', true)]);
+    const client = seededDetail([record('fired', true, true)]);
 
     const text = timeline(client);
 
@@ -175,7 +187,7 @@ describe('SessionDetail notify lines', () => {
 
   // Behaviour 11: an unverified entry is shown as a band from 0.8x to 1.25x of the point figure.
   it('shows both ends of the band for the wake costs of a fired notify priced from an unverified entry', () => {
-    const client = seededDetail([record('fired', true, UNVERIFIED_NOW, UNVERIFIED_COLD)]);
+    const client = seededDetail([record('fired', true, true, UNVERIFIED_NOW, UNVERIFIED_COLD)]);
 
     const text = timeline(client);
 

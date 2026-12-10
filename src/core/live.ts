@@ -71,8 +71,10 @@ export interface HookRecord {
   dueAt: number;
   /** When the record was written. */
   at: number;
-  /** fired: whether a tab was open to show it; null for the other kinds. */
+  /** fired: whether a tab reported that it showed the notification; null for the other kinds. */
   delivered: boolean | null;
+  /** fired: whether a tab was open, to tell "no tab open" from "the tab did not show it"; null for the other kinds. */
+  tabOpen: boolean | null;
   wakeNow: Money | null;
   wakeCold: Money | null;
 }
