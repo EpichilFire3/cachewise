@@ -46,7 +46,7 @@ export function liveRoutes(live: Live): Hono {
   app.post('/hook', async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
     const sessionId = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).session_id : undefined;
-    await live.hookEvent(sessionId).catch((error: unknown) => console.error('cachewise hook:', error));
+    if (typeof sessionId === 'string') await live.hookEvent(sessionId).catch((error: unknown) => console.error('cachewise hook:', error));
     return c.json({ ok: true });
   });
 

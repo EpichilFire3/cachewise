@@ -1,6 +1,6 @@
 import type { LiveCard as Card, WakeCosts } from '../../core/live';
 import { useCancelNotify } from '../api/live';
-import { formatClock, formatCountdown, formatWake, priceTip } from '../lib/format';
+import { formatClock, formatCountdown, formatMoney, priceTip } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { Tip } from './Tip';
 
@@ -22,7 +22,7 @@ function Recommendation({ card, wake }: { card: Card; wake: WakeCosts }) {
   if (!r.advised) {
     return (
       <p>
-        <Tip tip={`${tip}\nNo advice: the replay does not yet support it, or the history holds fewer than 30 non-busy away gaps. Waking costs about ${formatWake(wake.cold)}, ${formatWake(wake.penalty)} more than now.`}>
+        <Tip tip={`${tip}\nNo advice: the replay does not yet support it, or the history holds fewer than 30 non-busy away gaps. Waking costs about ${formatMoney(wake.cold, 2)}, ${formatMoney(wake.penalty, 2)} more than now.`}>
           <span className="badge">calculator only</span>
         </Tip>
       </p>
@@ -32,8 +32,8 @@ function Recommendation({ card, wake }: { card: Card; wake: WakeCosts }) {
     <p>
       <Tip tip={tip}>
         {r.worthReturning
-          ? `worth returning before ${formatClock(card.expiresAt)} (saves about ${formatWake(wake.penalty)})`
-          : `fine to let it cool (waking costs about ${formatWake(wake.cold)})`}
+          ? `worth returning before ${formatClock(card.expiresAt)} (saves about ${formatMoney(wake.penalty, 2)})`
+          : `fine to let it cool (waking costs about ${formatMoney(wake.cold, 2)})`}
       </Tip>
     </p>
   );
@@ -69,9 +69,9 @@ export function LiveCard({ card }: LiveCardProps) {
       )}
       {wake ? (
         <p>
-          wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatWake(wake.now)}</Tip>, after expiry{' '}
-          <Tip tip={wakeTip(`${card.window === '5m' ? '5-minute' : '1-hour'} write multiplier`, wake)}>{formatWake(wake.cold)}</Tip>, penalty{' '}
-          <Tip tip={wakeTip('after expiry minus now', wake)}>{formatWake(wake.penalty)}</Tip>
+          wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatMoney(wake.now, 2)}</Tip>, after expiry{' '}
+          <Tip tip={wakeTip(`${card.window === '5m' ? '5-minute' : '1-hour'} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
+          <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>
         </p>
       ) : (
         <p className="warn">no price for this model</p>

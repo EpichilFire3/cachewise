@@ -1,19 +1,15 @@
 import type { Money, ModelPrice } from '../../core/pricing';
 import type { CostInputs, RequestView } from '../../core/sessions';
 
-export const usd = (n: number): string => `$${n.toFixed(n < 1 ? 4 : 2)}`;
+/** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
+export const usd = (n: number, decimals = n < 1 ? 4 : 2): string => `$${n.toFixed(decimals)}`;
 
-export const formatMoney = (m: Money): string => (m.low === m.high ? usd(m.point) : `${usd(m.low)} to ${usd(m.high)}`);
+export const formatMoney = (m: Money, decimals?: number): string =>
+  m.low === m.high ? usd(m.point, decimals) : `${usd(m.low, decimals)} to ${usd(m.high, decimals)}`;
 
 export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
-
-/** A wake cost to the cent: the card is read at a glance, and the hover carries the inputs. */
-export function formatWake(m: Money): string {
-  const cents = (n: number): string => `$${n.toFixed(2)}`;
-  return m.low === m.high ? cents(m.point) : `${cents(m.low)} to ${cents(m.high)}`;
-}
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {

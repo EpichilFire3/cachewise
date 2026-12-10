@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isMinutes, MAX_MINUTES } from '../../core/live';
 import { useLive, useUpdateLiveSettings } from '../api/live';
 import { askPermission, currentPermission } from '../lib/notify';
 
@@ -36,12 +37,12 @@ export function LiveSettings() {
           key={settings.notifyMinutes}
           type="number"
           min={1}
-          max={1440}
+          max={MAX_MINUTES}
           aria-label="Notify after minutes"
           defaultValue={settings.notifyMinutes}
           onChange={(e) => {
             const minutes = e.target.valueAsNumber;
-            if (Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 && minutes !== settings.notifyMinutes) update.mutate({ notifyMinutes: minutes });
+            if (isMinutes(minutes) && minutes !== settings.notifyMinutes) update.mutate({ notifyMinutes: minutes });
           }}
         />{' '}
         minutes idle, notify with the wake cost

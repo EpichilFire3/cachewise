@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isMinutes } from '../core/live';
 
 export interface LiveSettings {
   /** Claude Code hook events make the watcher read early; file watching is always on. */
@@ -13,11 +14,8 @@ export interface LiveSettings {
 export type SettingsPatch = Partial<Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyMinutes'>>;
 
 const FILE = 'settings.json';
-const MAX_MINUTES = 24 * 60;
 
 const DEFAULTS: LiveSettings = { hookRoute: false, notifyOn: false, notifyMinutes: 10, notifyOnSince: 0 };
-
-const isMinutes = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MINUTES;
 
 /** The settings file is foreign data: a field of the wrong type falls back to its default, a corrupt file to all of them. */
 export async function loadSettings(homeDir: string): Promise<LiveSettings> {

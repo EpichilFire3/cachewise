@@ -30,7 +30,7 @@ export interface Live {
   /** Fired and missed notifies of one session, for its timeline. */
   records: (sessionId: string) => HookRecord[];
   /** A Claude Code hook event: reads the named session early when the hook route is on; anything else is ignored. */
-  hookEvent: (sessionId: unknown) => Promise<void>;
+  hookEvent: (sessionId: string) => Promise<void>;
   updateSettings: (patch: SettingsPatch) => Promise<LiveSettings>;
   /** Cancels the session's pending notify for its current away gap; false when none is pending. */
   cancel: (sessionId: string) => Promise<boolean>;
@@ -105,7 +105,7 @@ export async function startLive(config: Config): Promise<Live> {
   async function record(entry: Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>): Promise<HookRecord> {
     const session = history.sessions.find((s) => s.id === entry.sessionId);
     const wake = session && wakeCostsOf(session);
-    const full: HookRecord = { ...entry, at: Date.now(), wakeNow: wake?.now.point ?? null, wakeCold: wake?.cold.point ?? null };
+    const full: HookRecord = { ...entry, at: Date.now(), wakeNow: wake?.now ?? null, wakeCold: wake?.cold ?? null };
     recorded.add(keyOf(entry.sessionId, entry.awayStart));
     records.push(full);
     await appendHookRecord(homeDir, full);

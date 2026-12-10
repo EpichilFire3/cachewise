@@ -1,5 +1,5 @@
 import type { Notice } from '../../core/live';
-import { formatClock, formatWake } from './format';
+import { formatClock, formatMoney } from './format';
 
 type Permission = NotificationPermission | 'unsupported';
 
@@ -14,6 +14,6 @@ export function showNotice(notice: Notice): void {
   if (currentPermission() !== 'granted') return;
   const left = notice.expiresAt - notice.at;
   const warmth = left > 0 ? `${Math.ceil(left / 60_000)} min left before cold` : `cold since ${formatClock(notice.expiresAt)}`;
-  const wake = notice.wake ? `wake now ${formatWake(notice.wake.now)}, after expiry ${formatWake(notice.wake.cold)}` : 'no price for this model';
+  const wake = notice.wake ? `wake now ${formatMoney(notice.wake.now, 2)}, after expiry ${formatMoney(notice.wake.cold, 2)}` : 'no price for this model';
   new Notification(notice.project, { body: `${warmth}\n${wake}` });
 }
