@@ -7,12 +7,11 @@ import { NO_INPUTS } from '../core/sessions';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import type { LiveResponse } from '../server/liveRoutes';
 import type { LiveSettings as Settings } from '../server/liveSettings';
-import { keys } from '../ui/api/history';
 import { Live } from '../ui/screens/Live';
 import { LiveSettings } from '../ui/screens/LiveSettings';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { humanPrompt, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, SESSION_ID, WAKE_1H } from './liveFixtures';
+import { ctxAt, fakeNotification, liveReq, liveSession, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
 
 // Spec Behaviour 23 ("With none, it shows "no live session""), Behaviour 30 and 31 (fired and missed
@@ -33,19 +32,6 @@ function render(client: QueryClient, screen: ReactElement): string {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   return renderToStaticMarkup(createElement(QueryClientProvider, { client }, screen));
-}
-
-/** The text a reader sees: React's text-node comments dropped, tags as spaces, whitespace collapsed, lower case. */
-function textOf(markup: string): string {
-  return markup
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\(\s+/g, '(')
-    .replace(/\s+\)/g, ')')
-    .replace(/&amp;/g, '&')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
 }
 
 const SNIPPET = JSON.stringify({
@@ -87,31 +73,6 @@ describe('Live screen', () => {
     expect(textOf(render(client, createElement(Live)))).not.toContain('no live session');
   });
 });
-
-/** Installs a fake browser Notification holding the given permission. */
-function fakeNotification(permission: NotificationPermission): void {
-  class FakeNotification {
-    static permission: NotificationPermission = permission;
-    static requestPermission(): Promise<NotificationPermission> {
-      return Promise.resolve(FakeNotification.permission);
-    }
-    onclick: ((event: unknown) => void) | null = null;
-    onclose: ((event: unknown) => void) | null = null;
-    onerror: ((event: unknown) => void) | null = null;
-    onshow: ((event: unknown) => void) | null = null;
-    readonly title: string;
-    readonly body: string;
-    constructor(title: string, options?: NotificationOptions) {
-      this.title = title;
-      this.body = options?.body ?? '';
-    }
-    close(): void {
-      return undefined;
-    }
-  }
-  vi.stubGlobal('Notification', FakeNotification);
-  vi.stubGlobal('window', globalThis);
-}
 
 describe('LiveSettings screen', () => {
   // Behaviour 32: "If the user refuses, Settings says so". The wording is not quoted, so the refusal is
@@ -155,8 +116,8 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
     totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS },
   };
   const client = new QueryClient();
-  client.setQueryData(keys.session(SESSION_ID), detail);
-  client.setQueryData(keys.sessions, sessions);
+  client.setQueryData(['sessions', SESSION_ID], detail);
+  client.setQueryData(['sessions'], sessions);
   return client;
 }
 

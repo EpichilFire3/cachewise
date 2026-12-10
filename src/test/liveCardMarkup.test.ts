@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
 import { LiveCard } from '../ui/components/LiveCard';
 import { humanPrompt, HOUR, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, NO_ADVICE, WAKE_1H } from './liveFixtures';
+import { ctxAt, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
 
 // Spec Behaviour 24, 25, 30, 33, 34: the card's state words, warmth countdown, pending notify with
@@ -28,19 +28,6 @@ function render(card: Card, now: number): string {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
   return renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(LiveCard, { card })));
-}
-
-/** The text a reader sees: React's text-node comments dropped, tags as spaces, whitespace collapsed, lower case. */
-function textOf(markup: string): string {
-  return markup
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\(\s+/g, '(')
-    .replace(/\s+\)/g, ')')
-    .replace(/&amp;/g, '&')
-    .replace(/&#x27;|&#39;/g, "'")
-    .replace(/\s+/g, ' ')
-    .toLowerCase();
 }
 
 /** Hover texts: SVG <title> elements and title attributes. */

@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { appendFile, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Hono } from 'hono';
+import { vi } from 'vitest';
 import type { Gate } from '../core/live';
 import type { ModelPrice, PriceFile } from '../core/pricing';
 import { buildSession, type SessionView } from '../core/sessions';
@@ -30,10 +31,10 @@ import {
 // Pure tests build a SessionView from synthetic transcript text with the price below; server
 // tests start the real app over a temporary log folder and home folder.
 
-export const LIVE_MODEL = 'model-w';
+const LIVE_MODEL = 'model-w';
 
 /** $3 per million input tokens, verified: C = 100,000 wakes for 0.03 now and 0.60 after a 1-hour expiry. */
-export const LIVE_PRICE: ModelPrice = {
+const LIVE_PRICE: ModelPrice = {
   inputPerM: 3,
   outputPerM: 15,
   write5mMult: 1.25,
@@ -43,7 +44,7 @@ export const LIVE_PRICE: ModelPrice = {
   verified: true,
 };
 
-export const LIVE_PRICES: PriceFile = { [LIVE_MODEL]: LIVE_PRICE };
+const LIVE_PRICES: PriceFile = { [LIVE_MODEL]: LIVE_PRICE };
 
 /** Input total 1,000 + 90,000 + 9,000 = 100,000, written for 1 hour; output is not part of it. */
 export const WAKE_1H: Usage = { input: 1_000, read: 90_000, write1h: 9_000, output: 5_000 };
@@ -71,10 +72,58 @@ export function ctxAt(now: number, gate: Gate = NO_ADVICE, notifyDue: Record<str
   return { now, gate: () => gate, notifyDue };
 }
 
-// ---- Server rig ----
+/** The text a reader sees: React's text-node comments dropped, tags as spaces, whitespace collapsed, lower case. */
+export function textOf(markup: string): string {
+  return markup
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/&amp;/g, '&')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+export interface Shown {
+  title: string;
+  body: string;
+}
+
+/**
+ * Installs a fake browser Notification, the external boundary the bundle declares, holding the given
+ * permission; a permission request answers `answer`. Returns what it is asked to show.
+ */
+export function fakeNotification(permission: NotificationPermission, answer: NotificationPermission = permission): Shown[] {
+  const shown: Shown[] = [];
+  class FakeNotification {
+    static permission: NotificationPermission = permission;
+    static requestPermission(): Promise<NotificationPermission> {
+      FakeNotification.permission = answer;
+      return Promise.resolve(answer);
+    }
+    onclick: ((event: unknown) => void) | null = null;
+    onclose: ((event: unknown) => void) | null = null;
+    onerror: ((event: unknown) => void) | null = null;
+    onshow: ((event: unknown) => void) | null = null;
+    readonly title: string;
+    readonly body: string;
+    constructor(title: string, options?: NotificationOptions) {
+      this.title = title;
+      this.body = options?.body ?? '';
+      shown.push({ title, body: this.body });
+    }
+    close(): void {
+      return undefined;
+    }
+  }
+  vi.stubGlobal('Notification', FakeNotification);
+  vi.stubGlobal('window', globalThis);
+  return shown;
+}
 
 export const SESSION_ID = 'sess-1';
-export const SESSION_FILE = 'proj-a/sess-1.jsonl';
+const SESSION_FILE = 'proj-a/sess-1.jsonl';
 
 /**
  * The instant server tests set the clock to. Each server test file freezes Date at it in its own
@@ -166,8 +215,6 @@ export function liveOf(app: Hono): Promise<LiveResponse> {
   return getJson<LiveResponse>(app, '/api/live');
 }
 
-// ---- Awaiting server events within a stated bound ----
-
 /** Resolves with the work, or rejects once ms have passed: the bound a criterion states. */
 export function deadline<T>(ms: number, work: Promise<T>, what: string): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -248,8 +295,6 @@ export async function openEvents(app: Hono): Promise<EventStream> {
 
   return { response, next };
 }
-
-// ---- The hook snippet ----
 
 export interface SnippetHook {
   type: string;
