@@ -17,7 +17,7 @@ import { costInputs, type CostInputs, type RequestView, type SessionView } from 
 export type PolicyId = 'actual' | 'all5m' | 'all1h' | 'fixedPings' | 'smartKeepWarm';
 export type LineId = PolicyId | 'noCaching';
 
-export const POLICIES: { id: PolicyId; label: string }[] = [
+const POLICIES: { id: PolicyId; label: string }[] = [
   { id: 'actual', label: 'Actual' },
   { id: 'all5m', label: 'All 5-minute' },
   { id: 'all1h', label: 'All 1-hour' },

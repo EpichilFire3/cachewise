@@ -4,7 +4,7 @@ import { priceRequest, type ModelPrice, type Money, type Tokens, type Window } f
 export const MINUTE = 60_000;
 export const WINDOW_MS: Record<Window, number> = { '5m': 5 * MINUTE, '1h': 60 * MINUTE };
 export const PING_EVERY_MS = 4.5 * MINUTE;
-export const PING_OUTPUT_TOKENS = 10;
+const PING_OUTPUT_TOKENS = 10;
 /** A history with fewer entries than this gives no ping (spec Behaviour 17, Failure 45). */
 export const MIN_HISTORY = 30;
 

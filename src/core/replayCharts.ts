@@ -57,7 +57,7 @@ export interface Charts {
   penalty: number;
 }
 
-export const CURVE_MINUTES = 8 * 60;
+const CURVE_MINUTES = 8 * 60;
 const BIN_EDGES_MIN = [0, 1, 2, 5, 10, 20, 30, 60, 120, 240, 480];
 
 const prefixTokens = (field: 'read' | 'write5m' | 'write1h', prefix: number): Tokens => ({
