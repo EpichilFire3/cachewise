@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { ModelPrice } from '../../core/pricing';
 import type { AwayGapView, RunView, TimelineView } from '../../core/sessions';
-import { useSession } from '../api/history';
+import { useSession, useSessions } from '../api/history';
+import { ApiError } from '../lib/api';
+import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { formatDuration, formatMoney, formatTime, requestTip } from '../lib/format';
 
@@ -113,8 +115,20 @@ function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice>
 
 export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, isPending, error } = useSession(id);
+  const listing = useSessions();
 
   if (isPending) return <p>Loading session...</p>;
+  const missing = error instanceof ApiError && error.status === 404;
+  if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
+    return (
+      <section>
+        <button type="button" onClick={onBack}>
+          Back to Sessions
+        </button>
+        <NoLogs logDir={listing.data.logDir} />
+      </section>
+    );
+  }
   if (error) return <p role="alert">Could not load session: {error.message}</p>;
 
   return (
