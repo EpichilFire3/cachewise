@@ -1,0 +1,282 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Notice } from '../core/live';
+import type { SessionDetailResponse } from '../server/app';
+import { loadHookLog } from '../server/hookLog';
+import { assistant, detailPath, getJson, humanPrompt, SEC, taskNotification, toolResult, toolUse } from './jsonl';
+import {
+  appendLines,
+  closeRigs,
+  deadline,
+  LIVE_NOW,
+  liveOf,
+  nextLive,
+  openEvents,
+  seedSettings,
+  sendJson,
+  sessionDirs,
+  startRig,
+  stopRig,
+  waitingLines,
+  type LiveRig,
+} from './liveFixtures';
+import { MIN } from './replayFixtures';
+
+// Spec Behaviour 29, 30 and 31 on the running app. A pending notify is due N minutes after the
+// end-of-turn request that opened the away gap; a human prompt cancels it; the cancel button
+// cancels it for that away gap only; fired, cancelled and missed notifies go to the hook log; a
+// notify that came due while the server was down is "missed", never fired late. Ruling 3, as revised
+// by Ruling 16: the clock is frozen at LIVE_NOW and runs on from there (Date only; the server's
+// timers stay real); every expected time is an offset from a transcript time the test wrote.
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(LIVE_NOW);
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await closeRigs();
+});
+
+/** A session waiting for the user since `end`, with the notify hook on with N minutes. */
+async function waitingRig(end: number, notifyMinutes: number): Promise<LiveRig> {
+  const dirs = await sessionDirs(end, ...waitingLines(end));
+  await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes });
+  return startRig(dirs);
+}
+
+describe('notify hook on the server', () => {
+  it('starts a pending notify due N minutes after the end-of-turn request that opened the away gap', async () => {
+    const end = LIVE_NOW - 30 * SEC;
+    const rig = await waitingRig(end, 10);
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards[0]?.notifyDue).toBe(end + 10 * MIN);
+  });
+
+  // A background task's notification wakes the agent, which ends its turn again 1 s later.
+  it('does not restart the pending notify when a wakeup ends its turn again', async () => {
+    const end = LIVE_NOW - MIN;
+    const dirs = await sessionDirs(
+      end + 6 * SEC,
+      humanPrompt(end - 20 * SEC),
+      assistant({
+        id: 'msg_bg',
+        at: end - 15 * SEC,
+        stop: 'tool_use',
+        usage: { write1h: 100_000 },
+        content: [toolUse('toolu_bg', 'Bash', { command: 'make', run_in_background: true })],
+      }),
+      toolResult(end - 14 * SEC, 'toolu_bg'),
+      assistant({ id: 'msg_end', at: end, stop: 'end_turn', usage: { read: 100_000 } }),
+      taskNotification(end + 5 * SEC, 'toolu_bg'),
+      assistant({ id: 'msg_wake', at: end + 6 * SEC, stop: 'end_turn', usage: { read: 100_000 } }),
+    );
+    await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes: 10 });
+    const rig = await startRig(dirs);
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards[0]?.notifyDue).toBe(end + 10 * MIN);
+  });
+
+  // AC5: a typed prompt within the minute means no notify.
+  it('starts no pending notify when a typed prompt followed the end of turn', async () => {
+    const end = LIVE_NOW - 30 * SEC;
+    const dirs = await sessionDirs(end + 20 * SEC, ...waitingLines(end), humanPrompt(end + 20 * SEC));
+    await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes: 1 });
+    const rig = await startRig(dirs);
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards.map((c) => c.notifyDue)).toEqual([null]);
+  });
+
+  it('cancels the pending notify when a typed prompt is appended', async () => {
+    const end = LIVE_NOW - 10 * SEC;
+    const rig = await waitingRig(end, 10);
+    expect((await liveOf(rig.app)).cards[0]?.notifyDue).toBe(end + 10 * MIN);
+    const cleared = nextLive(rig.live, (s) => s.cards[0]?.notifyDue === null);
+
+    await appendLines(rig, LIVE_NOW, humanPrompt(LIVE_NOW));
+    const snapshot = await deadline(6_000, cleared, 'the card after a typed prompt');
+
+    expect(snapshot.cards[0]?.notifyDue).toBeNull();
+  }, 15_000);
+
+  it('records the cancel by a typed prompt in the hook log', async () => {
+    const end = LIVE_NOW - 10 * SEC;
+    const rig = await waitingRig(end, 10);
+    const cleared = nextLive(rig.live, (s) => s.cards[0]?.notifyDue === null);
+
+    await appendLines(rig, LIVE_NOW, humanPrompt(LIVE_NOW));
+    await deadline(6_000, cleared, 'the card after a typed prompt');
+
+    const records = await loadHookLog(rig.homeDir);
+    expect(records.filter((r) => r.sessionId === 'sess-1').map((r) => ({ kind: r.kind, awayStart: r.awayStart }))).toEqual([
+      { kind: 'cancelled', awayStart: end },
+    ]);
+  }, 15_000);
+
+  // Behaviour 30: switched on while an away gap is open, the timer still counts from the away gap's start.
+  it('counts from the away gap start when the hook is switched on while the away gap is open', async () => {
+    const end = LIVE_NOW - 2 * MIN;
+    const rig = await startRig(await sessionDirs(end, ...waitingLines(end)));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyMinutes: 10 }));
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards[0]?.notifyDue).toBe(end + 10 * MIN);
+  });
+
+  // Behaviour 30: an away gap older than N gets no notify (Ruling 10).
+  it('starts no notify for an away gap older than N when the hook is switched on', async () => {
+    const end = LIVE_NOW - 20 * MIN;
+    const rig = await startRig(await sessionDirs(end, ...waitingLines(end)));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyMinutes: 10 }));
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards.map((c) => c.notifyDue)).toEqual([null]);
+  });
+});
+
+describe('notify fire', () => {
+  // N = 1 and the turn ended 57.5 s before LIVE_NOW: the notify comes due 2.5 s after the clock is set, with a tab open.
+  async function firedRig(): Promise<{ rig: LiveRig; notice: Notice }> {
+    const rig = await waitingRig(LIVE_NOW - MIN + 2_500, 1);
+    const events = await openEvents(rig.app);
+    const fired = await deadline(8_000, events.next((e) => e.event === 'notify'), 'the notify event');
+    return { rig, notice: JSON.parse(fired.data) as Notice };
+  }
+
+  it('pushes the fired notify to the open tab', async () => {
+    const { notice } = await firedRig();
+
+    expect({ sessionId: notice.sessionId, project: notice.project }).toEqual({ sessionId: 'sess-1', project: 'proj-a' });
+  }, 15_000);
+
+  // Behaviour 31: every fired notify is listed in that session's timeline, from the hook log.
+  it('lists the fired notify, delivered, in the session timeline', async () => {
+    const { rig } = await firedRig();
+
+    const detail = await getJson<SessionDetailResponse>(rig.app, detailPath('sess-1'));
+
+    expect(detail.notifies.map((n) => ({ kind: n.kind, delivered: n.delivered }))).toEqual([{ kind: 'fired', delivered: true }]);
+  }, 15_000);
+});
+
+describe('missed notify', () => {
+  // The turn ended 20 minutes before LIVE_NOW with N = 10 and the hook on for an hour: due 10 minutes before, while no server ran.
+  it('records a notify that came due while the server was down as missed', async () => {
+    const rig = await waitingRig(LIVE_NOW - 20 * MIN, 10);
+
+    const records = rig.live.records('sess-1');
+
+    expect(records.map((r) => r.kind)).toEqual(['missed']);
+  });
+
+  it('leaves no pending notify for an away gap whose notify came due while the server was down', async () => {
+    const rig = await waitingRig(LIVE_NOW - 20 * MIN, 10);
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards.map((c) => c.notifyDue)).toEqual([null]);
+  });
+
+  it('lists the missed notify in the session timeline', async () => {
+    const rig = await waitingRig(LIVE_NOW - 20 * MIN, 10);
+
+    const detail = await getJson<SessionDetailResponse>(rig.app, detailPath('sess-1'));
+
+    expect(detail.notifies.map((n) => n.kind)).toEqual(['missed']);
+  });
+});
+
+describe('POST /api/live/cancel', () => {
+  const cancel = (rig: LiveRig, body: string) => sendJson(rig.app, 'POST', '/api/live/cancel', body);
+  const end = LIVE_NOW - 30 * SEC;
+
+  it('answers 200 ok to a cancel of a pending notify', async () => {
+    const rig = await waitingRig(end, 10);
+
+    const response = await cancel(rig, JSON.stringify({ sessionId: 'sess-1' }));
+
+    expect({ status: response.status, body: (await response.json()) as unknown }).toEqual({ status: 200, body: { ok: true } });
+  });
+
+  it('clears the pending notify from the card', async () => {
+    const rig = await waitingRig(end, 10);
+    await cancel(rig, JSON.stringify({ sessionId: 'sess-1' }));
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards.map((c) => c.notifyDue)).toEqual([null]);
+  });
+
+  it('records the cancel in the hook log', async () => {
+    const rig = await waitingRig(end, 10);
+
+    await cancel(rig, JSON.stringify({ sessionId: 'sess-1' }));
+
+    const records = await loadHookLog(rig.homeDir);
+    expect(records.map((r) => ({ kind: r.kind, sessionId: r.sessionId, awayStart: r.awayStart, dueAt: r.dueAt }))).toEqual([
+      { kind: 'cancelled', sessionId: 'sess-1', awayStart: end, dueAt: end + 10 * MIN },
+    ]);
+  });
+
+  // AC6: no notify fires for that away gap; on start the server rebuilds pending notifies from the transcripts and the hook log.
+  it('starts no notify for the cancelled away gap after a restart', async () => {
+    const rig = await waitingRig(end, 10);
+    await cancel(rig, JSON.stringify({ sessionId: 'sess-1' }));
+    stopRig(rig);
+    const restarted = await startRig(rig);
+
+    const body = await liveOf(restarted.app);
+
+    expect(body.cards.map((c) => c.notifyDue)).toEqual([null]);
+  });
+
+  it('answers 404 when no notify is pending', async () => {
+    const rig = await startRig(await sessionDirs(end, ...waitingLines(end)));
+
+    const response = await cancel(rig, JSON.stringify({ sessionId: 'sess-1' }));
+
+    expect(response.status).toBe(404);
+  });
+
+  it('answers 404 to a second cancel of the same away gap', async () => {
+    const rig = await waitingRig(end, 10);
+    await cancel(rig, JSON.stringify({ sessionId: 'sess-1' }));
+
+    const response = await cancel(rig, JSON.stringify({ sessionId: 'sess-1' }));
+
+    expect(response.status).toBe(404);
+  });
+
+  // Ruling 6: the spec states the status only.
+  const badBodies: { name: string; body: string }[] = [
+    { name: 'missing sessionId', body: '{}' },
+    { name: 'a null sessionId', body: '{"sessionId":null}' },
+    { name: 'a numeric sessionId', body: '{"sessionId":42}' },
+    { name: 'an array', body: '["sess-1"]' },
+  ];
+
+  it.each(badBodies)('answers 400 to a cancel whose body is $name', async ({ body }) => {
+    const rig = await waitingRig(end, 10);
+
+    const response = await cancel(rig, body);
+
+    expect(response.status).toBe(400);
+  });
+
+  it('keeps the pending notify after a rejected cancel', async () => {
+    const rig = await waitingRig(end, 10);
+    await cancel(rig, '{"sessionId":42}');
+
+    const body = await liveOf(rig.app);
+
+    expect(body.cards[0]?.notifyDue).toBe(end + 10 * MIN);
+  });
+});
