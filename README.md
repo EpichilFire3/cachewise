@@ -4,4 +4,4 @@ A small tool idea for making the memory of your LLM sessions visible: what it is
 
 Status: idea stage. Nothing is built yet.
 
-Start with `PROJECT_IDEA.md`. Note that the name also matches a 2026 research paper called CacheWise, which is a different thing (see section 10 of that file).
+Start with `docs/PROJECT_IDEA.md`. Note that the name also matches a 2026 research paper called CacheWise, which is a different thing (see section 10 of that file).

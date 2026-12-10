@@ -40,7 +40,7 @@ repos:
           Agent working files never ship: ledgers, scratch, and notes at the repo root.
           Unstage them; documentation goes under docs/, and a note that matters goes in a
           report or a ticket.
-        files: '^(\.(epf3|worktrees)/|(temp|scratch|\.planning)/|(?!(README|CHANGELOG|CLAUDE|AGENTS|CONTRIBUTING|LICENSE|SECURITY|PROJECT_IDEA)\.md$)[^/]+\.md$)'
+        files: '^(\.(epf3|worktrees)/|(temp|scratch|\.planning)/|(?!(README|CHANGELOG|CLAUDE|AGENTS|CONTRIBUTING|LICENSE|SECURITY)\.md$)[^/]+\.md$)'
 
       # Conventional Commits subject. For a repo whose history is plain imperative
       # sentences, swap the entry for the one in skills/ship/hooks.md.
