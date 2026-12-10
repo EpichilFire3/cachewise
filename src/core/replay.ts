@@ -121,7 +121,7 @@ function buildLines(sessions: SessionView[]): Line[] {
   return lines;
 }
 
-function closedAwayGaps(sessions: SessionView[]): ClosedAway[] {
+export function closedAwayGaps(sessions: SessionView[]): ClosedAway[] {
   return sessions.flatMap((s) =>
     s.awayGaps.flatMap((g) => (g.end === null ? [] : [{ end: g.end, durationMs: g.end - g.start, busy: g.busy }])),
   );

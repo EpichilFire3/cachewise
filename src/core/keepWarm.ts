@@ -48,8 +48,8 @@ export function insertSorted(sorted: number[], value: number): void {
   sorted.splice(above(sorted, value), 0, value);
 }
 
-/** P that a gap ends within the next 5 minutes given it has lasted t, from past gap durations in ascending order. */
-export function returnProbability(sorted: number[], t: number): number {
+/** P that a gap ends within the next horizon (5 minutes unless given) given it has lasted t, from past gap durations in ascending order. */
+export function returnProbability(sorted: number[], t: number, horizonMs: number = WINDOW_MS['5m']): number {
   const lasted = sorted.length - above(sorted, t);
-  return lasted === 0 ? 0 : (above(sorted, t + WINDOW_MS['5m']) - above(sorted, t)) / lasted;
+  return lasted === 0 ? 0 : (above(sorted, t + horizonMs) - above(sorted, t)) / lasted;
 }
