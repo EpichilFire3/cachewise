@@ -34,12 +34,28 @@ interface Source {
   parentId: string | null;
 }
 
+function isModelPrice(v: unknown): v is ModelPrice {
+  if (typeof v !== 'object' || v === null) return false;
+  const p = v as Record<string, unknown>;
+  const numbers = ['inputPerM', 'outputPerM', 'write5mMult', 'write1hMult', 'readMult'];
+  return numbers.every((k) => typeof p[k] === 'number') && typeof p.checked === 'string' && typeof p.verified === 'boolean';
+}
+
+/** The user's price file, parsed at the edge: an entry that is not a ModelPrice falls back to the shipped entry for that model. */
 async function loadPrices(homeDir: string): Promise<PriceFile> {
+  let data: unknown;
   try {
-    return JSON.parse(await readFile(join(homeDir, 'prices.json'), 'utf8')) as Record<string, ModelPrice>;
+    data = JSON.parse(await readFile(join(homeDir, 'prices.json'), 'utf8'));
   } catch {
     return shipped;
   }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return shipped;
+  const prices: PriceFile = {};
+  for (const [model, entry] of Object.entries(data)) {
+    const price = isModelPrice(entry) ? entry : Object.hasOwn(shipped, model) ? shipped[model as keyof typeof shipped] : undefined;
+    if (price) prices[model] = price;
+  }
+  return prices;
 }
 
 async function listJsonl(dir: string): Promise<string[]> {

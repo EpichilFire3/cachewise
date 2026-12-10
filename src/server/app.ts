@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { Money, PriceFile } from '../core/pricing';
+import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
 import type { SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 
@@ -54,10 +54,10 @@ export function createApp(history: History, homeDir: string): Hono {
 
   app.get('/api/sessions', (c) => {
     const sessions = history.sessions.map(summarise);
-    const totals = sessions.reduce(
-      (t, s) => ({ cost: { point: t.cost.point + s.cost.point, low: t.cost.low + s.cost.low, high: t.cost.high + s.cost.high }, unpriced: t.unpriced + s.unpriced }),
-      { cost: { point: 0, low: 0, high: 0 }, unpriced: 0 },
-    );
+    const totals = {
+      cost: sessions.reduce((sum, s) => addMoney(sum, s.cost), NO_MONEY),
+      unpriced: sessions.reduce((sum, s) => sum + s.unpriced, 0),
+    };
     const body: SessionsResponse = { logDir: history.logDir, found: history.found, sessions, totals };
     return c.json(body);
   });
