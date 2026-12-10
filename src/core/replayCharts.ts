@@ -29,10 +29,8 @@ export interface BreakEvenPoint {
   minutes: number;
   /** Pings the fixed-ping policy sends in a gap this long. */
   pings: number;
-  /** Whether a gap this long finds the 5-minute cache alive. */
   warm5m: boolean;
   fiveMinute: number;
-  /** Whether a gap this long finds the 1-hour cache alive. */
   warm1h: boolean;
   oneHour: number;
   fixedPings: number;

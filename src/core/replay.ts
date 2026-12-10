@@ -69,15 +69,18 @@ interface GapPlan {
 }
 
 interface Gap {
+  /** The request buildSession measured the gap from: its predecessor in log order, at the next request's prevTs. */
   from: RequestView;
-  to: RequestView;
   durationMs: number;
+  /** from.ts + durationMs, not the next request's ts, which runs earlier when the log's timestamps run backwards. */
+  end: number;
   /** Start of the non-busy away gap this request gap begins inside; null for every other request gap. */
   awayStart: number | null;
   smart: GapPlan;
 }
 
 interface Line {
+  /** In log order, the order buildSession measures request gaps in. */
   requests: RequestView[];
   /** gaps[i] lies between requests[i] and requests[i + 1]. */
   gaps: Gap[];
@@ -97,16 +100,17 @@ const SPECS: Record<Exclude<PolicyId, 'actual'>, Spec> = {
 
 const COLD: GapPlan = { pings: 0, warm: false };
 
-/** Timelines in time order, each with its request gaps; away gaps exist only on a session's own timelines. */
+/** Each timeline with the request gaps the Session detail shows; away gaps exist only on a session's own timelines. */
 function buildLines(sessions: SessionView[]): Line[] {
   const lines: Line[] = [];
-  const add = (requests: RequestView[], awayGaps: SessionView['awayGaps']) => {
+  const add = (byTime: RequestView[], awayGaps: SessionView['awayGaps']) => {
+    const requests = [...byTime].sort((a, b) => a.logIndex - b.logIndex);
     const gaps = requests.flatMap((to, i): Gap[] => {
       const from = requests[i - 1];
-      if (!from) return [];
+      // Only the first request in log order has no gap; it is the timeline's first, and cold (Behaviour 15).
+      if (!from || to.gapMs === null) return [];
       const away = awayGaps.find((g) => !g.busy && g.start <= from.ts && (g.end === null || from.ts < g.end));
-      // The gap the Session detail shows for this request, worked out in log order (Failure 44).
-      return [{ from, to, durationMs: to.gapMs ?? 0, awayStart: away ? away.start : null, smart: COLD }];
+      return [{ from, durationMs: to.gapMs, end: from.ts + to.gapMs, awayStart: away ? away.start : null, smart: COLD }];
     });
     lines.push({ requests, gaps });
   };
@@ -131,14 +135,14 @@ function planSmartKeepWarm(lines: Line[], closed: ClosedAway[], prices: PriceFil
   const gaps = lines.flatMap((l) => l.gaps).sort((a, b) => a.from.ts - b.from.ts);
   const away = { entries: closed.filter((g) => !g.busy).sort((a, b) => a.end - b.end), next: 0, sorted: [] as number[] };
   const other = {
-    entries: gaps.filter((g) => g.awayStart === null).sort((a, b) => a.to.ts - b.to.ts),
+    entries: gaps.filter((g) => g.awayStart === null).sort((a, b) => a.end - b.end),
     next: 0,
     sorted: [] as number[],
   };
 
   for (const gap of gaps) {
     for (let a = away.entries[away.next]; a && a.end <= gap.from.ts; a = away.entries[++away.next]) insertSorted(away.sorted, a.durationMs);
-    for (let o = other.entries[other.next]; o && o.to.ts <= gap.from.ts; o = other.entries[++other.next]) insertSorted(other.sorted, o.durationMs);
+    for (let o = other.entries[other.next]; o && o.end <= gap.from.ts; o = other.entries[++other.next]) insertSorted(other.sorted, o.durationMs);
     const history = gap.awayStart === null ? other.sorted : away.sorted;
     const price = prices[gap.from.model];
     const prefix = prefixOf(gap.from.tokens);
