@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import type { ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../../server/app';
 import { apiGet } from '../lib/api';
 
-export const keys = {
+const keys = {
   sessions: ['sessions'] as const,
   session: (id: string) => ['sessions', id] as const,
   replay: ['replay'] as const,
@@ -17,3 +18,9 @@ export const useSession = (id: string) =>
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => apiGet<SettingsResponse>('/api/settings') });
 
 export const useReplay = () => useQuery({ queryKey: keys.replay, queryFn: () => apiGet<ReplayResponse>('/api/replay') });
+
+/** Refetches the session list and every session's detail, which carries its hook-log entries. */
+export function useRefreshSessions(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return useCallback(() => queryClient.invalidateQueries({ queryKey: keys.sessions }), [queryClient]);
+}

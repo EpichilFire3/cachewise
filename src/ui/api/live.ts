@@ -5,7 +5,7 @@ import type { LiveResponse } from '../../server/liveRoutes';
 import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
 import { apiGet, apiSend } from '../lib/api';
 import { showNotice } from '../lib/notify';
-import { keys as historyKeys } from './history';
+import { useRefreshSessions } from './history';
 
 const keys = { live: ['live'] as const };
 
@@ -16,6 +16,7 @@ const RECONNECT_MS = 2000;
 /** Keeps the live query current from the server's event stream and shows each fired notify; reconnects when the stream drops. */
 export function useLiveStream(): void {
   const queryClient = useQueryClient();
+  const refreshSessions = useRefreshSessions();
   useEffect(() => {
     let source: EventSource | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -28,7 +29,7 @@ export function useLiveStream(): void {
       });
       source.addEventListener('notify', (e) => {
         showNotice(JSON.parse((e as MessageEvent<string>).data) as Notice);
-        void queryClient.invalidateQueries({ queryKey: historyKeys.sessions });
+        void refreshSessions();
       });
       source.onerror = () => {
         if (source?.readyState === EventSource.CLOSED) retry = setTimeout(open, RECONNECT_MS);
@@ -39,7 +40,7 @@ export function useLiveStream(): void {
       clearTimeout(retry);
       source?.close();
     };
-  }, [queryClient]);
+  }, [queryClient, refreshSessions]);
 }
 
 export function useUpdateLiveSettings() {
