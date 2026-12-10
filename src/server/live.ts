@@ -143,7 +143,8 @@ export async function startLive(config: Config): Promise<Live> {
           const dueAt = g.start + settings.notifyMinutes * MINUTE;
           const key = keyOf(s.id, g.start);
           const entry = { sessionId: s.id, awayStart: g.start, dueAt };
-          if (dueAt < settings.notifyOnSince) continue;
+          // A notify pending for a gap still open stays under a new N, however far back its due time moves.
+          if (dueAt < settings.notifyOnSince && !(g.end === null && pending.has(key))) continue;
           if (g.end !== null && g.end <= dueAt) {
             if (pending.has(key)) cancelled.push(entry);
           } else if (recorded.has(key)) {
@@ -246,10 +247,9 @@ export async function startLive(config: Config): Promise<Live> {
     updateSettings: (patch) =>
       exclusive(async () => {
         const next = { ...settings, ...patch };
-        // Switching the hook on starts afresh: a gap whose notify is then already due gets none. A new N moves the cutoff with it,
-        // so the same gaps stay eligible and a pending notify is never dropped by lowering N.
-        if (patch.notifyOn && !settings.notifyOn) next.notifyOnSince = Date.now();
-        else next.notifyOnSince += (next.notifyMinutes - settings.notifyMinutes) * MINUTE;
+        // Switching the hook on, or changing N, starts afresh: a gap whose notify is then already due gets none, so a gap that closed
+        // before the change gains no eligibility from it. Only a notify already pending for a gap still open is kept (see reconcile).
+        if ((patch.notifyOn && !settings.notifyOn) || next.notifyMinutes !== settings.notifyMinutes) next.notifyOnSince = Date.now();
         await saveSettings(homeDir, next);
         settings = next;
         await reconcile();
