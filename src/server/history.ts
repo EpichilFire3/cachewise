@@ -1,0 +1,111 @@
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { ModelPrice, PriceFile } from '../core/pricing';
+import { buildSession, WAKE_CAUSES, type SessionView, type WakeCause } from '../core/sessions';
+import { parseTranscript, type ParsedFile } from '../core/transcript';
+import shipped from './prices.json';
+import { loadParseCache, lookup, saveParseCache, type ParseCache } from './parseCache';
+
+export interface ParseReport {
+  linesRead: number;
+  skipped: number;
+  otherUser: number;
+  orphanNotifications: number;
+  unsplitWrites: number;
+  negativeGaps: number;
+  wakeCauses: Record<WakeCause, number>;
+}
+
+export interface History {
+  logDir: string;
+  found: boolean;
+  sessions: SessionView[];
+  report: ParseReport;
+  prices: PriceFile;
+  filesTotal: number;
+  /** Files read from disk this load; the rest came from the parse cache. */
+  filesRead: number;
+}
+
+interface Source {
+  path: string;
+  project: string;
+  id: string;
+  parentId: string | null;
+}
+
+async function loadPrices(homeDir: string): Promise<PriceFile> {
+  try {
+    return JSON.parse(await readFile(join(homeDir, 'prices.json'), 'utf8')) as Record<string, ModelPrice>;
+  } catch {
+    return shipped;
+  }
+}
+
+async function listJsonl(dir: string): Promise<string[]> {
+  const names = await readdir(dir).catch(() => [] as string[]);
+  return names.filter((n) => n.endsWith('.jsonl')).sort();
+}
+
+async function listSources(logDir: string): Promise<Source[]> {
+  const sources: Source[] = [];
+  const projects = await readdir(logDir, { withFileTypes: true }).catch(() => []);
+  for (const project of projects.filter((p) => p.isDirectory())) {
+    const projectDir = join(logDir, project.name);
+    for (const file of await listJsonl(projectDir)) {
+      const id = file.slice(0, -'.jsonl'.length);
+      sources.push({ path: join(projectDir, file), project: project.name, id, parentId: null });
+      for (const run of await listJsonl(join(projectDir, id, 'subagents'))) {
+        sources.push({ path: join(projectDir, id, 'subagents', run), project: project.name, id: run.slice(0, -'.jsonl'.length), parentId: id });
+      }
+    }
+  }
+  return sources;
+}
+
+export async function loadHistory(logDir: string, homeDir: string): Promise<History> {
+  const prices = await loadPrices(homeDir);
+  const cache = await loadParseCache(homeDir);
+  const next: ParseCache = {};
+  const sources = await listSources(logDir);
+  const parsedBy = new Map<Source, ParsedFile>();
+  let filesRead = 0;
+
+  for (const source of sources) {
+    // Stat before reading: a file that changes mid-read then has a newer mtime and is read again next scan.
+    const { mtimeMs } = await stat(source.path);
+    let parsed = lookup(cache, source.path, mtimeMs);
+    if (!parsed) {
+      parsed = parseTranscript(await readFile(source.path, 'utf8'));
+      filesRead++;
+    }
+    next[source.path] = { mtimeMs, parsed };
+    parsedBy.set(source, parsed);
+  }
+  if (filesRead > 0 || Object.keys(cache).length !== sources.length) await saveParseCache(homeDir, next);
+
+  const report: ParseReport = {
+    linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0, negativeGaps: 0,
+    wakeCauses: Object.fromEntries(WAKE_CAUSES.map((c) => [c, 0])) as Record<WakeCause, number>,
+  };
+  for (const parsed of parsedBy.values()) {
+    report.linesRead += parsed.counts.linesRead;
+    report.skipped += parsed.counts.skipped;
+    report.otherUser += parsed.counts.otherUser;
+    report.orphanNotifications += parsed.counts.orphanNotifications;
+    report.unsplitWrites += parsed.counts.unsplitWrites;
+  }
+
+  const sessions: SessionView[] = [];
+  for (const [source, parsed] of parsedBy) {
+    if (source.parentId) continue;
+    const children = sources
+      .filter((s) => s.parentId === source.id && s.project === source.project)
+      .map((s) => ({ id: s.id, parsed: parsedBy.get(s) as ParsedFile }));
+    const { view, counts } = buildSession(source.id, source.project, parsed, children, prices);
+    sessions.push(view);
+    report.negativeGaps += counts.negativeGaps;
+    for (const cause of WAKE_CAUSES) report.wakeCauses[cause] += counts.wakeCauses[cause];
+  }
+  return { logDir, found: sessions.length > 0, sessions, report, prices, filesTotal: sources.length, filesRead };
+}

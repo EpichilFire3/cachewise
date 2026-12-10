@@ -1,0 +1,219 @@
+// Pure: takes a transcript's text, returns numbers and labels only. No transcript
+// text leaves this function, because ParsedFile is what the parse cache stores.
+
+/** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
+export const PARSER_VERSION = 1;
+
+export type StopReason = 'tool_use' | 'end_turn' | 'other';
+export type UserClass = 'human' | 'task' | 'handback' | 'other';
+
+export interface RawRequest {
+  ts: number;
+  model: string;
+  input: number;
+  read: number;
+  write5m: number;
+  write1h: number;
+  /** Cache writes the log gave without a TTL split. */
+  writeUnsplit: number;
+  output: number;
+  stop: StopReason;
+  /** Index of the segment: the number of compactions before this request. */
+  segment: number;
+}
+
+export interface BackgroundTask {
+  start: number;
+  /** null: no notification by the end of the log, the task is still running. */
+  end: number | null;
+}
+
+export interface ParseCounts {
+  linesRead: number;
+  skipped: number;
+  otherUser: number;
+  orphanNotifications: number;
+  unsplitWrites: number;
+}
+
+export interface ParsedFile {
+  parserVersion: number;
+  requests: RawRequest[];
+  /** User entries that are prompts or wake causes; tool results and meta entries are left out. */
+  prompts: { ts: number; cls: UserClass }[];
+  scheduleCalls: number[];
+  tasks: BackgroundTask[];
+  lastTs: number;
+  counts: ParseCounts;
+}
+
+interface Block {
+  type?: string;
+  id?: string;
+  name?: string;
+  text?: string;
+  input?: { run_in_background?: boolean };
+}
+
+interface Entry {
+  type?: string;
+  subtype?: string;
+  uuid?: string;
+  timestamp?: string;
+  isMeta?: boolean;
+  origin?: { kind?: string };
+  promptSource?: string;
+  message?: {
+    id?: string;
+    model?: string;
+    stop_reason?: string | null;
+    content?: string | Block[];
+    usage?: {
+      input_tokens?: number;
+      cache_read_input_tokens?: number;
+      cache_creation_input_tokens?: number;
+      output_tokens?: number;
+      cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number };
+    };
+  };
+}
+
+const SCHEDULE_TOOLS = new Set(['ScheduleWakeup', 'CronCreate']);
+const TASK_TAG = '<task-notification';
+
+function toStop(reason: string | null | undefined): StopReason {
+  if (reason === 'tool_use' || reason === 'end_turn') return reason;
+  return 'other';
+}
+
+/** The prompt class of a user entry, or null for a tool result or a meta entry. */
+function classify(entry: Entry, text: string): UserClass | null {
+  const content = entry.message?.content;
+  if (Array.isArray(content) && content.some((b) => b?.type === 'tool_result')) return null;
+  const kind = entry.origin?.kind;
+  if (kind) {
+    if (kind === 'human') return 'human';
+    if (kind === 'task-notification') return 'task';
+    return kind === 'peer' ? 'handback' : 'other';
+  }
+  if (entry.isMeta) return null;
+  const source = entry.promptSource;
+  if (source === 'typed' || source === 'sdk') return 'human';
+  if (source === 'system') return 'other';
+  if (text.startsWith(TASK_TAG)) return 'task';
+  const isPlainText = typeof content === 'string' || (Array.isArray(content) && content.every((b) => b?.type === 'text'));
+  return !source && isPlainText ? 'human' : 'other';
+}
+
+function textOf(content: string | Block[] | undefined): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content.map((b) => (b?.type === 'text' && typeof b.text === 'string' ? b.text : '')).join('\n');
+}
+
+export function parseTranscript(text: string): ParsedFile {
+  const out: ParsedFile = {
+    parserVersion: PARSER_VERSION,
+    requests: [],
+    prompts: [],
+    scheduleCalls: [],
+    tasks: [],
+    lastTs: 0,
+    counts: { linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
+  };
+  const byMessage = new Map<string, RawRequest>();
+  const openTasks = new Map<string, BackgroundTask>();
+  const lines = text.split('\n');
+  const lastIsPartial = !text.endsWith('\n');
+  let segment = 0;
+
+  lines.forEach((line, index) => {
+    if (!line.trim()) return;
+    let entry: Entry;
+    try {
+      entry = JSON.parse(line) as Entry;
+    } catch {
+      // The last line of a file still being written is not yet written, not unparseable.
+      if (!(lastIsPartial && index === lines.length - 1)) out.counts.skipped++;
+      return;
+    }
+    out.counts.linesRead++;
+    const ts = Date.parse(entry.timestamp ?? '');
+    if (Number.isFinite(ts)) out.lastTs = Math.max(out.lastTs, ts);
+
+    if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
+      segment++;
+    } else if (entry.type === 'assistant' && Number.isFinite(ts)) {
+      readAssistant(entry, ts, segment, out, byMessage, openTasks);
+    } else if (entry.type === 'user' && Number.isFinite(ts)) {
+      readUser(entry, ts, out, openTasks);
+    }
+  });
+  return out;
+}
+
+function readAssistant(
+  entry: Entry,
+  ts: number,
+  segment: number,
+  out: ParsedFile,
+  byMessage: Map<string, RawRequest>,
+  openTasks: Map<string, BackgroundTask>,
+): void {
+  const message = entry.message;
+  const content = message?.content;
+  if (Array.isArray(content)) {
+    for (const block of content) {
+      if (block?.type !== 'tool_use') continue;
+      if (block.name && SCHEDULE_TOOLS.has(block.name)) out.scheduleCalls.push(ts);
+      const runsInBackground = block.input?.run_in_background === true || block.name === 'Monitor';
+      if (runsInBackground && block.id && !openTasks.has(block.id)) {
+        const task: BackgroundTask = { start: ts, end: null };
+        openTasks.set(block.id, task);
+        out.tasks.push(task);
+      }
+    }
+  }
+  const usage = message?.usage;
+  if (!message || !usage || message.model === '<synthetic>') return;
+
+  const split5m = usage.cache_creation?.ephemeral_5m_input_tokens ?? 0;
+  const split1h = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
+  const written = usage.cache_creation_input_tokens ?? 0;
+  const fresh: RawRequest = {
+    ts,
+    model: message.model ?? 'unknown',
+    input: usage.input_tokens ?? 0,
+    read: usage.cache_read_input_tokens ?? 0,
+    write5m: split5m,
+    write1h: split1h,
+    writeUnsplit: Math.max(0, written - split5m - split1h),
+    output: usage.output_tokens ?? 0,
+    stop: toStop(message.stop_reason),
+    segment,
+  };
+  const key = message.id ?? entry.uuid ?? String(ts);
+  const known = byMessage.get(key);
+  if (!known) {
+    byMessage.set(key, fresh);
+    out.requests.push(fresh);
+    if (fresh.writeUnsplit > 0) out.counts.unsplitWrites++;
+    return;
+  }
+  // Repeats of one message id carry the same usage; the stop reason is only on the last block.
+  if (message.stop_reason) known.stop = fresh.stop;
+}
+
+function readUser(entry: Entry, ts: number, out: ParsedFile, openTasks: Map<string, BackgroundTask>): void {
+  const text = textOf(entry.message?.content);
+  const cls = classify(entry, text);
+  if (!cls) return;
+  out.prompts.push({ ts, cls });
+  if (cls === 'other') out.counts.otherUser++;
+  if (cls !== 'task') return;
+  for (const [, id] of text.matchAll(/<tool-use-id>([^<]+)<\/tool-use-id>/g)) {
+    const task = id ? openTasks.get(id) : undefined;
+    if (task && task.end === null) task.end = ts;
+    else out.counts.orphanNotifications++;
+  }
+}
