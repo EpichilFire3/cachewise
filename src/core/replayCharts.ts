@@ -1,5 +1,5 @@
 // The replay's three charts: the away-gap histogram, the break-even curve and the value of the next ping.
-import { MIN_HISTORY, MINUTE, PING_EVERY_MS, WINDOW_MS, penalty, pingCost, returnProbability } from './keepWarm';
+import { fixedPingCount, MIN_HISTORY, MINUTE, penalty, pingCost, returnProbability, staysWarm } from './keepWarm';
 import { priceRequest, type ModelPrice, type PriceFile, type Tokens } from './pricing';
 
 /** An away gap that ended in a human prompt; an open one is used nowhere. */
@@ -29,7 +29,11 @@ export interface BreakEvenPoint {
   minutes: number;
   /** Pings the fixed-ping policy sends in a gap this long. */
   pings: number;
+  /** Whether a gap this long finds the 5-minute cache alive. */
+  warm5m: boolean;
   fiveMinute: number;
+  /** Whether a gap this long finds the 1-hour cache alive. */
+  warm1h: boolean;
   oneHour: number;
   fixedPings: number;
 }
@@ -114,14 +118,9 @@ export function buildCharts(closed: ClosedAway[], priced: { prefix: number; mode
   charts.penalty = penalty(prefix, price);
   charts.breakEven = minutes.map((m) => {
     const gapMs = m * MINUTE;
-    const pings = gapMs <= WINDOW_MS['5m'] ? 0 : Math.ceil(gapMs / PING_EVERY_MS) - 1;
-    return {
-      minutes: m,
-      pings,
-      fiveMinute: gapMs <= WINDOW_MS['5m'] ? read : written5m,
-      oneHour: gapMs <= WINDOW_MS['1h'] ? read : written1h,
-      fixedPings: read + pings * ping,
-    };
+    const pings = fixedPingCount(gapMs);
+    const [warm5m, warm1h] = [staysWarm(gapMs, '5m'), staysWarm(gapMs, '1h')];
+    return { minutes: m, pings, warm5m, fiveMinute: warm5m ? read : written5m, warm1h, oneHour: warm1h ? read : written1h, fixedPings: read + pings * ping };
   });
   if (nonBusy.length >= MIN_HISTORY) {
     charts.nextPing = minutes.map((m) => {

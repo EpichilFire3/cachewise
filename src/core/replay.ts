@@ -1,21 +1,25 @@
 // Pure: re-prices every cache timeline in the loaded history under each policy (spec Behaviour 13 to 18).
 import {
+  fixedPingCount,
   insertSorted,
   MIN_HISTORY,
   PING_EVERY_MS,
-  WINDOW_MS,
   penalty,
   pingCost,
   pingTokens,
   prefixOf,
   returnProbability,
+  staysWarm,
+  WINDOW_MS,
 } from './keepWarm';
 import { addMoney, NO_MONEY, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import { buildCharts, type Charts, type ClosedAway } from './replayCharts';
-import { costInputs, type CostInputs, type RequestView, type SessionView } from './sessions';
+import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView, type SessionView } from './sessions';
 
 export type PolicyId = 'actual' | 'all5m' | 'all1h' | 'fixedPings' | 'smartKeepWarm';
 export type LineId = PolicyId | 'noCaching';
+
+const NO_CACHING_LABEL = 'No caching (reference)';
 
 const POLICIES: { id: PolicyId; label: string }[] = [
   { id: 'actual', label: 'Actual' },
@@ -38,12 +42,14 @@ export interface CumulativePoint {
   ts: number;
   /** Point figures, money only. */
   costs: Record<LineId, number>;
+  /** The requests and pings each cost sums up to this time, for its hover. */
+  inputs: Record<LineId, CostInputs>;
 }
 
 export interface ReplayResult {
   policies: PolicyResult[];
   /** Every prompt token priced as uncached input: a reference line, not a policy. */
-  noCaching: { total: Money; inputs: CostInputs };
+  noCaching: { label: string; total: Money; inputs: CostInputs };
   cumulative: CumulativePoint[];
   charts: Charts;
 }
@@ -83,13 +89,9 @@ interface Spec {
 }
 
 const SPECS: Record<Exclude<PolicyId, 'actual'>, Spec> = {
-  all5m: { window: '5m', plan: (gap) => ({ pings: 0, warm: gap.durationMs <= WINDOW_MS['5m'] }) },
-  all1h: { window: '1h', plan: (gap) => ({ pings: 0, warm: gap.durationMs <= WINDOW_MS['1h'] }) },
-  fixedPings: {
-    window: '5m',
-    // Pings at 4.5, 9, 13.5 ... minutes, those strictly before the next request: 12 minutes is two.
-    plan: (gap) => ({ pings: gap.durationMs <= WINDOW_MS['5m'] ? 0 : Math.ceil(gap.durationMs / PING_EVERY_MS) - 1, warm: true }),
-  },
+  all5m: { window: '5m', plan: (gap) => ({ pings: 0, warm: staysWarm(gap.durationMs, '5m') }) },
+  all1h: { window: '1h', plan: (gap) => ({ pings: 0, warm: staysWarm(gap.durationMs, '1h') }) },
+  fixedPings: { window: '5m', plan: (gap) => ({ pings: fixedPingCount(gap.durationMs), warm: true }) },
   smartKeepWarm: { window: '5m', plan: (gap) => gap.smart },
 };
 
@@ -99,10 +101,12 @@ const COLD: GapPlan = { pings: 0, warm: false };
 function buildLines(sessions: SessionView[]): Line[] {
   const lines: Line[] = [];
   const add = (requests: RequestView[], awayGaps: SessionView['awayGaps']) => {
-    const gaps = requests.slice(1).map((to, i): Gap => {
-      const from = requests[i] as RequestView;
+    const gaps = requests.flatMap((to, i): Gap[] => {
+      const from = requests[i - 1];
+      if (!from) return [];
       const away = awayGaps.find((g) => !g.busy && g.start <= from.ts && (g.end === null || from.ts < g.end));
-      return { from, to, durationMs: Math.max(0, to.ts - from.ts), awayStart: away ? away.start : null, smart: COLD };
+      // The gap the Session detail shows for this request, worked out in log order (Failure 44).
+      return [{ from, to, durationMs: to.gapMs ?? 0, awayStart: away ? away.start : null, smart: COLD }];
     });
     lines.push({ requests, gaps });
   };
@@ -133,17 +137,13 @@ function planSmartKeepWarm(lines: Line[], closed: ClosedAway[], prices: PriceFil
   };
 
   for (const gap of gaps) {
-    while (away.entries[away.next] && (away.entries[away.next] as ClosedAway).end <= gap.from.ts) {
-      insertSorted(away.sorted, (away.entries[away.next++] as ClosedAway).durationMs);
-    }
-    while (other.entries[other.next] && (other.entries[other.next] as Gap).to.ts <= gap.from.ts) {
-      insertSorted(other.sorted, (other.entries[other.next++] as Gap).durationMs);
-    }
+    for (let a = away.entries[away.next]; a && a.end <= gap.from.ts; a = away.entries[++away.next]) insertSorted(away.sorted, a.durationMs);
+    for (let o = other.entries[other.next]; o && o.to.ts <= gap.from.ts; o = other.entries[++other.next]) insertSorted(other.sorted, o.durationMs);
     const history = gap.awayStart === null ? other.sorted : away.sorted;
     const price = prices[gap.from.model];
     const prefix = prefixOf(gap.from.tokens);
     let pings = 0;
-    if (price && gap.durationMs > WINDOW_MS['5m'] && history.length >= MIN_HISTORY) {
+    if (price && !staysWarm(gap.durationMs, '5m') && history.length >= MIN_HISTORY) {
       const worth = penalty(prefix, price);
       const cost = pingCost(prefix, price).point;
       const awayFor = gap.awayStart === null ? 0 : gap.from.ts - gap.awayStart;
@@ -194,23 +194,36 @@ const sumCost = (charges: Charge[]): Money => charges.reduce((sum, c) => (c.cost
 
 const SAMPLES = 240;
 const ZERO_COSTS: Record<LineId, number> = { actual: 0, all5m: 0, all1h: 0, fixedPings: 0, smartKeepWarm: 0, noCaching: 0 };
+const ZERO_INPUTS: Record<LineId, CostInputs> = {
+  actual: NO_INPUTS,
+  all5m: NO_INPUTS,
+  all1h: NO_INPUTS,
+  fixedPings: NO_INPUTS,
+  smartKeepWarm: NO_INPUTS,
+  noCaching: NO_INPUTS,
+};
 
 /** Each line's running total at evenly spaced times, so the chart stays small however long the history is. */
-function sampleCumulative(bills: Record<LineId, Charge[]>): CumulativePoint[] {
+function sampleCumulative(bills: Record<LineId, Charge[]>, prices: PriceFile): CumulativePoint[] {
   const ids = Object.keys(bills) as LineId[];
   const all = ids.flatMap((id) => bills[id]);
   if (all.length === 0) return [];
   const first = Math.min(...all.map((c) => c.ts));
   const last = Math.max(...all.map((c) => c.ts));
   const times = Array.from({ length: SAMPLES + 1 }, (_, i) => first + ((last - first) * i) / SAMPLES);
-  const points: CumulativePoint[] = times.map((ts) => ({ ts, costs: { ...ZERO_COSTS } }));
+  const points: CumulativePoint[] = times.map((ts) => ({ ts, costs: { ...ZERO_COSTS }, inputs: { ...ZERO_INPUTS } }));
   for (const id of ids) {
     const sorted = [...bills[id]].sort((a, b) => a.ts - b.ts);
     let next = 0;
     let running = 0;
+    let inputs = NO_INPUTS;
     for (const point of points) {
-      while (sorted[next] && (sorted[next] as Charge).ts <= point.ts) running += (sorted[next++] as Charge).cost?.point ?? 0;
+      for (let c = sorted[next]; c && c.ts <= point.ts; c = sorted[++next]) {
+        running += c.cost?.point ?? 0;
+        inputs = addCostInputs(inputs, costInputs([c], prices));
+      }
       point.costs[id] = running;
+      point.inputs[id] = inputs;
     }
   }
   return points;
@@ -239,8 +252,8 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
   const priced = requests.filter((r) => r.cost).map((r) => ({ prefix: prefixOf(r.tokens), model: r.model }));
   return {
     policies: POLICIES.map(({ id, label }) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
-    noCaching: { total: sumCost(bills.noCaching), inputs: costInputs(bills.noCaching, prices) },
-    cumulative: sampleCumulative(bills),
+    noCaching: { label: NO_CACHING_LABEL, total: sumCost(bills.noCaching), inputs: costInputs(bills.noCaching, prices) },
+    cumulative: sampleCumulative(bills, prices),
     charts: buildCharts(closed, priced, prices),
   };
 }

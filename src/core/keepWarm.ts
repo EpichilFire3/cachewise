@@ -8,6 +8,12 @@ const PING_OUTPUT_TOKENS = 10;
 /** A history with fewer entries than this gives no ping (spec Behaviour 17, Failure 45). */
 export const MIN_HISTORY = 30;
 
+/** Whether a request this long after the last one still finds the cache alive. */
+export const staysWarm = (gapMs: number, window: Window): boolean => gapMs <= WINDOW_MS[window];
+
+/** Fixed pings land at 4.5, 9, 13.5 ... minutes, those strictly before the next request: a 12-minute gap gets two. */
+export const fixedPingCount = (gapMs: number): number => (staysWarm(gapMs, '5m') ? 0 : Math.ceil(gapMs / PING_EVERY_MS) - 1);
+
 export const prefixOf = (t: Tokens): number => t.read + t.write5m + t.write1h + t.writeUnsplit;
 
 /** A ping is a read of the last prefix plus a few output tokens. */
@@ -31,7 +37,8 @@ function above(sorted: number[], x: number): number {
   let [lo, hi] = [0, sorted.length];
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if ((sorted[mid] as number) <= x) lo = mid + 1;
+    const value = sorted[mid];
+    if (value !== undefined && value <= x) lo = mid + 1;
     else hi = mid;
   }
   return lo;
