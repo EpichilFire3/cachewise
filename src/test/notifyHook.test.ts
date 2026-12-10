@@ -192,7 +192,42 @@ describe('notify hook on the server', () => {
 
     expect((JSON.parse(fired.data) as Notice).sessionId).toBe('sess-1');
   }, 15_000);
+
+  // sess-1's away gap opened 20 minutes before LIVE_NOW and closed with a typed prompt 5 minutes later, while
+  // no server ran and before its notify was due under N = 10. sess-2's gap stays open and comes due 4 s after
+  // LIVE_NOW under N = 3, so a fire of sess-1 on the change of N would be pushed before it (Ruling 21).
+  it('gives an away gap closed before its notify was due nothing when N is lowered', async () => {
+    const closedEnd = LIVE_NOW - 20 * MIN;
+    const openEnd = LIVE_NOW - 3 * MIN + 4 * SEC;
+    const dirs = await closedAndOpenDirs(closedEnd, openEnd);
+    await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes: 10 });
+    const rig = await startRig(dirs);
+    const events = await openEvents(rig.app);
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyMinutes: 3 }));
+
+    const first = await deadline(10_000, events.next((e) => e.event === 'notify'), 'the first notify event');
+    const records = await loadHookLog(rig.homeDir);
+    const detail = await getJson<SessionDetailResponse>(rig.app, detailPath('sess-1'));
+
+    expect({
+      firstNotify: (JSON.parse(first.data) as Notice).sessionId,
+      hookLog: records.filter((r) => r.sessionId === 'sess-1'),
+      timeline: detail.notifies,
+    }).toEqual({ firstNotify: 'sess-2', hookLog: [], timeline: [] });
+  }, 20_000);
 });
+
+/** sess-1's away gap from closedEnd closed by a typed prompt 5 minutes later; sess-2 waiting since openEnd; each file last written at its last line. */
+async function closedAndOpenDirs(closedEnd: number, openEnd: number): Promise<Dirs> {
+  const closedAt = closedEnd + 5 * MIN;
+  const dirs = await fixtureDirs({
+    'proj-a/sess-1.jsonl': jsonl(...waitingLines(closedEnd), humanPrompt(closedAt)),
+    'proj-a/sess-2.jsonl': jsonl(...waitingLines(openEnd)),
+  });
+  await utimes(join(dirs.logDir, 'proj-a/sess-1.jsonl'), new Date(closedAt), new Date(closedAt));
+  await utimes(join(dirs.logDir, 'proj-a/sess-2.jsonl'), new Date(openEnd), new Date(openEnd));
+  return dirs;
+}
 
 /** Two sessions of proj-a waiting for the user, sess-1 since oldEnd and sess-2 since youngEnd, each file last written then. */
 async function twoSessionDirs(oldEnd: number, youngEnd: number): Promise<Dirs> {
@@ -276,6 +311,23 @@ describe('notify fire', () => {
       tabOpen: false,
     });
   }, 30_000);
+
+  // Data flow "Notify fire" step 2 and Behaviour 30: the server stops before any tab reports; the fire is
+  // still recorded, once, and a restart over the same folders does not record it missed (Ruling 22).
+  it('records the fired notify once, not delivered with a tab open, when the server stops before any tab reports', async () => {
+    const { rig } = await firedRig();
+    stopRig(rig);
+    await deadline(20_000, nextHookRecord(rig.homeDir, (r) => r.kind === 'fired'), 'the fired record');
+    await startRig(rig);
+
+    const records = await loadHookLog(rig.homeDir);
+
+    expect(
+      records
+        .filter((r) => r.sessionId === 'sess-1')
+        .map((r) => ({ kind: r.kind, awayStart: r.awayStart, delivered: r.delivered, tabOpen: r.tabOpen })),
+    ).toEqual([{ kind: 'fired', awayStart: LIVE_NOW - MIN + 2_500, delivered: false, tabOpen: true }]);
+  }, 35_000);
 });
 
 describe('missed notify', () => {

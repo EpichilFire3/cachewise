@@ -270,8 +270,7 @@ export function nextHookRecord(homeDir: string, pred: (record: HookRecord) => bo
           watcher.close();
           resolve(hit);
         },
-        // Before the server writes its first record there may be no hook log to read.
-        () => undefined,
+        reject,
       );
     };
     watcher.on('change', check);
