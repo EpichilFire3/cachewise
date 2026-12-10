@@ -212,8 +212,9 @@ function sampleCumulative(bills: Record<LineId, Charge[]>, prices: PriceFile): C
   const ids = Object.keys(bills) as LineId[];
   const all = ids.flatMap((id) => bills[id]);
   if (all.length === 0) return [];
-  const first = Math.min(...all.map((c) => c.ts));
-  const last = Math.max(...all.map((c) => c.ts));
+  // Not Math.min(...array): spreading tens of thousands of charges overflows the call stack.
+  const first = all.reduce((min, c) => Math.min(min, c.ts), Infinity);
+  const last = all.reduce((max, c) => Math.max(max, c.ts), -Infinity);
   const times = Array.from({ length: SAMPLES + 1 }, (_, i) => first + ((last - first) * i) / SAMPLES);
   const points: CumulativePoint[] = times.map((ts) => ({ ts, costs: { ...ZERO_COSTS }, inputs: { ...ZERO_INPUTS } }));
   for (const id of ids) {

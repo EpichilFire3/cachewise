@@ -253,7 +253,7 @@ export function buildSession(
     const p = prices[m];
     if (p) used[m] = p;
   }
-  const first = Math.min(...parsed.requests.map((r) => r.ts));
+  const first = parsed.requests.reduce((min, r) => Math.min(min, r.ts), Infinity);
   const view: SessionView = {
     id,
     project,
