@@ -1,6 +1,6 @@
 {
-  "claude-fable-5-2": { "inputPerM": 8, "outputPerM": 40, "write5mMult": 1.25, "write1hMult": 2, "readMult": 0.025, "checked": "2026-12-10", "verified": false },
-  "claude-opus-5-5": { "inputPerM": 4, "outputPerM": 20, "write5mMult": 1.25, "write1hMult": 2, "readMult": 0.05, "checked": "2026-12-10", "verified": false },
-  "claude-sonnet-5-5": { "inputPerM": 2, "outputPerM": 10, "write5mMult": 1.25, "write1hMult": 2, "readMult": 0.05, "checked": "2026-12-10", "verified": false },
+  "claude-fable-5-2": { "inputPerM": 8, "outputPerM": 40, "write5mMult": 1.25, "write1hMult": 2, "readMult": 0.1, "checked": "2026-12-10", "verified": false },
+  "claude-opus-5-5": { "inputPerM": 4, "outputPerM": 20, "write5mMult": 1.25, "write1hMult": 2, "readMult": 0.1, "checked": "2026-12-10", "verified": false },
+  "claude-sonnet-5-5": { "inputPerM": 2, "outputPerM": 10, "write5mMult": 1.25, "write1hMult": 2, "readMult": 0.1, "checked": "2026-12-10", "verified": false },
   "claude-haiku-5-5": { "inputPerM": 0.1, "outputPerM": 0.5, "write5mMult": 1.25, "write1hMult": 2, "readMult": 0.1, "checked": "2026-12-10", "verified": false }
 }
