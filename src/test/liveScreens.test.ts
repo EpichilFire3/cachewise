@@ -3,6 +3,7 @@ import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type HookRecord, type LiveCard } from '../core/live';
+import type { Money } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import type { LiveResponse } from '../server/liveRoutes';
@@ -90,8 +91,23 @@ describe('LiveSettings screen', () => {
 
 const view = waitingView();
 
-function record(kind: HookRecord['kind'], delivered: boolean | null): HookRecord {
-  return { kind, sessionId: SESSION_ID, awayStart: T0, dueAt: T0 + 10 * MIN, at: T0 + 30 * MIN, delivered, wakeNow: 0.03, wakeCold: 0.6 };
+/** A cost from a verified price entry: the point figure, low equal to high (Behaviour 11). */
+function verified(point: number): Money {
+  return { point, low: point, high: point };
+}
+
+// Behaviour 11: a cost from an unverified entry is a band from 0.8x to 1.25x of the point figure.
+// Points chosen so both ends are whole cents: 0.20 -> 0.16 to 0.25, 0.60 -> 0.48 to 0.75.
+const UNVERIFIED_NOW: Money = { point: 0.2, low: 0.16, high: 0.25 };
+const UNVERIFIED_COLD: Money = { point: 0.6, low: 0.48, high: 0.75 };
+
+function record(
+  kind: HookRecord['kind'],
+  delivered: boolean | null,
+  wakeNow: Money = verified(0.03),
+  wakeCold: Money = verified(0.6),
+): HookRecord {
+  return { kind, sessionId: SESSION_ID, awayStart: T0, dueAt: T0 + 10 * MIN, at: T0 + 30 * MIN, delivered, wakeNow, wakeCold };
 }
 
 function seededDetail(notifies: HookRecord[]): QueryClient {
@@ -144,5 +160,28 @@ describe('SessionDetail notify lines', () => {
     const client = seededDetail([record('fired', true)]);
 
     expect(timeline(client)).not.toContain('not delivered');
+  });
+
+  // Behaviour 25: the wake costs are priced with requirement 11's band; Behaviour 11: a verified entry
+  // is shown as the point figure.
+  it('shows the wake costs of a fired notify priced from a verified entry as the point figures', () => {
+    const client = seededDetail([record('fired', true)]);
+
+    const text = timeline(client);
+
+    expect(text).toContain('0.03');
+    expect(text).toContain('0.60');
+  });
+
+  // Behaviour 11: an unverified entry is shown as a band from 0.8x to 1.25x of the point figure.
+  it('shows both ends of the band for the wake costs of a fired notify priced from an unverified entry', () => {
+    const client = seededDetail([record('fired', true, UNVERIFIED_NOW, UNVERIFIED_COLD)]);
+
+    const text = timeline(client);
+
+    expect(text).toContain('0.16');
+    expect(text).toContain('0.25');
+    expect(text).toContain('0.48');
+    expect(text).toContain('0.75');
   });
 });
