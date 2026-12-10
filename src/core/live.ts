@@ -135,9 +135,8 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
   if (!last) return null;
   const expiresAt = windowEnd(last);
   const openGap = session.awayGaps.findLast((g) => g.end === null);
-  // A human prompt after an end-of-turn reply closes its away gap: the agent has been handed work, so it is working.
-  const isWaiting = last.stop === 'end_turn' && openGap !== undefined;
-  const state: LiveState = ctx.now > expiresAt ? 'cold' : isWaiting ? 'waiting' : 'working';
+  // The last request's stop reason alone decides (Behaviour 24); a stop that is neither end of turn nor tool use reads as working.
+  const state: LiveState = ctx.now > expiresAt ? 'cold' : last.stop === 'end_turn' ? 'waiting' : 'working';
   const wake = wakeCostsOf(session);
   return {
     sessionId: session.id,
@@ -148,7 +147,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     expiresAt,
     wake,
     recommendation: state === 'waiting' && wake && openGap ? recommend(last, wake, openGap.start, ctx) : null,
-    notifyDue: ctx.notifyDue[session.id] ?? null,
+    notifyDue: openGap ? (ctx.notifyDue[session.id] ?? null) : null,
     runs: session.subagents.flatMap((run) => {
       const r = lastOf(run.timelines);
       return r ? [{ id: run.id, lastTs: r.ts, expiresAt: windowEnd(r) }] : [];
