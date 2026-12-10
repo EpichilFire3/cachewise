@@ -1,0 +1,19 @@
+# >>> epf3 ignore list (setup-skills; generated, rewritten on every run)
+# epf3 working files
+.epf3/
+.worktrees/
+.trail/
+graft/
+.claude/*
+!.claude/settings.json
+!.claude/rules/
+
+# temp files
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+*~
+nohup.out
+# <<< epf3 ignore list
