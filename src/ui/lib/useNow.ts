@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
-let now = Date.now();
+// The clock the client snapshot returns, kept stable between ticks. Null until a
+// render or a subscription reads it, so no render sees a clock older than itself.
+let now: number | null = null;
 
 function subscribe(onChange: () => void): () => void {
   now = Date.now();
@@ -8,8 +10,14 @@ function subscribe(onChange: () => void): () => void {
     now = Date.now();
     onChange();
   }, 1000);
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    now = null;
+  };
 }
 
+const getSnapshot = (): number => (now ??= Date.now());
+const getServerSnapshot = (): number => Date.now();
+
 /** The time, ticking every second, for countdowns. */
-export const useNow = (): number => useSyncExternalStore(subscribe, () => now, () => now);
+export const useNow = (): number => useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
