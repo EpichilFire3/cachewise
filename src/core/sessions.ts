@@ -99,14 +99,14 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
   const built: Built = { timelines: [], cost: NO_MONEY, unpriced: 0, count: requests.length, negativeGaps: 0 };
 
   for (const [segment, logOrder] of [...segments].sort((a, b) => a[0] - b[0])) {
-    // A timestamp that runs backwards in log order is counted in the parse report, then the requests are shown in time order.
-    for (let i = 1; i < logOrder.length; i++) if ((logOrder[i]?.ts ?? 0) < (logOrder[i - 1]?.ts ?? 0)) built.negativeGaps++;
-    const list = [...logOrder].sort((a, b) => a.ts - b.ts);
+    // Gaps and the fallback window are worked out in log order: a timestamp that runs backwards gets gap 0 and is
+    // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
     let lastWriteWindow: Window | null = null;
-    const views: RequestView[] = list.map((r, i) => {
+    const views: RequestView[] = logOrder.map((r, i) => {
       const window = windowOf(r, lastWriteWindow);
       if (r.write5m + r.write1h + r.writeUnsplit > 0) lastWriteWindow = window;
-      const prev = list[i - 1];
+      const prev = logOrder[i - 1];
+      if (prev && r.ts < prev.ts) built.negativeGaps++;
       const price: ModelPrice | undefined = prices[r.model];
       const cost = price ? priceRequest(r, window, price) : null;
       if (cost) built.cost = addMoney(built.cost, cost);
@@ -122,6 +122,7 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
         cost,
       };
     });
+    views.sort((a, b) => a.ts - b.ts);
     built.timelines.push({ segment, requests: views });
   }
   return built;
