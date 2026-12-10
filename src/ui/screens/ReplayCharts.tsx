@@ -1,31 +1,28 @@
-import { WINDOW_MS } from '../../core/keepWarm';
+import type { ComponentProps } from 'react';
+import { MINUTE } from '../../core/keepWarm';
 import type { LineId, ReplayResult } from '../../core/replay';
 import type { Charts, MedianPrefix } from '../../core/replayCharts';
 import { Histogram } from '../components/Histogram';
-import { LineChart, type ChartSeries } from '../components/LineChart';
-import { formatDuration, priceTip, usd } from '../lib/format';
+import { LineChart } from '../components/LineChart';
+import { costTip, formatDuration, formatTime, priceTip, usd } from '../lib/format';
 
-const LINE_LABELS: Record<LineId, string> = {
-  actual: 'Actual',
-  all5m: 'All 5-minute',
-  all1h: 'All 1-hour',
-  fixedPings: 'Fixed 4.5-minute pings',
-  smartKeepWarm: 'Smart keep-warm',
-  noCaching: 'No caching (reference)',
-};
+type ChartSeries = ComponentProps<typeof LineChart>['series'][number];
 
-const LINE_ORDER = Object.keys(LINE_LABELS) as LineId[];
-const formatMinutes = (m: number): string => formatDuration(m * 60_000);
+const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 const formatDay = (ts: number): string => new Date(ts).toLocaleDateString();
 
 export function CumulativeChart({ replay }: { replay: ReplayResult }) {
-  const series: ChartSeries[] = LINE_ORDER.map((id) => ({
+  const lines: { id: LineId; label: string }[] = [...replay.policies, { id: 'noCaching', label: replay.noCaching.label }];
+  const series: ChartSeries[] = lines.map(({ id, label }) => ({
     id,
-    label: LINE_LABELS[id],
+    label,
     points: replay.cumulative.map((p) => ({
       x: p.ts,
       y: p.costs[id],
-      tip: `${LINE_LABELS[id]}: ${usd(p.costs[id])} cumulative by ${new Date(p.ts).toLocaleString()}\nthe sum of its priced requests${id === 'noCaching' ? ' with every prompt token as uncached input' : ' and pings, re-priced under the policy'}, up to this time; token totals and prices are in the totals hover`,
+      tip: costTip(
+        `${label}: ${usd(p.costs[id])} cumulative by ${formatTime(p.ts)}\nthe sum of its priced requests${id === 'noCaching' ? ' with every prompt token as uncached input' : ' and pings, re-priced under the policy'}, up to this time`,
+        p.inputs[id],
+      ),
     })),
   }));
   return <LineChart title="Cumulative cost per policy" series={series} formatX={formatDay} formatY={usd} />;
@@ -47,30 +44,29 @@ function curveInputs(m: MedianPrefix): string {
   return `median prefix ${m.tokens} tokens (${m.model})\n${priceTip(m.model, m.price)}`;
 }
 
-export function BreakEvenChart({ charts, median }: { charts: Charts; median: MedianPrefix }) {
+export function BreakEvenChart({ charts, median, fixedLabel }: { charts: Charts; median: MedianPrefix; fixedLabel: string }) {
   const { price, tokens } = median;
   const base = `$${price.inputPerM}/M`;
   const point = (m: number, y: number, what: string) => ({ x: m, y, tip: `gap of ${formatMinutes(m)}: ${usd(y)}\n${what}\n${curveInputs(median)}` });
   const read = `a read of ${tokens} x ${base} x ${price.readMult}`;
-  const kept = (m: number, window: '5m' | '1h') => m * 60_000 <= WINDOW_MS[window];
   const series: ChartSeries[] = [
     {
       id: 'fiveMinute',
       label: 'Let it go cold, 5-minute window',
       points: charts.breakEven.map((p) =>
-        point(p.minutes, p.fiveMinute, kept(p.minutes, '5m') ? `still warm: ${read}` : `expired: a write of ${tokens} x ${base} x ${price.write5mMult}`),
+        point(p.minutes, p.fiveMinute, p.warm5m ? `still warm: ${read}` : `expired: a write of ${tokens} x ${base} x ${price.write5mMult}`),
       ),
     },
     {
       id: 'oneHour',
       label: 'Let it go cold, 1-hour window',
       points: charts.breakEven.map((p) =>
-        point(p.minutes, p.oneHour, kept(p.minutes, '1h') ? `still warm: ${read}` : `expired: a write of ${tokens} x ${base} x ${price.write1hMult}`),
+        point(p.minutes, p.oneHour, p.warm1h ? `still warm: ${read}` : `expired: a write of ${tokens} x ${base} x ${price.write1hMult}`),
       ),
     },
     {
       id: 'fixedPings',
-      label: 'Fixed 4.5-minute pings',
+      label: fixedLabel,
       points: charts.breakEven.map((p) =>
         point(p.minutes, p.fixedPings, `${p.pings} pings at ${usd(charts.pingCost)} each (a read of ${tokens} plus 10 output tokens), then ${read}`),
       ),

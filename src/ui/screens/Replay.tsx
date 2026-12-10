@@ -16,6 +16,7 @@ export function Replay() {
   const { charts } = replay;
   const actual = replay.policies.find((p) => p.id === 'actual');
   const unpriced = replay.noCaching.inputs.unpriced;
+  const fixedLabel = replay.policies.find((p) => p.id === 'fixedPings')?.label ?? '';
 
   return (
     <section>
@@ -87,7 +88,7 @@ export function Replay() {
             )}
             .
           </p>
-          <BreakEvenChart charts={charts} median={charts.median} />
+          <BreakEvenChart charts={charts} median={charts.median} fixedLabel={fixedLabel} />
           <h2>Value of the next ping</h2>
           {charts.nextPing.length > 0 ? (
             <NextPingChart charts={charts} median={charts.median} />
