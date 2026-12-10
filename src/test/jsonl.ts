@@ -131,8 +131,6 @@ export function jsonl(...lines: string[]): string {
   return lines.map((line) => `${line}\n`).join('');
 }
 
-// Temporary folders, removed after each test by removeTempDirs().
-
 const roots: string[] = [];
 
 export async function tempDir(): Promise<string> {

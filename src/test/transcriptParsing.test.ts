@@ -156,6 +156,13 @@ describe('parseTranscript lines', () => {
     expect(parsed.counts.skipped).toBe(0);
   });
 
+  it('does not count a half-written last line as read', () => {
+    const halfWritten = assistant({ id: 'msg_2', at: T0 + 2 * SEC }).slice(0, 40);
+    const parsed = parseTranscript(jsonl(humanPrompt(T0), assistant({ id: 'msg_1', at: T0 + SEC })) + halfWritten);
+
+    expect(parsed.counts.linesRead).toBe(2);
+  });
+
   it('counts every complete line as read', () => {
     const parsed = parseTranscript(
       jsonl(humanPrompt(T0), assistant({ id: 'msg_1', at: T0 + SEC }), toolResult(T0 + 2 * SEC, 'toolu_1')),

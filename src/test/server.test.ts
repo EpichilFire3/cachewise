@@ -60,6 +60,13 @@ describe('startServer', () => {
 
     expect(await probe('127.0.0.2', port)).toBe('refused');
   });
+
+  // Spec Failure 46: 127.0.0.1 only, so the IPv6 loopback address is refused too.
+  it('refuses connections on the IPv6 loopback address ::1', async () => {
+    const { port } = await start();
+
+    expect(await probe('::1', port)).toBe('refused');
+  });
 });
 
 describe('readConfig', () => {
