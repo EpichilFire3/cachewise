@@ -123,8 +123,6 @@ export async function startLive(config: Config): Promise<Live> {
     const wanted = new Map<string, Omit<Pending, 'timer'>>();
     const cancelled: Omit<Pending, 'timer'>[] = [];
     const missed: Omit<Pending, 'timer'>[] = [];
-    // Pending timers already past their due time: they are about to fire, so they stay.
-    const due = new Set<string>();
     const now = Date.now();
     if (settings.notifyOn) {
       for (const s of history.sessions) {
@@ -137,10 +135,9 @@ export async function startLive(config: Config): Promise<Live> {
             if (pending.has(key)) cancelled.push(entry);
           } else if (recorded.has(key)) {
             continue;
-          } else if (dueAt > now) {
+          } else if (dueAt > now || pending.has(key)) {
+            // A pending notify that a lower N has made due fires at once; only one the server never armed is missed.
             wanted.set(key, entry);
-          } else if (pending.get(key)?.dueAt === dueAt) {
-            due.add(key);
           } else {
             missed.push(entry);
           }
@@ -148,7 +145,7 @@ export async function startLive(config: Config): Promise<Live> {
       }
     }
     for (const [key, p] of pending) {
-      if (wanted.get(key)?.dueAt !== p.dueAt && !due.has(key)) clear(key);
+      if (wanted.get(key)?.dueAt !== p.dueAt) clear(key);
     }
     for (const c of cancelled) {
       await record({ kind: 'cancelled', ...c, delivered: null });
@@ -218,10 +215,10 @@ export async function startLive(config: Config): Promise<Live> {
     updateSettings: (patch) =>
       exclusive(async () => {
         const next = { ...settings, ...patch };
-        // Switching the hook on, or changing N, starts afresh: a gap whose notify is then already due gets none.
-        if ((patch.notifyOn && !settings.notifyOn) || (patch.notifyMinutes !== undefined && patch.notifyMinutes !== settings.notifyMinutes)) {
-          next.notifyOnSince = Date.now();
-        }
+        // Switching the hook on starts afresh: a gap whose notify is then already due gets none. A new N moves the cutoff with it,
+        // so the same gaps stay eligible and a pending notify is never dropped by lowering N.
+        if (patch.notifyOn && !settings.notifyOn) next.notifyOnSince = Date.now();
+        else next.notifyOnSince += (next.notifyMinutes - settings.notifyMinutes) * MINUTE;
         await saveSettings(homeDir, next);
         settings = next;
         await reconcile();

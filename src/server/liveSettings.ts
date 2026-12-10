@@ -7,7 +7,7 @@ export interface LiveSettings {
   hookRoute: boolean;
   notifyOn: boolean;
   notifyMinutes: number;
-  /** When the notify hook was last switched on or its N changed: a gap whose notify came due earlier gets none (Behaviour 30). */
+  /** A gap whose notify, under the current N, came due before this gets none: the moment the hook was switched on, moved by every change of N (Behaviour 30). */
   notifyOnSince: number;
 }
 
