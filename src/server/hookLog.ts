@@ -1,3 +1,4 @@
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { HookRecord } from '../core/live';
@@ -34,4 +35,10 @@ export async function loadHookLog(homeDir: string): Promise<HookRecord[]> {
 export async function appendHookRecord(homeDir: string, record: HookRecord): Promise<void> {
   await mkdir(homeDir, { recursive: true });
   await appendFile(join(homeDir, FILE), `${JSON.stringify(record)}\n`);
+}
+
+/** For a server stop, where the record has to be in the log before the process can end. */
+export function appendHookRecordSync(homeDir: string, record: HookRecord): void {
+  mkdirSync(homeDir, { recursive: true });
+  appendFileSync(join(homeDir, FILE), `${JSON.stringify(record)}\n`);
 }

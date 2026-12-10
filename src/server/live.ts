@@ -6,7 +6,7 @@ import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
 import type { Config } from './config';
 import { loadHistory, scanSignature, type History } from './history';
-import { appendHookRecord, loadHookLog } from './hookLog';
+import { appendHookRecord, appendHookRecordSync, loadHookLog } from './hookLog';
 import { loadSettings, saveSettings, type LiveSettings, type SettingsPatch } from './liveSettings';
 
 const SCAN_MS = 5000;
@@ -115,14 +115,18 @@ export async function startLive(config: Config): Promise<Live> {
     if (listeners.size > 0) emit({ type: 'live', snapshot: snapshot() });
   }
 
-  async function record(entry: Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>): Promise<HookRecord> {
+  /** Stamps a record and marks its away gap recorded; the caller writes it to the hook log. */
+  function stamp(entry: Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>): HookRecord {
     const session = history.sessions.find((s) => s.id === entry.sessionId);
     const wake = session && wakeCostsOf(session);
     const full: HookRecord = { ...entry, at: Date.now(), wakeNow: wake?.now ?? null, wakeCold: wake?.cold ?? null };
     recorded.add(keyOf(entry.sessionId, entry.awayStart));
     records.push(full);
-    await appendHookRecord(homeDir, full);
     return full;
+  }
+
+  async function record(entry: Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>): Promise<void> {
+    await appendHookRecord(homeDir, stamp(entry));
   }
 
   function clear(key: string): void {
@@ -281,7 +285,16 @@ export async function startLive(config: Config): Promise<Live> {
       clearTimeout(debounce);
       clearTimeout(gateTimer);
       for (const key of [...pending.keys()]) clear(key);
-      for (const a of awaiting.values()) clearTimeout(a.timer);
+      // A fire still waiting for its tabs is written now, synchronously so it is in the log when close returns: once pushed it
+      // is never lost, and never listed missed at the next start. A fire reported earlier is already out of `awaiting`: one record each.
+      for (const a of awaiting.values()) {
+        clearTimeout(a.timer);
+        try {
+          appendHookRecordSync(homeDir, stamp({ kind: 'fired', ...a.pending, delivered: false, tabOpen: true }));
+        } catch (error) {
+          report(error);
+        }
+      }
       awaiting.clear();
       listeners.clear();
     },
