@@ -36,7 +36,8 @@ None yet.
 
 None yet in code. The design's own terms (the Ledger, the Warmth Clock,
 the Save Catalogue, Memory Hooks and the rest) are defined in
-`docs/PROJECT_IDEA.md`, section 3.
+`docs/PROJECT_IDEA.md`, section 3. The terms the build uses (session, away gap,
+wakeup and the rest) are defined in `docs/CONTEXT.md`.
 
 ## Setup and CI
 

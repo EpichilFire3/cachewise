@@ -1,0 +1,31 @@
+# cachewise glossary
+
+Terms as cachewise uses them. Definitions only; decisions live in the design ledgers.
+
+**Session.** One top-level Claude Code transcript, `~/.claude/projects/<project>/<sessionId>.jsonl`. Its file name is its session id.
+
+**Subagent run.** A conversation a session delegated, stored under `<project>/<sessionId>/subagents/`. It belongs to its parent session, has its own cache timeline, and its cost counts toward the parent.
+
+**Segment.** The part of a session or subagent run between two compactions. A compaction rewrites the conversation, so each segment starts a fresh cache.
+
+**Cache timeline.** The ordered requests that share one cached prefix: one segment of one session or subagent run.
+
+**Request.** One API call, seen in the log as one assistant entry with token usage.
+
+**Request gap.** Wall time between two consecutive requests on the same cache timeline. Cache expiry is judged on request gaps.
+
+**Away gap.** Wall time from an agent reply that ends its turn (it is waiting for the user) to the next human prompt in that session. Not ended by wakeups.
+
+**Human prompt.** A user entry typed by the person, as opposed to one the harness injected.
+
+**Wakeup.** A request inside an away gap that no human prompt caused. Its **cause** is one of: task notification, subagent hand-back, scheduled wakeup, other.
+
+**Background task.** Work the agent started to run without waiting on it (a background shell command, a background subagent, a monitor), from its starting tool call to its task notification.
+
+**Busy away gap.** An away gap during which at least one background task was running.
+
+**Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
+
+**Replay.** Re-pricing a set of past cache timelines as if a given policy had been in force.
+
+**Price file.** The dated, editable table of per-model prices and cache multipliers that every cost figure is computed from.
