@@ -9,7 +9,6 @@ import { assistant, humanPrompt, jsonl, SEC, T0, toolResult, type Usage } from '
 // expected figure is hand-derived from PRICE below and spec Behaviour 10.
 
 export const MIN = 60 * SEC;
-export const M = 1_000_000;
 
 /** The prefix every keep-warm fixture carries: 100,000 tokens. */
 export const PREFIX = 100_000;
