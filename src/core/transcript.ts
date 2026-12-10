@@ -211,7 +211,10 @@ function readUser(entry: Entry, ts: number, out: ParsedFile, openTasks: Map<stri
   out.prompts.push({ ts, cls });
   if (cls === 'other') out.counts.otherUser++;
   if (cls !== 'task') return;
-  for (const [, id] of text.matchAll(/<tool-use-id>([^<]+)<\/tool-use-id>/g)) {
+  const ids = [...text.matchAll(/<tool-use-id>([^<]+)<\/tool-use-id>/g)].map((m) => m[1]);
+  // A notification with no tag names no tool call, so it is an orphan like one whose tag matches none.
+  if (ids.length === 0) out.counts.orphanNotifications++;
+  for (const id of ids) {
     const task = id ? openTasks.get(id) : undefined;
     if (task && task.end === null) task.end = ts;
     else out.counts.orphanNotifications++;
