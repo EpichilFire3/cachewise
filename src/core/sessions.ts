@@ -144,7 +144,11 @@ interface Built {
 
 function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
   const segments = new Map<number, RawRequest[]>();
-  for (const r of requests) segments.set(r.segment, [...(segments.get(r.segment) ?? []), r]);
+  for (const r of requests) {
+    const group = segments.get(r.segment);
+    if (group) group.push(r);
+    else segments.set(r.segment, [r]);
+  }
   const built: Built = { timelines: [], cost: NO_MONEY, unpriced: 0, count: requests.length, negativeGaps: 0 };
 
   for (const [segment, logOrder] of [...segments].sort((a, b) => a[0] - b[0])) {
