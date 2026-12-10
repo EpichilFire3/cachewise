@@ -36,8 +36,10 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
   if (points.length === 0) return <p className="empty">Nothing to draw yet.</p>;
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
-  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
-  const [y0, y1] = [Math.min(0, ...ys), Math.max(0, ...ys)];
+  const x0 = xs.reduce((min, x) => Math.min(min, x), Infinity);
+  const x1 = xs.reduce((max, x) => Math.max(max, x), -Infinity);
+  const y0 = ys.reduce((min, y) => Math.min(min, y), 0);
+  const y1 = ys.reduce((max, y) => Math.max(max, y), 0);
   const sx = (x: number) => PAD.left + (x1 === x0 ? 0 : ((x - x0) / (x1 - x0)) * (W - PAD.left - PAD.right));
   const sy = (y: number) => H - PAD.bottom - (y1 === y0 ? 0 : ((y - y0) / (y1 - y0)) * (H - PAD.top - PAD.bottom));
   const ticks = Array.from({ length: TICKS + 1 }, (_, i) => i / TICKS);
