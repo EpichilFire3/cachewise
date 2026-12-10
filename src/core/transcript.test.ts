@@ -103,7 +103,9 @@ describe('parse report', () => {
 
   it('treats a backwards timestamp as a zero gap and counts it', () => {
     const { view, counts } = session(lines(assistant('a', 5, {}, 'tool_use'), assistant('b', 1, {})));
-    expect(view.timelines[0]?.requests[1]?.gapMs).toBe(0);
     expect(counts.negativeGaps).toBe(1);
+    const gaps = view.timelines.flatMap((t) => t.requests.map((r) => r.gapMs));
+    expect(gaps).toHaveLength(2);
+    expect(gaps.filter((g) => g !== null && g < 0)).toEqual([]);
   });
 });

@@ -43,7 +43,8 @@ describe('loadHistory', () => {
 
   it('re-reads a file whose modification time changed', async () => {
     await loadHistory(logs, home);
-    await utimes(session('proj', 's2'), new Date(), new Date(Date.now() + 5000));
+    const changed = new Date('2030-01-01T00:00:00Z');
+    await utimes(session('proj', 's2'), changed, changed);
     expect((await loadHistory(logs, home)).filesRead).toBe(1);
   });
 
@@ -63,13 +64,14 @@ describe('loadHistory', () => {
     expect(h).toMatchObject({ found: false, logDir: join(root, 'missing') });
   });
 
-  it('puts no transcript text in the parse cache or any API response', async () => {
-    const h = await loadHistory(logs, home);
+  it('puts no transcript text in the parse cache', async () => {
+    await loadHistory(logs, home);
     expect(await readFile(join(home, 'parse-cache.json'), 'utf8')).not.toContain(SECRET_TEXT);
-    const app = createApp(h, home);
-    for (const path of ['/api/sessions', '/api/sessions/s1', '/api/settings']) {
-      expect(await (await app.request(path)).text()).not.toContain(SECRET_TEXT);
-    }
+  });
+
+  it.each([['/api/sessions'], ['/api/sessions/s1'], ['/api/settings']])('puts no transcript text in the %s response', async (path) => {
+    const app = createApp(await loadHistory(logs, home), home);
+    expect(await (await app.request(path)).text()).not.toContain(SECRET_TEXT);
   });
 
   it('leaves unpriced models out of totals and counts them', async () => {
