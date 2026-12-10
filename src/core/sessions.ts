@@ -95,7 +95,7 @@ export function addCostInputs(a: CostInputs, b: CostInputs): CostInputs {
 }
 
 /** The inputs of the cost of these requests; only the prices of the models they used are kept. */
-export function costInputs(requests: RequestView[], prices: PriceFile): CostInputs {
+export function costInputs(requests: Pick<RequestView, 'model' | 'tokens' | 'cost'>[], prices: PriceFile): CostInputs {
   return requests.reduce<CostInputs>((sum, r) => {
     const price = prices[r.model];
     return addCostInputs(sum, {
