@@ -5,8 +5,9 @@ import { assistant, getJson, loadFixture, oneSession, removeTempDirs, T0 } from 
 afterEach(removeTempDirs);
 
 // The shipped price file, read through the app with an empty home folder (no user price file).
-// Ticket #15: cache reads at 0.025x base input on claude-fable-5-2, 0.05x on claude-opus-5-5 and
-// claude-sonnet-5-5, still 0.1x on claude-haiku-5-5; the three corrected entries checked 2026-12-11.
+// Ticket #15: the cache-read multiplier of each model entry, 0.025x base input on claude-fable-5-2, 0.05x on
+// claude-opus-5-5 and claude-sonnet-5-5, 0.1x on claude-haiku-5-5; and the checked date of the entries priced
+// on 2026-12-11.
 
 describe('GET /api/settings shipped price entries', () => {
   const readRows: { model: string; readMult: number }[] = [

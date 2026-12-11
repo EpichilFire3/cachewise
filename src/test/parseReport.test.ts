@@ -133,8 +133,9 @@ describe('GET /api/settings price file', () => {
     const body = await getJson<SettingsResponse>(loaded.app, '/api/settings');
 
     // Spec Behaviour 9: write multipliers seeded 1.25 and 2.0; every shipped entry unverified; each has a checked date.
-    // Ticket #15: cache-read multiplier 0.025 on claude-fable-5-2, 0.05 on claude-opus-5-5 and claude-sonnet-5-5,
-    // still 0.1 on claude-haiku-5-5, cache-write multipliers unchanged. Three shapes, sorted.
+    // Ticket #15: the cache-read multiplier differs by model, 0.025 on claude-fable-5-2, 0.05 on claude-opus-5-5
+    // and claude-sonnet-5-5, 0.1 on claude-haiku-5-5, while the write multipliers and the unverified flag are the
+    // same on every entry, so the entries fall into one shape per cache-read multiplier.
     const kinds = [
       ...new Set(Object.values(body.prices).map((p) => JSON.stringify([p.write5mMult, p.write1hMult, p.readMult, p.verified, typeof p.checked]))),
     ].sort();
