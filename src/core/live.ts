@@ -152,7 +152,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
   return {
     sessionId: session.id,
     project: session.project,
-    title: session.title ?? null,
+    title: session.title,
     startTs: session.startTs,
     state,
     lastTs: last.ts,

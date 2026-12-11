@@ -31,7 +31,7 @@ export function tokensTip(t: Tokens): string {
 }
 
 interface Named {
-  title?: string | null;
+  title: string | null;
   project: string;
   startTs: number | null;
 }

@@ -45,10 +45,10 @@ export interface ParsedFile {
   tasks: BackgroundTask[];
   lastTs: number;
   /** Time of the first timestamped entry of any kind; null when no entry carries one. */
-  firstTs?: number | null;
+  firstTs: number | null;
   /** The latest title entry of each kind in log order; null when the log has none. */
-  customTitle?: string | null;
-  generatedTitle?: string | null;
+  customTitle: string | null;
+  generatedTitle: string | null;
   counts: ParseCounts;
 }
 

@@ -61,7 +61,7 @@ export interface SessionView {
   id: string;
   project: string;
   /** The latest custom title, else the latest generated one; null when the log has neither. */
-  title?: string | null;
+  title: string | null;
   /** The first request, else the first timestamped entry; null when the log has no timestamped entry. */
   startTs: number | null;
   requestCount: number;
@@ -272,7 +272,7 @@ export function buildSession(
     id,
     project,
     title: parsed.customTitle ?? parsed.generatedTitle ?? null,
-    startTs: Number.isFinite(first) ? first : (parsed.firstTs ?? null),
+    startTs: Number.isFinite(first) ? first : parsed.firstTs,
     requestCount: own.count,
     timelines: own.timelines,
     subagents: runs.map(({ negativeGaps: _n, ...run }) => run),
