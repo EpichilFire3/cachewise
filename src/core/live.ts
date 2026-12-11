@@ -1,6 +1,6 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
 import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
-import { priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
+import { priceOf, priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
 import type { PolicyId, ReplayResult } from './replay';
 import { prefixTokens, type ClosedAway } from './replayCharts';
 import type { RequestView, RunTask, SessionView, TimelineView } from './sessions';
@@ -121,7 +121,7 @@ const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
 /** Wake costs of the session's last request: C x base input price x the read multiplier now, x the window's write multiplier after expiry. */
 export function wakeCostsOf(session: SessionView): WakeCosts | null {
   const last = lastOf(session.timelines);
-  const price = last && session.prices[last.model];
+  const price = last && priceOf(session.prices, last.model);
   if (!last || !price) return null;
   const t = last.tokens;
   const tokens = t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
