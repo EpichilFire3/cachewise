@@ -29,9 +29,20 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
-  if (isPending) return <p>Loading sessions...</p>;
+  if (isPending) return <p role="status">Loading sessions...</p>;
   if (error) return <p role="alert">Could not load sessions: {error.message}</p>;
   if (!data.found) return <NoLogs logDir={data.logDir} />;
+
+  if (data.sessions.length === 0) {
+    return (
+      <section>
+        <h1>Sessions</h1>
+        <p className="empty" role="status">
+          No sessions in the log folder yet.
+        </p>
+      </section>
+    );
+  }
 
   const rows = [...data.sessions].sort((a, b) => {
     const [x, y] = [sortValue(a, sort.key), sortValue(b, sort.key)];

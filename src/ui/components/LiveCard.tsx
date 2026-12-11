@@ -1,5 +1,6 @@
-import type { LiveCard as Card, WakeCosts } from '../../core/live';
+import { computeWarmth, type LiveCard as Card, type WakeCosts } from '../../core/live';
 import { tokenTotal } from '../../core/sessions';
+import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
 import { formatClock, formatCountdown, formatDayTime, formatMoney, formatTokens, priceTip, runName, sessionName, tokensTip } from '../lib/format';
 import { useNow } from '../lib/useNow';
@@ -40,6 +41,25 @@ function Recommendation({ card, wake }: { card: Card; wake: WakeCosts }) {
   );
 }
 
+function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boolean }) {
+  const share = cold ? 0 : computeWarmth(card.lastTs, card.expiresAt, now);
+  const percent = Math.round(share * 100);
+  const windowName = card.window === '5m' ? '5-minute' : '1-hour';
+  return (
+    <div
+      className="meter"
+      role="meter"
+      aria-label="cache warmth"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      title={`${percent}% of the ${windowName} window left; expires at ${formatClock(card.expiresAt)}`}
+      tabIndex={0}
+      style={{ '--warmth': share } as CSSProperties}
+    />
+  );
+}
+
 export function LiveCard({ card }: LiveCardProps) {
   const now = useNow();
   const cancel = useCancelNotify();
@@ -58,6 +78,7 @@ export function LiveCard({ card }: LiveCardProps) {
         <Tip tip={`session ${card.sessionId}, project ${card.project}`}>{name}</Tip> {card.title && <small>{card.project}</small>}{' '}
         <span className={`badge state-${state}`}>{label}</span>
       </h2>
+      <WarmthMeter card={card} now={now} cold={state === 'cold'} />
       {state !== 'cold' && (
         <p>
           <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${card.window === '5m' ? '5-minute' : '1-hour'} window at ${formatClock(card.expiresAt)}`}>
