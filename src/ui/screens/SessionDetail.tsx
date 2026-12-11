@@ -161,7 +161,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
 
-  if (isPending) return <p>Loading session...</p>;
+  if (isPending) return <p role="status">Loading session...</p>;
   const missing = error instanceof ApiError && error.status === 404;
   if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
     return (

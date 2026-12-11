@@ -15,6 +15,7 @@ interface HistogramProps {
 }
 
 export function Histogram({ title, bars }: HistogramProps) {
+  if (bars.length === 0) return <p className="empty">Nothing to draw yet.</p>;
   const top = Math.max(1, ...bars.flatMap((b) => [b.nonBusy.value, b.busy.value]));
   const slot = (W - PAD.left - PAD.right) / bars.length;
   const height = (v: number) => (v / top) * (H - PAD.top - PAD.bottom);
