@@ -28,7 +28,7 @@ export interface LiveSnapshot {
 type LiveEvent = { type: 'live'; snapshot: LiveSnapshot } | { type: 'notify'; notice: Notice };
 
 export interface Live {
-  /** The port the server is configured to listen on, which the hook snippet posts to. */
+  /** The port the hook snippet posts to: the configured one until the server listens, then the one it bound (a configured 0 is chosen by the system). */
   port: number;
   history: () => History;
   snapshot: () => LiveSnapshot;

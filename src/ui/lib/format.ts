@@ -2,7 +2,7 @@ import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { CostInputs, RequestView, RunTask } from '../../core/sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
-export const usd = (n: number, decimals = n < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
+export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
 
 export const formatMoney = (m: Money, decimals?: number): string =>
   m.low === m.high ? usd(m.point, decimals) : `${usd(m.low, decimals)} to ${usd(m.high, decimals)}`;
