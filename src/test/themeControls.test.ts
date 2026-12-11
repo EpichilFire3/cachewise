@@ -119,6 +119,12 @@ function lineChartMarkup(): string {
   );
 }
 
+/** The first element in the markup carrying the class token chart, the drawing itself and not its wrapper. */
+function chartElement(markup: string): El {
+  const tags = markup.match(/<[a-zA-Z][\w-]*\b[^>]*>/g) ?? [];
+  return tags.map(elementOf).find((e) => e.classes.includes('chart')) ?? elementOf('');
+}
+
 /** The opening tag of the first button whose text contains the phrase. */
 function buttonWith(markup: string, phrase: string): El {
   return elementOf(buttonsIn(markup).find((b) => textOf(b.inner).includes(phrase))?.tag ?? '');
@@ -200,7 +206,7 @@ describe('panels', () => {
   const panels: { name: string; el: () => El }[] = [
     { name: 'live card', el: () => elementOf(firstOpenTag(cardMarkup())) },
     { name: 'Sessions table', el: () => elementOf(/<table\b[^>]*>/.exec(sessionsMarkup())?.[0] ?? '') },
-    { name: 'histogram chart', el: () => elementOf(firstOpenTag(histogramMarkup())) },
+    { name: 'histogram chart', el: () => chartElement(histogramMarkup()) },
     { name: 'empty state', el: () => elementHolding(zeroSessionsMarkup(), 'No sessions in the log folder yet.') },
   ];
 

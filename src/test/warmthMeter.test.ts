@@ -85,7 +85,7 @@ describe('warmth meter markup', () => {
     const headingEnd = headingAt + elementAt(markup, headingAt).length;
     const meterAt = markup.indexOf(meterOf(markup));
 
-    expect({ after: headingAt >= 0 && meterAt > headingEnd, between: textOf(markup.slice(headingEnd, meterAt)).trim() }).toEqual({
+    expect({ after: headingAt >= 0 && meterAt >= headingEnd, between: textOf(markup.slice(headingEnd, meterAt)).trim() }).toEqual({
       after: true,
       between: '',
     });
