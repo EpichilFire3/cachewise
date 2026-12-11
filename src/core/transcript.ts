@@ -72,7 +72,7 @@ interface Entry {
   aiTitle?: unknown;
   message?: {
     id?: string;
-    model?: string;
+    model?: unknown;
     stop_reason?: string | null;
     content?: string | Block[];
     usage?: {
@@ -206,7 +206,7 @@ function readAssistant(
   const written = usage.cache_creation_input_tokens ?? 0;
   const fresh: RawRequest = {
     ts,
-    model: message.model ?? 'unknown',
+    model: typeof message.model === 'string' ? message.model : 'unknown',
     input: usage.input_tokens ?? 0,
     read: usage.cache_read_input_tokens ?? 0,
     write5m: split5m,

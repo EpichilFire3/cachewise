@@ -12,7 +12,7 @@ import {
   staysWarm,
   WINDOW_MS,
 } from './keepWarm';
-import { addMoney, NO_MONEY, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
+import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import { buildCharts, type Charts, type ClosedAway } from './replayCharts';
 import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView, type SessionView } from './sessions';
 
@@ -144,7 +144,7 @@ function planSmartKeepWarm(lines: Line[], closed: ClosedAway[], prices: PriceFil
     for (let a = away.entries[away.next]; a && a.end <= gap.from.ts; a = away.entries[++away.next]) insertSorted(away.sorted, a.durationMs);
     for (let o = other.entries[other.next]; o && o.end <= gap.from.ts; o = other.entries[++other.next]) insertSorted(other.sorted, o.durationMs);
     const history = gap.awayStart === null ? other.sorted : away.sorted;
-    const price = prices[gap.from.model];
+    const price = priceOf(prices, gap.from.model);
     const prefix = prefixOf(gap.from.tokens);
     let pings = 0;
     if (price && !staysWarm(gap.durationMs, '5m') && history.length >= MIN_HISTORY) {
@@ -159,7 +159,7 @@ function planSmartKeepWarm(lines: Line[], closed: ClosedAway[], prices: PriceFil
 }
 
 function charge(ts: number, model: string, tokens: Tokens, window: Window, prices: PriceFile): Charge {
-  const price = prices[model];
+  const price = priceOf(prices, model);
   return { ts, model, tokens, cost: price ? priceRequest(tokens, window, price) : null };
 }
 
@@ -184,7 +184,7 @@ function replayLine(line: Line, spec: Spec, prices: PriceFile, out: Charge[]): n
     const gap = line.gaps[i];
     if (!gap) return;
     const plan = spec.plan(gap);
-    if (prices[r.model]) {
+    if (priceOf(prices, r.model)) {
       for (let n = 1; n <= plan.pings; n++) out.push(charge(r.ts + n * PING_EVERY_MS, r.model, pingTokens(prefix), '5m', prices));
       pings += plan.pings;
     }
