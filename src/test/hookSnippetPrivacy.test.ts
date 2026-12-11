@@ -1,13 +1,10 @@
-import { spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { access, mkdir, symlink } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { delimiter, join } from 'node:path';
 import type { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Live } from '../server/live';
 import type { LiveResponse } from '../server/liveRoutes';
-import { buildApp } from '../server/start';
 import { fixtureDirs, tempDir, type Dirs } from './jsonl';
 import {
   appendLines,
@@ -17,6 +14,7 @@ import {
   LIVE_NOW,
   liveOf,
   nextLive,
+  runHookCommand,
   seedSettings,
   sendJson,
   sessionDirs,
@@ -24,6 +22,7 @@ import {
   snippetCommand,
   startRig,
   workingLines,
+  type LiveRig,
 } from './liveFixtures';
 import { MIN } from './replayFixtures';
 
@@ -79,7 +78,6 @@ interface Listener {
 }
 
 const servers: Server[] = [];
-const lives: Live[] = [];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
@@ -88,7 +86,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  lives.splice(0).forEach((live) => live.close());
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -152,30 +149,19 @@ function openListener(): Promise<Listener> {
   });
 }
 
-interface BridgedRig {
+interface BridgedRig extends LiveRig {
   listener: Listener;
-  app: Hono;
-  live: Live;
 }
 
 /** The real app configured with the listener's port, so the snippet it shows posts to the listener. */
 async function bridgedRig(dirs: Dirs): Promise<BridgedRig> {
   const listener = await openListener();
-  const { app, live } = await buildApp({ port: listener.port, logDir: dirs.logDir, homeDir: dirs.homeDir });
-  lives.push(live);
-  return { listener, app, live };
+  const rig = await startRig(dirs, listener.port);
+  return { ...rig, listener };
 }
 
-/** Runs a hook command as Claude Code does, through the shell with the hook input on stdin; resolves with its exit code. */
-function runHook(command: string, input: string, path: string = process.env['PATH'] ?? ''): Promise<number | null> {
-  return new Promise((resolve, reject) => {
-    const child = spawn('sh', ['-c', command], { stdio: ['pipe', 'ignore', 'ignore'], env: { PATH: path } });
-    child.once('error', reject);
-    child.once('exit', (code) => resolve(code));
-    child.stdin.once('error', () => undefined);
-    child.stdin.end(input);
-  });
-}
+/** The environment hook commands run with here: only the runner's PATH (ledger Ruling). */
+const ONLY_PATH = { PATH: process.env['PATH'] ?? '' };
 
 async function findProgram(name: string): Promise<string> {
   const dirs = (process.env['PATH'] ?? '').split(delimiter).filter((dir) => dir !== '');
@@ -215,7 +201,7 @@ describe('hook snippet body', () => {
     const rig = await bridgedRig(await fixtureDirs({}));
     const command = snippetCommand((await liveOf(rig.app)).hookSnippet, hook);
 
-    await runHook(command, payload);
+    await runHookCommand(command, payload, ONLY_PATH);
 
     const got = await deadline(2_000, rig.listener.next(), 'the snippet request');
     expect(valuesOf(got.body)).toEqual([FULL_ID]);
@@ -228,7 +214,7 @@ describe('hook snippet body', () => {
     const command = snippetCommand((await liveOf(rig.app)).hookSnippet, 'UserPromptSubmit');
     const bin = await sedCurlShOnly();
 
-    await runHook(command, promptPayload(FULL_ID), bin);
+    await runHookCommand(command, promptPayload(FULL_ID), { PATH: bin });
 
     const got = await deadline(2_000, rig.listener.next(), 'the snippet request with only sed, curl and sh');
     expect(valuesOf(got.body)).toEqual([FULL_ID]);
@@ -252,11 +238,31 @@ describe('hook snippet body', () => {
     const rig = await bridgedRig(await fixtureDirs({}));
     const command = snippetCommand((await liveOf(rig.app)).hookSnippet, 'UserPromptSubmit');
 
-    await runHook(command, payload);
-    await runHook(command, promptPayload(FULL_ID));
+    await runHookCommand(command, payload, ONLY_PATH);
+    await runHookCommand(command, promptPayload(FULL_ID), ONLY_PATH);
 
     const first = await deadline(2_000, rig.listener.next(), 'the first snippet request');
     expect(valuesOf(first.body)).toEqual([FULL_ID]);
+  }, 10_000);
+
+  // The hook command's own comment: the session id is held to a safe alphabet because it is spliced
+  // into a JSON body and a shell word (core profile rule 22). An id holding a command substitution, a
+  // space, a backslash and a double quote makes no request (sentinel pattern above) and runs nothing:
+  // the substitution would create the marker file.
+  it('posts nothing and runs nothing for a session_id outside the safe alphabet (command substitution, space, backslash, double quote)', async () => {
+    const rig = await bridgedRig(await fixtureDirs({}));
+    const command = snippetCommand((await liveOf(rig.app)).hookSnippet, 'UserPromptSubmit');
+    const marker = join(await tempDir(), 'executed');
+
+    await runHookCommand(command, promptPayload(`sess $(touch ${marker}) a\\b"c`), ONLY_PATH);
+    await runHookCommand(command, promptPayload(FULL_ID), ONLY_PATH);
+
+    const first = await deadline(2_000, rig.listener.next(), 'the first snippet request');
+    const executed = await access(marker).then(
+      () => true,
+      () => false,
+    );
+    expect({ first: valuesOf(first.body), executed }).toEqual({ first: [FULL_ID], executed: false });
   }, 10_000);
 
   // AC1 through the real route: the body the snippet posts names the session for the server. Behaviour
@@ -272,7 +278,7 @@ describe('hook snippet body', () => {
     const changed = nextLive(rig.live, (s) => s.cards[0]?.state === 'waiting');
     await appendLines(dirs, LIVE_NOW, ...endTurnAppend(LIVE_NOW));
 
-    await runHook(command, stopPayload(SESSION_ID));
+    await runHookCommand(command, stopPayload(SESSION_ID), ONLY_PATH);
 
     const snapshot = await deadline(1_000, changed, 'the card after the snippet posted');
     expect(snapshot.cards[0]?.state).toBe('waiting');
@@ -289,9 +295,7 @@ describe('hook snippet address', () => {
 
   // AC6: with any Host header, the snippet's address is 127.0.0.1 and the configured port.
   it.each(hosts)('builds the snippet address from 127.0.0.1 and the configured port for Host $name', async ({ host }) => {
-    const dirs = await fixtureDirs({});
-    const { app, live } = await buildApp({ port: CONFIGURED_PORT, logDir: dirs.logDir, homeDir: dirs.homeDir });
-    lives.push(live);
+    const { app } = await startRig(await fixtureDirs({}), CONFIGURED_PORT);
 
     const response = await app.request('http://localhost/api/live', { headers: { host } });
 
@@ -308,7 +312,7 @@ describe('hook snippet address', () => {
     const response = await rig.app.request('http://attacker.example:8080/api/live', { headers: { host: 'attacker.example:8080' } });
     const command = snippetCommand(((await response.json()) as LiveResponse).hookSnippet, 'Stop');
 
-    await runHook(command, stopPayload(FULL_ID));
+    await runHookCommand(command, stopPayload(FULL_ID), ONLY_PATH);
 
     const got = await deadline(2_000, rig.listener.next(), 'the snippet request at the configured port');
     expect({ method: got.method, path: got.path }).toEqual({ method: 'POST', path: '/api/hook' });

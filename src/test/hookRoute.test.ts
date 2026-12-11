@@ -2,7 +2,6 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer, type Server, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { LiveResponse } from '../server/liveRoutes';
 import { startServer } from '../server/start';
 import { fixtureDirs, tempDir } from './jsonl';
 import { closeRigs, liveOf, runHookCommand, sendJson, snippetCommand, snippetHooks, startRig } from './liveFixtures';
@@ -95,8 +94,12 @@ describe('hook snippet', () => {
     await mkdir(uiDir, { recursive: true });
     await writeFile(join(uiDir, 'index.html'), '<!doctype html><title>cachewise</title>');
     const running = await startServer({ port: 0, ...dirs }, uiDir);
-    const snippet = ((await (await fetch(`http://127.0.0.1:${running.port}/api/live`)).json()) as LiveResponse).hookSnippet;
+    const port = running.port;
     await running.close();
+    // The snippet holds the configured port (ticket #19 criterion 6), so the app is built with the
+    // stopped server's real port as its configured port: the command then posts to that stopped server.
+    const rig = await startRig(dirs, port);
+    const snippet = (await liveOf(rig.app)).hookSnippet;
 
     const run = await runHookCommand(snippetCommand(snippet, hook));
 
@@ -105,9 +108,10 @@ describe('hook snippet', () => {
 
   it('runs the Stop command to exit 0 within about 1 second against a server that never answers', async () => {
     const port = await neverAnswers();
-    const rig = await startRig(await fixtureDirs({}));
-    const response = await rig.app.request(`http://127.0.0.1:${port}/api/live`, { headers: { host: `127.0.0.1:${port}` } });
-    const snippet = ((await response.json()) as LiveResponse).hookSnippet;
+    // The snippet holds the configured port (ticket #19 criterion 6), so the app is built with the
+    // hanging listener's port as its configured port: the command then posts to the listener.
+    const rig = await startRig(await fixtureDirs({}), port);
+    const snippet = (await liveOf(rig.app)).hookSnippet;
 
     const run = await runHookCommand(snippetCommand(snippet, 'Stop'));
 

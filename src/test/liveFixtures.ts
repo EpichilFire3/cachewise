@@ -185,8 +185,9 @@ const lives: Live[] = [];
 const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
 const watchers: FSWatcher[] = [];
 
-export async function startRig(dirs: Dirs): Promise<LiveRig> {
-  const { app, live } = await buildApp({ port: 0, logDir: dirs.logDir, homeDir: dirs.homeDir });
+/** The real app over the folders; `port` is its configured port, the one the hook snippet posts to. buildApp does not listen on it. */
+export async function startRig(dirs: Dirs, port = 0): Promise<LiveRig> {
+  const { app, live } = await buildApp({ port, logDir: dirs.logDir, homeDir: dirs.homeDir });
   lives.push(live);
   return { ...dirs, app, live };
 }
@@ -351,15 +352,22 @@ export interface HookRun {
   ms: number;
 }
 
-/** Runs a hook command as Claude Code does: through the shell, with the hook input on stdin. */
-export function runHookCommand(command: string): Promise<HookRun> {
+/**
+ * Runs a hook command as Claude Code does: through the shell, with the hook input on stdin. Without
+ * `env` the command inherits the test runner's environment; with it, the command sees only `env`.
+ */
+export function runHookCommand(
+  command: string,
+  input: string = JSON.stringify({ session_id: SESSION_ID, hook_event_name: 'Stop' }),
+  env?: NodeJS.ProcessEnv,
+): Promise<HookRun> {
   return new Promise((resolve, reject) => {
     const started = performance.now();
-    const child = spawn('sh', ['-c', command], { stdio: ['pipe', 'ignore', 'ignore'] });
+    const child = spawn('sh', ['-c', command], { stdio: ['pipe', 'ignore', 'ignore'], env: env ?? process.env });
     child.once('error', reject);
     child.once('exit', (code) => resolve({ code, ms: performance.now() - started }));
     // The command may exit before it reads its input; a closed pipe then is not what is measured.
     child.stdin.once('error', () => undefined);
-    child.stdin.end(JSON.stringify({ session_id: SESSION_ID, hook_event_name: 'Stop' }));
+    child.stdin.end(input);
   });
 }
