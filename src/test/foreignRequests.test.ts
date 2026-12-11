@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SessionsResponse } from '../server/app';
 import { loadSettings, type LiveSettings } from '../server/liveSettings';
-import { startServer, type Running } from '../server/start';
+import { refuse, startServer, type Running } from '../server/start';
 import { assistant, fixtureDirs, oneSession, removeTempDirs, T0, tempDir } from './jsonl';
 
 // Ticket #16 (DNS rebinding): a request whose Host header is not 127.0.0.1, localhost or [::1] on the
@@ -14,6 +14,11 @@ import { assistant, fixtureDirs, oneSession, removeTempDirs, T0, tempDir } from 
 // Ruling 1: the refusal body is a JSON error body, an object that carries none of the tool's data (no
 // session, settings or live data); its exact content is not asserted. Ruling 5: ports 1 and 4178 are
 // never the bound port.
+// Second Decision #16: a Host or Origin with no port means the default port, allowed only when the
+// server's own port is 80 (a port-0 bind never is); host names compare without regard to case; a request
+// with no Host header is refused with 403; a GET, HEAD or OPTIONS with a foreign Origin and an allowed
+// Host is answered as today; the development command passes through the same check, refuse(request,
+// port), which is driven directly where the running server cannot carry the case.
 
 let running: Running | undefined;
 
@@ -114,6 +119,35 @@ const CHANGE = JSON.stringify({ hookRoute: true, notifyOn: true, notifyMinutes: 
 const CHANGED_FIELDS: Fields = { hookRoute: true, notifyOn: true, notifyMinutes: 3 };
 
 const UNKNOWN_HOOK_EVENT = '{"session_id":"no-such-session","hook_event_name":"Stop"}';
+
+interface Built {
+  method: string;
+  path: string;
+  /** The Host header; absent when undefined. */
+  host?: string;
+  origin?: string;
+  body?: string;
+}
+
+/**
+ * A fetch Request for refuse(request, port). Its URL names the same host as its Host header; with no Host
+ * header the URL names 127.0.0.1:4178, so only the missing header can make the check refuse it.
+ */
+function built(call: Built): Request {
+  const headers = new Headers();
+  if (call.host !== undefined) headers.set('Host', call.host);
+  if (call.origin !== undefined) headers.set('Origin', call.origin);
+  if (call.body !== undefined) headers.set('Content-Type', 'application/json');
+  return new Request(`http://${call.host ?? '127.0.0.1:4178'}${call.path}`, { method: call.method, headers, body: call.body });
+}
+
+/** What refuse decided: 'let through' for undefined, else the refusal's status, body kind and leaked data markers. */
+async function verdict(response: Response | undefined): Promise<'let through' | ReturnType<typeof refusal>> {
+  if (response === undefined) return 'let through';
+  return refusal({ status: response.status, mediaType: '', body: parsed(await response.text()) });
+}
+
+const REFUSED = { status: 403, jsonErrorBody: true, leaks: [] };
 
 describe('foreign requests', () => {
   describe('Host check', () => {
@@ -220,6 +254,31 @@ describe('foreign requests', () => {
 
       expect(saved).toEqual(DEFAULT_FIELDS);
     });
+
+    // Second Decision #16 (1): no port means the default port, allowed only on a server bound to 80.
+    const portlessHosts = ['127.0.0.1', 'localhost', '[::1]'];
+
+    it.each(portlessHosts)('refuses the sessions list for Host %s with no port on a server not bound to 80', async (host) => {
+      const { port } = await start();
+
+      const answer = await send(port, { method: 'GET', path: '/api/sessions', host });
+
+      expect({ port80: port === 80, refusal: refusal(answer) }).toEqual({ port80: false, refusal: REFUSED });
+    });
+
+    // Second Decision #16 (2): host names are compared without regard to case.
+    const casedHosts = ['LOCALHOST', 'Localhost'];
+
+    it.each(casedHosts)("answers the sessions list as today for Host %s on the server's port", async (name) => {
+      const { port } = await start();
+
+      const answer = await send(port, { method: 'GET', path: '/api/sessions', host: `${name}:${port}` });
+
+      expect({ status: answer.status, requests: (answer.body as SessionsResponse).sessions.map((s) => s.requestCount) }).toEqual({
+        status: 200,
+        requests: [1],
+      });
+    });
   });
 
   describe('Origin check', () => {
@@ -298,6 +357,127 @@ describe('foreign requests', () => {
       const answer = await send(port, { method: 'PUT', path: '/api/live/settings', host: `127.0.0.1:${port}`, body: CHANGE });
 
       expect({ status: answer.status, saved: await savedFields(homeDir) }).toEqual({ status: 200, saved: CHANGED_FIELDS });
+    });
+
+    // Second Decision #16 (1): an Origin with no port means the default port, allowed only on a server bound to 80.
+    const portlessOrigins = ['http://127.0.0.1', 'http://localhost', 'http://[::1]'];
+
+    it.each(portlessOrigins)('refuses a PUT of the live settings with Origin %s with no port on a server not bound to 80', async (origin) => {
+      const { port } = await start();
+
+      const answer = await send(port, { method: 'PUT', path: '/api/live/settings', host: `127.0.0.1:${port}`, origin, body: CHANGE });
+
+      expect({ port80: port === 80, refusal: refusal(answer) }).toEqual({ port80: false, refusal: REFUSED });
+    });
+
+    // Second Decision #16 (2): host names are compared without regard to case.
+    it("applies a PUT of the live settings with Origin http://LOCALHOST on the server's port", async () => {
+      const { port, homeDir } = await start();
+
+      const answer = await send(port, {
+        method: 'PUT',
+        path: '/api/live/settings',
+        host: `127.0.0.1:${port}`,
+        origin: `http://LOCALHOST:${port}`,
+        body: CHANGE,
+      });
+
+      expect({ status: answer.status, saved: await savedFields(homeDir) }).toEqual({ status: 200, saved: CHANGED_FIELDS });
+    });
+
+    // Second Decision #16: a GET with a foreign Origin and an allowed Host is answered as today.
+    it("answers a GET of the sessions list as today with Origin http://evil.example and Host 127.0.0.1 on the server's port", async () => {
+      const { port } = await start();
+
+      const answer = await send(port, { method: 'GET', path: '/api/sessions', host: `127.0.0.1:${port}`, origin: 'http://evil.example' });
+
+      expect({ status: answer.status, requests: (answer.body as SessionsResponse).sessions.map((s) => s.requestCount) }).toEqual({
+        status: 200,
+        requests: [1],
+      });
+    });
+  });
+
+  // The check both commands pass through, driven directly: the running server cannot send a request with
+  // no Host header over node:http 1.1, cannot be bound to 80 in a test, and the development command
+  // (src/server/dev.ts, a script with no exports) cannot be started as a seam.
+  describe('the shared check refuse(request, port)', () => {
+    // Second Decision #16 (1): no port means the default port, allowed only when the server's own port is 80.
+    it.each(['127.0.0.1', 'localhost'])('lets through Host %s with no port when the port is 80', async (host) => {
+      const decided = await verdict(refuse(built({ method: 'GET', path: '/api/sessions', host }), 80));
+
+      expect(decided).toBe('let through');
+    });
+
+    it('lets through a PUT with Host localhost and Origin http://localhost, no port, when the port is 80', async () => {
+      const request = built({ method: 'PUT', path: '/api/live/settings', host: 'localhost', origin: 'http://localhost', body: CHANGE });
+
+      const decided = await verdict(refuse(request, 80));
+
+      expect(decided).toBe('let through');
+    });
+
+    it.each(['127.0.0.1', 'localhost'])('refuses Host %s with no port when the port is 4178', async (host) => {
+      const decided = await verdict(refuse(built({ method: 'GET', path: '/api/sessions', host }), 4178));
+
+      expect(decided).toEqual(REFUSED);
+    });
+
+    it('refuses a PUT with Host localhost and Origin http://localhost, no port, when the port is 4178', async () => {
+      const request = built({ method: 'PUT', path: '/api/live/settings', host: 'localhost', origin: 'http://localhost', body: CHANGE });
+
+      const decided = await verdict(refuse(request, 4178));
+
+      expect(decided).toEqual(REFUSED);
+    });
+
+    it('refuses Host 127.0.0.1:4178 when the port is 80', async () => {
+      const decided = await verdict(refuse(built({ method: 'GET', path: '/api/sessions', host: '127.0.0.1:4178' }), 80));
+
+      expect(decided).toEqual(REFUSED);
+    });
+
+    // Second Decision #16 (3): a request with no Host header is refused with 403.
+    it('refuses a request with no Host header', async () => {
+      const decided = await verdict(refuse(built({ method: 'GET', path: '/api/sessions' }), 4178));
+
+      expect(decided).toEqual(REFUSED);
+    });
+
+    // Second Decision #16: a GET, HEAD or OPTIONS with a foreign Origin and an allowed Host is answered as today.
+    it.each(['HEAD', 'OPTIONS'])('lets through a %s with Origin http://evil.example and Host 127.0.0.1 on the port', async (method) => {
+      const request = built({ method, path: '/api/sessions', host: '127.0.0.1:4178', origin: 'http://evil.example' });
+
+      const decided = await verdict(refuse(request, 4178));
+
+      expect(decided).toBe('let through');
+    });
+
+    // Second Decision #16: the API routes, the live event stream and the hook route, by one check both commands pass through.
+    const commandRoutes: { route: string; method: string; path: string; body?: string }[] = [
+      { route: 'the sessions list', method: 'GET', path: '/api/sessions' },
+      { route: 'the live event stream', method: 'GET', path: '/api/live/events' },
+      { route: 'a hook POST', method: 'POST', path: '/api/hook', body: UNKNOWN_HOOK_EVENT },
+    ];
+
+    it.each(commandRoutes)('refuses $route for Host evil.example on the port', async ({ method, path, body }) => {
+      const decided = await verdict(refuse(built({ method, path, host: 'evil.example:4178', body }), 4178));
+
+      expect(decided).toEqual(REFUSED);
+    });
+
+    it.each(commandRoutes)('lets through $route for Host 127.0.0.1 on the port with no Origin', async ({ method, path, body }) => {
+      const decided = await verdict(refuse(built({ method, path, host: '127.0.0.1:4178', body }), 4178));
+
+      expect(decided).toBe('let through');
+    });
+
+    it('refuses a hook POST with Origin http://evil.example and Host 127.0.0.1 on the port', async () => {
+      const request = built({ method: 'POST', path: '/api/hook', host: '127.0.0.1:4178', origin: 'http://evil.example', body: UNKNOWN_HOOK_EVENT });
+
+      const decided = await verdict(refuse(request, 4178));
+
+      expect(decided).toEqual(REFUSED);
     });
   });
 });
