@@ -186,14 +186,19 @@ function stateless(compound: string): boolean {
 }
 
 /**
- * Unconditional rules whose last compound covers the element and passes `allowed`, by default a
- * stateless compound; a caller that accepts some pseudo-classes passes its own test.
+ * Rules in `scope`, by default the unconditional ones, whose last compound covers the element and
+ * passes `allowed`, by default a stateless compound; a caller that accepts some pseudo-classes
+ * passes its own test, one that reads rules inside an @media as well passes its own scope.
  */
-export function rulesCovering(el: El, allowed: (compound: string) => boolean = stateless): Rule[] {
+export function rulesCovering(
+  el: El,
+  allowed: (compound: string) => boolean = stateless,
+  scope: (rule: Rule) => boolean = unconditional,
+): Rule[] {
   if (el.tag === '') return [];
   return rules.filter(
     (rule) =>
-      rule.media === null &&
+      scope(rule) &&
       rule.selectors.some((s) => {
         const compound = lastCompound(s);
         return allowed(compound) && compoundCovers(compound, el);
