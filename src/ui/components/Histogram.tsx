@@ -1,5 +1,7 @@
-const [W, H] = [720, 260];
-const PAD = { left: 40, right: 16, top: 12, bottom: 36 };
+const [W, H] = [720, 280];
+// Bin labels at body size are wider than a bin, so alternate ones drop to a second row.
+const PAD = { left: 44, right: 16, top: 12, bottom: 58 };
+const LABEL_ROW = 20;
 
 interface Bar {
   label: string;
@@ -38,7 +40,7 @@ export function Histogram({ title, bars }: HistogramProps) {
                 <title>{bar.tip}</title>
               </rect>
             ))}
-            <text className="axis" x={slot / 2} y={H - PAD.bottom + 16} textAnchor="middle">
+            <text className="axis" x={slot / 2} y={H - PAD.bottom + 16 + (i % 2) * LABEL_ROW} textAnchor="middle">
               {b.label}
             </text>
           </g>

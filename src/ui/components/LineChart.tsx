@@ -1,5 +1,6 @@
 const [W, H] = [720, 300];
-const PAD = { left: 70, right: 16, top: 12, bottom: 36 };
+// Room for the widest axis label at body size: a y label on the left, half an x label on the right.
+const PAD = { left: 100, right: 52, top: 12, bottom: 44 };
 const TICKS = 5;
 
 interface ChartPoint {
@@ -53,7 +54,7 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
             <text className="axis" x={PAD.left - 6} y={sy(y0 + f * (y1 - y0))} textAnchor="end" dominantBaseline="middle">
               {formatY(y0 + f * (y1 - y0))}
             </text>
-            <text className="axis" x={sx(x0 + f * (x1 - x0))} y={H - PAD.bottom + 16} textAnchor="middle">
+            <text className="axis" x={sx(x0 + f * (x1 - x0))} y={H - PAD.bottom + 24} textAnchor="middle">
               {formatX(x0 + f * (x1 - x0))}
             </text>
           </g>
