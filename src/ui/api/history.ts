@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import type { ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../../server/app';
-import { apiGet } from '../lib/api';
+import { apiGet, isNotFound } from '../lib/api';
 
 const keys = {
   sessions: ['sessions'] as const,
@@ -12,8 +12,15 @@ const keys = {
 
 export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: () => apiGet<SessionsResponse>('/api/sessions') });
 
+const DEFAULT_RETRIES = 3;
+
+// A 404 says the session does not exist; asking again only delays the screen that says so.
 export const useSession = (id: string) =>
-  useQuery({ queryKey: keys.session(id), queryFn: () => apiGet<SessionDetailResponse>(`/api/sessions/${encodeURIComponent(id)}`) });
+  useQuery({
+    queryKey: keys.session(id),
+    queryFn: () => apiGet<SessionDetailResponse>(`/api/sessions/${encodeURIComponent(id)}`),
+    retry: (failureCount, error) => failureCount < DEFAULT_RETRIES && !isNotFound(error),
+  });
 
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => apiGet<SettingsResponse>('/api/settings') });
 
