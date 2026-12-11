@@ -19,7 +19,7 @@ export interface WakeCosts {
 }
 
 export interface Recommendation {
-  /** false: the numbers are shown as a calculator, with no advice (Behaviour 34). */
+  /** false: the numbers are shown as a calculator, with no advice (Behaviour 50). */
   advised: boolean;
   worthReturning: boolean;
   /** P of a human prompt before expiry, given the time away so far. */
@@ -81,7 +81,7 @@ export interface HookRecord {
 
 /** What the replay says about advice: recomputed when an away gap finishes (Behaviour 33). */
 export interface Gate {
-  /** Smart keep-warm beat every fixed policy and the history holds enough gaps (Behaviour 34). */
+  /** Smart keep-warm beat every fixed policy by more than the margin and the history holds enough gaps (Behaviour 50). */
   advised: boolean;
   /** Closed non-busy away-gap durations, ascending. */
   history: number[];
@@ -89,11 +89,14 @@ export interface Gate {
   closed: number;
 }
 
+/** Smart keep-warm's win must exceed 5% of the cheapest fixed policy: a smaller one is within the error of unverified prices. */
+const ADVICE_MARGIN = 0.95;
+
 export function buildGate(replay: ReplayResult, closed: ClosedAway[]): Gate {
   const history = closed.filter((g) => !g.busy).map((g) => g.durationMs).sort((a, b) => a - b);
   const total = (id: PolicyId): number => replay.policies.find((p) => p.id === id)?.total.point ?? Infinity;
   const cheapestFixed = Math.min(total('all5m'), total('all1h'), total('fixedPings'));
-  return { advised: history.length >= MIN_HISTORY && total('smartKeepWarm') < cheapestFixed, history, closed: closed.length };
+  return { advised: history.length >= MIN_HISTORY && total('smartKeepWarm') < ADVICE_MARGIN * cheapestFixed, history, closed: closed.length };
 }
 
 interface LiveContext {
