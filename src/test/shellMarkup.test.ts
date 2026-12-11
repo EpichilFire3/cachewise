@@ -326,4 +326,24 @@ describe('Live now group', () => {
 
     expect(markup).toBe(empty);
   });
+
+  // Failure 34 and Data flow, Live state to rail, step 2: a live state that cannot be read takes no group,
+  // even when an earlier read succeeded. The live query holds the 3 sessions of a good first load and the
+  // error of a failed refetch at once (React Query keeps the data and sets the error); the shell then draws
+  // what it draws for a live state with no session (Ruling 4).
+  it('leaves out the group, its heading and any loading line or error given a failed refetch after 3 live sessions', async () => {
+    const client = seededLive(THREE);
+    await client.prefetchQuery({ queryKey: ['live'], queryFn: () => Promise.reject(new Error('the live state cannot be read')) });
+    const state = client.getQueryState(['live']);
+    const empty = shell(seededLive([]), { name: 'replay' });
+
+    const markup = shell(client, { name: 'replay' });
+
+    expect({
+      dataAndError: state?.data !== undefined && state.error !== null,
+      heading: textOf(markup).includes('live now'),
+      links: sessionLinks(markup),
+      sameAsNoSession: markup === empty,
+    }).toEqual({ dataAndError: true, heading: false, links: [], sameAsNoSession: true });
+  });
 });
