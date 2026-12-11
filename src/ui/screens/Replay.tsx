@@ -9,7 +9,7 @@ import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from '
 export function Replay() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <p>Loading replay...</p>;
+  if (isPending) return <p role="status">Loading replay...</p>;
   if (error) return <p role="alert">Could not load the replay: {error.message}</p>;
   if (!data.found) return <NoLogs logDir={data.logDir} />;
 

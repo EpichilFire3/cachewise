@@ -8,7 +8,7 @@ export function LiveSettings() {
   const update = useUpdateLiveSettings();
   const [permission, setPermission] = useState(currentPermission);
 
-  if (isPending) return <p>Loading live settings...</p>;
+  if (isPending) return <p role="status">Loading live settings...</p>;
   if (error) return <p role="alert">Could not load live settings: {error.message}</p>;
   const { settings } = data;
   const isRefused = permission === 'denied' || permission === 'unsupported';
