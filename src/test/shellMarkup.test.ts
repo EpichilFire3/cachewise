@@ -2,19 +2,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveCards, type LiveCard } from '../core/live';
+import type { LiveCard } from '../core/live';
 import { replayHistory } from '../core/replay';
 import { NO_INPUTS } from '../core/sessions';
 import type { ReplayResponse, SessionsResponse } from '../server/app';
-import type { LiveResponse } from '../server/liveRoutes';
-import type { LiveSettings as Settings } from '../server/liveSettings';
 import { Histogram } from '../ui/components/Histogram';
 import type { Route } from '../ui/lib/route';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { Shell } from '../ui/Shell';
 import { humanPrompt, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
+import { liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
+import { cardAt, live, liveResponse, NOW, THREE, WAITING } from './shellFixtures';
 
 // Spec Behaviour 20 (the rail: the name "cachewise", the four screens as links in the order Live,
 // Sessions, Replay, Settings, each addressed to its fragment, and a group headed "Live now"), 21 (the
@@ -32,8 +31,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const NOW = T0 + 2 * MIN;
-
 function render(client: QueryClient, screen: ReactElement): string {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
@@ -42,13 +39,6 @@ function render(client: QueryClient, screen: ReactElement): string {
 
 function shell(client: QueryClient, route: Route): string {
   return render(client, createElement(Shell, { route }));
-}
-
-const SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } });
-const SETTINGS: Settings = { hookRoute: false, notifyOn: true, notifyMinutes: 10, notifyOnSince: T0 - MIN };
-
-function liveResponse(cards: LiveCard[]): LiveResponse {
-  return { logDir: '/logs', found: true, now: NOW, cards, settings: SETTINGS, hookSnippet: SNIPPET };
 }
 
 function seededLive(cards: LiveCard[]): QueryClient {
@@ -64,31 +54,16 @@ async function unreadableLive(): Promise<QueryClient> {
   return client;
 }
 
-/** A live card built from one transcript; `stop` and `now` give it the working, waiting or cold state. */
-function cardAt(stop: string, now: number): LiveCard {
-  const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, stop)]);
-  const [card] = buildLiveCards([view], { 'sess-1': now - MIN }, ctxAt(now));
-  if (card === undefined) throw new Error('the fixture session is not live');
-  return card;
-}
-
-// The three states of liveCardMarkup.test.ts: a tool-use stop is working, an end-turn stop is waiting,
-// and the same end-turn stop 61 minutes after a 1-hour write is cold.
+// The three states of liveCardMarkup.test.ts: a tool-use stop is working, an end-turn stop is waiting
+// (WAITING, from shellFixtures.ts), and the same end-turn stop 61 minutes after a 1-hour write is cold.
 const WORKING = cardAt('tool_use', NOW);
-const WAITING = cardAt('end_turn', NOW);
 const COLD = cardAt('end_turn', T0 + 61 * MIN);
-
-/** A live session with its own id and title, in the state of `base`. */
-function live(id: string, title: string, base: LiveCard = WAITING): LiveCard {
-  return { ...base, sessionId: id, title };
-}
 
 /** `n` live sessions with ids live-01, live-02, ... in that order. */
 function liveMany(n: number): LiveCard[] {
   return Array.from({ length: n }, (_, k) => live(`live-${String(k + 1).padStart(2, '0')}`, `Session ${k + 1}`));
 }
 
-const THREE = [live('live-a', 'Alpha'), live('live-b', 'Bravo'), live('live-c', 'Charlie')];
 const THREE_LINKS = ['#/sessions/live-a', '#/sessions/live-b', '#/sessions/live-c'];
 
 /** Every link addressed to a session's fragment, in document order. */

@@ -1,18 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
-import { buildLiveCards, type LiveCard } from '../core/live';
-import type { LiveResponse } from '../server/liveRoutes';
-import type { LiveSettings as Settings } from '../server/liveSettings';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { LiveCard } from '../core/live';
 import { Histogram } from '../ui/components/Histogram';
 import { LineChart } from '../ui/components/LineChart';
 import { Shell } from '../ui/Shell';
-import { humanPrompt, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, WAKE_1H } from './liveFixtures';
-import { MIN } from './replayFixtures';
+import { renderSeeded } from './screens';
+import { liveResponse, NOW, THREE } from './shellFixtures';
 
 // Spec Behaviour 20 and 23 (a rail at 60rem and above, a top strip without the "Live now" group below
 // 60rem), Behaviour 24 (the shell's layout rules in a stylesheet separate from the theme's, using only
@@ -92,37 +88,13 @@ function lastDisplay(rules: Block[], cls: string): string | undefined {
   return displays[displays.length - 1];
 }
 
-const NOW = T0 + 2 * MIN;
-const SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } });
-const SETTINGS: Settings = { hookRoute: false, notifyOn: true, notifyMinutes: 10, notifyOnSince: T0 - MIN };
-
-/** A waiting live card built from one transcript, as shellMarkup.test.ts builds it. */
-function waitingCard(): LiveCard {
-  const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
-  const [card] = buildLiveCards([view], { 'sess-1': NOW - MIN }, ctxAt(NOW));
-  if (card === undefined) throw new Error('the fixture session is not live');
-  return card;
-}
-
-const WAITING = waitingCard();
-const THREE: LiveCard[] = [
-  { ...WAITING, sessionId: 'live-a', title: 'Alpha' },
-  { ...WAITING, sessionId: 'live-b', title: 'Bravo' },
-  { ...WAITING, sessionId: 'live-c', title: 'Charlie' },
-];
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** The shell's markup on the Replay route over a live state holding `cards`, the clock pinned. */
 function shellMarkup(cards: LiveCard[]): string {
-  const client = new QueryClient();
-  const live: LiveResponse = { logDir: '/logs', found: true, now: NOW, cards, settings: SETTINGS, hookSnippet: SNIPPET };
-  client.setQueryData(['live'], live);
-  vi.useFakeTimers({ toFake: ['Date'] });
-  vi.setSystemTime(NOW);
-  try {
-    return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(Shell, { route: { name: 'replay' } })));
-  } finally {
-    vi.useRealTimers();
-  }
+  return renderSeeded([[['live'], liveResponse(cards)]], createElement(Shell, { route: { name: 'replay' } }), NOW);
 }
 
 describe('shell stylesheet', () => {
