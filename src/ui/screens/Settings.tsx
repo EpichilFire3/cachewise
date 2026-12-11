@@ -7,7 +7,7 @@ import { LiveSettings } from './LiveSettings';
 export function Settings() {
   const { data, isPending, error } = useSettings();
 
-  if (isPending) return <p>Loading settings...</p>;
+  if (isPending) return <p role="status">Loading settings...</p>;
   if (error) return <p role="alert">Could not load settings: {error.message}</p>;
   const r = data.report;
 
