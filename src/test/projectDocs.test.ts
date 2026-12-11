@@ -2,15 +2,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// Spec Behaviour 26 (README) and Behaviour 27 (architecture document). Both files are read as text,
-// the contracts the bundle names for these criteria. Markers are the names the ticket uses, matched
-// case-insensitively inside one sentence (ledger Rulings 4 to 6); no phrasing is guessed.
+// Spec Behaviour 26 (README) and Behaviour 27 (architecture document). The documents are the
+// software under test, so they are read as text. Markers are the names the ticket uses, matched
+// case-insensitively inside one sentence, so the wording around them is the writer's to choose.
 
-function readRepoFile(path: string): string {
-  return readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
-}
+const ROOT = new URL('../../', import.meta.url);
 
-/** The text's sentences, each on one line: paragraphs joined, whitespace collapsed, split after . ! or ?. */
 function sentences(text: string): string[] {
   return text
     .split(/\n\s*\n/)
@@ -18,8 +15,8 @@ function sentences(text: string): string[] {
     .flatMap((paragraph) => paragraph.split(/(?<=[.!?])\s+/));
 }
 
-const readme = readRepoFile('README.md');
-const architecture = readRepoFile('docs/ARCHITECTURE.md');
+const readme = readFileSync(fileURLToPath(new URL('README.md', ROOT)), 'utf8');
+const architecture = readFileSync(fileURLToPath(new URL('docs/ARCHITECTURE.md', ROOT)), 'utf8');
 
 describe('README', () => {
   const parts: { part: string; marker: RegExp }[] = [
@@ -57,7 +54,6 @@ describe('README', () => {
     expect(sentences(readme)).toContainEqual(expect.stringMatching(/2026.*paper|paper.*2026/i));
   });
 
-  // Ruling 6.
   it('does not say that nothing is built', () => {
     expect(sentences(readme).filter((s) => /\bnothing\s+(is\s+|has\s+been\s+)?(yet\s+)?built\b/i.test(s))).toEqual([]);
   });
@@ -70,7 +66,7 @@ describe('architecture document', () => {
     ).toEqual([]);
   });
 
-  // Ruling 4: the codemap's heading is not in the bundle, so the sentence is looked for in the whole document.
+  // Spec Behaviour 27 does not name the codemap's heading, so the sentence is looked for in the whole document.
   it('says that the screen is chosen by the URL fragment', () => {
     expect(sentences(architecture)).toContainEqual(expect.stringMatching(/fragment.*screen|screen.*fragment/i));
   });

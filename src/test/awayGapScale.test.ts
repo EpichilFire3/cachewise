@@ -1,8 +1,9 @@
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import { buildSession, type AwayGapView } from '../core/sessions';
-import { PARSER_VERSION, type BackgroundTask, type ParsedFile, type RawRequest } from '../core/transcript';
+import { PARSER_VERSION, type ParsedFile } from '../core/transcript';
 import { MODEL, SEC, T0 } from './jsonl';
+import { MIN } from './replayFixtures';
 
 // Spec Behaviour 28: building a session's away gaps is near-linear in requests, prompts, background
 // tasks and schedule calls, with the same output as before. Fixture (ledger matrix):
@@ -11,32 +12,34 @@ import { MODEL, SEC, T0 } from './jsonl';
 // overlap 15,000 ms. Odd k: task from 20 s to 5 s before the gap, not busy, overlap 0. No task
 // reaches a neighbouring gap and no request falls inside a gap, so no wakeups.
 
-const MIN = 60 * SEC;
 const TURNS = 20_000;
 /** The spec's bound for building the view: under 2 seconds. */
 const BOUND_MS = 2_000;
 /** Ruling 1: long enough that a slow build fails on the bound assertion, not on the timeout. */
 const SCALE_MS = 60_000;
 
-function turnRequest(k: number): RawRequest {
-  return { ts: T0 + k * MIN, model: MODEL, input: 10, read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: 5, stop: 'end_turn', segment: 0 };
-}
-
-function busyTask(k: number): BackgroundTask {
-  return { start: T0 + k * MIN - 10 * SEC, end: T0 + k * MIN + 15 * SEC };
-}
-
-function idleTask(k: number): BackgroundTask {
-  return { start: T0 + k * MIN - 20 * SEC, end: T0 + k * MIN - 5 * SEC };
-}
-
 function manyTurns(): ParsedFile {
   return {
     parserVersion: PARSER_VERSION,
-    requests: Array.from({ length: TURNS }, (_, k) => turnRequest(k)),
+    requests: Array.from({ length: TURNS }, (_, k) => ({
+      ts: T0 + k * MIN,
+      model: MODEL,
+      input: 10,
+      read: 0,
+      write5m: 0,
+      write1h: 0,
+      writeUnsplit: 0,
+      output: 5,
+      stop: 'end_turn' as const,
+      segment: 0,
+    })),
     prompts: Array.from({ length: TURNS }, (_, k) => ({ ts: T0 + k * MIN + 30 * SEC, cls: 'human' as const })),
     scheduleCalls: [],
-    tasks: Array.from({ length: TURNS }, (_, k) => (k % 2 === 0 ? busyTask(k) : idleTask(k))),
+    tasks: Array.from({ length: TURNS }, (_, k) =>
+      k % 2 === 0
+        ? { start: T0 + k * MIN - 10 * SEC, end: T0 + k * MIN + 15 * SEC }
+        : { start: T0 + k * MIN - 20 * SEC, end: T0 + k * MIN - 5 * SEC },
+    ),
     lastTs: T0 + (TURNS - 1) * MIN + 30 * SEC,
     firstTs: T0 - 10 * SEC,
     customTitle: null,
