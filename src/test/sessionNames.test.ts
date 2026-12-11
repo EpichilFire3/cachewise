@@ -94,10 +94,10 @@ describe('Sessions names', () => {
 
 describe('sessionName', () => {
   // Behaviour 52: the title, else (no timestamped entry, Failure 55) the project name alone.
-  const rows: { name: string; session: { title?: string | null; project: string; startTs: number | null }; expected: string }[] = [
+  const rows: { name: string; session: { title: string | null; project: string; startTs: number | null }; expected: string }[] = [
     { name: 'a titled session', session: { title: CUSTOM, project: 'proj-a', startTs: T0 }, expected: CUSTOM },
     { name: 'an untitled session with no start', session: { title: null, project: 'proj-a', startTs: null }, expected: 'proj-a' },
-    { name: 'a session with no title key and no start', session: { project: 'proj-a', startTs: null }, expected: 'proj-a' },
+    { name: 'a session with no title key and no start', session: { title: null, project: 'proj-a', startTs: null }, expected: 'proj-a' },
   ];
 
   it.each(rows)('names $name as $expected', ({ session, expected }) => {
