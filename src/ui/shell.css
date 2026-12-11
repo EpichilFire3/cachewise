@@ -11,8 +11,8 @@
 .shell-live a { display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
 .shell-live a:hover { text-decoration: underline; }
 .shell-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
-.shell-dot[data-state='waiting'] { background: var(--warm); }
-.shell-dot[data-state='cold'] { background: var(--cold); }
+.shell-dot-waiting { background: var(--warm); }
+.shell-dot-cold { background: var(--cold); }
 
 @media (min-width: 60rem) {
   .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: start; min-height: 100vh; }

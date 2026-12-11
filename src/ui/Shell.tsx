@@ -16,9 +16,10 @@ const LINKS = [
 ] as const;
 const RAIL_LIVE_LIMIT = 8;
 
-/** Reads the live state the Live screen reads; with none yet, or none readable, the group is absent and says nothing of it. */
+/** Reads the live state the Live screen reads; with none yet, or none readable (a failed refetch keeps the last data), the group is absent and says nothing of it. */
 function LiveNow() {
-  const cards = useLive().data?.cards.slice(0, RAIL_LIVE_LIMIT) ?? [];
+  const { data, isError } = useLive();
+  const cards = isError ? [] : (data?.cards.slice(0, RAIL_LIVE_LIMIT) ?? []);
   if (cards.length === 0) return null;
 
   return (
@@ -28,7 +29,7 @@ function LiveNow() {
         {cards.map((card) => (
           <li key={card.sessionId}>
             <a href={routeFragment({ name: 'session', id: card.sessionId })}>
-              <span className="shell-dot" data-state={card.state} role="img" aria-label={card.state} /> {sessionName(card)}
+              <span className={`shell-dot shell-dot-${card.state}`} role="img" aria-label={card.state} /> {sessionName(card)}
             </a>
           </li>
         ))}
