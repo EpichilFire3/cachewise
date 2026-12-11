@@ -10,13 +10,13 @@ import { useSession } from '../ui/api/history';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { assistant, getJson, HOUR, humanPrompt, loadDirs, loadFixture, oneSession, removeTempDirs, SEC, T0, tempDir, type Loaded } from './jsonl';
 import { textOf } from './liveFixtures';
+import { buttonsIn } from './theme';
 
 // Ticket #22: a session detail opened for an id that is not in the history shows "No session with
 // this id." with the "Back to Sessions" button, and the server's not-found answer is not tried again;
 // the no-logs message stays for a log folder that was not found; other failures are still retried.
 // The browser fetch is the only fake: for the not-found cases it forwards to the real app. The query
-// client restores the browser's retry default (Ruling, ledger #22), retries without delay, and keeps a
-// failed query failed on the screen's server render.
+// client retries without delay and keeps a failed query failed on the screen's server render.
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -29,9 +29,9 @@ const UNKNOWN_ID = 'made-up-session-id';
 
 type Refetch = UseQueryResult<SessionDetailResponse, Error>['refetch'];
 
-/** A query client with the browser's retry count of three, no delay between tries, and no retry on mount. */
+/** A query client with no delay between tries and no retry on mount. */
 function browserClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 0, retryOnMount: false } } });
+  return new QueryClient({ defaultOptions: { queries: { retryDelay: 0, retryOnMount: false } } });
 }
 
 /** The browser fetch answered by the real app. */
@@ -52,10 +52,13 @@ function sessionQuery(client: QueryClient, id: string): Refetch {
   return refetch;
 }
 
-/** The Session detail screen for the id after its query has met the real app's answer, the history seeded from the app. */
-async function detailAfterAnswer(loaded: Loaded, id: string): Promise<string> {
+/**
+ * The Session detail screen for the id after its query has met the real app's answer. With 'loaded' the
+ * history is seeded from the app; with 'loading' it is left unseeded, so GET /api/sessions is still loading.
+ */
+async function detailAfterAnswer(loaded: Loaded, id: string, history: 'loaded' | 'loading' = 'loaded'): Promise<string> {
   const client = browserClient();
-  client.setQueryData(['sessions'], await getJson<SessionsResponse>(loaded.app, '/api/sessions'));
+  if (history === 'loaded') client.setQueryData(['sessions'], await getJson<SessionsResponse>(loaded.app, '/api/sessions'));
   serveFrom(loaded.app);
   await sessionQuery(client, id)();
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -76,10 +79,6 @@ async function missingLogFolder(): Promise<Loaded> {
   return loadDirs({ logDir: join(root, 'logs'), homeDir });
 }
 
-function buttonTexts(markup: string): string[] {
-  return [...markup.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)].map((m) => textOf(m[1] ?? '').trim());
-}
-
 describe('Session detail for an id not in the history', () => {
   // AC1.
   it('shows No session with this id.', async () => {
@@ -91,7 +90,7 @@ describe('Session detail for an id not in the history', () => {
   it('shows the Back to Sessions button', async () => {
     const markup = await detailAfterAnswer(await historyWithOneSession(), UNKNOWN_ID);
 
-    expect(buttonTexts(markup)).toEqual(expect.arrayContaining([expect.stringContaining('back to sessions')]));
+    expect(buttonsIn(markup).map((button) => textOf(button.inner).trim())).toEqual(expect.arrayContaining([expect.stringContaining('back to sessions')]));
   });
 
   it('does not show No logs were found', async () => {
@@ -121,6 +120,33 @@ describe('Session detail when the log folder is not found', () => {
     const markup = await detailAfterAnswer(await missingLogFolder(), 'sess-1');
 
     expect(textOf(markup)).not.toContain('no session with this id.');
+  });
+});
+
+describe('Session detail when the session answers not found before the history has loaded', () => {
+  // AC1 and Demo: "No session with this id." shows at once, so no error alert stands in the meantime;
+  // while GET /api/sessions is still loading the screen keeps its loading paragraph.
+  const cases: { name: string; loaded: () => Promise<Loaded>; id: string }[] = [
+    { name: 'an id not in the history', loaded: historyWithOneSession, id: UNKNOWN_ID },
+    { name: 'a log folder that is not found', loaded: missingLogFolder, id: 'sess-1' },
+  ];
+
+  it.each(cases)('shows the loading paragraph for $name', async ({ loaded, id }) => {
+    const markup = await detailAfterAnswer(await loaded(), id, 'loading');
+
+    expect(markup).toMatch(/<p\b[^>]*\srole="status"[^>]*>/);
+  });
+
+  it.each(cases)('shows no alert for $name', async ({ loaded, id }) => {
+    const markup = await detailAfterAnswer(await loaded(), id, 'loading');
+
+    expect(markup).not.toContain('role="alert"');
+  });
+
+  it.each(cases)('does not show Could not load session for $name', async ({ loaded, id }) => {
+    const markup = await detailAfterAnswer(await loaded(), id, 'loading');
+
+    expect(textOf(markup)).not.toContain('could not load session');
   });
 });
 
