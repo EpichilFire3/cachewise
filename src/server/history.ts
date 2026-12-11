@@ -114,17 +114,23 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
   for (const source of sources) {
     // Stat before reading: a file that changes mid-read then has a newer mtime and is read again next scan.
     let mtimeMs: number;
-    let parsed: ParsedFile | null;
     try {
       ({ mtimeMs } = await stat(source.path));
-      parsed = lookup(cache, source.path, mtimeMs);
-      if (!parsed) {
-        parsed = parseTranscript(await readFile(source.path, 'utf8'));
-        filesRead++;
-      }
     } catch {
       // A dangling link or a file removed since the listing: the rest of the folder still loads, and the scan signature sees it return.
       continue;
+    }
+    let parsed = lookup(cache, source.path, mtimeMs);
+    if (!parsed) {
+      let text: string;
+      try {
+        text = await readFile(source.path, 'utf8');
+      } catch {
+        // A file that stats but cannot be read (permissions, removed since the stat): skipped like the one above. Only the two I/O calls are guarded; a parser error still propagates.
+        continue;
+      }
+      parsed = parseTranscript(text);
+      filesRead++;
     }
     next[source.path] = { mtimeMs, parsed };
     parsedBy.set(source, parsed);
