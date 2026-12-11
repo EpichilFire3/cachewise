@@ -61,7 +61,7 @@ th, td { text-align: left; padding: 0.4rem 0.75rem; border-bottom: 1px solid var
 th { background: var(--head); font-weight: 600; }
 tbody tr:last-child td { border-bottom: 0; }
 tfoot td { font-weight: 600; background: var(--head); border-top: 1px solid var(--line); }
-td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 th.num button { text-align: right; }
 a { color: var(--accent); }
 button { font: inherit; cursor: pointer; }
