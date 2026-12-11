@@ -52,7 +52,7 @@ button.link { background: none; border: 0; color: var(--accent); text-decoration
 .tip { border-bottom: 1px dotted var(--muted); cursor: help; }
 .warn { color: var(--cold); }
 .empty { padding: calc(var(--space) * 2); border: 1px dashed var(--line); background: var(--panel); }
-.badge { padding: 0 0.4rem; border-radius: 0.25rem; border: 1px solid currentcolor; font-size: 0.85em; }
+.badge { padding: 0 0.4rem; border-radius: 0.25rem; border: 1px solid currentcolor; }
 .badge.warm { color: var(--warm); }
 .badge.cold { color: var(--cold); }
 .badge.uncached { color: var(--uncached); }
@@ -65,7 +65,7 @@ small { color: var(--muted); font-weight: 400; }
 .chart .grid { stroke: var(--line); }
 .chart .zero { stroke: var(--fg); stroke-dasharray: 4 3; }
 .chart .mark { stroke: var(--accent); stroke-width: 2; }
-.chart .axis { fill: var(--muted); font-size: 11px; }
+.chart .axis { fill: var(--muted); }
 .chart .line { fill: none; stroke: currentcolor; stroke-width: 2; }
 .chart .hit { fill: transparent; }
 .chart .hit:hover { fill: currentcolor; }
