@@ -4,29 +4,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards } from '../core/live';
 import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
-import type { SessionDetailResponse, SessionsResponse } from '../server/app';
+import type { SessionsResponse } from '../server/app';
 import { Histogram } from '../ui/components/Histogram';
 import { LineChart } from '../ui/components/LineChart';
 import { LiveCard } from '../ui/components/LiveCard';
 import { Tip } from '../ui/components/Tip';
-import { SessionDetail } from '../ui/screens/SessionDetail';
 import { Sessions } from '../ui/screens/Sessions';
-import { humanPrompt, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, NO_ADVICE, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
+import { SEC } from './jsonl';
+import { ctxAt, NO_ADVICE, SESSION_ID } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { renderSeeded } from './screens';
-import {
-  buttonsIn,
-  compoundCovers,
-  declared,
-  elementOf,
-  firstOpenTag,
-  lastCompound,
-  rules,
-  rulesCovering,
-  words,
-  type El,
-} from './theme';
+import { compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
+import { buttonInCell, buttonWith, detailMarkup, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
 // accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). The action buttons are
@@ -40,52 +29,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const NOW = T0 + 2 * MIN;
-
-const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
-
-function sessionsResponse(): SessionsResponse {
-  return {
-    logDir: '/logs',
-    found: true,
-    sessions: [
-      {
-        id: view.id,
-        project: view.project,
-        title: null,
-        startTs: view.startTs,
-        requestCount: view.requestCount,
-        subagentCount: 0,
-        cost: view.cost,
-        unpriced: view.unpriced,
-        ownCost: view.cost,
-        checkedDates: ['2026-11-30'],
-        inputs: NO_INPUTS,
-      },
-    ],
-    totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS },
-  };
-}
-
-function sessionsMarkup(): string {
-  return renderSeeded([[['sessions'], sessionsResponse()]], createElement(Sessions, { onOpen: () => undefined }), NOW);
-}
-
 function zeroSessionsMarkup(): string {
   const empty: SessionsResponse = { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS } };
   return renderSeeded([[['sessions'], empty]], createElement(Sessions, { onOpen: () => undefined }), NOW);
-}
-
-function detailMarkup(): string {
-  const detail: SessionDetailResponse = { ...view, notifies: [] };
-  return renderSeeded(
-    [
-      [['sessions'], sessionsResponse()],
-      [['sessions', SESSION_ID], detail],
-    ],
-    createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined }),
-    NOW,
-  );
 }
 
 /** A waiting card with a notify due in 3:40, which shows the Cancel notify button. */
@@ -121,17 +67,6 @@ function lineChartMarkup(): string {
 function chartElement(markup: string): El {
   const tags = markup.match(/<[a-zA-Z][\w-]*\b[^>]*>/g) ?? [];
   return tags.map(elementOf).find((e) => e.classes.includes('chart')) ?? elementOf('');
-}
-
-/** The opening tag of the first button whose text contains the phrase. */
-function buttonWith(markup: string, phrase: string): El {
-  return elementOf(buttonsIn(markup).find((b) => textOf(b.inner).includes(phrase))?.tag ?? '');
-}
-
-/** The opening tag of the first button inside a cell of the given kind (td or th). */
-function buttonInCell(markup: string, cell: 'td' | 'th'): El {
-  const inCell = buttonsIn(markup).find((b) => [...markup.slice(0, b.index).matchAll(/<(td|th)[\s>]/g)].at(-1)?.[1] === cell);
-  return elementOf(inCell?.tag ?? '');
 }
 
 /** The innermost element holding the text: the last opening tag before it. */
