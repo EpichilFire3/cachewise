@@ -1,0 +1,88 @@
+# Architecture
+
+## What this repo is
+
+cachewise is a local tool that makes the memory of LLM sessions visible: it
+reads the Claude Code transcripts on disk, prices every request from a dated
+price file, and shows sessions, their requests, cache timelines and away gaps
+in a browser dashboard. It is one TypeScript package: a Node server (Hono,
+bound to 127.0.0.1) that serves the JSON API and the built UI on one port, and
+a React and Vite UI. The history dashboard, the replay, the live warmth view and
+the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
+
+## Codemap
+
+- `src/core/`: pure functions with no I/O, shared by the server and the UI.
+  `transcript.ts` parses one transcript's text into numbers (requests,
+  prompts, background tasks, parse counts). `pricing.ts` prices a request from
+  a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
+  builds a session's view (title, timelines, away gaps, wakeups, costs, token
+  totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all
+  5-minute, all 1-hour, fixed pings, smart keep-warm) and `replayCharts.ts`
+  builds the histogram and the two curves; `keepWarm.ts` holds their shared
+  ping arithmetic. `live.ts` builds a live session's card (state, countdown,
+  wake costs, recommendation), the replay gate behind the advice and the hook
+  snippet.
+- `src/server/`: everything that touches the disk or the network. `history.ts`
+  lists the log folder, reads or reuses each file, and assembles the history.
+  `parseCache.ts` is the per-file parse cache in the home folder.
+  `prices.json` is the shipped price file. `app.ts` is the Hono app with the
+  read-only API. `start.ts` serves the API and the built UI; `main.ts` is the
+  start command and `dev.ts` the development command with reload.
+  `config.ts` reads the port, log folder and home folder. `live.ts` re-reads
+  changed transcripts (file watcher plus a 5-second scan), keeps the notify
+  timers and pushes state to open tabs by server-sent events; `liveRoutes.ts`
+  is its API and the hook endpoint; `liveSettings.ts` and `hookLog.ts` are the
+  settings file and the hook log in the home folder.
+- `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
+  Replay and Settings; `api/` the query hooks; `components/` and `lib/` the shared
+  pieces, among them the hover that shows every number's inputs.
+- `src/test/`: the black-box suite; `src/core` and `src/server` also hold
+  colocated `*.test.ts` files.
+- `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
+  the interface sketch, prior art and open questions.
+- `docs/CONTEXT.md`: the glossary of the terms the build uses.
+
+## Boundaries and entry points
+
+- Entry points: `npm start` builds the UI and serves everything on one port
+  (4178 by default); `npm run dev` runs the same server with reload;
+  `npm test` runs the suite.
+- Parsing, pricing and view building in `src/core/` do no I/O; the server
+  feeds them text and a price file.
+- The server only reads the log folder and writes only in the cachewise home
+  folder (parse cache, settings, hook log). It binds to 127.0.0.1. It never
+  writes under the Claude Code configuration folder; the hook snippet is shown,
+  not installed.
+- Only numbers and labels leave the parser, with two exceptions the spec allows:
+  a session's custom and generated titles, and a subagent run's task
+  description and agent type (read at the server edge from the metadata file
+  beside its transcript, never stored in the parse cache). No other transcript
+  text reaches the parse cache, the API or the UI.
+
+## Invariants
+
+- Nothing is committed on `main` directly. Work lands on a ticket branch,
+  merges into `development`, and is promoted to `main`.
+- Agent working directories (`.epf3/`, `.worktrees/`, `.trail/`,
+  `graft/`, `.claude/` bar its shared settings and rules) and scratch
+  folders are never committed.
+- No new markdown at the repo root beyond the commit gate's allowlist;
+  other documents go under `docs/`.
+
+## Vocabulary
+
+The terms the build uses (session, subagent run, segment, cache timeline,
+request, request gap, away gap, human prompt, wakeup, background task, busy
+away gap, policy, replay, price file) are defined in `docs/CONTEXT.md`. The
+design's own terms (the Ledger, the Warmth Clock, the Save Catalogue, Memory
+Hooks and the rest) are defined in `docs/PROJECT_IDEA.md`, section 3.
+
+## Setup and CI
+
+- Commit gate: `.pre-commit-config.yaml`, run by prek. Install the hooks
+  once per clone with `prek install`; check the whole tree with
+  `prek run --all-files`.
+- Install with `npm ci`; check types with `npm run typecheck`; build with
+  `npm run build`; run the suite with `npm test` (vitest).
+- No CI pipeline yet.

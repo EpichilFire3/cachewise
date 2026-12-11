@@ -1,0 +1,198 @@
+// Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
+import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
+import { priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
+import type { PolicyId, ReplayResult } from './replay';
+import { prefixTokens, type ClosedAway } from './replayCharts';
+import type { RequestView, RunTask, SessionView, TimelineView } from './sessions';
+
+type LiveState = 'working' | 'waiting' | 'cold';
+
+/** What waking the session costs, from the last request's input total; output is unknown before the reply. */
+export interface WakeCosts {
+  /** Uncached input plus reads plus writes of the last request. */
+  tokens: number;
+  model: string;
+  price: ModelPrice;
+  now: Money;
+  cold: Money;
+  penalty: Money;
+}
+
+export interface Recommendation {
+  /** false: the numbers are shown as a calculator, with no advice (Behaviour 50). */
+  advised: boolean;
+  worthReturning: boolean;
+  /** P of a human prompt before expiry, given the time away so far. */
+  probability: number;
+  threshold: number;
+}
+
+interface LiveRun {
+  id: string;
+  task: RunTask | null;
+  lastTs: number;
+  expiresAt: number;
+}
+
+export interface LiveCard {
+  sessionId: string;
+  project: string;
+  /** The session's title and start, which name it on the card (Behaviour 52). */
+  title: string | null;
+  startTs: number | null;
+  state: LiveState;
+  lastTs: number;
+  /** The last request's tokens, for the count beside the wake costs. */
+  lastTokens: Tokens;
+  window: Window;
+  expiresAt: number;
+  /** null: the last request's model has no price-file entry. */
+  wake: WakeCosts | null;
+  /** Only on a card that is waiting for the user. */
+  recommendation: Recommendation | null;
+  /** When the pending notify is due; null: none pending. */
+  notifyDue: number | null;
+  runs: LiveRun[];
+}
+
+/** What a fired notify shows in the tab. */
+export interface Notice {
+  sessionId: string;
+  project: string;
+  at: number;
+  expiresAt: number;
+  wake: WakeCosts | null;
+}
+
+/** The notify hook's N is whole minutes, one to a day; the server rejects anything else and the tab offers nothing else. */
+export const MAX_MINUTES = 24 * 60;
+export const isMinutes = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MINUTES;
+
+/** One line of the hook log; numbers and ids only, no text. */
+export interface HookRecord {
+  kind: 'fired' | 'cancelled' | 'missed';
+  sessionId: string;
+  /** Start of the away gap the notify belongs to. */
+  awayStart: number;
+  dueAt: number;
+  /** When the record was written. */
+  at: number;
+  /** fired: whether a tab reported that it showed the notification; null for the other kinds. */
+  delivered: boolean | null;
+  /** fired: whether a tab was open, to tell "no tab open" from "the tab did not show it"; null for the other kinds. */
+  tabOpen: boolean | null;
+  wakeNow: Money | null;
+  wakeCold: Money | null;
+}
+
+/** What the replay says about advice: recomputed when an away gap finishes (Behaviour 33). */
+export interface Gate {
+  /** Smart keep-warm beat every fixed policy by more than the margin and the history holds enough gaps (Behaviour 50). */
+  advised: boolean;
+  /** Closed non-busy away-gap durations, ascending. */
+  history: number[];
+  /** Closed away gaps seen when the gate was built, to tell when one has finished since. */
+  closed: number;
+}
+
+/** Smart keep-warm's win must exceed 5% of the cheapest fixed policy: a smaller one is within the error of unverified prices. */
+const ADVICE_MARGIN = 0.95;
+
+export function buildGate(replay: ReplayResult, closed: ClosedAway[]): Gate {
+  const history = closed.filter((g) => !g.busy).map((g) => g.durationMs).sort((a, b) => a - b);
+  const total = (id: PolicyId): number => replay.policies.find((p) => p.id === id)?.total.point ?? Infinity;
+  const cheapestFixed = Math.min(total('all5m'), total('all1h'), total('fixedPings'));
+  return { advised: history.length >= MIN_HISTORY && total('smartKeepWarm') < ADVICE_MARGIN * cheapestFixed, history, closed: closed.length };
+}
+
+interface LiveContext {
+  now: number;
+  /** Called only for a card waiting for the user, so the replay behind it runs only when one is shown. */
+  gate: () => Gate;
+  /** Due time of each session's pending notify, by session id. */
+  notifyDue: Record<string, number>;
+}
+
+const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
+  timelines.flatMap((t) => t.requests).reduce<RequestView | undefined>((last, r) => (!last || r.ts >= last.ts ? r : last), undefined);
+
+const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
+
+/** Wake costs of the session's last request: C x base input price x the read multiplier now, x the window's write multiplier after expiry. */
+export function wakeCostsOf(session: SessionView): WakeCosts | null {
+  const last = lastOf(session.timelines);
+  const price = last && session.prices[last.model];
+  if (!last || !price) return null;
+  const t = last.tokens;
+  const tokens = t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
+  const now = priceRequest(prefixTokens('read', tokens), last.window, price);
+  const cold = priceRequest(prefixTokens(last.window === '5m' ? 'write5m' : 'write1h', tokens), last.window, price);
+  const penalty = { point: cold.point - now.point, low: cold.low - now.low, high: cold.high - now.high };
+  return { tokens, model: last.model, price, now, cold, penalty };
+}
+
+function recommend(last: RequestView, wake: WakeCosts, awayStart: number, ctx: LiveContext): Recommendation {
+  const gate = ctx.gate();
+  const probability = returnProbability(gate.history, ctx.now - awayStart, windowEnd(last) - ctx.now);
+  const { price } = wake;
+  const writeMult = last.window === '5m' ? price.write5mMult : price.write1hMult;
+  const threshold = price.readMult / (writeMult - price.readMult);
+  return { advised: gate.advised, worthReturning: probability >= threshold, probability, threshold };
+}
+
+/** The card of a session with at least one request; liveness is the caller's. */
+function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
+  const last = lastOf(session.timelines);
+  if (!last) return null;
+  const expiresAt = windowEnd(last);
+  const openGap = session.awayGaps.findLast((g) => g.end === null);
+  // The last request's stop reason alone decides (Behaviour 24); a stop that is neither end of turn nor tool use reads as working.
+  const state: LiveState = ctx.now > expiresAt ? 'cold' : last.stop === 'end_turn' ? 'waiting' : 'working';
+  const wake = wakeCostsOf(session);
+  return {
+    sessionId: session.id,
+    project: session.project,
+    title: session.title,
+    startTs: session.startTs,
+    state,
+    lastTs: last.ts,
+    lastTokens: last.tokens,
+    window: last.window,
+    expiresAt,
+    wake,
+    recommendation: state === 'waiting' && wake && openGap ? recommend(last, wake, openGap.start, ctx) : null,
+    notifyDue: openGap ? (ctx.notifyDue[session.id] ?? null) : null,
+    runs: session.subagents.flatMap((run) => {
+      const r = lastOf(run.timelines);
+      return r ? [{ id: run.id, task: run.task, lastTs: r.ts, expiresAt: windowEnd(r) }] : [];
+    }),
+  };
+}
+
+/**
+ * One card per live session, most recent first. A session is live when its transcript or a subagent run file
+ * changed within the window of its last request; `activity` is the newest modification time per session id.
+ */
+export function buildLiveCards(sessions: SessionView[], activity: Record<string, number>, ctx: LiveContext): LiveCard[] {
+  return sessions
+    .flatMap((s) => {
+      const card = buildCard(s, ctx);
+      return card && (activity[s.id] ?? 0) >= ctx.now - WINDOW_MS[card.window] ? [card] : [];
+    })
+    .sort((a, b) => b.lastTs - a.lastTs);
+}
+
+export function buildNotice(session: SessionView, at: number): Notice | null {
+  const last = lastOf(session.timelines);
+  return last ? { sessionId: session.id, project: session.project, at, expiresAt: windowEnd(last), wake: wakeCostsOf(session) } : null;
+}
+
+/** The hook command: posts the event to the local server, gives up after a second and always exits 0 so a stopped server never blocks Claude Code. */
+const hookCommand = (host: string): string =>
+  `curl -s -m 1 -X POST -H 'content-type: application/json' --data-binary @- http://${host}/api/hook >/dev/null 2>&1 || true`;
+
+/** The snippet to paste into Claude Code's settings; the tool never writes it there. */
+export function hookSnippet(host: string): string {
+  const entry = [{ hooks: [{ type: 'command', command: hookCommand(host) }] }];
+  return JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
+}

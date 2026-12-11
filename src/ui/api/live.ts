@@ -1,0 +1,65 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import type { Notice } from '../../core/live';
+import type { LiveResponse } from '../../server/liveRoutes';
+import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
+import { apiGet, apiSend } from '../lib/api';
+import { showNotice } from '../lib/notify';
+import { useRefreshSessions } from './history';
+
+const keys = { live: ['live'] as const };
+
+export const useLive = () => useQuery({ queryKey: keys.live, queryFn: () => apiGet<LiveResponse>('/api/live') });
+
+const RECONNECT_MS = 2000;
+
+/** Keeps the live query current from the server's event stream and shows each fired notify; reconnects when the stream drops. */
+export function useLiveStream(): void {
+  const queryClient = useQueryClient();
+  const refreshSessions = useRefreshSessions();
+  // The server records a fire as delivered only when a tab says it showed the notification.
+  const { mutate: reportNotice } = useMutation({
+    mutationFn: (report: { sessionId: string; shown: boolean }) => apiSend<{ ok: true }>('POST', '/api/live/notified', report),
+    onSettled: () => refreshSessions(),
+  });
+  useEffect(() => {
+    let source: EventSource | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const open = () => {
+      source = new EventSource('/api/live/events');
+      source.addEventListener('live', (e) => {
+        const snapshot = JSON.parse((e as MessageEvent<string>).data) as Omit<LiveResponse, 'hookSnippet'>;
+        // The first fetch carries the hook snippet the stream does not; until it lands there is nothing to merge into.
+        queryClient.setQueryData(keys.live, (old?: LiveResponse) => old && { ...old, ...snapshot });
+      });
+      source.addEventListener('notify', (e) => {
+        const notice = JSON.parse((e as MessageEvent<string>).data) as Notice;
+        reportNotice({ sessionId: notice.sessionId, shown: showNotice(notice) });
+      });
+      source.onerror = () => {
+        if (source?.readyState === EventSource.CLOSED) retry = setTimeout(open, RECONNECT_MS);
+      };
+    };
+    open();
+    return () => {
+      clearTimeout(retry);
+      source?.close();
+    };
+  }, [queryClient, reportNotice]);
+}
+
+export function useUpdateLiveSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: SettingsPatch) => apiSend<LiveSettings>('PUT', '/api/live/settings', patch),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.live }),
+  });
+}
+
+export function useCancelNotify() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) => apiSend<{ ok: true }>('POST', '/api/live/cancel', { sessionId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.live }),
+  });
+}

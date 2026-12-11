@@ -1,0 +1,286 @@
+// Pure: turns parsed files into the numbers the screens show. The server feeds it.
+import { addMoney, NO_MONEY, priceRequest, type Money, type ModelPrice, type PriceFile, type Window } from './pricing';
+import type { ParsedFile, RawRequest, StopReason, UserClass } from './transcript';
+
+export type WakeCause = 'task notification' | 'subagent hand-back' | 'scheduled wakeup' | 'other';
+export type Badge = 'warm' | 'cold' | 'uncached';
+
+export interface RequestView {
+  ts: number;
+  model: string;
+  stop: StopReason;
+  badge: Badge;
+  window: Window;
+  /** Gap since the previous request on the timeline, null for the first. */
+  gapMs: number | null;
+  /** Time of the request the gap is measured from, in log order; null for the first. */
+  prevTs: number | null;
+  /** Position on the timeline in log order, the order gapMs and prevTs are worked out in; requests are listed by time. */
+  logIndex: number;
+  tokens: { input: number; read: number; write5m: number; write1h: number; writeUnsplit: number; output: number };
+  /** null: the model has no price-file entry. */
+  cost: Money | null;
+}
+
+export interface TimelineView {
+  segment: number;
+  requests: RequestView[];
+}
+
+export interface WakeupView {
+  ts: number;
+  cause: WakeCause;
+}
+
+export interface AwayGapView {
+  start: number;
+  /** null: no human prompt before the end of the log. */
+  end: number | null;
+  wakeups: WakeupView[];
+  busy: boolean;
+  overlapMs: number;
+}
+
+/** A subagent run's task, from the metadata file stored beside its transcript. */
+export interface RunTask {
+  description: string;
+  agentType: string | null;
+}
+
+export interface RunView {
+  id: string;
+  /** null: no metadata file, or one with no description. */
+  task: RunTask | null;
+  timelines: TimelineView[];
+  requestCount: number;
+  cost: Money;
+  unpriced: number;
+}
+
+export interface SessionView {
+  id: string;
+  project: string;
+  /** The latest custom title, else the latest generated one; null when the log has neither. */
+  title: string | null;
+  /** The first request, else the first timestamped entry; null when the log has no timestamped entry. */
+  startTs: number | null;
+  requestCount: number;
+  timelines: TimelineView[];
+  subagents: RunView[];
+  awayGaps: AwayGapView[];
+  /** Own cost plus every subagent run's. */
+  cost: Money;
+  unpriced: number;
+  /** Prices of the models this session used, for the hover. */
+  prices: PriceFile;
+}
+
+/** Uncached input, reads, writes and output: every token a request, a run or a policy spent. */
+export const tokenTotal = (t: RequestView['tokens']): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit + t.output;
+
+/** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
+export interface CostInputs {
+  priced: number;
+  unpriced: number;
+  tokens: RequestView['tokens'];
+  prices: PriceFile;
+}
+
+export const NO_INPUTS: CostInputs = {
+  priced: 0,
+  unpriced: 0,
+  tokens: { input: 0, read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: 0 },
+  prices: {},
+};
+
+export function addCostInputs(a: CostInputs, b: CostInputs): CostInputs {
+  const [x, y] = [a.tokens, b.tokens];
+  return {
+    priced: a.priced + b.priced,
+    unpriced: a.unpriced + b.unpriced,
+    tokens: {
+      input: x.input + y.input,
+      read: x.read + y.read,
+      write5m: x.write5m + y.write5m,
+      write1h: x.write1h + y.write1h,
+      writeUnsplit: x.writeUnsplit + y.writeUnsplit,
+      output: x.output + y.output,
+    },
+    prices: { ...a.prices, ...b.prices },
+  };
+}
+
+/** The inputs of the cost of these requests; only the prices of the models they used are kept. */
+export function costInputs(requests: Pick<RequestView, 'model' | 'tokens' | 'cost'>[], prices: PriceFile): CostInputs {
+  return requests.reduce<CostInputs>((sum, r) => {
+    const price = prices[r.model];
+    return addCostInputs(sum, {
+      priced: r.cost ? 1 : 0,
+      unpriced: r.cost ? 0 : 1,
+      tokens: r.tokens,
+      prices: price ? { [r.model]: price } : {},
+    });
+  }, NO_INPUTS);
+}
+
+export interface DerivedCounts {
+  negativeGaps: number;
+  wakeCauses: Record<WakeCause, number>;
+}
+
+export const WAKE_CAUSES: WakeCause[] = ['task notification', 'subagent hand-back', 'scheduled wakeup', 'other'];
+
+const CAUSE_OF: Record<UserClass, WakeCause> = {
+  human: 'other',
+  task: 'task notification',
+  handback: 'subagent hand-back',
+  other: 'other',
+};
+
+function windowOf(request: RawRequest, lastWriteWindow: Window | null): Window {
+  if (request.write5m > 0) return '5m';
+  if (request.write1h > 0) return '1h';
+  return lastWriteWindow ?? '1h';
+}
+
+function badgeOf(r: RawRequest): Badge {
+  if (r.read > 0) return 'warm';
+  return r.write5m + r.write1h + r.writeUnsplit > 0 ? 'cold' : 'uncached';
+}
+
+interface Built {
+  timelines: TimelineView[];
+  cost: Money;
+  unpriced: number;
+  count: number;
+  negativeGaps: number;
+}
+
+function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
+  const segments = new Map<number, RawRequest[]>();
+  for (const r of requests) {
+    const group = segments.get(r.segment);
+    if (group) group.push(r);
+    else segments.set(r.segment, [r]);
+  }
+  const built: Built = { timelines: [], cost: NO_MONEY, unpriced: 0, count: requests.length, negativeGaps: 0 };
+
+  for (const [segment, logOrder] of [...segments].sort((a, b) => a[0] - b[0])) {
+    // Gaps and the fallback window are worked out in log order: a timestamp that runs backwards gets gap 0 and is
+    // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
+    let lastWriteWindow: Window | null = null;
+    const views: RequestView[] = logOrder.map((r, i) => {
+      const window = windowOf(r, lastWriteWindow);
+      if (r.write5m + r.write1h + r.writeUnsplit > 0) lastWriteWindow = window;
+      const prev = logOrder[i - 1];
+      if (prev && r.ts < prev.ts) built.negativeGaps++;
+      const price: ModelPrice | undefined = prices[r.model];
+      const cost = price ? priceRequest(r, window, price) : null;
+      if (cost) built.cost = addMoney(built.cost, cost);
+      else built.unpriced++;
+      return {
+        ts: r.ts,
+        model: r.model,
+        stop: r.stop,
+        badge: badgeOf(r),
+        window,
+        gapMs: prev ? Math.max(0, r.ts - prev.ts) : null,
+        prevTs: prev ? prev.ts : null,
+        logIndex: i,
+        tokens: { input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output },
+        cost,
+      };
+    });
+    views.sort((a, b) => a.ts - b.ts);
+    built.timelines.push({ segment, requests: views });
+  }
+  return built;
+}
+
+/** Merge intervals and total their length, so overlapping tasks are not counted twice. */
+function unionLength(intervals: [number, number][]): number {
+  let total = 0;
+  let end = -Infinity;
+  for (const [s, e] of intervals.sort((a, b) => a[0] - b[0])) {
+    if (e <= end) continue;
+    total += e - Math.max(s, end);
+    end = e;
+  }
+  return total;
+}
+
+function buildAwayGaps(parsed: ParsedFile): AwayGapView[] {
+  const requests = [...parsed.requests].sort((a, b) => a.ts - b.ts);
+  const humans = parsed.prompts.filter((p) => p.cls === 'human').map((p) => p.ts).sort((a, b) => a - b);
+  const causes = parsed.prompts.filter((p) => p.cls !== 'human').sort((a, b) => a.ts - b.ts);
+  const gaps: AwayGapView[] = [];
+
+  for (let i = 0; i < requests.length; i++) {
+    const opener = requests[i];
+    if (!opener || opener.stop !== 'end_turn') continue;
+    const end = humans.find((t) => t > opener.ts) ?? null;
+    const wakeups: WakeupView[] = [];
+    let next = i + 1;
+    for (; next < requests.length; next++) {
+      const r = requests[next];
+      if (!r || (end !== null && r.ts >= end)) break;
+      const cause = causes.findLast((c) => c.ts > opener.ts && c.ts <= r.ts);
+      let label: WakeCause = cause ? CAUSE_OF[cause.cls] : 'other';
+      if (label === 'other' && parsed.scheduleCalls.some((t) => t < r.ts)) label = 'scheduled wakeup';
+      wakeups.push({ ts: r.ts, cause: label });
+    }
+    const limit = end ?? parsed.lastTs;
+    const overlaps: [number, number][] = [];
+    for (const t of parsed.tasks) {
+      const s = Math.max(t.start, opener.ts);
+      const e = Math.min(t.end ?? parsed.lastTs, limit);
+      if (e > s) overlaps.push([s, e]);
+    }
+    const overlapMs = unionLength(overlaps);
+    gaps.push({ start: opener.ts, end, wakeups, busy: overlapMs > 0, overlapMs });
+    i = next - 1;
+  }
+  return gaps;
+}
+
+function buildRun(id: string, task: RunTask | null, parsed: ParsedFile, prices: PriceFile): RunView & { negativeGaps: number } {
+  const b = buildTimelines(parsed.requests, prices);
+  return { id, task, timelines: b.timelines, requestCount: b.count, cost: b.cost, unpriced: b.unpriced, negativeGaps: b.negativeGaps };
+}
+
+export function buildSession(
+  id: string,
+  project: string,
+  parsed: ParsedFile,
+  subagents: { id: string; parsed: ParsedFile; task?: RunTask | null }[],
+  prices: PriceFile,
+): { view: SessionView; counts: DerivedCounts } {
+  const own = buildTimelines(parsed.requests, prices);
+  const runs = subagents.map((s) => buildRun(s.id, s.task ?? null, s.parsed, prices));
+  const awayGaps = buildAwayGaps(parsed);
+  const wakeCauses: Record<WakeCause, number> = { 'task notification': 0, 'subagent hand-back': 0, 'scheduled wakeup': 0, other: 0 };
+  for (const g of awayGaps) for (const w of g.wakeups) wakeCauses[w.cause]++;
+
+  const models = new Set([...parsed.requests, ...subagents.flatMap((s) => s.parsed.requests)].map((r) => r.model));
+  const used: PriceFile = {};
+  for (const m of models) {
+    const p = prices[m];
+    if (p) used[m] = p;
+  }
+  const first = parsed.requests.reduce((min, r) => Math.min(min, r.ts), Infinity);
+  const view: SessionView = {
+    id,
+    project,
+    title: parsed.customTitle ?? parsed.generatedTitle ?? null,
+    startTs: Number.isFinite(first) ? first : parsed.firstTs,
+    requestCount: own.count,
+    timelines: own.timelines,
+    subagents: runs.map(({ negativeGaps: _n, ...run }) => run),
+    awayGaps,
+    cost: runs.reduce((sum, r) => addMoney(sum, r.cost), own.cost),
+    unpriced: runs.reduce((sum, r) => sum + r.unpriced, own.unpriced),
+    prices: used,
+  };
+  const negativeGaps = runs.reduce((sum, r) => sum + r.negativeGaps, own.negativeGaps);
+  return { view, counts: { negativeGaps, wakeCauses } };
+}
