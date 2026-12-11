@@ -120,6 +120,7 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
       {
         id: view.id,
         project: view.project,
+        title: null,
         startTs: view.startTs,
         requestCount: view.requestCount,
         subagentCount: 0,
