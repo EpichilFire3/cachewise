@@ -64,6 +64,12 @@ export interface Notice {
   wake: WakeCosts | null;
 }
 
+/** The share of a cache window still left at `now`: 1 at the last request, 0 at expiry and after; 0 when the window is empty. */
+export function warmth(lastTs: number, expiresAt: number, now: number): number {
+  if (expiresAt <= lastTs) return 0;
+  return Math.min(1, Math.max(0, (expiresAt - now) / (expiresAt - lastTs)));
+}
+
 /** The notify hook's N is whole minutes, one to a day; the server rejects anything else and the tab offers nothing else. */
 export const MAX_MINUTES = 24 * 60;
 export const isMinutes = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MINUTES;
