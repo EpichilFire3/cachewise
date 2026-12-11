@@ -4,7 +4,7 @@ import { Shell } from '../ui/Shell';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW as SHELL_NOW } from './shellFixtures';
-import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
+import { compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El, type Rule } from './theme';
 import { buttonInCell, buttonWith, detailMarkup, sessionsMarkup } from './themeScreens';
 
 // Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
@@ -88,6 +88,38 @@ describe('figure cells', () => {
     const cells = figureCells(markup());
     const forbidding = cells.filter((cell) =>
       declared(rulesCovering(cell.el), ['white-space', 'text-wrap', 'text-wrap-mode']).some((value) => words(value).includes('nowrap')),
+    );
+
+    expect({ found: cells.length > 0, forbidding: forbidding.map((cell) => cell.text) }).toEqual({ found: true, forbidding: [] });
+  });
+});
+
+/**
+ * Rules inside an @media whose selector's last compound covers the element and carries no state
+ * pseudo-class (:is, :where and :not allowed), the conditional counterpart of rulesCovering.
+ */
+function mediaRulesCovering(el: El): Rule[] {
+  return rules.filter(
+    (rule) =>
+      rule.media !== null &&
+      rule.selectors.some((s) => {
+        const compound = lastCompound(s);
+        const stateless = !compound.replace(/:(?:is|where|not)\((?:[^()]|\([^()]*\))*\)/g, '').includes(':');
+        return stateless && compoundCovers(compound, el);
+      }),
+  );
+}
+
+describe('figure cells under a media query', () => {
+  const screens: { name: string; markup: () => string }[] = [
+    { name: 'the Sessions table', markup: sessionsMarkup },
+    { name: 'the session detail', markup: detailMarkup },
+  ];
+
+  it.each(screens)('lets every figure cell of $name wrap at every screen width', ({ markup }) => {
+    const cells = figureCells(markup());
+    const forbidding = cells.filter((cell) =>
+      declared(mediaRulesCovering(cell.el), ['white-space', 'text-wrap', 'text-wrap-mode']).some((value) => words(value).includes('nowrap')),
     );
 
     expect({ found: cells.length > 0, forbidding: forbidding.map((cell) => cell.text) }).toEqual({ found: true, forbidding: [] });
