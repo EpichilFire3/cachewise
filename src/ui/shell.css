@@ -1,0 +1,22 @@
+/* The shell's layout. Reads only bg, panel, head, line, fg, muted, accent, warm, cold and space, so it draws without the theme. */
+.shell-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space) calc(var(--space) * 2); padding: var(--space) calc(var(--space) * 2); background: var(--panel); border-bottom: 1px solid var(--line); }
+.shell-nav nav { display: flex; flex-wrap: wrap; gap: var(--space); }
+.shell-nav nav a { color: var(--fg); text-decoration: none; padding: 0.25rem 0.5rem; border-bottom: 2px solid transparent; }
+.shell-nav nav a:hover { border-bottom-color: var(--line); }
+.shell-nav nav a[aria-current='page'] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.shell-main { min-width: 0; max-width: 70rem; padding: calc(var(--space) * 2); overflow-x: auto; }
+.shell-live { display: none; }
+.shell-live h2 { margin: 0 0 var(--space); font-size: 1rem; color: var(--muted); }
+.shell-live ul { margin: 0; padding: 0; list-style: none; }
+.shell-live a { display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+.shell-live a:hover { text-decoration: underline; }
+.shell-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
+.shell-dot-waiting { background: var(--warm); }
+.shell-dot-cold { background: var(--cold); }
+
+@media (min-width: 60rem) {
+  .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: start; min-height: 100vh; }
+  .shell-nav { position: sticky; top: 0; flex-direction: column; align-items: stretch; flex-wrap: nowrap; height: 100vh; box-sizing: border-box; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--line); background: var(--head); }
+  .shell-nav nav { flex-direction: column; gap: 0.25rem; }
+  .shell-live { display: block; }
+}
