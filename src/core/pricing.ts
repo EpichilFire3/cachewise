@@ -17,6 +17,9 @@ export interface ModelPrice {
 
 export type PriceFile = Record<string, ModelPrice>;
 
+/** A model id comes from the transcript, so "constructor" or "__proto__" must not find a built-in property instead of a price. */
+export const priceOf = (prices: PriceFile, model: string): ModelPrice | undefined => (Object.hasOwn(prices, model) ? prices[model] : undefined);
+
 /** A cost as a range; low equals high for a verified price. */
 export interface Money {
   point: number;

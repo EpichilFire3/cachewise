@@ -1,5 +1,5 @@
 // Pure: turns parsed files into the numbers the screens show. The server feeds it.
-import { addMoney, NO_MONEY, priceRequest, type Money, type ModelPrice, type PriceFile, type Window } from './pricing';
+import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type ModelPrice, type PriceFile, type Window } from './pricing';
 import type { ParsedFile, RawRequest, StopReason, UserClass } from './transcript';
 
 export type WakeCause = 'task notification' | 'subagent hand-back' | 'scheduled wakeup' | 'other';
@@ -113,7 +113,7 @@ export function addCostInputs(a: CostInputs, b: CostInputs): CostInputs {
 /** The inputs of the cost of these requests; only the prices of the models they used are kept. */
 export function costInputs(requests: Pick<RequestView, 'model' | 'tokens' | 'cost'>[], prices: PriceFile): CostInputs {
   return requests.reduce<CostInputs>((sum, r) => {
-    const price = prices[r.model];
+    const price = priceOf(prices, r.model);
     return addCostInputs(sum, {
       priced: r.cost ? 1 : 0,
       unpriced: r.cost ? 0 : 1,
@@ -174,7 +174,7 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
       if (r.write5m + r.write1h + r.writeUnsplit > 0) lastWriteWindow = window;
       const prev = logOrder[i - 1];
       if (prev && r.ts < prev.ts) built.negativeGaps++;
-      const price: ModelPrice | undefined = prices[r.model];
+      const price: ModelPrice | undefined = priceOf(prices, r.model);
       const cost = price ? priceRequest(r, window, price) : null;
       if (cost) built.cost = addMoney(built.cost, cost);
       else built.unpriced++;
@@ -273,7 +273,7 @@ export function buildSession(
   const models = new Set([...parsed.requests, ...subagents.flatMap((s) => s.parsed.requests)].map((r) => r.model));
   const used: PriceFile = {};
   for (const m of models) {
-    const p = prices[m];
+    const p = priceOf(prices, m);
     if (p) used[m] = p;
   }
   const first = parsed.requests.reduce((min, r) => Math.min(min, r.ts), Infinity);
