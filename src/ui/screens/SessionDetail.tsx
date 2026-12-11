@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import type { HookRecord } from '../../core/live';
 import type { ModelPrice } from '../../core/pricing';
-import { costInputs, type AwayGapView, type RequestView, type RunView, type TimelineView } from '../../core/sessions';
+import { costInputs, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { ApiError } from '../lib/api';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { costTip, formatDuration, formatMoney, formatTime, requestTip, unpricedTip } from '../lib/format';
+import { costTip, formatDuration, formatMoney, formatTime, formatTokens, requestTip, runName, sessionName, tokensTip, unpricedTip } from '../lib/format';
 
 const ROW_LIMIT = 200;
 
@@ -36,7 +36,8 @@ function Timeline({ timeline, prices }: TimelineProps) {
             <th>Badge</th>
             <th>Gap</th>
             <th>Stop</th>
-            <th>Cost</th>
+            <th className="num">Cost</th>
+            <th className="num">Tokens</th>
           </tr>
         </thead>
         <tbody>
@@ -53,6 +54,9 @@ function Timeline({ timeline, prices }: TimelineProps) {
               <td>{r.stop}</td>
               <td className="num">
                 <Tip tip={requestTip(r, prices[r.model])}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
+              </td>
+              <td className="num">
+                <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
               </td>
             </tr>
           ))}
@@ -132,13 +136,15 @@ function Notify({ record }: { record: HookRecord }) {
   );
 }
 
-function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice> }) {
+function Run({ run, session, prices }: { run: RunView; session: SessionView; prices: Record<string, ModelPrice> }) {
   const requests = run.timelines.flatMap((t) => t.requests);
+  const inputs = costInputs(requests, prices);
   return (
     <details>
       <summary>
-        {run.id}: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
-        <Tip tip={costTip("sum of this run's priced requests", costInputs(requests, prices))}>{formatMoney(run.cost)}</Tip>
+        <Tip tip={`subagent run ${run.id}`}>{runName(run.task, session)}</Tip>: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
+        <Tip tip={costTip("sum of this run's priced requests", inputs)}>{formatMoney(run.cost)}</Tip>,{' '}
+        <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
         {run.unpriced > 0 && (
           <span className="warn">
             {' '}
@@ -170,16 +176,20 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
   if (error) return <p role="alert">Could not load session: {error.message}</p>;
 
   const allRequests = [...data.timelines, ...data.subagents.flatMap((r) => r.timelines)].flatMap((t) => t.requests);
+  const inputs = costInputs(allRequests, data.prices);
 
   return (
     <section>
       <button type="button" onClick={onBack}>
         Back to Sessions
       </button>
-      <h1>{data.project}</h1>
+      <h1>
+        <Tip tip={`session ${data.id}`}>{sessionName(data)}</Tip>
+      </h1>
       <p>
-        {data.id}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
-        <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, costInputs(allRequests, data.prices))}>{formatMoney(data.cost)}</Tip>
+        project {data.project}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
+        <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{formatMoney(data.cost)}</Tip>,{' '}
+        <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
         {data.unpriced > 0 && (
           <span className="warn">
             {' '}
@@ -194,7 +204,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       <h2>Notifications</h2>
       {data.notifies.length === 0 ? <p>No notifications.</p> : <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} />)}</ul>}
       <h2>Subagent runs</h2>
-      {data.subagents.length === 0 ? <p>No subagent runs.</p> : data.subagents.map((run) => <Run key={run.id} run={run} prices={data.prices} />)}
+      {data.subagents.length === 0 ? <p>No subagent runs.</p> : data.subagents.map((run) => <Run key={run.id} run={run} session={data} prices={data.prices} />)}
     </section>
   );
 }

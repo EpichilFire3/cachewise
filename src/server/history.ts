@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelPrice, PriceFile } from '../core/pricing';
-import { buildSession, WAKE_CAUSES, type SessionView, type WakeCause } from '../core/sessions';
+import { buildSession, WAKE_CAUSES, type RunTask, type SessionView, type WakeCause } from '../core/sessions';
 import { parseTranscript, type ParsedFile } from '../core/transcript';
 import shipped from './prices.json';
 import { loadParseCache, lookup, saveParseCache, type ParseCache } from './parseCache';
@@ -58,6 +58,20 @@ async function loadPrices(homeDir: string): Promise<PriceFile> {
     if (price) prices[model] = price;
   }
   return prices;
+}
+
+/** A subagent run's task from the metadata file beside its transcript; null when it is missing, unreadable or has no description (Failure 56). */
+async function loadTask(transcriptPath: string): Promise<RunTask | null> {
+  let meta: unknown;
+  try {
+    meta = JSON.parse(await readFile(transcriptPath.replace(/\.jsonl$/, '.meta.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return null;
+  const { description, agentType } = meta as Record<string, unknown>;
+  if (typeof description !== 'string' || !description.trim()) return null;
+  return { description: description.trim(), agentType: typeof agentType === 'string' && agentType.trim() ? agentType.trim() : null };
 }
 
 async function listJsonl(dir: string): Promise<string[]> {
@@ -128,7 +142,7 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
   for (const [source, parsed] of parsedBy) {
     if (source.parentId) continue;
     const runs = sources.filter((s) => s.parentId === source.id && s.project === source.project);
-    const children = runs.map((s) => ({ id: s.id, parsed: parsedBy.get(s) as ParsedFile }));
+    const children = await Promise.all(runs.map(async (s) => ({ id: s.id, parsed: parsedBy.get(s) as ParsedFile, task: await loadTask(s.path) })));
     const { view, counts } = buildSession(source.id, source.project, parsed, children, prices);
     sessions.push(view);
     activity[source.id] = Math.max(...[source, ...runs].map((s) => mtimeOf.get(s) ?? 0));

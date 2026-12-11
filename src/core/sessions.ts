@@ -41,8 +41,16 @@ export interface AwayGapView {
   overlapMs: number;
 }
 
+/** A subagent run's task, from the metadata file stored beside its transcript. */
+export interface RunTask {
+  description: string;
+  agentType: string | null;
+}
+
 export interface RunView {
   id: string;
+  /** null: no metadata file, or one with no description. */
+  task: RunTask | null;
   timelines: TimelineView[];
   requestCount: number;
   cost: Money;
@@ -52,7 +60,10 @@ export interface RunView {
 export interface SessionView {
   id: string;
   project: string;
-  startTs: number;
+  /** The latest custom title, else the latest generated one; null when the log has neither. */
+  title: string | null;
+  /** The first request, else the first timestamped entry; null when the log has no timestamped entry. */
+  startTs: number | null;
   requestCount: number;
   timelines: TimelineView[];
   subagents: RunView[];
@@ -63,6 +74,9 @@ export interface SessionView {
   /** Prices of the models this session used, for the hover. */
   prices: PriceFile;
 }
+
+/** Uncached input, reads, writes and output: every token a request, a run or a policy spent. */
+export const tokenTotal = (t: RequestView['tokens']): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit + t.output;
 
 /** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
 export interface CostInputs {
@@ -229,20 +243,20 @@ function buildAwayGaps(parsed: ParsedFile): AwayGapView[] {
   return gaps;
 }
 
-function buildRun(id: string, parsed: ParsedFile, prices: PriceFile): RunView & { negativeGaps: number } {
+function buildRun(id: string, task: RunTask | null, parsed: ParsedFile, prices: PriceFile): RunView & { negativeGaps: number } {
   const b = buildTimelines(parsed.requests, prices);
-  return { id, timelines: b.timelines, requestCount: b.count, cost: b.cost, unpriced: b.unpriced, negativeGaps: b.negativeGaps };
+  return { id, task, timelines: b.timelines, requestCount: b.count, cost: b.cost, unpriced: b.unpriced, negativeGaps: b.negativeGaps };
 }
 
 export function buildSession(
   id: string,
   project: string,
   parsed: ParsedFile,
-  subagents: { id: string; parsed: ParsedFile }[],
+  subagents: { id: string; parsed: ParsedFile; task?: RunTask | null }[],
   prices: PriceFile,
 ): { view: SessionView; counts: DerivedCounts } {
   const own = buildTimelines(parsed.requests, prices);
-  const runs = subagents.map((s) => buildRun(s.id, s.parsed, prices));
+  const runs = subagents.map((s) => buildRun(s.id, s.task ?? null, s.parsed, prices));
   const awayGaps = buildAwayGaps(parsed);
   const wakeCauses: Record<WakeCause, number> = { 'task notification': 0, 'subagent hand-back': 0, 'scheduled wakeup': 0, other: 0 };
   for (const g of awayGaps) for (const w of g.wakeups) wakeCauses[w.cause]++;
@@ -257,7 +271,8 @@ export function buildSession(
   const view: SessionView = {
     id,
     project,
-    startTs: Number.isFinite(first) ? first : 0,
+    title: parsed.customTitle ?? parsed.generatedTitle ?? null,
+    startTs: Number.isFinite(first) ? first : parsed.firstTs,
     requestCount: own.count,
     timelines: own.timelines,
     subagents: runs.map(({ negativeGaps: _n, ...run }) => run),

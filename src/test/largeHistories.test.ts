@@ -53,6 +53,7 @@ function manyRequests(): SessionView {
   return {
     id: 'sess-large',
     project: 'proj-a',
+    title: null,
     startTs: T0,
     requestCount: REQUESTS,
     timelines: [{ segment: 0, requests: Array.from({ length: REQUESTS }, (_, k) => requestView(k)) }],
@@ -242,6 +243,9 @@ function parsedFile(requests: RawRequest[], lastTs: number): ParsedFile {
     scheduleCalls: [],
     tasks: [],
     lastTs,
+    firstTs: null,
+    customTitle: null,
+    generatedTitle: null,
     counts: { linesRead: requests.length, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
 }

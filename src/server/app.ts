@@ -10,7 +10,10 @@ import { liveRoutes } from './liveRoutes';
 export interface SessionSummary {
   id: string;
   project: string;
-  startTs: number;
+  /** The session's title, null when its log has none; the screens name it from this (Behaviour 52). */
+  title: string | null;
+  /** null: no timestamped entry in the log. */
+  startTs: number | null;
   requestCount: number;
   subagentCount: number;
   cost: Money;
@@ -54,6 +57,7 @@ function summarise(s: SessionView): SessionSummary {
   return {
     id: s.id,
     project: s.project,
+    title: s.title,
     startTs: s.startTs,
     requestCount: s.requestCount,
     subagentCount: s.subagents.length,

@@ -1,5 +1,5 @@
-import type { Money, ModelPrice } from '../../core/pricing';
-import type { CostInputs, RequestView } from '../../core/sessions';
+import type { Money, ModelPrice, Tokens } from '../../core/pricing';
+import type { CostInputs, RequestView, RunTask } from '../../core/sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
 export const usd = (n: number, decimals = n < 1 ? 4 : 2): string => `$${n.toFixed(decimals)}`;
@@ -10,6 +10,40 @@ export const formatMoney = (m: Money, decimals?: number): string =>
 export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Weekday, day, month and 24-hour time in the browser's time zone, as "cold since" reads: Thu 11 Dec 14:05. */
+export function formatDayTime(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** A token count to read at a glance, with the unit: 100,503 tokens. */
+export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
+
+/** The four kinds a token count is made of, for its hover. */
+export function tokensTip(t: Tokens): string {
+  const count = (n: number): string => n.toLocaleString('en-US');
+  return `uncached input ${count(t.input)}, cache reads ${count(t.read)}, cache writes ${count(t.write5m + t.write1h + t.writeUnsplit)}, output ${count(t.output)}`;
+}
+
+interface Named {
+  title: string | null;
+  project: string;
+  startTs: number | null;
+}
+
+/** A session by its title, else its project and start time, else its project alone (Behaviour 52); the id belongs in a hover. */
+export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatTime(s.startTs)}`);
+
+/** A subagent run by its task and agent type, else by its session's name. */
+export function runName(task: RunTask | null, session: Named): string {
+  if (!task) return `subagent of ${sessionName(session)}`;
+  return task.agentType ? `${task.description} (${task.agentType})` : task.description;
+}
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {

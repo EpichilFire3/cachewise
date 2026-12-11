@@ -2,7 +2,8 @@ import { MIN_HISTORY } from '../../core/keepWarm';
 import { useReplay } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { costTip, formatMoney, usd } from '../lib/format';
+import { tokenTotal } from '../../core/sessions';
+import { costTip, formatMoney, formatTokens, tokensTip, usd } from '../lib/format';
 import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from './ReplayCharts';
 
 export function Replay() {
@@ -29,6 +30,7 @@ export function Replay() {
           <tr>
             <th>Policy</th>
             <th className="num">Total</th>
+            <th className="num">Tokens</th>
             <th className="num">Against actual</th>
             <th className="num">Pings</th>
           </tr>
@@ -41,6 +43,9 @@ export function Replay() {
                 <td>{p.label}</td>
                 <td className="num">
                   <Tip tip={costTip(`${p.label}: requests re-priced under the policy${p.pings > 0 ? ', plus its pings' : ''}`, p.inputs)}>{formatMoney(p.total)}</Tip>
+                </td>
+                <td className="num">
+                  <Tip tip={`as ${p.label} re-prices them${p.pings > 0 ? ', pings included' : ''}: ${tokensTip(p.inputs.tokens)}`}>{formatTokens(tokenTotal(p.inputs.tokens))}</Tip>
                 </td>
                 <td className="num">
                   <Tip tip={`${p.label} total ${usd(p.total.point)} minus actual ${usd(actual?.total.point ?? 0)}, point figures`}>
@@ -59,6 +64,9 @@ export function Replay() {
               <Tip tip={costTip('every prompt token (uncached input, reads and writes) priced as uncached input', replay.noCaching.inputs)}>
                 {formatMoney(replay.noCaching.total)}
               </Tip>
+            </td>
+            <td className="num">
+              <Tip tip={`every prompt token as uncached input: ${tokensTip(replay.noCaching.inputs.tokens)}`}>{formatTokens(tokenTotal(replay.noCaching.inputs.tokens))}</Tip>
             </td>
             <td />
             <td />
