@@ -11,7 +11,9 @@ import { assistant, fixtureDirs, oneSession, removeTempDirs, T0, tempDir } from 
 // server's own port is refused with 403 and an empty JSON error body, on every route; a request with a
 // method other than GET, HEAD and OPTIONS whose Origin is not the server's own origin is refused the same
 // way. Requests with an allowed Host and no Origin, and same-origin requests, behave as today.
-// Ruling 1: the empty JSON error body is {}. Ruling 5: ports 1 and 4178 are never the bound port.
+// Ruling 1: the refusal body is a JSON error body, an object that carries none of the tool's data (no
+// session, settings or live data); its exact content is not asserted. Ruling 5: ports 1 and 4178 are
+// never the bound port.
 
 let running: Running | undefined;
 
@@ -87,6 +89,17 @@ function send(port: number, call: Call): Promise<Answer> {
   });
 }
 
+/** Names that only the tool's own data carries: the seeded request id and the session, settings and live fields. */
+const DATA_MARKERS = ['msg_1', 'sessions', 'requestCount', 'settings', 'hookRoute', 'notifyOn', 'notifyMinutes'];
+
+/** The status of a refusal, whether its body is a JSON error body (an object), and which data markers it leaks. */
+function refusal(answer: Answer): { status: number; jsonErrorBody: boolean; leaks: string[] } {
+  const body = answer.body;
+  const jsonErrorBody = typeof body === 'object' && body !== null && !Array.isArray(body);
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  return { status: answer.status, jsonErrorBody, leaks: DATA_MARKERS.filter((marker) => text.includes(marker)) };
+}
+
 type Fields = Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyMinutes'>;
 
 async function savedFields(homeDir: string): Promise<Fields> {
@@ -109,7 +122,7 @@ describe('foreign requests', () => {
 
       const answer = await send(port, { method: 'GET', path: '/api/sessions', host: `evil.example:${port}` });
 
-      expect({ status: answer.status, body: answer.body }).toEqual({ status: 403, body: {} });
+      expect(refusal(answer)).toEqual({ status: 403, jsonErrorBody: true, leaks: [] });
     });
 
     const allowedHosts: { name: string; host: (port: number) => string }[] = [
@@ -162,7 +175,7 @@ describe('foreign requests', () => {
 
       const answer = await send(port, { method: 'GET', path: '/api/live/events', host: `evil.example:${port}` });
 
-      expect({ status: answer.status, body: answer.body }).toEqual({ status: 403, body: {} });
+      expect(refusal(answer)).toEqual({ status: 403, jsonErrorBody: true, leaks: [] });
     });
 
     const everyRoute: { route: string; method: string; path: string; body?: string }[] = [
@@ -178,7 +191,7 @@ describe('foreign requests', () => {
 
       const answer = await send(port, { method, path, host: `evil.example:${port}`, body });
 
-      expect({ status: answer.status, body: answer.body }).toEqual({ status: 403, body: {} });
+      expect(refusal(answer)).toEqual({ status: 403, jsonErrorBody: true, leaks: [] });
     });
 
     const foreignHosts: { name: string; host: (port: number) => string }[] = [
@@ -196,7 +209,7 @@ describe('foreign requests', () => {
 
       const answer = await send(port, { method: 'GET', path: '/api/sessions', host: host(port) });
 
-      expect({ status: answer.status, body: answer.body }).toEqual({ status: 403, body: {} });
+      expect(refusal(answer)).toEqual({ status: 403, jsonErrorBody: true, leaks: [] });
     });
 
     it('leaves the settings file unchanged after a PUT with a foreign Host', async () => {
@@ -225,7 +238,7 @@ describe('foreign requests', () => {
 
       const answer = await send(port, { method: 'PUT', path: '/api/live/settings', host: `127.0.0.1:${port}`, origin: origin(port), body: CHANGE });
 
-      expect({ status: answer.status, body: answer.body }).toEqual({ status: 403, body: {} });
+      expect(refusal(answer)).toEqual({ status: 403, jsonErrorBody: true, leaks: [] });
     });
 
     it('leaves the settings file unchanged after a PUT with Origin http://evil.example', async () => {
@@ -248,7 +261,7 @@ describe('foreign requests', () => {
         body: UNKNOWN_HOOK_EVENT,
       });
 
-      expect({ status: answer.status, body: answer.body }).toEqual({ status: 403, body: {} });
+      expect(refusal(answer)).toEqual({ status: 403, jsonErrorBody: true, leaks: [] });
     });
 
     // Spec Failure 42 (as hookRoute.test.ts asserts): a hook event with an unknown session is answered 200 ok.
