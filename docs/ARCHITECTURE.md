@@ -54,7 +54,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   folder (parse cache, settings, hook log). It binds to 127.0.0.1 and refuses
   with 403 every request whose Host is not 127.0.0.1, localhost or [::1] on its
   own port, and every state-changing request carrying another origin (DNS
-  rebinding); the check sits in `startServer`, ahead of every route. It never
+  rebinding); `refuse` in `start.ts` runs ahead of every route under the start
+  command and ahead of `/api/` under the development command (Vite's own
+  middleware is left alone). A Host or Origin with no port means port 80. It never
   writes under the Claude Code configuration folder; the hook snippet is shown,
   not installed.
 - Only numbers and labels leave the parser, with two exceptions the spec allows:
