@@ -17,6 +17,31 @@ export async function buildApp(config: Config): Promise<{ app: Hono; live: Live 
   return { app: createApp(live.history(), config.homeDir, live), live };
 }
 
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+const OWN_NAME = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::(\d+))?$/i;
+
+// A name with no port means the scheme's default, 80 for http, so a server on port 80 answers its own Host.
+function namesServer(authority: string, port: number): boolean {
+  const match = OWN_NAME.exec(authority);
+  return match !== null && (match[1] ?? '80') === String(port);
+}
+
+/**
+ * Refuses a request that does not name this server (DNS rebinding keeps the page's Host as its own
+ * domain) or that changes state on behalf of another origin. Undefined lets the request through.
+ * Both commands run it in front of the API routes; buildApp leaves it out because tests drive the app
+ * with no bound port.
+ */
+export function refuse(request: Request, port: number): Response | undefined {
+  const host = request.headers.get('host');
+  const origin = request.headers.get('origin');
+  const foreignHost = host === null || !namesServer(host, port);
+  const foreignOrigin =
+    origin !== null && !SAFE_METHODS.has(request.method) && !(origin.toLowerCase().startsWith('http://') && namesServer(origin.slice('http://'.length), port));
+  return foreignHost || foreignOrigin ? Response.json({ error: 'forbidden' }, { status: 403 }) : undefined;
+}
+
 export async function startServer(config: Config, uiDir: string): Promise<Running> {
   const { app, live } = await buildApp(config);
   // serveStatic roots are relative to the working directory.
@@ -24,11 +49,13 @@ export async function startServer(config: Config, uiDir: string): Promise<Runnin
   app.use('/*', serveStatic({ root }));
   app.get('*', serveStatic({ root, path: 'index.html' }));
 
+  let port = config.port;
   return new Promise((resolveStart) => {
     // Loopback only: transcripts are private work and nothing here authenticates.
-    const server = serve({ fetch: app.fetch, port: config.port, hostname: '127.0.0.1' }, (info: AddressInfo) => {
+    const server = serve({ fetch: (request, env) => refuse(request, port) ?? app.fetch(request, env), port: config.port, hostname: '127.0.0.1' }, (info: AddressInfo) => {
+      port = info.port;
       resolveStart({
-        port: info.port,
+        port,
         close: () =>
           new Promise((done, fail) => {
             live.close();
