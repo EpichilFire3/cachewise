@@ -180,7 +180,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
 
   return (
     <section>
-      <button type="button" onClick={onBack}>
+      <button type="button" className="back" onClick={onBack}>
         Back to Sessions
       </button>
       <h1>
