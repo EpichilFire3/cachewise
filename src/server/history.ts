@@ -1,4 +1,5 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelPrice, PriceFile } from '../core/pricing';
 import { buildSession, WAKE_CAUSES, type RunTask, type SessionView, type WakeCause } from '../core/sessions';
@@ -95,11 +96,19 @@ async function listSources(logDir: string): Promise<Source[]> {
   return sources;
 }
 
-/** The path and modification time of every transcript: when it is unchanged, so is the history a load would build. */
+/** One transcript's part of the signature: its modification time and whether it can be read, so a file that becomes readable (or stops being) changes the signature. A file whose stat fails counts as time 0. */
+async function fileSignature(path: string): Promise<string> {
+  const st = await stat(path).catch(() => null);
+  if (!st) return '0';
+  const readable = await access(path, constants.R_OK).then(() => 'r', () => 'x');
+  return `${st.mtimeMs}:${readable}`;
+}
+
+/** The path, modification time and readability of every transcript: when it is unchanged, so is the history a load would build. */
 export async function scanSignature(logDir: string): Promise<string> {
   const sources = await listSources(logDir);
-  const mtimes = await Promise.all(sources.map((s) => stat(s.path).then((st) => st.mtimeMs, () => 0)));
-  return sources.map((s, i) => `${s.path}:${mtimes[i]}`).join('\n');
+  const parts = await Promise.all(sources.map((s) => fileSignature(s.path)));
+  return sources.map((s, i) => `${s.path}:${parts[i]}`).join('\n');
 }
 
 export async function loadHistory(logDir: string, homeDir: string): Promise<History> {
