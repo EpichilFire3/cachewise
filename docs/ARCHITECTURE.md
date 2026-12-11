@@ -51,7 +51,10 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 - Parsing, pricing and view building in `src/core/` do no I/O; the server
   feeds them text and a price file.
 - The server only reads the log folder and writes only in the cachewise home
-  folder (parse cache, settings, hook log). It binds to 127.0.0.1. It never
+  folder (parse cache, settings, hook log). It binds to 127.0.0.1 and refuses
+  with 403 every request whose Host is not 127.0.0.1, localhost or [::1] on its
+  own port, and every state-changing request carrying another origin (DNS
+  rebinding); the check sits in `startServer`, ahead of every route. It never
   writes under the Claude Code configuration folder; the hook snippet is shown,
   not installed.
 - Only numbers and labels leave the parser, with two exceptions the spec allows:
