@@ -169,7 +169,13 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
         <button type="button" onClick={onBack}>
           Back to Sessions
         </button>
-        <NoLogs logDir={listing.data.logDir} />
+        {listing.data.found ? (
+          <p className="empty" role="status">
+            No session with this id.
+          </p>
+        ) : (
+          <NoLogs logDir={listing.data.logDir} />
+        )}
       </section>
     );
   }
