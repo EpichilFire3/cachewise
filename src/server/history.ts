@@ -62,14 +62,16 @@ async function loadPrices(homeDir: string): Promise<PriceFile> {
 
 /** A subagent run's task from the metadata file beside its transcript; null when it is missing, unreadable or has no description (Failure 56). */
 async function loadTask(transcriptPath: string): Promise<RunTask | null> {
+  let meta: unknown;
   try {
-    const meta: unknown = JSON.parse(await readFile(transcriptPath.replace(/\.jsonl$/, '.meta.json'), 'utf8'));
-    const { description, agentType } = meta as Record<string, unknown>;
-    if (typeof description !== 'string' || !description.trim()) return null;
-    return { description: description.trim(), agentType: typeof agentType === 'string' && agentType.trim() ? agentType.trim() : null };
+    meta = JSON.parse(await readFile(transcriptPath.replace(/\.jsonl$/, '.meta.json'), 'utf8'));
   } catch {
     return null;
   }
+  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return null;
+  const { description, agentType } = meta as Record<string, unknown>;
+  if (typeof description !== 'string' || !description.trim()) return null;
+  return { description: description.trim(), agentType: typeof agentType === 'string' && agentType.trim() ? agentType.trim() : null };
 }
 
 async function listJsonl(dir: string): Promise<string[]> {
