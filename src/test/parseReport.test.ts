@@ -132,10 +132,12 @@ describe('GET /api/settings price file', () => {
 
     const body = await getJson<SettingsResponse>(loaded.app, '/api/settings');
 
-    // Spec Behaviour 9: multipliers seeded 1.25, 2.0, 0.1; every shipped entry unverified; each has a checked date.
+    // Spec Behaviour 9: write multipliers seeded 1.25 and 2.0; every shipped entry unverified; each has a checked date.
+    // Ticket #15: cache-read multiplier 0.025 on claude-fable-5-2, 0.05 on claude-opus-5-5 and claude-sonnet-5-5,
+    // still 0.1 on claude-haiku-5-5, cache-write multipliers unchanged. Three shapes, sorted.
     const kinds = [
       ...new Set(Object.values(body.prices).map((p) => JSON.stringify([p.write5mMult, p.write1hMult, p.readMult, p.verified, typeof p.checked]))),
-    ];
-    expect(kinds).toEqual(['[1.25,2,0.1,false,"string"]']);
+    ].sort();
+    expect(kinds).toEqual(['[1.25,2,0.025,false,"string"]', '[1.25,2,0.05,false,"string"]', '[1.25,2,0.1,false,"string"]']);
   });
 });
