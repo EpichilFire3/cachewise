@@ -185,15 +185,18 @@ function stateless(compound: string): boolean {
   return !compound.replace(/:(?:is|where|not)\((?:[^()]|\([^()]*\))*\)/g, '').includes(':');
 }
 
-/** Unconditional rules with a stateless selector whose last compound covers the element. */
-export function rulesCovering(el: El): Rule[] {
+/**
+ * Unconditional rules whose last compound covers the element and passes `allowed`, by default a
+ * stateless compound; a caller that accepts some pseudo-classes passes its own test.
+ */
+export function rulesCovering(el: El, allowed: (compound: string) => boolean = stateless): Rule[] {
   if (el.tag === '') return [];
   return rules.filter(
     (rule) =>
       rule.media === null &&
       rule.selectors.some((s) => {
         const compound = lastCompound(s);
-        return stateless(compound) && compoundCovers(compound, el);
+        return allowed(compound) && compoundCovers(compound, el);
       }),
   );
 }

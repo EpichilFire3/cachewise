@@ -3,7 +3,7 @@ import type { HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
 import { costInputs, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
-import { ApiError } from '../lib/api';
+import { isNotFound } from '../lib/api';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { costTip, formatDuration, formatMoney, formatTime, formatTokens, requestTip, runName, sessionName, tokensTip, unpricedTip } from '../lib/format';
@@ -162,14 +162,22 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
   const listing = useSessions();
 
   if (isPending) return <p role="status">Loading session...</p>;
-  const missing = error instanceof ApiError && error.status === 404;
+  const missing = isNotFound(error);
+  // The list decides between "no session" and "no logs", so a not-found answer waits for it rather than showing the alert.
+  if (missing && listing.isPending) return <p role="status">Loading session...</p>;
   if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
     return (
       <section>
         <button type="button" onClick={onBack}>
           Back to Sessions
         </button>
-        <NoLogs logDir={listing.data.logDir} />
+        {listing.data.found ? (
+          <p className="empty" role="status">
+            No session with this id.
+          </p>
+        ) : (
+          <NoLogs logDir={listing.data.logDir} />
+        )}
       </section>
     );
   }
@@ -180,7 +188,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
 
   return (
     <section>
-      <button type="button" onClick={onBack}>
+      <button type="button" className="back" onClick={onBack}>
         Back to Sessions
       </button>
       <h1>
