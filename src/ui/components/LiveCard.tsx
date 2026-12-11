@@ -1,6 +1,7 @@
 import type { LiveCard as Card, WakeCosts } from '../../core/live';
+import { tokenTotal } from '../../core/sessions';
 import { useCancelNotify } from '../api/live';
-import { formatClock, formatCountdown, formatMoney, priceTip } from '../lib/format';
+import { formatClock, formatCountdown, formatDayTime, formatMoney, formatTokens, priceTip, runName, sessionName, tokensTip } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { Tip } from './Tip';
 
@@ -29,7 +30,7 @@ function Recommendation({ card, wake }: { card: Card; wake: WakeCosts }) {
     );
   }
   return (
-    <p>
+    <p className="advice">
       <Tip tip={tip}>
         {r.worthReturning
           ? `worth returning before ${formatClock(card.expiresAt)} (saves about ${formatMoney(wake.penalty, 2)})`
@@ -44,13 +45,18 @@ export function LiveCard({ card }: LiveCardProps) {
   const cancel = useCancelNotify();
   const left = card.expiresAt - now;
   const state = card.state === 'cold' || left < 0 ? 'cold' : card.state;
-  const label = state === 'working' ? 'agent working' : state === 'waiting' ? 'waiting for you' : `cold since ${formatClock(card.expiresAt)}`;
+  const label = state === 'working' ? 'agent working' : state === 'waiting' ? 'waiting for you' : `cold since ${formatDayTime(card.expiresAt)}`;
   const { wake } = card;
+  const name = sessionName(card);
+  const lastTokens = (
+    <Tip tip={`the last request's ${tokensTip(card.lastTokens)}`}>{formatTokens(tokenTotal(card.lastTokens))}</Tip>
+  );
 
   return (
     <article className="card">
       <h2>
-        {card.project} <span className={`badge state-${state}`}>{label}</span>
+        <Tip tip={`session ${card.sessionId}, project ${card.project}`}>{name}</Tip> {card.title && <small>{card.project}</small>}{' '}
+        <span className={`badge state-${state}`}>{label}</span>
       </h2>
       {state !== 'cold' && (
         <p>
@@ -71,17 +77,20 @@ export function LiveCard({ card }: LiveCardProps) {
         <p>
           wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatMoney(wake.now, 2)}</Tip>, after expiry{' '}
           <Tip tip={wakeTip(`${card.window === '5m' ? '5-minute' : '1-hour'} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
-          <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>
+          <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>, last request {lastTokens}
         </p>
       ) : (
-        <p className="warn">no price for this model</p>
+        <p className="warn">
+          no price for this model, last request {lastTokens}
+        </p>
       )}
       {state === 'waiting' && wake && <Recommendation card={card} wake={wake} />}
       {card.runs.length > 0 && (
         <ul>
           {card.runs.map((run) => (
             <li key={run.id}>
-              subagent {run.id}: {run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : `cold since ${formatClock(run.expiresAt)}`}
+              <Tip tip={`subagent run ${run.id}`}>{runName(run.task, card)}</Tip>:{' '}
+              {run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : `cold since ${formatDayTime(run.expiresAt)}`}
             </li>
           ))}
         </ul>

@@ -1,8 +1,8 @@
-// Pure: takes a transcript's text, returns numbers and labels only. No transcript
-// text leaves this function, because ParsedFile is what the parse cache stores.
+// Pure: takes a transcript's text, returns numbers and labels only. The only text that
+// leaves this function is the session titles (spec Addendum 2, 52), because ParsedFile is what the parse cache stores.
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
-export const PARSER_VERSION = 1;
+export const PARSER_VERSION = 2;
 
 export type StopReason = 'tool_use' | 'end_turn' | 'other';
 export type UserClass = 'human' | 'task' | 'handback' | 'other';
@@ -44,6 +44,11 @@ export interface ParsedFile {
   scheduleCalls: number[];
   tasks: BackgroundTask[];
   lastTs: number;
+  /** Time of the first timestamped entry of any kind; null when no entry carries one. */
+  firstTs?: number | null;
+  /** The latest title entry of each kind in log order; null when the log has none. */
+  customTitle?: string | null;
+  generatedTitle?: string | null;
   counts: ParseCounts;
 }
 
@@ -63,6 +68,8 @@ interface Entry {
   isMeta?: boolean;
   origin?: { kind?: string };
   promptSource?: string;
+  customTitle?: unknown;
+  aiTitle?: unknown;
   message?: {
     id?: string;
     model?: string;
@@ -111,6 +118,8 @@ function textOf(content: string | Block[] | undefined): string {
   return content.map((b) => (b?.type === 'text' && typeof b.text === 'string' ? b.text : '')).join('\n');
 }
 
+const titleOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
 export function parseTranscript(text: string): ParsedFile {
   const out: ParsedFile = {
     parserVersion: PARSER_VERSION,
@@ -119,6 +128,9 @@ export function parseTranscript(text: string): ParsedFile {
     scheduleCalls: [],
     tasks: [],
     lastTs: 0,
+    firstTs: null,
+    customTitle: null,
+    generatedTitle: null,
     counts: { linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
   const byMessage = new Map<string, RawRequest>();
@@ -139,9 +151,16 @@ export function parseTranscript(text: string): ParsedFile {
     }
     out.counts.linesRead++;
     const ts = Date.parse(entry.timestamp ?? '');
-    if (Number.isFinite(ts)) out.lastTs = Math.max(out.lastTs, ts);
+    if (Number.isFinite(ts)) {
+      out.lastTs = Math.max(out.lastTs, ts);
+      out.firstTs = Math.min(out.firstTs ?? ts, ts);
+    }
 
-    if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
+    if (entry.type === 'custom-title') {
+      out.customTitle = titleOf(entry.customTitle) ?? out.customTitle;
+    } else if (entry.type === 'ai-title') {
+      out.generatedTitle = titleOf(entry.aiTitle) ?? out.generatedTitle;
+    } else if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
       segment++;
     } else if (entry.type === 'assistant' && Number.isFinite(ts)) {
       readAssistant(entry, ts, segment, out, byMessage, openTasks);

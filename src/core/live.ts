@@ -1,9 +1,9 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
 import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
-import { priceRequest, type ModelPrice, type Money, type Window } from './pricing';
+import { priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
 import type { PolicyId, ReplayResult } from './replay';
 import { prefixTokens, type ClosedAway } from './replayCharts';
-import type { RequestView, SessionView, TimelineView } from './sessions';
+import type { RequestView, RunTask, SessionView, TimelineView } from './sessions';
 
 type LiveState = 'working' | 'waiting' | 'cold';
 
@@ -29,6 +29,7 @@ export interface Recommendation {
 
 interface LiveRun {
   id: string;
+  task: RunTask | null;
   lastTs: number;
   expiresAt: number;
 }
@@ -36,8 +37,13 @@ interface LiveRun {
 export interface LiveCard {
   sessionId: string;
   project: string;
+  /** The session's title and start, which name it on the card (Behaviour 52). */
+  title: string | null;
+  startTs: number | null;
   state: LiveState;
   lastTs: number;
+  /** The last request's tokens, for the count beside the wake costs. */
+  lastTokens: Tokens;
   window: Window;
   expiresAt: number;
   /** null: the last request's model has no price-file entry. */
@@ -146,8 +152,11 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
   return {
     sessionId: session.id,
     project: session.project,
+    title: session.title ?? null,
+    startTs: session.startTs,
     state,
     lastTs: last.ts,
+    lastTokens: last.tokens,
     window: last.window,
     expiresAt,
     wake,
@@ -155,7 +164,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     notifyDue: openGap ? (ctx.notifyDue[session.id] ?? null) : null,
     runs: session.subagents.flatMap((run) => {
       const r = lastOf(run.timelines);
-      return r ? [{ id: run.id, lastTs: r.ts, expiresAt: windowEnd(r) }] : [];
+      return r ? [{ id: run.id, task: run.task, lastTs: r.ts, expiresAt: windowEnd(r) }] : [];
     }),
   };
 }

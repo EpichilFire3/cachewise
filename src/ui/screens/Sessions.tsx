@@ -1,21 +1,29 @@
 import { useState } from 'react';
+import { tokenTotal } from '../../core/sessions';
 import type { SessionSummary } from '../../server/app';
 import { useSessions } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { costTip, formatMoney, formatTime } from '../lib/format';
+import { costTip, formatMoney, formatTime, formatTokens, sessionName, tokensTip } from '../lib/format';
 
-type SortKey = 'project' | 'startTs' | 'requestCount' | 'cost' | 'subagentCount';
+type SortKey = 'name' | 'project' | 'startTs' | 'requestCount' | 'cost' | 'tokens' | 'subagentCount';
 
-const COLUMNS: { key: SortKey; label: string }[] = [
+const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
+  { key: 'name', label: 'Session' },
   { key: 'project', label: 'Project' },
-  { key: 'startTs', label: 'Started' },
-  { key: 'requestCount', label: 'Requests' },
-  { key: 'cost', label: 'Actual cost' },
-  { key: 'subagentCount', label: 'Subagent runs' },
+  { key: 'startTs', label: 'Started', numeric: true },
+  { key: 'requestCount', label: 'Requests', numeric: true },
+  { key: 'cost', label: 'Actual cost', numeric: true },
+  { key: 'tokens', label: 'Tokens', numeric: true },
+  { key: 'subagentCount', label: 'Subagent runs', numeric: true },
 ];
 
-const sortValue = (s: SessionSummary, key: SortKey): number | string => (key === 'cost' ? s.cost.point : s[key]);
+/** null: a session with no start sorts after every dated one, in either direction (Failure 55). */
+function sortValue(s: SessionSummary, key: SortKey): number | string | null {
+  if (key === 'name') return sessionName(s);
+  if (key === 'cost') return s.cost.point;
+  return key === 'tokens' ? tokenTotal(s.inputs.tokens) : s[key];
+}
 
 export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isPending, error } = useSessions();
@@ -27,7 +35,10 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
 
   const rows = [...data.sessions].sort((a, b) => {
     const [x, y] = [sortValue(a, sort.key), sortValue(b, sort.key)];
-    return (x < y ? -1 : x > y ? 1 : 0) * (sort.desc ? -1 : 1);
+    if (x === y) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return (x < y ? -1 : 1) * (sort.desc ? -1 : 1);
   });
 
   return (
@@ -37,7 +48,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
         <thead>
           <tr>
             {COLUMNS.map((c) => (
-              <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+              <th key={c.key} className={c.numeric ? 'num' : undefined} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
                 <button type="button" onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
                   {c.label}
                 </button>
@@ -49,12 +60,17 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
           {rows.map((s) => (
             <tr key={s.id}>
               <td>
-                <button type="button" className="link" onClick={() => onOpen(s.id)}>
-                  {s.project}
+                <button type="button" className="link" title={`session ${s.id}`} onClick={() => onOpen(s.id)}>
+                  {sessionName(s)}
                 </button>
               </td>
-              <td>
-                <Tip tip={`first request of session ${s.id}`}>{formatTime(s.startTs)}</Tip>
+              <td>{s.project}</td>
+              <td className="num">
+                {s.startTs === null ? (
+                  <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
+                ) : (
+                  <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
+                )}
               </td>
               <td className="num">
                 <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
@@ -69,6 +85,9 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 )}
               </td>
               <td className="num">
+                <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
+              </td>
+              <td className="num">
                 <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
               </td>
             </tr>
@@ -76,7 +95,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={3}>Total</td>
+            <td colSpan={4}>Total</td>
             <td className="num">
               <Tip tip={costTip('sum of the session costs above', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
               {data.totals.unpriced > 0 && (
@@ -85,6 +104,9 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                   - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
                 </span>
               )}
+            </td>
+            <td className="num">
+              <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
             </td>
             <td />
           </tr>
