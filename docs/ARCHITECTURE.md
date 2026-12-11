@@ -16,8 +16,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `transcript.ts` parses one transcript's text into numbers (requests,
   prompts, background tasks, parse counts). `pricing.ts` prices a request from
   a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
-  builds a session's view (timelines, away gaps, wakeups, costs) from parsed
-  files. `replay.ts` re-prices every timeline under each policy (actual, all
+  builds a session's view (title, timelines, away gaps, wakeups, costs, token
+  totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all
   5-minute, all 1-hour, fixed pings, smart keep-warm) and `replayCharts.ts`
   builds the histogram and the two curves; `keepWarm.ts` holds their shared
   ping arithmetic. `live.ts` builds a live session's card (state, countdown,
@@ -54,8 +54,11 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   folder (parse cache, settings, hook log). It binds to 127.0.0.1. It never
   writes under the Claude Code configuration folder; the hook snippet is shown,
   not installed.
-- Only numbers and labels leave the parser: no transcript text reaches the
-  parse cache, the API or the UI.
+- Only numbers and labels leave the parser, with two exceptions the spec allows:
+  a session's custom and generated titles, and a subagent run's task
+  description and agent type (read at the server edge from the metadata file
+  beside its transcript, never stored in the parse cache). No other transcript
+  text reaches the parse cache, the API or the UI.
 
 ## Invariants
 
