@@ -141,14 +141,19 @@ export function parseTranscript(text: string): ParsedFile {
 
   lines.forEach((line, index) => {
     if (!line.trim()) return;
-    let entry: Entry;
+    let parsed: unknown;
     try {
-      entry = JSON.parse(line) as Entry;
+      parsed = JSON.parse(line);
     } catch {
+      parsed = null;
+    }
+    // A line that is valid JSON but not an object (null, a number, a string, an array) is no entry, so it is skipped like text that is not JSON.
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       // The last line of a file still being written is not yet written, not unparseable.
       if (!(lastIsPartial && index === lines.length - 1)) out.counts.skipped++;
       return;
     }
+    const entry = parsed as Entry;
     out.counts.linesRead++;
     const ts = Date.parse(entry.timestamp ?? '');
     if (Number.isFinite(ts)) {
