@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { warmth } from '../core/live';
+import { computeWarmth } from '../core/live';
 
 // Spec Behaviour 11: warmth is (expiry - now) / (expiry - last request), held between 0 and 1. With a
 // last request at 12:00:00 and a 5-minute window: 1 at 12:00:00, 0.5 at 12:02:30, 0 at 12:05:00 and
@@ -19,7 +19,7 @@ describe('warmth', () => {
   ];
 
   it.each(rows)('is $warmth $name', ({ last, expiry, now, warmth: expected }) => {
-    expect(warmth(at(last), at(expiry), at(now))).toBeCloseTo(expected, 10);
+    expect(computeWarmth(at(last), at(expiry), at(now))).toBeCloseTo(expected, 10);
   });
 
   const emptyWindows: { name: string; last: string; expiry: string; now: string }[] = [
@@ -31,6 +31,6 @@ describe('warmth', () => {
   ];
 
   it.each(emptyWindows)('is 0 when the expiry is not later than the last request, $name', ({ last, expiry, now }) => {
-    expect(warmth(at(last), at(expiry), at(now))).toBeCloseTo(0, 10);
+    expect(computeWarmth(at(last), at(expiry), at(now))).toBeCloseTo(0, 10);
   });
 });

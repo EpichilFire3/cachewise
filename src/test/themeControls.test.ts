@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards } from '../core/live';
-import type { Money } from '../core/pricing';
+import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import { Histogram } from '../ui/components/Histogram';
@@ -67,14 +67,12 @@ function sessionsResponse(): SessionsResponse {
   };
 }
 
-const ZERO: Money = { point: 0, low: 0, high: 0 };
-
 function sessionsMarkup(): string {
   return renderSeeded([[['sessions'], sessionsResponse()]], createElement(Sessions, { onOpen: () => undefined }), NOW);
 }
 
 function zeroSessionsMarkup(): string {
-  const empty: SessionsResponse = { logDir: '/logs', found: true, sessions: [], totals: { cost: ZERO, unpriced: view.unpriced, inputs: NO_INPUTS } };
+  const empty: SessionsResponse = { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS } };
   return renderSeeded([[['sessions'], empty]], createElement(Sessions, { onOpen: () => undefined }), NOW);
 }
 

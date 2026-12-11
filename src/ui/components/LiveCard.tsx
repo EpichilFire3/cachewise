@@ -1,4 +1,4 @@
-import { warmth, type LiveCard as Card, type WakeCosts } from '../../core/live';
+import { computeWarmth, type LiveCard as Card, type WakeCosts } from '../../core/live';
 import { tokenTotal } from '../../core/sessions';
 import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
@@ -42,7 +42,7 @@ function Recommendation({ card, wake }: { card: Card; wake: WakeCosts }) {
 }
 
 function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boolean }) {
-  const share = cold ? 0 : warmth(card.lastTs, card.expiresAt, now);
+  const share = cold ? 0 : computeWarmth(card.lastTs, card.expiresAt, now);
   const percent = Math.round(share * 100);
   const windowName = card.window === '5m' ? '5-minute' : '1-hour';
   return (

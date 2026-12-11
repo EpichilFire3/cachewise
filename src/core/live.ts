@@ -65,7 +65,7 @@ export interface Notice {
 }
 
 /** The share of a cache window still left at `now`: 1 at the last request, 0 at expiry and after; 0 when the window is empty. */
-export function warmth(lastTs: number, expiresAt: number, now: number): number {
+export function computeWarmth(lastTs: number, expiresAt: number, now: number): number {
   if (expiresAt <= lastTs) return 0;
   return Math.min(1, Math.max(0, (expiresAt - now) / (expiresAt - lastTs)));
 }

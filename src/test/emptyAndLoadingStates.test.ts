@@ -1,7 +1,7 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Money } from '../core/pricing';
+import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
 import { Histogram } from '../ui/components/Histogram';
@@ -49,12 +49,10 @@ describe('loading state', () => {
   });
 });
 
-const ZERO: Money = { point: 0, low: 0, high: 0 };
-
 /** GET /api/sessions with the log folder found and no session in it. */
 function emptyHistory(): SessionsResponse {
   const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
-  return { logDir: '/logs', found: true, sessions: [], totals: { cost: ZERO, unpriced: view.unpriced, inputs: NO_INPUTS } };
+  return { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS } };
 }
 
 function zeroSessionsMarkup(): string {
