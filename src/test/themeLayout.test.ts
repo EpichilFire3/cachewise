@@ -7,10 +7,11 @@ import { NOW as SHELL_NOW } from './shellFixtures';
 import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
 import { buttonInCell, buttonWith, detailMarkup, sessionsMarkup } from './themeScreens';
 
-// Ticket #21 (a browser pass on the theme; no spec, the ticket body is the authority). Every link that
-// is not in the rail takes the accent colour, the not-found page's "Go to Live" link among them; a
-// session name drawn as a button is left-aligned; a numeric table cell never wraps (a cost or a token
-// count on one line); the "Back to Sessions" button sits one spacing unit above the heading below it.
+// Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
+// link that is not in the rail takes the accent colour, the not-found page's "Go to Live" link among
+// them; a session name drawn as a button is left-aligned; a numeric table cell wraps as it did before
+// #21, no rule covering one forbids wrapping (#23 took back the no-wrap rule); the "Back to Sessions"
+// button sits one spacing unit above the heading below it.
 // The theme's stylesheet is read as text and matched against the markup the screens render.
 
 afterEach(() => {
@@ -83,11 +84,13 @@ describe('figure cells', () => {
     { name: 'the session detail', markup: detailMarkup },
   ];
 
-  it.each(screens)('keeps every figure cell of $name on one line', ({ markup }) => {
+  it.each(screens)('lets every figure cell of $name wrap', ({ markup }) => {
     const cells = figureCells(markup());
-    const wrapping = cells.filter((cell) => !declared(rulesCovering(cell.el), ['white-space', 'text-wrap', 'text-wrap-mode']).includes('nowrap'));
+    const forbidding = cells.filter((cell) =>
+      declared(rulesCovering(cell.el), ['white-space', 'text-wrap', 'text-wrap-mode']).some((value) => words(value).includes('nowrap')),
+    );
 
-    expect({ found: cells.length > 0, wrapping: wrapping.map((cell) => cell.text) }).toEqual({ found: true, wrapping: [] });
+    expect({ found: cells.length > 0, forbidding: forbidding.map((cell) => cell.text) }).toEqual({ found: true, forbidding: [] });
   });
 });
 
