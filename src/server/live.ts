@@ -6,6 +6,7 @@ import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
 import type { Config } from './config';
 import { loadHistory, scanSignature, type History } from './history';
+import { narrowHomeFolder } from './homeFolder';
 import { appendHookRecord, appendHookRecordSync, loadHookLog } from './hookLog';
 import { loadSettings, saveSettings, type LiveSettings, type SettingsPatch } from './liveSettings';
 
@@ -27,6 +28,8 @@ export interface LiveSnapshot {
 type LiveEvent = { type: 'live'; snapshot: LiveSnapshot } | { type: 'notify'; notice: Notice };
 
 export interface Live {
+  /** The port the server is configured to listen on, which the hook snippet posts to. */
+  port: number;
   history: () => History;
   snapshot: () => LiveSnapshot;
   /** Fired and missed notifies of one session, for its timeline. */
@@ -62,6 +65,7 @@ const report = (error: unknown): void => console.error('cachewise live:', error)
 
 export async function startLive(config: Config): Promise<Live> {
   const { logDir, homeDir } = config;
+  await narrowHomeFolder(homeDir);
   let settings = await loadSettings(homeDir);
   const records = await loadHookLog(homeDir);
   // At most one record per away gap, whatever its kind.
@@ -242,6 +246,7 @@ export async function startLive(config: Config): Promise<Live> {
   scan.unref();
 
   return {
+    port: config.port,
     history: () => history,
     snapshot,
     records: (sessionId) => records.filter((r) => r.sessionId === sessionId && r.kind !== 'cancelled'),
