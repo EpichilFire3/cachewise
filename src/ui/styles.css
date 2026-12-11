@@ -60,7 +60,7 @@ button.link { background: none; border: 0; color: var(--accent); text-decoration
 .report { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem calc(var(--space) * 2); }
 .report dd { margin: 0; }
 .report .row { display: contents; }
-small { color: var(--muted); font-weight: 400; }
+small { font-size: inherit; color: var(--muted); font-weight: 400; }
 .chart { width: 100%; max-width: 46rem; height: auto; box-sizing: border-box; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: 0.25rem; }
 .chart .grid { stroke: var(--line); }
 .chart .zero { stroke: var(--fg); stroke-dasharray: 4 3; }
