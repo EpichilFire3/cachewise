@@ -156,4 +156,26 @@ describe('live view after a transcript it could not read', () => {
 
     expect(sortedIds(state.rig.live.history().sessions)).toEqual(['sess-1', 'sess-2']);
   }, 20_000);
+
+  // AC3 and the Round 1 ruling (Decision #17): a transcript whose stat succeeds and whose read fails
+  // (created with mode 000), then made readable by a mode change alone, its modification time and
+  // content unchanged. Ruling 7: a runner that can read a mode-000 file (root) never meets the failed
+  // read; both waits are armed before the file appears, so that run still ends in the asserted state.
+  it('reloads a transcript it had no permission to read once its permission allows the read', async () => {
+    const last = LIVE_NOW - 2 * MIN;
+    const rig = await startRig(await sessionDirs(last, ...workingLines(last)));
+    const file = join(rig.logDir, 'proj-a', 'sess-2.jsonl');
+    const reloaded = nextLive(rig.live, waiting);
+    const shown = nextLive(rig.live, showsSess2);
+    await writeFile(file, jsonl(...workingLines(last)), { mode: 0o000 });
+    await utimes(file, new Date(last), new Date(last));
+    await appendLines(rig, LIVE_NOW, ...endTurnAppend(LIVE_NOW));
+    await deadline(5_000, reloaded, 'the reload that met the transcript it could not read');
+
+    await chmod(file, 0o644);
+    const snapshot = await deadline(5_000, shown, 'the live state after the transcript became readable');
+
+    expect(snapshot.cards.map((c) => c.sessionId).sort()).toEqual(['sess-1', 'sess-2']);
+    expect(sortedIds(rig.live.history().sessions)).toEqual(['sess-1', 'sess-2']);
+  }, 20_000);
 });
