@@ -197,46 +197,55 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
   return built;
 }
 
-/** Merge intervals and total their length, so overlapping tasks are not counted twice. */
-function unionLength(intervals: [number, number][]): number {
-  let total = 0;
-  let end = -Infinity;
+/** Merge intervals into sorted, disjoint ones, dropping empty and reversed ones. */
+function mergeIntervals(intervals: [number, number][]): [number, number][] {
+  const merged: [number, number][] = [];
   for (const [s, e] of intervals.sort((a, b) => a[0] - b[0])) {
-    if (e <= end) continue;
-    total += e - Math.max(s, end);
-    end = e;
+    if (e <= s) continue;
+    const last = merged[merged.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else merged.push([s, e]);
   }
-  return total;
+  return merged;
 }
 
+// One pass over the sorted lists: openers, human prompts, wake causes and the merged task intervals only move
+// forward, because a gap ends before the next opener and every gap starts at or after the one before it.
 function buildAwayGaps(parsed: ParsedFile): AwayGapView[] {
   const requests = [...parsed.requests].sort((a, b) => a.ts - b.ts);
   const humans = parsed.prompts.filter((p) => p.cls === 'human').map((p) => p.ts).sort((a, b) => a - b);
   const causes = parsed.prompts.filter((p) => p.cls !== 'human').sort((a, b) => a.ts - b.ts);
+  const tasks = mergeIntervals(parsed.tasks.map((t): [number, number] => [t.start, t.end ?? parsed.lastTs]));
+  const firstSchedule = parsed.scheduleCalls.reduce((min, t) => Math.min(min, t), Infinity);
   const gaps: AwayGapView[] = [];
+  let human = 0;
+  let cause = 0;
+  let task = 0;
 
   for (let i = 0; i < requests.length; i++) {
     const opener = requests[i];
     if (!opener || opener.stop !== 'end_turn') continue;
-    const end = humans.find((t) => t > opener.ts) ?? null;
+    while ((humans[human] ?? Infinity) <= opener.ts) human++;
+    const end = humans[human] ?? null;
     const wakeups: WakeupView[] = [];
     let next = i + 1;
     for (; next < requests.length; next++) {
       const r = requests[next];
       if (!r || (end !== null && r.ts >= end)) break;
-      const cause = causes.findLast((c) => c.ts > opener.ts && c.ts <= r.ts);
-      let label: WakeCause = cause ? CAUSE_OF[cause.cls] : 'other';
-      if (label === 'other' && parsed.scheduleCalls.some((t) => t < r.ts)) label = 'scheduled wakeup';
+      while ((causes[cause]?.ts ?? Infinity) <= r.ts) cause++;
+      const latest = causes[cause - 1];
+      let label: WakeCause = latest && latest.ts > opener.ts ? CAUSE_OF[latest.cls] : 'other';
+      if (label === 'other' && firstSchedule < r.ts) label = 'scheduled wakeup';
       wakeups.push({ ts: r.ts, cause: label });
     }
     const limit = end ?? parsed.lastTs;
-    const overlaps: [number, number][] = [];
-    for (const t of parsed.tasks) {
-      const s = Math.max(t.start, opener.ts);
-      const e = Math.min(t.end ?? parsed.lastTs, limit);
-      if (e > s) overlaps.push([s, e]);
+    while ((tasks[task]?.[1] ?? Infinity) <= opener.ts) task++;
+    let overlapMs = 0;
+    for (let k = task; ; k++) {
+      const t = tasks[k];
+      if (!t || t[0] >= limit) break;
+      overlapMs += Math.max(0, Math.min(t[1], limit) - Math.max(t[0], opener.ts));
     }
-    const overlapMs = unionLength(overlaps);
     gaps.push({ start: opener.ts, end, wakeups, busy: overlapMs > 0, overlapMs });
     i = next - 1;
   }
