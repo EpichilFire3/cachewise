@@ -7,6 +7,9 @@ export class ApiError extends Error {
   }
 }
 
+/** The server answered that the thing asked for does not exist. */
+export const isNotFound = (error: unknown): boolean => error instanceof ApiError && error.status === 404;
+
 export async function apiGet<T>(path: string): Promise<T> {
   const res = await fetch(path);
   if (!res.ok) throw new ApiError(res.status, `${path} answered ${res.status}`);

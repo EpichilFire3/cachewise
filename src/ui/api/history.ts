@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import type { ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../../server/app';
-import { ApiError, apiGet } from '../lib/api';
+import { apiGet, isNotFound } from '../lib/api';
 
 const keys = {
   sessions: ['sessions'] as const,
@@ -19,7 +19,7 @@ export const useSession = (id: string) =>
   useQuery({
     queryKey: keys.session(id),
     queryFn: () => apiGet<SessionDetailResponse>(`/api/sessions/${encodeURIComponent(id)}`),
-    retry: (failureCount, error) => failureCount < DEFAULT_RETRIES && !(error instanceof ApiError && error.status === 404),
+    retry: (failureCount, error) => failureCount < DEFAULT_RETRIES && !isNotFound(error),
   });
 
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => apiGet<SettingsResponse>('/api/settings') });
