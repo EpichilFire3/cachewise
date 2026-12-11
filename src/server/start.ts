@@ -54,6 +54,7 @@ export async function startServer(config: Config, uiDir: string): Promise<Runnin
     // Loopback only: transcripts are private work and nothing here authenticates.
     const server = serve({ fetch: (request, env) => refuse(request, port) ?? app.fetch(request, env), port: config.port, hostname: '127.0.0.1' }, (info: AddressInfo) => {
       port = info.port;
+      live.port = port;
       resolveStart({
         port,
         close: () =>

@@ -7,7 +7,7 @@ import { buildApp, refuse } from './start';
 
 // One port in development too: /api goes to Hono, everything else to Vite's reload middleware.
 const config = readConfig();
-const { app } = await buildApp(config);
+const { app, live } = await buildApp(config);
 const vite = await createVite({ server: { middlewareMode: true }, appType: 'spa' });
 // Only the Hono half is refused here: Vite's own middleware keeps its own checks.
 const handleApi = getRequestListener((request, env) => refuse(request, (server.address() as AddressInfo).port) ?? app.fetch(request, env));
@@ -17,5 +17,6 @@ const server = createHttpServer((req, res) => {
   else vite.middlewares(req, res);
 });
 server.listen(config.port, '127.0.0.1', () => {
-  console.log(`cachewise dev on http://127.0.0.1:${config.port} (logs: ${config.logDir})`);
+  live.port = (server.address() as AddressInfo).port;
+  console.log(`cachewise dev on http://127.0.0.1:${live.port} (logs: ${config.logDir})`);
 });
