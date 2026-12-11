@@ -56,12 +56,6 @@ h1 { font-size: 2.25rem; margin: 0 0 var(--space); }
 h2 { font-size: 1.5rem; margin: calc(var(--space) * 2) 0 var(--space); }
 h3 { font-size: 1.125rem; margin: var(--space) 0 0.5rem; }
 .card h2 { margin: var(--space) 0; }
-header.bar { display: flex; gap: calc(var(--space) * 2); align-items: center; padding: var(--space) calc(var(--space) * 2); background: var(--panel); border-bottom: 1px solid var(--line); }
-.bar nav { display: flex; gap: var(--space); }
-.bar nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--fg); padding: 0.25rem 0.5rem; }
-.bar nav button:hover { border-bottom-color: var(--line); }
-.bar nav button[aria-current='true'] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
-main { padding: calc(var(--space) * 2); max-width: 70rem; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; margin-bottom: var(--space); background: var(--panel); border: 1px solid var(--line); }
 th, td { text-align: left; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); }
 th { background: var(--head); font-weight: 600; }

@@ -36,9 +36,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   settings file and the hook log in the home folder.
 - `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
   Replay and Settings; `api/` the query hooks; `components/` and `lib/` the shared
-  pieces, among them the hover that shows every number's inputs.
-- `src/test/`: the black-box suite; `src/core` and `src/server` also hold
-  colocated `*.test.ts` files.
+  pieces, among them the hover that shows every number's inputs. The screen is
+  chosen by the URL fragment, and the shell has its own stylesheet.
+- `src/test/`: the black-box suite.
 - `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
   the interface sketch, prior art and open questions.
 - `docs/CONTEXT.md`: the glossary of the terms the build uses.
