@@ -113,17 +113,24 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
 
   for (const source of sources) {
     // Stat before reading: a file that changes mid-read then has a newer mtime and is read again next scan.
-    const { mtimeMs } = await stat(source.path);
-    let parsed = lookup(cache, source.path, mtimeMs);
-    if (!parsed) {
-      parsed = parseTranscript(await readFile(source.path, 'utf8'));
-      filesRead++;
+    let mtimeMs: number;
+    let parsed: ParsedFile | null;
+    try {
+      ({ mtimeMs } = await stat(source.path));
+      parsed = lookup(cache, source.path, mtimeMs);
+      if (!parsed) {
+        parsed = parseTranscript(await readFile(source.path, 'utf8'));
+        filesRead++;
+      }
+    } catch {
+      // A dangling link or a file removed since the listing: the rest of the folder still loads, and the scan signature sees it return.
+      continue;
     }
     next[source.path] = { mtimeMs, parsed };
     parsedBy.set(source, parsed);
     mtimeOf.set(source, mtimeMs);
   }
-  if (filesRead > 0 || Object.keys(cache).length !== sources.length) await saveParseCache(homeDir, next);
+  if (filesRead > 0 || Object.keys(cache).length !== Object.keys(next).length) await saveParseCache(homeDir, next);
 
   const report: ParseReport = {
     linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0, negativeGaps: 0,
@@ -141,7 +148,7 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
   const activity: Record<string, number> = {};
   for (const [source, parsed] of parsedBy) {
     if (source.parentId) continue;
-    const runs = sources.filter((s) => s.parentId === source.id && s.project === source.project);
+    const runs = sources.filter((s) => s.parentId === source.id && s.project === source.project && parsedBy.has(s));
     const children = await Promise.all(runs.map(async (s) => ({ id: s.id, parsed: parsedBy.get(s) as ParsedFile, task: await loadTask(s.path) })));
     const { view, counts } = buildSession(source.id, source.project, parsed, children, prices);
     sessions.push(view);
