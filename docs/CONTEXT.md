@@ -10,7 +10,7 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Cache timeline.** The ordered requests that share one cached prefix: one segment of one session or subagent run.
 
-**Request.** One API call, seen in the log as one assistant entry with token usage.
+**Request.** One API call, seen in the log as one distinct message id with token usage. The log can repeat an assistant entry for one message id; the repeats are the same request.
 
 **Request gap.** Wall time between two consecutive requests on the same cache timeline. Cache expiry is judged on request gaps.
 
