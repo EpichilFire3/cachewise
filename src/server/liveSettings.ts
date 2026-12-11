@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isMinutes } from '../core/live';
+import { DIR_MODE, FILE_MODE, HOME_FILES } from './homeFolder';
 
 export interface LiveSettings {
   /** Claude Code hook events make the watcher read early; file watching is always on. */
@@ -13,7 +14,7 @@ export interface LiveSettings {
 
 export type SettingsPatch = Partial<Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyMinutes'>>;
 
-const FILE = 'settings.json';
+const FILE = HOME_FILES.settings;
 
 const DEFAULTS: LiveSettings = { hookRoute: false, notifyOn: false, notifyMinutes: 10, notifyOnSince: 0 };
 
@@ -56,8 +57,8 @@ export function parsePatch(body: unknown): SettingsPatch | null {
 }
 
 export async function saveSettings(homeDir: string, settings: LiveSettings): Promise<void> {
-  await mkdir(homeDir, { recursive: true });
+  await mkdir(homeDir, { recursive: true, mode: DIR_MODE });
   const target = join(homeDir, FILE);
-  await writeFile(`${target}.tmp`, JSON.stringify(settings));
+  await writeFile(`${target}.tmp`, JSON.stringify(settings), { mode: FILE_MODE });
   await rename(`${target}.tmp`, target);
 }

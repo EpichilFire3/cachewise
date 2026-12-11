@@ -6,6 +6,7 @@ import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
 import type { Config } from './config';
 import { loadHistory, scanSignature, type History } from './history';
+import { narrowHomeFolder } from './homeFolder';
 import { appendHookRecord, appendHookRecordSync, loadHookLog } from './hookLog';
 import { loadSettings, saveSettings, type LiveSettings, type SettingsPatch } from './liveSettings';
 
@@ -62,6 +63,7 @@ const report = (error: unknown): void => console.error('cachewise live:', error)
 
 export async function startLive(config: Config): Promise<Live> {
   const { logDir, homeDir } = config;
+  await narrowHomeFolder(homeDir);
   let settings = await loadSettings(homeDir);
   const records = await loadHookLog(homeDir);
   // At most one record per away gap, whatever its kind.
