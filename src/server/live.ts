@@ -215,8 +215,9 @@ export async function startLive(config: Config): Promise<Live> {
   async function reload(): Promise<void> {
     const next = await scanSignature(logDir);
     if (next === signature) return;
-    signature = next;
     history = await loadHistory(logDir, homeDir);
+    // Only after the load: a reload that throws is tried again at the next scan.
+    signature = next;
     await reconcile();
   }
 
