@@ -193,12 +193,17 @@ export function buildNotice(session: SessionView, at: number): Notice | null {
   return last ? { sessionId: session.id, project: session.project, at, expiresAt: windowEnd(last), wake: wakeCostsOf(session) } : null;
 }
 
-/** The hook command: posts the event to the local server, gives up after a second and always exits 0 so a stopped server never blocks Claude Code. */
-const hookCommand = (host: string): string =>
-  `curl -s -m 1 -X POST -H 'content-type: application/json' --data-binary @- http://${host}/api/hook >/dev/null 2>&1 || true`;
+/**
+ * The hook command: posts the session id alone to the local server, never the rest of Claude Code's hook payload (prompt text, folders),
+ * gives up after a second and always exits 0 so a stopped server never blocks Claude Code. The id is held to a safe alphabet because it is
+ * spliced into a JSON body and a shell word; a payload without one makes no request.
+ */
+const hookCommand = (port: number): string =>
+  `id=$(sed -n 's/.*"session_id" *: *"\\([A-Za-z0-9_-][A-Za-z0-9_-]*\\)".*/\\1/p'); ` +
+  `case "$id" in ?*) curl -s -m 1 -X POST -H 'content-type: application/json' -d '{"session_id":"'"$id"'"}' http://127.0.0.1:${port}/api/hook >/dev/null 2>&1;; esac; exit 0`;
 
 /** The snippet to paste into Claude Code's settings; the tool never writes it there. */
-export function hookSnippet(host: string): string {
-  const entry = [{ hooks: [{ type: 'command', command: hookCommand(host) }] }];
+export function hookSnippet(port: number): string {
+  const entry = [{ hooks: [{ type: 'command', command: hookCommand(port) }] }];
   return JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
 }

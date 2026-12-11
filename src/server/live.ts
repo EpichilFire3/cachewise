@@ -28,6 +28,8 @@ export interface LiveSnapshot {
 type LiveEvent = { type: 'live'; snapshot: LiveSnapshot } | { type: 'notify'; notice: Notice };
 
 export interface Live {
+  /** The port the server is configured to listen on, which the hook snippet posts to. */
+  port: number;
   history: () => History;
   snapshot: () => LiveSnapshot;
   /** Fired and missed notifies of one session, for its timeline. */
@@ -244,6 +246,7 @@ export async function startLive(config: Config): Promise<Live> {
   scan.unref();
 
   return {
+    port: config.port,
     history: () => history,
     snapshot,
     records: (sessionId) => records.filter((r) => r.sessionId === sessionId && r.kind !== 'cancelled'),
