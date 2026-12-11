@@ -12,7 +12,7 @@ import { PREFIX, PRICE, REPLAY_MODEL } from './replayFixtures';
 // the minus sign before the currency sign, "-$0.0111" for -0.0111 at four decimals, wherever money is
 // formatted, and a positive or zero amount as before. A line chart whose lowest value is negative labels
 // that value on its axis minus first ("$-0.0111" was seen on the value-of-the-next-ping chart). Positive
-// and zero figures are the ticket's own "$-0.0111" with the sign set aside (Ruling in the ledger).
+// and zero figures are the ticket's own "$-0.0111" with the sign set aside.
 
 describe('usd', () => {
   const rows: { name: string; n: number; decimals: number; text: string }[] = [

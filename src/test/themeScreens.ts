@@ -1,0 +1,71 @@
+import { createElement } from 'react';
+import { NO_INPUTS } from '../core/sessions';
+import type { SessionDetailResponse, SessionsResponse } from '../server/app';
+import { SessionDetail } from '../ui/screens/SessionDetail';
+import { Sessions } from '../ui/screens/Sessions';
+import { humanPrompt, SEC, T0 } from './jsonl';
+import { liveReq, liveSession, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
+import { MIN } from './replayFixtures';
+import { renderSeeded } from './screens';
+import { buttonsIn, elementOf, type El } from './theme';
+
+// The Sessions screen and the session detail over one fixed session, for the theme tests that match
+// rendered markup against the stylesheet, and the readers that find a button in that markup. Unlike
+// sessionsMarkup and detailMarkup of screens.ts, these render a literal response, not a loaded log
+// folder. renderSeeded pins the clock, so each caller restores real timers in its own afterEach.
+
+export const NOW = T0 + 2 * MIN;
+
+/** One session waiting for the user: a human prompt and an end-turn reply that wrote the 1h cache. */
+export const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
+
+/** What GET /api/sessions serves for the one session. */
+export function sessionsResponse(): SessionsResponse {
+  return {
+    logDir: '/logs',
+    found: true,
+    sessions: [
+      {
+        id: view.id,
+        project: view.project,
+        title: null,
+        startTs: view.startTs,
+        requestCount: view.requestCount,
+        subagentCount: 0,
+        cost: view.cost,
+        unpriced: view.unpriced,
+        ownCost: view.cost,
+        checkedDates: ['2026-11-30'],
+        inputs: NO_INPUTS,
+      },
+    ],
+    totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS },
+  };
+}
+
+export function sessionsMarkup(): string {
+  return renderSeeded([[['sessions'], sessionsResponse()]], createElement(Sessions, { onOpen: () => undefined }), NOW);
+}
+
+export function detailMarkup(): string {
+  const detail: SessionDetailResponse = { ...view, notifies: [] };
+  return renderSeeded(
+    [
+      [['sessions'], sessionsResponse()],
+      [['sessions', SESSION_ID], detail],
+    ],
+    createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined }),
+    NOW,
+  );
+}
+
+/** The opening tag of the first button whose text contains the phrase. */
+export function buttonWith(markup: string, phrase: string): El {
+  return elementOf(buttonsIn(markup).find((b) => textOf(b.inner).includes(phrase))?.tag ?? '');
+}
+
+/** The opening tag of the first button inside a cell of the given kind (td or th). */
+export function buttonInCell(markup: string, cell: 'td' | 'th'): El {
+  const inCell = buttonsIn(markup).find((b) => [...markup.slice(0, b.index).matchAll(/<(td|th)[\s>]/g)].at(-1)?.[1] === cell);
+  return elementOf(inCell?.tag ?? '');
+}
