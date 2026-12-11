@@ -1,6 +1,6 @@
 // The replay's three charts: the away-gap histogram, the break-even curve and the value of the next ping.
 import { fixedPingCount, MIN_HISTORY, MINUTE, penalty, pingCost, returnProbability, staysWarm } from './keepWarm';
-import { priceRequest, type ModelPrice, type PriceFile, type Tokens } from './pricing';
+import { priceOf, priceRequest, type ModelPrice, type PriceFile, type Tokens } from './pricing';
 
 /** An away gap that ended in a human prompt; an open one is used nowhere. */
 export interface ClosedAway {
@@ -85,7 +85,7 @@ function buildHistogram(closed: ClosedAway[]): HistogramBin[] {
 /** The median of the priced requests' prefixes, with the model of the request that sits there. */
 function medianOf(priced: { prefix: number; model: string }[], prices: PriceFile): MedianPrefix | null {
   const middle = [...priced].sort((a, b) => a.prefix - b.prefix)[priced.length >> 1];
-  const price = middle && prices[middle.model];
+  const price = middle && priceOf(prices, middle.model);
   return middle && price ? { tokens: middle.prefix, model: middle.model, price } : null;
 }
 

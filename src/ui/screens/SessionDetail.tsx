@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { HookRecord } from '../../core/live';
-import type { ModelPrice } from '../../core/pricing';
+import { priceOf, type ModelPrice } from '../../core/pricing';
 import { costInputs, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { ApiError } from '../lib/api';
@@ -53,7 +53,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
               <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
               <td>{r.stop}</td>
               <td className="num">
-                <Tip tip={requestTip(r, prices[r.model])}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
+                <Tip tip={requestTip(r, priceOf(prices, r.model))}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
               </td>
               <td className="num">
                 <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
