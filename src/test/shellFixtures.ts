@@ -11,7 +11,7 @@ import { MIN } from './replayFixtures';
 export const NOW = T0 + 2 * MIN;
 
 const SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } });
-const SETTINGS: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyOnSince: T0 - MIN };
+const SETTINGS: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', notifyOnSince: T0 - MIN };
 
 export function liveResponse(cards: LiveCard[]): LiveResponse {
   return { logDir: '/logs', found: true, now: NOW, cards, settings: SETTINGS, hookSnippet: SNIPPET };

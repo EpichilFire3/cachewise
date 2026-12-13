@@ -42,7 +42,7 @@ const SNIPPET = JSON.stringify({
   },
 });
 
-const HOOK_ON: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyOnSince: T0 - MIN };
+const HOOK_ON: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', notifyOnSince: T0 - MIN };
 
 function liveResponse(cards: LiveCard[], settings: Settings = HOOK_ON): LiveResponse {
   return { logDir: '/logs', found: true, now: NOW, cards, settings, hookSnippet: SNIPPET };

@@ -178,7 +178,14 @@ export function endTurnAppend(at: number): string[] {
 
 /** Settings as the tab left them, the notify hook switched on an hour before LIVE_NOW unless the patch says otherwise. */
 export async function seedSettings(homeDir: string, patch: Partial<LiveSettings>): Promise<void> {
-  await saveSettings(homeDir, { hookRoute: false, notifyOn: false, notifyBeforeMinutes: 10, notifyOnSince: LIVE_NOW - HOUR, ...patch });
+  await saveSettings(homeDir, {
+    hookRoute: false,
+    notifyOn: false,
+    notifyBeforeMinutes: 10,
+    notifyChannel: 'browser',
+    notifyOnSince: LIVE_NOW - HOUR,
+    ...patch,
+  });
 }
 
 export interface LiveRig extends Dirs {
