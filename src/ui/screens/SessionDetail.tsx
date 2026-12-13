@@ -116,16 +116,20 @@ function Gap({ gap }: { gap: AwayGapView }) {
   );
 }
 
+const CHANNEL_NAMES = { browser: 'the browser', windows: 'Windows' } as const;
+
+/** Which channel showed a fired notify; a record from before the channels existed names none. */
+const channelLine = (record: HookRecord): string => (record.channel ? ` by ${CHANNEL_NAMES[record.channel]}` : '');
+
+/** Why a fired notify was not delivered, for each channel that could not (Behaviour 16); a record from before the channels reads as it did. */
+function reasonLine({ reasons, tabOpen }: HookRecord): string {
+  if (!reasons) return tabOpen ? 'the tab did not show it' : 'no tab open';
+  return [reasons.browser, reasons.windows && `Windows: ${reasons.windows}`].filter(Boolean).join('; ');
+}
+
 function Notify({ record }: { record: HookRecord }) {
   const costs = record.wakeNow === null || record.wakeCold === null ? '' : `, wake cost now ${formatMoney(record.wakeNow, 2)}, after expiry ${formatMoney(record.wakeCold, 2)}`;
-  const outcome =
-    record.kind === 'missed'
-      ? 'missed: server not running'
-      : record.delivered
-        ? 'notified'
-        : record.tabOpen
-          ? 'not delivered: the tab did not show it'
-          : 'not delivered: no tab open';
+  const outcome = record.kind === 'missed' ? 'missed: server not running' : record.delivered ? `notified${channelLine(record)}` : `not delivered: ${reasonLine(record)}`;
   return (
     <li>
       <Tip tip={`the notify for the away gap from ${formatTime(record.awayStart)} was due at ${formatTime(record.dueAt)}`}>

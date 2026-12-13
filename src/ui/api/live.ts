@@ -3,13 +3,17 @@ import { useEffect } from 'react';
 import type { Notice } from '../../core/live';
 import type { LiveResponse } from '../../server/liveRoutes';
 import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
+import type { WindowsStatus } from '../../server/windowsNotify';
 import { apiGet, apiSend } from '../lib/api';
 import { showNotice } from '../lib/notify';
 import { useRefreshHookReplay, useRefreshSessions } from './history';
 
-const keys = { live: ['live'] as const };
+const keys = { live: ['live'] as const, windows: ['live', 'windows'] as const };
 
 export const useLive = () => useQuery({ queryKey: keys.live, queryFn: () => apiGet<LiveResponse>('/api/live') });
+
+/** Whether Windows notifications can be sent from the server and what has been written for them; asked again each time Settings opens. */
+export const useWindowsStatus = () => useQuery({ queryKey: keys.windows, queryFn: () => apiGet<WindowsStatus>('/api/live/windows') });
 
 const RECONNECT_MS = 2000;
 
