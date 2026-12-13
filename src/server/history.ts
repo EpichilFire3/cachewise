@@ -171,5 +171,11 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
     report.negativeGaps += counts.negativeGaps;
     for (const cause of WAKE_CAUSES) report.wakeCauses[cause] += counts.wakeCauses[cause];
   }
+  // A fork names its source by id; the name is known only once every session is built.
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  for (const s of sessions) {
+    const source = s.forkedFrom && byId.get(s.forkedFrom.id);
+    if (s.forkedFrom && source) s.forkedFrom.session = { title: source.title, project: source.project, startTs: source.startTs };
+  }
   return { logDir, found: sessions.length > 0, sessions, report, prices, filesTotal: sources.length, filesRead, activity };
 }

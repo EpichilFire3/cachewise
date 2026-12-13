@@ -1,5 +1,5 @@
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
-import type { CostInputs, RequestView, RunTask } from '../../core/sessions';
+import type { CostInputs, ForkSource, RequestView, RunTask } from '../../core/sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
 export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
@@ -24,6 +24,12 @@ export function formatDayTime(ts: number): string {
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
+/** A token count in millions or thousands, for a line that has little room: 2.3M tokens. */
+export function formatCompactTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M tokens`;
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : formatTokens(n);
+}
+
 /** The four kinds a token count is made of, for its hover. */
 export function tokensTip(t: Tokens): string {
   const count = (n: number): string => n.toLocaleString('en-US');
@@ -38,6 +44,10 @@ interface Named {
 
 /** A session by its title, else its project and start time, else its project alone (Behaviour 52); the id belongs in a hover. */
 export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatTime(s.startTs)}`);
+
+/** What a fork's name hover adds to the session's id: where it was copied from, named as every session is (Behaviour 13, Failure 36). */
+export const forkTip = (fork: ForkSource | null): string =>
+  fork ? `, forked from ${fork.session ? sessionName(fork.session) : 'a session no longer in the log folder'}` : '';
 
 /** A subagent run by its task and agent type, else by its session's name. */
 export function runName(task: RunTask | null, session: Named): string {

@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { isMinutes, MAX_MINUTES } from '../../core/live';
+import { isMinutes, MAX_MINUTES } from '../../core/hook';
+import { useSettings } from '../api/history';
 import { useLive, useUpdateLiveSettings } from '../api/live';
 import { askPermission, currentPermission } from '../lib/notify';
+import { HookLine } from './HookReplay';
 
 export function LiveSettings() {
   const { data, isPending, error } = useLive();
   const update = useUpdateLiveSettings();
+  const hook = useSettings().data?.hook;
   const [permission, setPermission] = useState(currentPermission);
 
   if (isPending) return <p role="status">Loading live settings...</p>;
@@ -31,22 +34,23 @@ export function LiveSettings() {
       </p>
       <p>
         <label>
-          <input type="checkbox" checked={settings.notifyOn} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook: when the agent stops, after{' '}
-        </label>
+          <input type="checkbox" checked={settings.notifyOn} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
+        </label>{' '}
         <input
-          key={settings.notifyMinutes}
+          key={settings.notifyBeforeMinutes}
           type="number"
           min={1}
           max={MAX_MINUTES}
-          aria-label="Notify after minutes"
-          defaultValue={settings.notifyMinutes}
+          aria-label="Notify minutes before cold"
+          defaultValue={settings.notifyBeforeMinutes}
           onChange={(e) => {
             const minutes = e.target.valueAsNumber;
-            if (isMinutes(minutes) && minutes !== settings.notifyMinutes) update.mutate({ notifyMinutes: minutes });
+            if (isMinutes(minutes) && minutes !== settings.notifyBeforeMinutes) update.mutate({ notifyBeforeMinutes: minutes });
           }}
         />{' '}
-        minutes idle, notify with the wake cost
+        minutes before the cache goes cold, notify with the wake cost
       </p>
+      {hook && <HookLine hook={hook} />}
       {isRefused && (
         <p className="warn" role="status">
           Notification permission was refused{permission === 'unsupported' ? ' or is unsupported by this browser' : ''}: the notify hook is unable to notify.

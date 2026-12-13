@@ -32,12 +32,12 @@ describe('read-only over Claude Code folders', () => {
     await touchSession(dirs, end);
     await writeTree(claudeDir, { 'settings.json': '{}\n' });
     await writeTree(dirs.homeDir, { '.keep': '' });
-    await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes: 10 });
+    await seedSettings(dirs.homeDir, { notifyOn: true, notifyBeforeMinutes: 10 });
     vi.stubEnv('HOME', root);
     const before = await readTree(claudeDir);
 
     const rig = await startRig(dirs);
-    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ hookRoute: true, notifyMinutes: 30 }));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ hookRoute: true, notifyBeforeMinutes: 30 }));
     await sendJson(rig.app, 'POST', '/api/hook', JSON.stringify({ session_id: 'sess-1', hook_event_name: 'Stop' }));
     await sendJson(rig.app, 'POST', '/api/live/cancel', JSON.stringify({ sessionId: 'sess-1' }));
     stopRig(rig);

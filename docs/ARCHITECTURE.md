@@ -22,7 +22,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   builds the histogram and the two curves; `keepWarm.ts` holds their shared
   ping arithmetic. `live.ts` builds a live session's card (state, countdown,
   wake costs, recommendation), the replay gate behind the advice and the hook
-  snippet.
+  snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
+  timers and the hook replay) and the hook replay over every away gap of the history.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.

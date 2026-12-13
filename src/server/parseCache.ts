@@ -35,6 +35,7 @@ function isParsedFile(v: unknown): v is ParsedFile {
     (p.firstTs === null || typeof p.firstTs === 'number') &&
     (p.customTitle === null || typeof p.customTitle === 'string') &&
     (p.generatedTitle === null || typeof p.generatedTitle === 'string') &&
+    (p.forkedFrom === null || typeof p.forkedFrom === 'string') &&
     Array.isArray(p.requests) &&
     Array.isArray(p.prompts) &&
     Array.isArray(p.scheduleCalls) &&

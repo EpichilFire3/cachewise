@@ -57,6 +57,12 @@ export interface RunView {
   unpriced: number;
 }
 
+/** The session a fork was copied from. `session` is what names it; null when the source is not in the log folder (Failure 36). */
+export interface ForkSource {
+  id: string;
+  session: { title: string | null; project: string; startTs: number | null } | null;
+}
+
 export interface SessionView {
   id: string;
   project: string;
@@ -64,6 +70,8 @@ export interface SessionView {
   title: string | null;
   /** The first request, else the first timestamped entry; null when the log has no timestamped entry. */
   startTs: number | null;
+  /** null: the session is no fork. The history fills in `session` once every session is built. */
+  forkedFrom: ForkSource | null;
   requestCount: number;
   timelines: TimelineView[];
   subagents: RunView[];
@@ -282,6 +290,7 @@ export function buildSession(
     project,
     title: parsed.customTitle ?? parsed.generatedTitle ?? null,
     startTs: Number.isFinite(first) ? first : parsed.firstTs,
+    forkedFrom: parsed.forkedFrom === null ? null : { id: parsed.forkedFrom, session: null },
     requestCount: own.count,
     timelines: own.timelines,
     subagents: runs.map(({ negativeGaps: _n, ...run }) => run),

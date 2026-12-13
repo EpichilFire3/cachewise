@@ -36,12 +36,17 @@ import {
 } from './liveFixtures';
 import { MIN } from './replayFixtures';
 
-// Spec Behaviour 29, 30 and 31 on the running app. A pending notify is due N minutes after the
-// end-of-turn request that opened the away gap; a human prompt cancels it; the cancel button
+// Spec Behaviour 29, 30 and 31 on the running app, timed by ticket #27, Behaviour 2 to 5. A pending
+// notify is due M minutes before the cache goes cold: a request's candidate is its time plus its
+// window minus the smaller of M and half the window, and the due time is the first candidate with no
+// later request of the away gap at or before it. A human prompt cancels it; the cancel button
 // cancels it for that away gap only; fired, cancelled and missed notifies go to the hook log; a
 // notify that came due while the server was down is "missed", never fired late. Ruling 3, as revised
 // by Ruling 16: the clock is frozen at LIVE_NOW and runs on from there (Date only; the server's
 // timers stay real); every expected time is an offset from a transcript time the test wrote.
+// The sessions of waitingLines have the 1-hour window: with M = 10 they are due 50 minutes after
+// their end of turn. A case that needs a due time near or before LIVE_NOW uses waitingLines5m, whose
+// 5-minute window puts it 4 minutes after the end of turn with M = 1 and 3 minutes with M = 2.
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
@@ -53,25 +58,32 @@ afterEach(async () => {
   await closeRigs();
 });
 
-/** A session waiting for the user since `end`, with the notify hook on with N minutes. */
-async function waitingRig(end: number, notifyMinutes: number): Promise<LiveRig> {
-  const dirs = await sessionDirs(end, ...waitingLines(end));
-  await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes });
+/** A turn that ends at endTs, as waitingLines, whose last request wrote 5-minute cache tokens. */
+function waitingLines5m(endTs: number): string[] {
+  return [humanPrompt(endTs - 5 * SEC), assistant({ id: 'msg_end', at: endTs, stop: 'end_turn', usage: { write5m: 100_000 } })];
+}
+
+/** A session waiting for the user since `end`, with the notify hook on with M minutes before cold. */
+async function waitingRig(end: number, notifyBeforeMinutes: number, linesOf: (endTs: number) => string[] = waitingLines): Promise<LiveRig> {
+  const dirs = await sessionDirs(end, ...linesOf(end));
+  await seedSettings(dirs.homeDir, { notifyOn: true, notifyBeforeMinutes });
   return startRig(dirs);
 }
 
 describe('notify hook on the server', () => {
-  it('starts a pending notify due N minutes after the end-of-turn request that opened the away gap', async () => {
+  // Behaviour 3: M = 10, the 1-hour window and no wakeup give 50 minutes after the agent stopped.
+  it('starts a pending notify due M minutes before the cache of the end-of-turn request goes cold', async () => {
     const end = LIVE_NOW - 30 * SEC;
     const rig = await waitingRig(end, 10);
 
     const body = await liveOf(rig.app);
 
-    expect(body.cards[0]?.notifyDue).toBe(end + 10 * MIN);
+    expect(body.cards[0]?.notifyDue).toBe(end + 50 * MIN);
   });
 
-  // A background task's notification wakes the agent, which ends its turn again 1 s later.
-  it('does not restart the pending notify when a wakeup ends its turn again', async () => {
+  // A background task's notification wakes the agent, which ends its turn again 1 s later. Behaviour 3: the
+  // wakeup request refreshes the cache before the first candidate, so the due time counts from it.
+  it('moves the pending notify to M minutes before the cache of a wakeup request goes cold', async () => {
     const end = LIVE_NOW - MIN;
     const dirs = await sessionDirs(
       end + 6 * SEC,
@@ -88,19 +100,19 @@ describe('notify hook on the server', () => {
       taskNotification(end + 5 * SEC, 'toolu_bg'),
       assistant({ id: 'msg_wake', at: end + 6 * SEC, stop: 'end_turn', usage: { read: 100_000 } }),
     );
-    await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes: 10 });
+    await seedSettings(dirs.homeDir, { notifyOn: true, notifyBeforeMinutes: 10 });
     const rig = await startRig(dirs);
 
     const body = await liveOf(rig.app);
 
-    expect(body.cards[0]?.notifyDue).toBe(end + 10 * MIN);
+    expect(body.cards[0]?.notifyDue).toBe(end + 6 * SEC + 50 * MIN);
   });
 
   // AC5: a typed prompt within the minute means no notify.
   it('starts no pending notify when a typed prompt followed the end of turn', async () => {
     const end = LIVE_NOW - 30 * SEC;
     const dirs = await sessionDirs(end + 20 * SEC, ...waitingLines(end), humanPrompt(end + 20 * SEC));
-    await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes: 1 });
+    await seedSettings(dirs.homeDir, { notifyOn: true, notifyBeforeMinutes: 1 });
     const rig = await startRig(dirs);
 
     const body = await liveOf(rig.app);
@@ -111,7 +123,7 @@ describe('notify hook on the server', () => {
   it('cancels the pending notify when a typed prompt is appended', async () => {
     const end = LIVE_NOW - 10 * SEC;
     const rig = await waitingRig(end, 10);
-    expect((await liveOf(rig.app)).cards[0]?.notifyDue).toBe(end + 10 * MIN);
+    expect((await liveOf(rig.app)).cards[0]?.notifyDue).toBe(end + 50 * MIN);
     const cleared = nextLive(rig.live, (s) => s.cards[0]?.notifyDue === null);
 
     await appendLines(rig, LIVE_NOW, humanPrompt(LIVE_NOW));
@@ -134,76 +146,79 @@ describe('notify hook on the server', () => {
     ]);
   }, 15_000);
 
-  // Behaviour 30: switched on while an away gap is open, the timer still counts from the away gap's start.
-  it('counts from the away gap start when the hook is switched on while the away gap is open', async () => {
+  // Behaviour 3 and 5: switched on while an away gap is open and not yet due, the due time is still the
+  // one the gap's own requests give, not one counted from the switch.
+  it('counts from the end-of-turn request when the hook is switched on while the away gap is open', async () => {
     const end = LIVE_NOW - 2 * MIN;
     const rig = await startRig(await sessionDirs(end, ...waitingLines(end)));
-    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyMinutes: 10 }));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyBeforeMinutes: 10 }));
 
     const body = await liveOf(rig.app);
 
-    expect(body.cards[0]?.notifyDue).toBe(end + 10 * MIN);
+    expect(body.cards[0]?.notifyDue).toBe(end + 50 * MIN);
   });
 
-  // Behaviour 30: an away gap older than N gets no notify (Ruling 10).
-  it('starts no notify for an away gap older than N when the hook is switched on', async () => {
+  // Behaviour 5: an away gap whose due time has passed gets no notify. 5-minute window, M = 1: due 16 minutes before LIVE_NOW.
+  it('starts no notify for an away gap whose due time had passed when the hook is switched on', async () => {
     const end = LIVE_NOW - 20 * MIN;
-    const rig = await startRig(await sessionDirs(end, ...waitingLines(end)));
-    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyMinutes: 10 }));
+    const rig = await startRig(await sessionDirs(end, ...waitingLines5m(end)));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyBeforeMinutes: 1 }));
 
     const body = await liveOf(rig.app);
 
     expect(body.cards.map((c) => c.notifyDue)).toEqual([null]);
   });
 
-  // A notify that fired leaves no pending one either, so the old gap is watched for a fire. sess-1's away
-  // gap is 20 minutes old; sess-2's notify comes due 4 s after LIVE_NOW under N = 10. An overdue fire of
-  // sess-1 would be pushed before sess-2's (Ruling 19).
-  it('fires no notify for an away gap older than N when the hook is switched on, before a younger gap fires', async () => {
+  // A notify that fired leaves no pending one either, so the old gap is watched for a fire. Both sessions
+  // have the 5-minute window, so M = 1 is due 4 minutes after the end of turn: sess-1's 16 minutes before
+  // LIVE_NOW, sess-2's 4 s after it. An overdue fire of sess-1 would be pushed before sess-2's (Ruling 19).
+  it('fires no notify for an away gap whose due time had passed when the hook is switched on, before a younger gap fires', async () => {
     const oldEnd = LIVE_NOW - 20 * MIN;
-    const youngEnd = LIVE_NOW - 10 * MIN + 4 * SEC;
+    const youngEnd = LIVE_NOW - 4 * MIN + 4 * SEC;
     const rig = await startRig(await twoSessionDirs(oldEnd, youngEnd));
     const events = await openEvents(rig.app);
-    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyMinutes: 10 }));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyBeforeMinutes: 1 }));
 
     const first = await deadline(10_000, events.next((e) => e.event === 'notify'), 'the first notify event');
 
     expect((JSON.parse(first.data) as Notice).sessionId).toBe('sess-2');
   }, 20_000);
 
-  // Behaviour 30, as ruled: lowering N mid away gap keeps the pending notify counting from the away gap's start.
-  it('moves the pending notify to N minutes after the away gap start when N is lowered', async () => {
+  // Behaviour 5: a pending notify stays pending under the new M. 1-hour window, M = 5: due 55 minutes after the end of turn.
+  it('moves the pending notify to the new M minutes before cold when M is changed', async () => {
     const end = LIVE_NOW - 2 * MIN;
     const rig = await waitingRig(end, 10);
-    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyMinutes: 5 }));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyBeforeMinutes: 5 }));
 
     const body = await liveOf(rig.app);
 
-    expect(body.cards[0]?.notifyDue).toBe(end + 5 * MIN);
+    expect(body.cards[0]?.notifyDue).toBe(end + 55 * MIN);
   });
 
-  // Away for 5 minutes with N = 10, then N = 3: the notify is overdue under the new N and fires, never dropped (Ruling 18).
-  it('fires the pending notify when N is lowered below the time already away', async () => {
-    const rig = await waitingRig(LIVE_NOW - 5 * MIN, 10);
+  // Behaviour 5: a pending notify fires at once if the new M makes it due (Ruling 18). 5-minute window, away for
+  // 3 min 30 s: due 30 s after LIVE_NOW under M = 1, past the 5 s waited here, and 30 s before it under M = 2.
+  it('fires the pending notify at once when the new M makes it due', async () => {
+    const rig = await waitingRig(LIVE_NOW - 3 * MIN - 30 * SEC, 1, waitingLines5m);
     const events = await openEvents(rig.app);
-    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyMinutes: 3 }));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyBeforeMinutes: 2 }));
 
     const fired = await deadline(5_000, events.next((e) => e.event === 'notify'), 'the notify event');
 
     expect((JSON.parse(fired.data) as Notice).sessionId).toBe('sess-1');
   }, 15_000);
 
-  // sess-1's away gap opened 20 minutes before LIVE_NOW and closed with a typed prompt 5 minutes later, while
-  // no server ran and before its notify was due under N = 10. sess-2's gap stays open and comes due 4 s after
-  // LIVE_NOW under N = 3, so a fire of sess-1 on the change of N would be pushed before it (Ruling 21).
-  it('gives an away gap closed before its notify was due nothing when N is lowered', async () => {
+  // Behaviour 4 and 5. sess-1's away gap opened 20 minutes before LIVE_NOW and closed with a typed prompt 3 min
+  // 30 s later, while no server ran: before its due time under M = 1 (4 minutes) and after the one under M = 2
+  // (3 minutes). sess-2's gap stays open and comes due 4 s after LIVE_NOW under M = 2, so a fire of sess-1 on
+  // the change of M would be pushed before it (Ruling 21).
+  it('gives an away gap closed before its notify was due nothing when M is changed', async () => {
     const closedEnd = LIVE_NOW - 20 * MIN;
     const openEnd = LIVE_NOW - 3 * MIN + 4 * SEC;
     const dirs = await closedAndOpenDirs(closedEnd, openEnd);
-    await seedSettings(dirs.homeDir, { notifyOn: true, notifyMinutes: 10 });
+    await seedSettings(dirs.homeDir, { notifyOn: true, notifyBeforeMinutes: 1 });
     const rig = await startRig(dirs);
     const events = await openEvents(rig.app);
-    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyMinutes: 3 }));
+    await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyBeforeMinutes: 2 }));
 
     const first = await deadline(10_000, events.next((e) => e.event === 'notify'), 'the first notify event');
     const records = await loadHookLog(rig.homeDir);
@@ -217,23 +232,26 @@ describe('notify hook on the server', () => {
   }, 20_000);
 });
 
-/** sess-1's away gap from closedEnd closed by a typed prompt 5 minutes later; sess-2 waiting since openEnd; each file last written at its last line. */
+/**
+ * sess-1's away gap from closedEnd closed by a typed prompt 3 min 30 s later; sess-2 waiting since openEnd; both
+ * with the 5-minute window, each file last written at its last line.
+ */
 async function closedAndOpenDirs(closedEnd: number, openEnd: number): Promise<Dirs> {
-  const closedAt = closedEnd + 5 * MIN;
+  const closedAt = closedEnd + 3 * MIN + 30 * SEC;
   const dirs = await fixtureDirs({
-    'proj-a/sess-1.jsonl': jsonl(...waitingLines(closedEnd), humanPrompt(closedAt)),
-    'proj-a/sess-2.jsonl': jsonl(...waitingLines(openEnd)),
+    'proj-a/sess-1.jsonl': jsonl(...waitingLines5m(closedEnd), humanPrompt(closedAt)),
+    'proj-a/sess-2.jsonl': jsonl(...waitingLines5m(openEnd)),
   });
   await utimes(join(dirs.logDir, 'proj-a/sess-1.jsonl'), new Date(closedAt), new Date(closedAt));
   await utimes(join(dirs.logDir, 'proj-a/sess-2.jsonl'), new Date(openEnd), new Date(openEnd));
   return dirs;
 }
 
-/** Two sessions of proj-a waiting for the user, sess-1 since oldEnd and sess-2 since youngEnd, each file last written then. */
+/** Two sessions of proj-a with the 5-minute window waiting for the user, sess-1 since oldEnd and sess-2 since youngEnd, each file last written then. */
 async function twoSessionDirs(oldEnd: number, youngEnd: number): Promise<Dirs> {
   const dirs = await fixtureDirs({
-    'proj-a/sess-1.jsonl': jsonl(...waitingLines(oldEnd)),
-    'proj-a/sess-2.jsonl': jsonl(...waitingLines(youngEnd)),
+    'proj-a/sess-1.jsonl': jsonl(...waitingLines5m(oldEnd)),
+    'proj-a/sess-2.jsonl': jsonl(...waitingLines5m(youngEnd)),
   });
   await utimes(join(dirs.logDir, 'proj-a/sess-1.jsonl'), new Date(oldEnd), new Date(oldEnd));
   await utimes(join(dirs.logDir, 'proj-a/sess-2.jsonl'), new Date(youngEnd), new Date(youngEnd));
@@ -241,9 +259,12 @@ async function twoSessionDirs(oldEnd: number, youngEnd: number): Promise<Dirs> {
 }
 
 describe('notify fire', () => {
-  // N = 1 and the turn ended 57.5 s before LIVE_NOW: the notify comes due 2.5 s after the clock is set, with a tab open.
+  // The 5-minute window and M = 1 are due 4 minutes after the end of turn: 2.5 s after the clock is set.
+  const firedEnd = LIVE_NOW - 4 * MIN + 2_500;
+
+  /** A session whose notify has just fired with a tab open. */
   async function firedRig(): Promise<{ rig: LiveRig; notice: Notice }> {
-    const rig = await waitingRig(LIVE_NOW - MIN + 2_500, 1);
+    const rig = await waitingRig(firedEnd, 1, waitingLines5m);
     const events = await openEvents(rig.app);
     const fired = await deadline(8_000, events.next((e) => e.event === 'notify'), 'the notify event');
     return { rig, notice: JSON.parse(fired.data) as Notice };
@@ -301,7 +322,7 @@ describe('notify fire', () => {
 
   // Behaviour 31: with no tab open, the record reads "not delivered: no tab open". Nothing subscribes here.
   it('records the fired notify not delivered, with no tab open, when no tab is open', async () => {
-    const rig = await waitingRig(LIVE_NOW - MIN + 2_500, 1);
+    const rig = await waitingRig(firedEnd, 1, waitingLines5m);
 
     const fired = await deadline(20_000, nextHookRecord(rig.homeDir, (r) => r.kind === 'fired'), 'the fired record');
 
@@ -326,14 +347,17 @@ describe('notify fire', () => {
       records
         .filter((r) => r.sessionId === 'sess-1')
         .map((r) => ({ kind: r.kind, awayStart: r.awayStart, delivered: r.delivered, tabOpen: r.tabOpen })),
-    ).toEqual([{ kind: 'fired', awayStart: LIVE_NOW - MIN + 2_500, delivered: false, tabOpen: true }]);
+    ).toEqual([{ kind: 'fired', awayStart: firedEnd, delivered: false, tabOpen: true }]);
   }, 35_000);
 });
 
 describe('missed notify', () => {
-  // The turn ended 20 minutes before LIVE_NOW with N = 10 and the hook on for an hour: due 10 minutes before, while no server ran.
+  // The turn ended 14 minutes before LIVE_NOW with the 5-minute window, M = 1 and the hook on for an hour: due 4 minutes
+  // after it, 10 minutes before LIVE_NOW, while no server ran.
+  const missedEnd = LIVE_NOW - 14 * MIN;
+
   it('records a notify that came due while the server was down as missed', async () => {
-    const rig = await waitingRig(LIVE_NOW - 20 * MIN, 10);
+    const rig = await waitingRig(missedEnd, 1, waitingLines5m);
 
     const records = rig.live.records('sess-1');
 
@@ -341,7 +365,7 @@ describe('missed notify', () => {
   });
 
   it('leaves no pending notify for an away gap whose notify came due while the server was down', async () => {
-    const rig = await waitingRig(LIVE_NOW - 20 * MIN, 10);
+    const rig = await waitingRig(missedEnd, 1, waitingLines5m);
 
     const body = await liveOf(rig.app);
 
@@ -349,7 +373,7 @@ describe('missed notify', () => {
   });
 
   it('lists the missed notify in the session timeline', async () => {
-    const rig = await waitingRig(LIVE_NOW - 20 * MIN, 10);
+    const rig = await waitingRig(missedEnd, 1, waitingLines5m);
 
     const detail = await getJson<SessionDetailResponse>(rig.app, detailPath('sess-1'));
 
@@ -385,7 +409,7 @@ describe('POST /api/live/cancel', () => {
 
     const records = await loadHookLog(rig.homeDir);
     expect(records.map((r) => ({ kind: r.kind, sessionId: r.sessionId, awayStart: r.awayStart, dueAt: r.dueAt }))).toEqual([
-      { kind: 'cancelled', sessionId: 'sess-1', awayStart: end, dueAt: end + 10 * MIN },
+      { kind: 'cancelled', sessionId: 'sess-1', awayStart: end, dueAt: end + 50 * MIN },
     ]);
   });
 
@@ -440,6 +464,6 @@ describe('POST /api/live/cancel', () => {
 
     const body = await liveOf(rig.app);
 
-    expect(body.cards[0]?.notifyDue).toBe(end + 10 * MIN);
+    expect(body.cards[0]?.notifyDue).toBe(end + 50 * MIN);
   });
 });

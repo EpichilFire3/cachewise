@@ -2,7 +2,7 @@
 // leaves this function is the session titles (spec Addendum 2, 52), because ParsedFile is what the parse cache stores.
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;
 
 export type StopReason = 'tool_use' | 'end_turn' | 'other';
 export type UserClass = 'human' | 'task' | 'handback' | 'other';
@@ -49,6 +49,8 @@ export interface ParsedFile {
   /** The latest title entry of each kind in log order; null when the log has none. */
   customTitle: string | null;
   generatedTitle: string | null;
+  /** The session this one was forked from, named by the entries it copied; null for a session that is no fork. */
+  forkedFrom: string | null;
   counts: ParseCounts;
 }
 
@@ -65,6 +67,7 @@ interface Entry {
   subtype?: string;
   uuid?: string;
   timestamp?: string;
+  forkedFrom?: { sessionId?: unknown };
   isMeta?: boolean;
   origin?: { kind?: string };
   promptSource?: string;
@@ -131,6 +134,7 @@ export function parseTranscript(text: string): ParsedFile {
     firstTs: null,
     customTitle: null,
     generatedTitle: null,
+    forkedFrom: null,
     counts: { linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
   const byMessage = new Map<string, RawRequest>();
@@ -155,6 +159,12 @@ export function parseTranscript(text: string): ParsedFile {
     }
     const entry = parsed as Entry;
     out.counts.linesRead++;
+    // A copied entry belongs to its source session: it counts as nothing here, its timestamp included (Behaviour 11).
+    const source = entry.forkedFrom?.sessionId;
+    if (typeof source === 'string' && source) {
+      out.forkedFrom ??= source;
+      return;
+    }
     const ts = Date.parse(entry.timestamp ?? '');
     if (Number.isFinite(ts)) {
       out.lastTs = Math.max(out.lastTs, ts);
