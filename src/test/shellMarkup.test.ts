@@ -126,7 +126,7 @@ describe('Shell screen', () => {
   it('draws the Replay screen from the Replay route', () => {
     const client = new QueryClient();
     const replay = replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 12 * MIN, { read: PREFIX })])], PRICES);
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay, hook: { gaps: 0, unpricedGaps: 0, rows: [] } };
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay, hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
     client.setQueryData(['replay'], response);
 
     expect(textOf(shell(client, { name: 'replay' }))).toContain('400,020');

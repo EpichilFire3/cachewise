@@ -22,10 +22,10 @@ export function HookLine({ hook }: { hook: Hook }) {
 const count = (n: number): string => n.toLocaleString('en-US');
 
 /** The price lines of a money hover: the rates and multipliers the figure used, with the price file's checked date. */
-const priceLines = (inputs: HookInputs | undefined): string[] =>
-  Object.entries(inputs?.prices ?? {}).map(([model, price]) => priceTip(model, price));
+const priceLines = (inputs: HookInputs): string[] =>
+  Object.entries(inputs.prices).map(([model, price]) => priceTip(model, price));
 
-function StakeCells({ stake, what, inputs }: { stake: Stake; what: string; inputs: HookInputs | undefined }) {
+function StakeCells({ stake, what, inputs }: { stake: Stake; what: string; inputs: HookInputs }) {
   const money = [
     `${what}: ${MOST_SAVED}; an away gap whose last request has no price is left out of the money`,
     `each gap: the last request's input tokens written cold on its window (5-minute or 1-hour write multiplier) less the same tokens read warm (read multiplier)`,
@@ -48,8 +48,8 @@ function StakeCells({ stake, what, inputs }: { stake: Stake; what: string; input
   );
 }
 
-function Row({ row, inputs }: { row: HookRow; inputs: HookInputs | undefined }) {
-  const days = inputs ? `${inputs.days.toFixed(1)} days: first to last request of the loaded history, at least one day` : 'the days of the loaded history';
+function Row({ row, inputs }: { row: HookRow; inputs: HookInputs }) {
+  const days = `${inputs.days.toFixed(1)} days: first to last request of the loaded history, at least one day`;
   return (
     <tr aria-current={row.current ? 'true' : undefined}>
       <td className="num">

@@ -48,7 +48,12 @@ const TWENTY: HookRow = {
 };
 
 function hookAt(current: number, unpricedGaps = 0): Hook {
-  return { gaps: 200, unpricedGaps, rows: [TEN, TWENTY].map((row) => ({ ...row, current: row.minutes === current })) };
+  return {
+    gaps: 200,
+    unpricedGaps,
+    rows: [TEN, TWENTY].map((row) => ({ ...row, current: row.minutes === current })),
+    inputs: { prices: {}, days: 1 },
+  };
 }
 
 /** The hook replay of a history with one session that never ended its turn. */

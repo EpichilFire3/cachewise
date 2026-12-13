@@ -149,7 +149,7 @@ describe('replayHistory token totals', () => {
 
 describe('Replay screen tokens', () => {
   it('shows the fixed pings token total with its pings', () => {
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay: twelveMinuteGap(), hook: { gaps: 0, unpricedGaps: 0, rows: [] } };
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay: twelveMinuteGap(), hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
 
     const markup = renderSeeded([[['replay'], response]], createElement(Replay), SCREEN_NOW);
 

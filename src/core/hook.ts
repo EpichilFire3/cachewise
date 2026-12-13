@@ -98,8 +98,8 @@ export interface HookReplay {
   /** Closed away gaps whose last request before the return has no price. */
   unpricedGaps: number;
   rows: HookRow[];
-  /** Always set by replayHook; a screen without it shows the figures without these lines. */
-  inputs?: HookInputs;
+  /** What the money and the per-day figures were computed from, for their hovers; set on every replay, an empty one included. */
+  inputs: HookInputs;
 }
 
 interface ReplayGap {
@@ -127,8 +127,6 @@ export function replayHook(sessions: SessionView[], current: number, now: number
       return last ? [{ requests, end, penalty: wakeCostsOfRequest(last, s.prices)?.penalty ?? null, tokens: inputTotal(last.tokens) }] : [];
     }),
   );
-  if (gaps.length === 0) return { gaps: 0, unpricedGaps: 0, rows: [] };
-
   let [first, last] = [Infinity, -Infinity];
   for (const s of sessions) {
     for (const t of [...s.timelines, ...s.subagents.flatMap((r) => r.timelines)]) {
@@ -136,6 +134,8 @@ export function replayHook(sessions: SessionView[], current: number, now: number
     }
   }
   const days = Math.max(1, (last - first) / DAY);
+  const inputs: HookInputs = { prices, days };
+  if (gaps.length === 0) return { gaps: 0, unpricedGaps: 0, rows: [], inputs };
 
   const rows = [...new Set([...REPLAY_MINUTES, current])]
     .sort((a, b) => a - b)
@@ -155,5 +155,5 @@ export function replayHook(sessions: SessionView[], current: number, now: number
       row.perDay = row.notifies / days;
       return row;
     });
-  return { gaps: gaps.length, unpricedGaps: gaps.filter((g) => g.end !== null && !g.penalty).length, rows, inputs: { prices, days } };
+  return { gaps: gaps.length, unpricedGaps: gaps.filter((g) => g.end !== null && !g.penalty).length, rows, inputs };
 }
