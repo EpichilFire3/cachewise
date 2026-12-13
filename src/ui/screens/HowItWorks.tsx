@@ -15,8 +15,10 @@ const WINDOW_NAMES = { '5m': '5-minute', '1h': '1-hour' };
 const CHANGED_AT = 3;
 
 function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
-  const [minutes, setMinutes] = useState(0);
+  const [chosen, setMinutes] = useState(0);
   const max = maxAway(how.window);
+  // New numbers can shorten the range (another window, or the example replaced); the slider stays on it.
+  const minutes = Math.min(chosen, max);
   const playback = usePlayback(minutes, max, setMinutes);
   const windowName = `${WINDOW_NAMES[how.window]} window`;
   const isRead = staysWarm(minutes * MINUTE, how.window);
