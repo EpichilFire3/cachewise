@@ -21,6 +21,15 @@ interface ChartMark {
   tip: string;
 }
 
+interface ChartMarker {
+  x: number;
+  y: number;
+  /** Written beside the marker. */
+  label: string;
+  /** The inputs of the marked number, shown on hover. */
+  tip: string;
+}
+
 interface LineChartProps {
   title: string;
   series: ChartSeries[];
@@ -30,9 +39,11 @@ interface LineChartProps {
   marks?: ChartMark[];
   /** Draw the line y = 0. */
   zeroLine?: boolean;
+  /** A vertical line with a dot on the curve at one x, for a value the reader moves. */
+  marker?: ChartMarker;
 }
 
-export function LineChart({ title, series, formatX, formatY, marks = [], zeroLine = false }: LineChartProps) {
+export function LineChart({ title, series, formatX, formatY, marks = [], zeroLine = false, marker }: LineChartProps) {
   const points = series.flatMap((s) => s.points);
   if (points.length === 0) return <p className="empty">Nothing to draw yet.</p>;
   const xs = points.map((p) => p.x);
@@ -44,6 +55,8 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
   const sx = (x: number) => PAD.left + (x1 === x0 ? 0 : ((x - x0) / (x1 - x0)) * (W - PAD.left - PAD.right));
   const sy = (y: number) => H - PAD.bottom - (y1 === y0 ? 0 : ((y - y0) / (y1 - y0)) * (H - PAD.top - PAD.bottom));
   const ticks = Array.from({ length: TICKS + 1 }, (_, i) => i / TICKS);
+  // The label turns to the left of the marker near the right edge, where it would run off the chart.
+  const isFarSide = marker !== undefined && marker.x - x0 > 0.75 * (x1 - x0);
 
   return (
     <figure>
@@ -75,6 +88,17 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
             ))}
           </g>
         ))}
+        {marker && (
+          <>
+            <line className="marker" x1={sx(marker.x)} x2={sx(marker.x)} y1={PAD.top} y2={H - PAD.bottom} />
+            <circle className="marker-dot" cx={sx(marker.x)} cy={sy(marker.y)} r={5}>
+              <title>{marker.tip}</title>
+            </circle>
+            <text className="marker-label" x={sx(marker.x) + (isFarSide ? -10 : 10)} y={PAD.top + 16} textAnchor={isFarSide ? 'end' : 'start'}>
+              {marker.label}
+            </text>
+          </>
+        )}
       </svg>
       <figcaption>
         <ul className="legend">

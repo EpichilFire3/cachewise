@@ -113,3 +113,28 @@ pre { overflow-x: auto; padding: var(--space); border: 1px solid var(--line); ba
 @media (prefers-reduced-motion: reduce) {
   .meter::before { transition: none; }
 }
+.slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); margin: var(--space) 0; }
+.slider input { flex: 1 1 16rem; accent-color: var(--accent); }
+.slider output { min-width: 6rem; font-variant-numeric: tabular-nums; }
+.prefix-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--space); }
+.prefix-row, .early { margin: 0; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: 0.25rem; }
+.blocks { display: block; width: 100%; height: auto; margin-bottom: 0.5rem; }
+.block.read { fill: var(--heat, var(--heat-4)); }
+.block.written { fill: var(--heat-0); stroke: var(--fg); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
+.block.kept { fill: var(--heat-4); }
+.block.changed, .block.after { fill: var(--heat-4); stroke: var(--fg); stroke-width: var(--stroke); stroke-dasharray: 4 3; stroke-opacity: 0; transition: fill 0.4s, stroke-opacity 0.4s; }
+.early:hover .block.changed, .early:hover .block.after, .early:focus .block.changed, .early:focus .block.after { fill: var(--heat-0); stroke-opacity: 1; }
+.early-played { display: none; }
+.early:hover .early-idle, .early:focus .early-idle { display: none; }
+.early:hover .early-played, .early:focus .early-played { display: inline; }
+@media (prefers-reduced-motion: reduce) {
+  .block.changed, .block.after { transition: none; }
+}
+.timeline .node { fill: var(--muted); }
+.timeline .node.median { fill: var(--accent); }
+.timeline .track { fill: var(--head); stroke: var(--line); }
+.timeline .span { fill: var(--heat); }
+.timeline .span.cold { fill: var(--heat-0); stroke: var(--fg); stroke-dasharray: 4 3; }
+.chart .marker { stroke: var(--accent); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
+.chart .marker-dot { fill: var(--accent); }
+.chart .marker-label { fill: var(--fg); }

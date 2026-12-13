@@ -82,9 +82,14 @@ function buildHistogram(closed: ClosedAway[]): HistogramBin[] {
   return bins;
 }
 
+/** The request at the median prefix, which the charts and the How it works screen both start from. */
+export function pickMedian<T extends { prefix: number }>(priced: T[]): T | undefined {
+  return [...priced].sort((a, b) => a.prefix - b.prefix)[priced.length >> 1];
+}
+
 /** The median of the priced requests' prefixes, with the model of the request that sits there. */
 function medianOf(priced: { prefix: number; model: string }[], prices: PriceFile): MedianPrefix | null {
-  const middle = [...priced].sort((a, b) => a.prefix - b.prefix)[priced.length >> 1];
+  const middle = pickMedian(priced);
   const price = middle && priceOf(prices, middle.model);
   return middle && price ? { tokens: middle.prefix, model: middle.model, price } : null;
 }

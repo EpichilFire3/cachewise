@@ -1,3 +1,4 @@
+import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { CostInputs, RequestView, RunTask } from '../../core/sessions';
 
@@ -23,6 +24,13 @@ export function formatDayTime(ts: number): string {
 
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
+
+/** What the prefix token count on the How it works screen is, for its hover. */
+export const PREFIX_TIP = "the request's prefix: its uncached input, cache reads and cache writes added up; output tokens are not part of it";
+
+/** The inputs of one prefix price, for its hover: the tokens, how they are priced, and the prices behind it. */
+export const prefixCostTip = (tokens: number, isRead: boolean, cost: Money, inputs: string): string =>
+  `${formatTokens(tokens)} ${isRead ? 'read from cache' : 'written again'}: ${formatMoney(cost)}\n${inputs}`;
 
 /** The four kinds a token count is made of, for its hover. */
 export function tokensTip(t: Tokens): string {
@@ -55,6 +63,9 @@ export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+/** A length of time given in minutes, as formatDuration reads it. */
+export const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 
 const checkedLine = (price: ModelPrice): string =>
   `price checked ${price.checked}, ${price.verified ? 'verified' : 'unverified: shown as a band, 0.8x to 1.25x'}`;
