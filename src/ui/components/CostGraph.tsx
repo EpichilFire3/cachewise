@@ -1,7 +1,7 @@
 import { awayRange } from '../../core/howItWorks';
 import { isWithin, MINUTE } from '../../core/keepWarm';
 import type { Money } from '../../core/pricing';
-import { formatDuration, formatMoney, usd } from '../lib/format';
+import { formatMinutes, formatMoney, usd } from '../lib/format';
 import { LineChart } from './LineChart';
 
 interface CostGraphProps {
@@ -15,8 +15,6 @@ interface CostGraphProps {
   /** The prefix, model and prices behind the two costs, for their hover. */
   inputs?: string;
 }
-
-const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 
 /** The cost of the next message's prefix against time away: the read price up to the window, the write price after, one jump between. Output tokens are left out. */
 export function CostGraph({ windowMinutes, read, write, awayMinutes, inputs = '' }: CostGraphProps) {

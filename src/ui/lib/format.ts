@@ -1,3 +1,4 @@
+import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { CostInputs, RequestView, RunTask } from '../../core/sessions';
 
@@ -62,6 +63,9 @@ export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+/** A length of time given in minutes, as formatDuration reads it. */
+export const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 
 const checkedLine = (price: ModelPrice): string =>
   `price checked ${price.checked}, ${price.verified ? 'verified' : 'unverified: shown as a band, 0.8x to 1.25x'}`;
