@@ -158,9 +158,11 @@ describe('notify hook on the server', () => {
     expect(body.cards[0]?.notifyDue).toBe(end + 50 * MIN);
   });
 
-  // Behaviour 5: an away gap whose due time has passed gets no notify. 5-minute window, M = 1: due 16 minutes before LIVE_NOW.
+  // Behaviour 5: an away gap whose due time has passed gets no notify. 5-minute window, M = 1: due 4 minutes after the
+  // end of turn. The end is 4 min 30 s before LIVE_NOW, so the due time passed 30 s ago and the session is still live
+  // (within its 5-minute window), so its card is returned.
   it('starts no notify for an away gap whose due time had passed when the hook is switched on', async () => {
-    const end = LIVE_NOW - 20 * MIN;
+    const end = LIVE_NOW - 4 * MIN - 30 * SEC;
     const rig = await startRig(await sessionDirs(end, ...waitingLines5m(end)));
     await sendJson(rig.app, 'PUT', '/api/live/settings', JSON.stringify({ notifyOn: true, notifyBeforeMinutes: 1 }));
 
@@ -352,9 +354,9 @@ describe('notify fire', () => {
 });
 
 describe('missed notify', () => {
-  // The turn ended 14 minutes before LIVE_NOW with the 5-minute window, M = 1 and the hook on for an hour: due 4 minutes
-  // after it, 10 minutes before LIVE_NOW, while no server ran.
-  const missedEnd = LIVE_NOW - 14 * MIN;
+  // The turn ended 4 min 30 s before LIVE_NOW with the 5-minute window, M = 1 and the hook on for an hour: due 4 minutes
+  // after it, 30 s before LIVE_NOW, while no server ran. The session is still within its window, so its card shows.
+  const missedEnd = LIVE_NOW - 4 * MIN - 30 * SEC;
 
   it('records a notify that came due while the server was down as missed', async () => {
     const rig = await waitingRig(missedEnd, 1, waitingLines5m);
