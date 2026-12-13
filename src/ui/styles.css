@@ -135,7 +135,6 @@ pre { overflow-x: auto; padding: var(--space); border: 1px solid var(--line); ba
 .timeline .track { fill: var(--head); stroke: var(--line); }
 .timeline .span { fill: var(--heat); }
 .timeline .span.cold { fill: var(--heat-0); stroke: var(--fg); stroke-dasharray: 4 3; }
-.chart .line.cost { stroke: var(--s0); }
 .chart .marker { stroke: var(--accent); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
 .chart .marker-dot { fill: var(--accent); }
 .chart .marker-label { fill: var(--fg); }

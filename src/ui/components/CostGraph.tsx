@@ -1,10 +1,8 @@
+import { awayRange } from '../../core/howItWorks';
+import { isWithin, MINUTE } from '../../core/keepWarm';
 import type { Money } from '../../core/pricing';
 import { formatDuration, formatMoney, usd } from '../lib/format';
-
-const [W, H] = [720, 300];
-const PAD = { left: 100, right: 52, top: 12, bottom: 44 };
-const TICKS = 4;
-const MINUTE_MS = 60_000;
+import { LineChart } from './LineChart';
 
 interface CostGraphProps {
   /** The window in minutes: reads up to and including it, writes after. The axis runs to twice this. */
@@ -16,42 +14,31 @@ interface CostGraphProps {
   awayMinutes: number;
 }
 
+const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
+
 /** The cost of the next message's prefix against time away: the read price up to the window, the write price after, one jump between. Output tokens are left out. */
 export function CostGraph({ windowMinutes, read, write, awayMinutes }: CostGraphProps) {
-  const [end, top] = [2 * windowMinutes, Math.max(read.point, write.point)];
-  const price = (v: number) => usd(v, 2);
-  const sx = (m: number) => PAD.left + (m / end) * (W - PAD.left - PAD.right);
-  const sy = (v: number) => H - PAD.bottom - (top === 0 ? 0 : (v / top) * (H - PAD.top - PAD.bottom));
-  const now = awayMinutes <= windowMinutes ? read : write;
-  const sideEnd = awayMinutes > windowMinutes * 1.5;
-  const ticks = Array.from({ length: TICKS + 1 }, (_, i) => i / TICKS);
+  const now = isWithin(awayMinutes * MINUTE, windowMinutes * MINUTE) ? read : write;
+  const readTip = `read price ${formatMoney(read, 2)} up to and including ${formatMinutes(windowMinutes)}`;
+  const writeTip = `write price ${formatMoney(write, 2)} after ${formatMinutes(windowMinutes)}`;
+  const series = [
+    {
+      id: 'cost',
+      label: "Cost of the next message's prefix",
+      points: [
+        { x: 0, y: read.point, tip: readTip },
+        { x: windowMinutes, y: read.point, tip: readTip },
+        { x: windowMinutes, y: write.point, tip: writeTip },
+        { x: awayRange(windowMinutes), y: write.point, tip: writeTip },
+      ],
+    },
+  ];
+  const marker = { x: awayMinutes, y: now.point, label: formatMoney(now, 2), tip: `${formatMinutes(awayMinutes)} away: ${formatMoney(now, 2)}` };
 
   return (
-    <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Cost of the next message's prefix against time away" className="chart">
-        {ticks.map((f) => (
-          <g key={f}>
-            <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={sy(f * top)} y2={sy(f * top)} />
-            <text className="axis" x={PAD.left - 6} y={sy(f * top)} textAnchor="end" dominantBaseline="middle">
-              {price(f * top)}
-            </text>
-            <text className="axis" x={sx(f * end)} y={H - PAD.bottom + 24} textAnchor="middle">
-              {formatDuration(f * end * MINUTE_MS)}
-            </text>
-          </g>
-        ))}
-        <path className="line cost" d={`M${sx(0)},${sy(read.point)} H${sx(windowMinutes)} V${sy(write.point)} H${sx(end)}`}>
-          <title>{`read price ${formatMoney(read, 2)} up to and including ${formatDuration(windowMinutes * MINUTE_MS)}, write price ${formatMoney(write, 2)} after`}</title>
-        </path>
-        <line className="marker" x1={sx(awayMinutes)} x2={sx(awayMinutes)} y1={PAD.top} y2={H - PAD.bottom} />
-        <circle className="marker-dot" cx={sx(awayMinutes)} cy={sy(now.point)} r={5}>
-          <title>{`${formatDuration(awayMinutes * MINUTE_MS)} away: ${formatMoney(now, 2)}`}</title>
-        </circle>
-        <text className="marker-label" x={sx(awayMinutes) + (sideEnd ? -10 : 10)} y={PAD.top + 16} textAnchor={sideEnd ? 'end' : 'start'}>
-          {formatMoney(now, 2)}
-        </text>
-      </svg>
-      <figcaption>Output tokens are left out: this is the prefix alone.</figcaption>
-    </figure>
+    <>
+      <LineChart title="Cost of the next message's prefix against time away" series={series} formatX={formatMinutes} formatY={usd} marker={marker} />
+      <p>Output tokens are left out: this is the prefix alone.</p>
+    </>
   );
 }
