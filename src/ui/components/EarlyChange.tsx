@@ -1,0 +1,27 @@
+import { formatTokens } from '../lib/format';
+import { Blocks, BLOCKS } from './Blocks';
+
+
+interface EarlyChangeProps {
+  tokens: number;
+  /** The position of the changed block, counted from 1; every block after it is rewritten too. */
+  changedAt: number;
+}
+
+/** The prefix with one early block changed. Hovering or focusing it plays the effect; the state is drawn by the stylesheet alone, so it needs no script and honours reduced motion there. */
+export function EarlyChange({ tokens, changedAt }: EarlyChangeProps) {
+  const kept = Math.round((tokens * (changedAt - 1)) / BLOCKS);
+  return (
+    <figure className="early" tabIndex={0} aria-label="Why the start of the prefix matters: an illustration, shown on hover or focus">
+      <Blocks kinds={Array.from({ length: BLOCKS }, (_, i) => (i + 1 < changedAt ? 'kept' : i + 1 === changedAt ? 'changed' : 'after'))} />
+      <figcaption>
+        <span className="early-idle">Nothing changed: every block is read from cache, {formatTokens(tokens)}.</span>
+        <span className="early-played">
+          Block {changedAt} changed. Blocks 1 to {changedAt - 1} are still read from cache ({formatTokens(kept)}). Block {changedAt} and every block after it are new writes ({formatTokens(tokens - kept)}).
+        </span>
+        <br />
+        <small>An illustration: the logs do not show edits inside a prefix. Hover or focus it to play.</small>
+      </figcaption>
+    </figure>
+  );
+}
