@@ -10,15 +10,15 @@ export function LiveSettings() {
   const { data, isPending, error } = useLive();
   const update = useUpdateLiveSettings();
   const hook = useSettings().data?.hook;
-  const windows = useWindowsStatus().data;
+  const { data: windows, isPending: isWindowsPending, error: windowsError } = useWindowsStatus();
   const [permission, setPermission] = useState(currentPermission);
 
   if (isPending) return <p role="status">Loading live settings...</p>;
   if (error) return <p role="alert">Could not load live settings: {error.message}</p>;
   const { settings } = data;
   const isRefused = permission === 'denied' || permission === 'unsupported';
-  // Windows takes over from a refused browser, so the hook is unable to notify only when neither can deliver (Failure 32).
-  const isUnable = isRefused && !windows?.available;
+  // Windows takes over from a refused browser, so the hook is unable to notify only once Windows is known not to be available (Failure 32).
+  const isUnable = isRefused && windows !== undefined && !windows.available;
 
   // The first time the hook is switched on is when the browser is asked.
   async function setNotify(on: boolean) {
@@ -86,10 +86,13 @@ export function LiveSettings() {
         </>
       )}
       {windows?.available && !windows.hasEntry && !windows.hasIcon && <p>Nothing has been written for Windows notifications yet.</p>}
-      {isUnable && (
+      {windowsError && <p role="alert">Could not check Windows notifications: {windowsError.message}</p>}
+      {isRefused && (isUnable || isWindowsPending || windowsError) && (
         <p className="warn" role="status">
-          Notification permission was refused{permission === 'unsupported' ? ' or is unsupported by this browser' : ''}: the notify hook is unable to notify.
-          Allow notifications for this page in the browser to use it.
+          Notification permission was refused{permission === 'unsupported' ? ' or is unsupported by this browser' : ''}:{' '}
+          {isUnable
+            ? 'the notify hook is unable to notify. Allow notifications for this page in the browser to use it.'
+            : 'whether Windows notifications can take over is not known yet.'}
         </p>
       )}
       {update.error && <p role="alert">Could not save the setting: {update.error.message}</p>}
