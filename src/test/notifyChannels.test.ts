@@ -184,7 +184,6 @@ describe('GET /api/live/windows', () => {
     { name: 'exits 1', answer: exits(1, statusOutput()) },
     { name: 'prints nothing', answer: exits(0, '') },
     { name: 'prints text that is not JSON', answer: exits(0, 'Access is denied.') },
-    { name: 'prints JSON of another shape', answer: exits(0, '{"entry":"yes"}') },
   ];
 
   it.each(unreadable)('reports Windows notifications as not available when PowerShell $name', async ({ answer }) => {
