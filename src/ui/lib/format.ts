@@ -21,11 +21,6 @@ export function formatDayTime(ts: number): string {
   return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-const cents = (n: number): string => usd(n, 4).replace(/(\.\d\d)00$/, '$1').replace(/(\.\d\d\d)0$/, '$1');
-
-/** A prefix's price to the cent, with more digits only when the cents would hide them: $0.05, $1.00, $0.0123. */
-export const formatPrice = (m: Money): string => (m.low === m.high ? cents(m.point) : `${cents(m.low)} to ${cents(m.high)}`);
-
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 

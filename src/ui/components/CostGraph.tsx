@@ -1,5 +1,5 @@
 import type { Money } from '../../core/pricing';
-import { formatDuration, formatPrice } from '../lib/format';
+import { formatDuration, formatMoney, usd } from '../lib/format';
 
 const [W, H] = [720, 300];
 const PAD = { left: 100, right: 52, top: 12, bottom: 44 };
@@ -19,7 +19,7 @@ interface CostGraphProps {
 /** The cost of the next message's prefix against time away: the read price up to the window, the write price after, one jump between. Output tokens are left out. */
 export function CostGraph({ windowMinutes, read, write, awayMinutes }: CostGraphProps) {
   const [end, top] = [2 * windowMinutes, Math.max(read.point, write.point)];
-  const price = (v: number) => formatPrice({ point: v, low: v, high: v });
+  const price = (v: number) => usd(v, 2);
   const sx = (m: number) => PAD.left + (m / end) * (W - PAD.left - PAD.right);
   const sy = (v: number) => H - PAD.bottom - (top === 0 ? 0 : (v / top) * (H - PAD.top - PAD.bottom));
   const now = awayMinutes <= windowMinutes ? read : write;
@@ -41,14 +41,14 @@ export function CostGraph({ windowMinutes, read, write, awayMinutes }: CostGraph
           </g>
         ))}
         <path className="line cost" d={`M${sx(0)},${sy(read.point)} H${sx(windowMinutes)} V${sy(write.point)} H${sx(end)}`}>
-          <title>{`read price ${formatPrice(read)} up to and including ${formatDuration(windowMinutes * MINUTE_MS)}, write price ${formatPrice(write)} after`}</title>
+          <title>{`read price ${formatMoney(read, 2)} up to and including ${formatDuration(windowMinutes * MINUTE_MS)}, write price ${formatMoney(write, 2)} after`}</title>
         </path>
         <line className="marker" x1={sx(awayMinutes)} x2={sx(awayMinutes)} y1={PAD.top} y2={H - PAD.bottom} />
         <circle className="marker-dot" cx={sx(awayMinutes)} cy={sy(now.point)} r={5}>
-          <title>{`${formatDuration(awayMinutes * MINUTE_MS)} away: ${formatPrice(now)}`}</title>
+          <title>{`${formatDuration(awayMinutes * MINUTE_MS)} away: ${formatMoney(now, 2)}`}</title>
         </circle>
         <text className="marker-label" x={sx(awayMinutes) + (sideEnd ? -10 : 10)} y={PAD.top + 16} textAnchor={sideEnd ? 'end' : 'start'}>
-          {formatPrice(now)}
+          {formatMoney(now, 2)}
         </text>
       </svg>
       <figcaption>Output tokens are left out: this is the prefix alone.</figcaption>

@@ -8,7 +8,7 @@ import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
-import { formatDuration, formatPrice, formatTokens, priceTip } from '../lib/format';
+import { formatDuration, formatMoney, formatTokens, priceTip } from '../lib/format';
 import { usePlayback } from '../lib/usePlayback';
 
 const WINDOW_NAMES = { '5m': '5-minute', '1h': '1-hour' };
@@ -50,7 +50,7 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
         </button>
       </div>
       <p role="status">
-        After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}: {formatPrice(cost)}.
+        After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}: {formatMoney(cost, 2)}.
       </p>
       <h2>The prefix, warm and cold</h2>
       <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} />

@@ -1,5 +1,5 @@
 import type { Money } from '../../core/pricing';
-import { formatPrice, formatTokens } from '../lib/format';
+import { formatMoney, formatTokens } from '../lib/format';
 import { heatColour } from '../lib/heat';
 import { Blocks, BLOCKS } from './Blocks';
 
@@ -21,7 +21,7 @@ function Row({ heading, tokens, isRead, warmth, cost }: RowProps) {
       <figcaption>
         <strong>{heading}</strong>
         <br />
-        {state}: {formatTokens(tokens)}, {formatPrice(cost)}
+        {state}: {formatTokens(tokens)}, {formatMoney(cost, 2)}
       </figcaption>
     </figure>
   );
