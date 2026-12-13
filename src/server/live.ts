@@ -2,6 +2,7 @@
 // and pushes state to the open tabs. Parsing and card building are the same functions the history uses (spec 26).
 import { watch, type FSWatcher } from 'node:fs';
 import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type Notice } from '../core/live';
+import { awayGapRequests, dueTime } from '../core/hook';
 import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
 import type { Config } from './config';
@@ -32,6 +33,7 @@ export interface Live {
   port: number;
   history: () => History;
   snapshot: () => LiveSnapshot;
+  settings: () => LiveSettings;
   /** Fired and missed notifies of one session, for its timeline. */
   records: (sessionId: string) => HookRecord[];
   /** A Claude Code hook event: reads the named session early when the hook route is on; anything else is ignored. */
@@ -147,18 +149,19 @@ export async function startLive(config: Config): Promise<Live> {
     const now = Date.now();
     if (settings.notifyOn) {
       for (const s of history.sessions) {
-        for (const g of s.awayGaps) {
-          const dueAt = g.start + settings.notifyMinutes * MINUTE;
+        const inGap = awayGapRequests(s);
+        for (const [i, g] of s.awayGaps.entries()) {
+          const dueAt = dueTime(inGap[i] ?? [], settings.notifyBeforeMinutes);
           const key = keyOf(s.id, g.start);
           const entry = { sessionId: s.id, awayStart: g.start, dueAt };
-          // A notify pending for a gap still open stays under a new N, however far back its due time moves.
+          // A notify pending for a gap still open stays under a new M, however far back its due time moves.
           if (dueAt < settings.notifyOnSince && !(g.end === null && pending.has(key))) continue;
           if (g.end !== null && g.end <= dueAt) {
             if (pending.has(key)) cancelled.push(entry);
           } else if (recorded.has(key)) {
             continue;
           } else if (dueAt > now || pending.has(key)) {
-            // A pending notify that a lower N has made due fires at once; only one the server never armed is missed.
+            // A pending notify that the new M has made due fires at once; only one the server never armed is missed.
             wanted.set(key, entry);
           } else {
             missed.push(entry);
@@ -175,7 +178,7 @@ export async function startLive(config: Config): Promise<Live> {
     for (const m of missed) await record({ kind: 'missed', ...m, delivered: null, tabOpen: null });
     for (const [key, w] of wanted) {
       if (pending.has(key)) continue;
-      const timer = setTimeout(() => void fire(key).catch(report), Math.max(0, w.dueAt - Date.now()));
+      const timer = setTimeout(() => void fire(key, w.dueAt).catch(report), Math.max(0, w.dueAt - Date.now()));
       timer.unref();
       pending.set(key, { ...w, timer });
     }
@@ -191,13 +194,14 @@ export async function startLive(config: Config): Promise<Live> {
     });
   }
 
-  async function fire(key: string): Promise<void> {
+  async function fire(key: string, armedFor: number): Promise<void> {
     // A prompt typed in the last seconds may not be read yet: read before deciding.
     await refresh();
     await exclusive(async () => {
       const p = pending.get(key);
       const session = p && history.sessions.find((s) => s.id === p.sessionId);
-      if (!p || !session) return;
+      // A wakeup that arrived meanwhile has moved the due time: the notify is armed again for the later one.
+      if (!p || !session || p.dueAt !== armedFor) return;
       clear(key);
       // Marked now, not when the record is written, so a reload during the wait does not call it missed.
       recorded.add(key);
@@ -249,6 +253,7 @@ export async function startLive(config: Config): Promise<Live> {
     port: config.port,
     history: () => history,
     snapshot,
+    settings: () => settings,
     records: (sessionId) => records.filter((r) => r.sessionId === sessionId && r.kind !== 'cancelled'),
     hookEvent: async (sessionId) => {
       if (!settings.hookRoute || !history.sessions.some((s) => s.id === sessionId)) return;
@@ -257,9 +262,9 @@ export async function startLive(config: Config): Promise<Live> {
     updateSettings: (patch) =>
       exclusive(async () => {
         const next = { ...settings, ...patch };
-        // Switching the hook on, or changing N, starts afresh: a gap whose notify is then already due gets none, so a gap that closed
+        // Switching the hook on, or changing M, starts afresh: a gap whose notify is then already due gets none, so a gap that closed
         // before the change gains no eligibility from it. Only a notify already pending for a gap still open is kept (see reconcile).
-        if ((patch.notifyOn && !settings.notifyOn) || next.notifyMinutes !== settings.notifyMinutes) next.notifyOnSince = Date.now();
+        if ((patch.notifyOn && !settings.notifyOn) || next.notifyBeforeMinutes !== settings.notifyBeforeMinutes) next.notifyOnSince = Date.now();
         await saveSettings(homeDir, next);
         settings = next;
         await reconcile();

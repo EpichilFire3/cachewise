@@ -95,7 +95,7 @@ function send(port: number, call: Call): Promise<Answer> {
 }
 
 /** Names that only the tool's own data carries: the seeded request id and the session, settings and live fields. */
-const DATA_MARKERS = ['msg_1', 'sessions', 'requestCount', 'settings', 'hookRoute', 'notifyOn', 'notifyMinutes'];
+const DATA_MARKERS = ['msg_1', 'sessions', 'requestCount', 'settings', 'hookRoute', 'notifyOn', 'notifyBeforeMinutes'];
 
 /** The status of a refusal, whether its body is a JSON error body (an object), and which data markers it leaks. */
 function refusal(answer: Answer): { status: number; jsonErrorBody: boolean; leaks: string[] } {
@@ -105,18 +105,18 @@ function refusal(answer: Answer): { status: number; jsonErrorBody: boolean; leak
   return { status: answer.status, jsonErrorBody, leaks: DATA_MARKERS.filter((marker) => text.includes(marker)) };
 }
 
-type Fields = Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyMinutes'>;
+type Fields = Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyBeforeMinutes'>;
 
 async function savedFields(homeDir: string): Promise<Fields> {
   const settings = await loadSettings(homeDir);
-  return { hookRoute: settings.hookRoute, notifyOn: settings.notifyOn, notifyMinutes: settings.notifyMinutes };
+  return { hookRoute: settings.hookRoute, notifyOn: settings.notifyOn, notifyBeforeMinutes: settings.notifyBeforeMinutes };
 }
 
-/** Spec Behaviour 26 and 29 (as liveSettings.test.ts asserts): hook route off, notify off, N of 10. */
-const DEFAULT_FIELDS: Fields = { hookRoute: false, notifyOn: false, notifyMinutes: 10 };
+/** Spec Behaviour 26 and 29 (as liveSettings.test.ts asserts): hook route off, notify off; ticket #27, Behaviour 1: M of 10. */
+const DEFAULT_FIELDS: Fields = { hookRoute: false, notifyOn: false, notifyBeforeMinutes: 10 };
 
-const CHANGE = JSON.stringify({ hookRoute: true, notifyOn: true, notifyMinutes: 3 });
-const CHANGED_FIELDS: Fields = { hookRoute: true, notifyOn: true, notifyMinutes: 3 };
+const CHANGE = JSON.stringify({ hookRoute: true, notifyOn: true, notifyBeforeMinutes: 3 });
+const CHANGED_FIELDS: Fields = { hookRoute: true, notifyOn: true, notifyBeforeMinutes: 3 };
 
 const UNKNOWN_HOOK_EVENT = '{"session_id":"no-such-session","hook_event_name":"Stop"}';
 
@@ -192,7 +192,7 @@ describe('foreign requests', () => {
       const settings = (answer.body as { settings: LiveSettings }).settings;
       expect({
         status: answer.status,
-        settings: { hookRoute: settings.hookRoute, notifyOn: settings.notifyOn, notifyMinutes: settings.notifyMinutes },
+        settings: { hookRoute: settings.hookRoute, notifyOn: settings.notifyOn, notifyBeforeMinutes: settings.notifyBeforeMinutes },
       }).toEqual({ status: 200, settings: DEFAULT_FIELDS });
     });
 

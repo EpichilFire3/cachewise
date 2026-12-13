@@ -58,7 +58,7 @@ describe('How it works in the rail', () => {
 
   // Behaviour 23: the screen is the one with a slider; its numbers are read in howItWorksScreen.test.ts.
   it('draws the How it works screen from the how route', () => {
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay: replayHistory([session([req('msg_1', T0, { write1h: PREFIX })])], PRICES) };
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay: replayHistory([session([req('msg_1', T0, { write1h: PREFIX })])], PRICES), hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
 
     const markup = renderSeeded([[['replay'], response]], createElement(Shell, { route: { name: 'how' } }), NOW);
 

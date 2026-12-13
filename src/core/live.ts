@@ -1,9 +1,9 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
 import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
-import { priceOf, priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
+import { priceOf, priceRequest, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import type { PolicyId, ReplayResult } from './replay';
 import { prefixTokens, type ClosedAway } from './replayCharts';
-import type { RequestView, RunTask, SessionView, TimelineView } from './sessions';
+import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
 
 type LiveState = 'working' | 'waiting' | 'cold';
 
@@ -40,6 +40,8 @@ export interface LiveCard {
   /** The session's title and start, which name it on the card (Behaviour 52). */
   title: string | null;
   startTs: number | null;
+  /** Where the session was forked from, for its name's hover; null for a session that is no fork. */
+  forkedFrom: ForkSource | null;
   state: LiveState;
   lastTs: number;
   /** The last request's tokens, for the count beside the wake costs. */
@@ -69,10 +71,6 @@ export function computeWarmth(lastTs: number, expiresAt: number, now: number): n
   if (expiresAt <= lastTs) return 0;
   return Math.min(1, Math.max(0, (expiresAt - now) / (expiresAt - lastTs)));
 }
-
-/** The notify hook's N is whole minutes, one to a day; the server rejects anything else and the tab offers nothing else. */
-export const MAX_MINUTES = 24 * 60;
-export const isMinutes = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MINUTES;
 
 /** One line of the hook log; numbers and ids only, no text. */
 export interface HookRecord {
@@ -124,17 +122,24 @@ const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
 
 const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
 
-/** Wake costs of the session's last request: C x base input price x the read multiplier now, x the window's write multiplier after expiry. */
-export function wakeCostsOf(session: SessionView): WakeCosts | null {
-  const last = lastOf(session.timelines);
-  const price = last && priceOf(session.prices, last.model);
-  if (!last || !price) return null;
-  const t = last.tokens;
-  const tokens = t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
+/** Uncached input plus reads plus writes: what waking the cache has to carry. */
+export const inputTotal = (t: Tokens): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
+
+/** Wake costs of one request: C x base input price x the read multiplier now, x the window's write multiplier after expiry. */
+export function wakeCostsOfRequest(last: RequestView, prices: PriceFile): WakeCosts | null {
+  const price = priceOf(prices, last.model);
+  if (!price) return null;
+  const tokens = inputTotal(last.tokens);
   const now = priceRequest(prefixTokens('read', tokens), last.window, price);
   const cold = priceRequest(prefixTokens(last.window === '5m' ? 'write5m' : 'write1h', tokens), last.window, price);
   const penalty = { point: cold.point - now.point, low: cold.low - now.low, high: cold.high - now.high };
   return { tokens, model: last.model, price, now, cold, penalty };
+}
+
+/** Wake costs of the session's last request. */
+export function wakeCostsOf(session: SessionView): WakeCosts | null {
+  const last = lastOf(session.timelines);
+  return last ? wakeCostsOfRequest(last, session.prices) : null;
 }
 
 function recommend(last: RequestView, wake: WakeCosts, awayStart: number, ctx: LiveContext): Recommendation {
@@ -160,6 +165,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     project: session.project,
     title: session.title,
     startTs: session.startTs,
+    forkedFrom: session.forkedFrom,
     state,
     lastTs: last.ts,
     lastTokens: last.tokens,

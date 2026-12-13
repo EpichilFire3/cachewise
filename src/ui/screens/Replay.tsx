@@ -4,6 +4,7 @@ import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { tokenTotal } from '../../core/sessions';
 import { costTip, formatMoney, formatTokens, tokensTip, usd } from '../lib/format';
+import { HookReplay } from './HookReplay';
 import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from './ReplayCharts';
 
 export function Replay() {
@@ -108,6 +109,7 @@ export function Replay() {
       ) : (
         <p className="empty">No priced request in the history, so there is no prefix to price.</p>
       )}
+      <HookReplay hook={data.hook} />
     </section>
   );
 }

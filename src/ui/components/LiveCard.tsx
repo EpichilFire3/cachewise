@@ -2,7 +2,7 @@ import { computeWarmth, type LiveCard as Card, type WakeCosts } from '../../core
 import { tokenTotal } from '../../core/sessions';
 import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
-import { formatClock, formatCountdown, formatDayTime, formatMoney, formatTokens, priceTip, runName, sessionName, tokensTip } from '../lib/format';
+import { forkTip, formatClock, formatCountdown, formatDayTime, formatMoney, formatTokens, priceTip, runName, sessionName, tokensTip } from '../lib/format';
 import { useNow } from '../lib/useNow';
 import { Tip } from './Tip';
 
@@ -75,7 +75,7 @@ export function LiveCard({ card }: LiveCardProps) {
   return (
     <article className="card">
       <h2>
-        <Tip tip={`session ${card.sessionId}, project ${card.project}`}>{name}</Tip> {card.title && <small>{card.project}</small>}{' '}
+        <Tip tip={`session ${card.sessionId}, project ${card.project}${forkTip(card.forkedFrom)}`}>{name}</Tip> {card.title && <small>{card.project}</small>}{' '}
         <span className={`badge state-${state}`}>{label}</span>
       </h2>
       <WarmthMeter card={card} now={now} cold={state === 'cold'} />

@@ -55,6 +55,7 @@ function manyRequests(): SessionView {
     project: 'proj-a',
     title: null,
     startTs: T0,
+    forkedFrom: null,
     requestCount: REQUESTS,
     timelines: [{ segment: 0, requests: Array.from({ length: REQUESTS }, (_, k) => requestView(k)) }],
     subagents: [],
@@ -246,6 +247,7 @@ function parsedFile(requests: RawRequest[], lastTs: number): ParsedFile {
     firstTs: null,
     customTitle: null,
     generatedTitle: null,
+    forkedFrom: null,
     counts: { linesRead: requests.length, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
 }

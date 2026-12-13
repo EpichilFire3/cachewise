@@ -30,6 +30,7 @@ export function sessionsResponse(): SessionsResponse {
         project: view.project,
         title: null,
         startTs: view.startTs,
+        forkedFrom: null,
         requestCount: view.requestCount,
         subagentCount: 0,
         cost: view.cost,

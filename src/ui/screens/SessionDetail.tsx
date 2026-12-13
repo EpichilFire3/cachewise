@@ -6,7 +6,7 @@ import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { costTip, formatDuration, formatMoney, formatTime, formatTokens, requestTip, runName, sessionName, tokensTip, unpricedTip } from '../lib/format';
+import { costTip, forkTip, formatDuration, formatMoney, formatTime, formatTokens, requestTip, runName, sessionName, tokensTip, unpricedTip } from '../lib/format';
 
 const ROW_LIMIT = 200;
 
@@ -192,7 +192,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
         Back to Sessions
       </button>
       <h1>
-        <Tip tip={`session ${data.id}`}>{sessionName(data)}</Tip>
+        <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>
       </h1>
       <p>
         project {data.project}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}

@@ -42,7 +42,7 @@ const SNIPPET = JSON.stringify({
   },
 });
 
-const HOOK_ON: Settings = { hookRoute: false, notifyOn: true, notifyMinutes: 10, notifyOnSince: T0 - MIN };
+const HOOK_ON: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyOnSince: T0 - MIN };
 
 function liveResponse(cards: LiveCard[], settings: Settings = HOOK_ON): LiveResponse {
   return { logDir: '/logs', found: true, now: NOW, cards, settings, hookSnippet: SNIPPET };
@@ -129,6 +129,7 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
         ownCost: view.cost,
         checkedDates: ['2026-11-30'],
         inputs: NO_INPUTS,
+        forkedFrom: null,
       },
     ],
     totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS },

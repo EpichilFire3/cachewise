@@ -5,7 +5,7 @@ import type { LiveResponse } from '../../server/liveRoutes';
 import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
 import { apiGet, apiSend } from '../lib/api';
 import { showNotice } from '../lib/notify';
-import { useRefreshSessions } from './history';
+import { useRefreshHookReplay, useRefreshSessions } from './history';
 
 const keys = { live: ['live'] as const };
 
@@ -50,9 +50,10 @@ export function useLiveStream(): void {
 
 export function useUpdateLiveSettings() {
   const queryClient = useQueryClient();
+  const refreshHookReplay = useRefreshHookReplay();
   return useMutation({
     mutationFn: (patch: SettingsPatch) => apiSend<LiveSettings>('PUT', '/api/live/settings', patch),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.live }),
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: keys.live }), refreshHookReplay()]),
   });
 }
 

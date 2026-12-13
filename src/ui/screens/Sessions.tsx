@@ -4,7 +4,7 @@ import type { SessionSummary } from '../../server/app';
 import { useSessions } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { costTip, formatMoney, formatTime, formatTokens, sessionName, tokensTip } from '../lib/format';
+import { costTip, forkTip, formatMoney, formatTime, formatTokens, sessionName, tokensTip } from '../lib/format';
 
 type SortKey = 'name' | 'project' | 'startTs' | 'requestCount' | 'cost' | 'tokens' | 'subagentCount';
 
@@ -71,7 +71,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
           {rows.map((s) => (
             <tr key={s.id}>
               <td>
-                <button type="button" className="link" title={`session ${s.id}`} onClick={() => onOpen(s.id)}>
+                <button type="button" className="link" title={`session ${s.id}${forkTip(s.forkedFrom)}`} onClick={() => onOpen(s.id)}>
                   {sessionName(s)}
                 </button>
               </td>
