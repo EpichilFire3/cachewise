@@ -1,4 +1,5 @@
 import { useLive } from './api/live';
+import { HowItWorks } from './screens/HowItWorks';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
@@ -13,6 +14,7 @@ const LINKS = [
   { name: 'sessions', label: 'Sessions' },
   { name: 'replay', label: 'Replay' },
   { name: 'settings', label: 'Settings' },
+  { name: 'how', label: 'How it works' },
 ] as const;
 const RAIL_LIVE_LIMIT = 8;
 
@@ -50,6 +52,8 @@ function Screen({ route }: { route: Route }) {
       return <Replay />;
     case 'settings':
       return <Settings />;
+    case 'how':
+      return <HowItWorks />;
     case 'notFound':
       return (
         <p className="empty">
