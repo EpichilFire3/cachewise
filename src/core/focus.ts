@@ -32,3 +32,6 @@ export function sessionOrigin(text: string): Origin {
 /** The session-focus helper's address; `ipc` stays empty so the helper matches by folder (Technical constraints). */
 export const focusUrl = (sessionId: string, folder: string): string =>
   `vscode://epichilfire3.claude-session-focus/focus?session=${encodeURIComponent(sessionId)}&ipc=&folder=${encodeURIComponent(folder)}`;
+
+/** The fragment of a session's detail page, written one way by the interface's routes and by the address a Windows click opens. */
+export const sessionFragment = (sessionId: string): string => `#/sessions/${encodeURIComponent(sessionId)}`;

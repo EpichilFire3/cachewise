@@ -1,3 +1,5 @@
+import { sessionFragment } from '../../core/focus';
+
 type Screen = 'live' | 'sessions' | 'replay' | 'settings' | 'how';
 
 /** A screen the interface can be on and write a fragment for. */
@@ -34,6 +36,6 @@ export function parseRoute(fragment: string): Route {
   return match && id === undefined ? { name: match } : NOT_FOUND;
 }
 
-export const routeFragment = (page: Page): string => (page.name === 'session' ? `#/sessions/${encodeURIComponent(page.id)}` : FRAGMENTS[page.name]);
+export const routeFragment = (page: Page): string => (page.name === 'session' ? sessionFragment(page.id) : FRAGMENTS[page.name]);
 
 export const routeTitle = (route: Route): string => `${TITLES[route.name]} - cachewise`;

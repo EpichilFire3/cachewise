@@ -99,6 +99,9 @@ export interface HookRecord {
   wakeCold: Money | null;
 }
 
+/** A record before the server stamps it with its time and the wake costs. */
+export type NewRecord = Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>;
+
 /** What the replay says about advice: recomputed when an away gap finishes (Behaviour 33). */
 export interface Gate {
   /** Smart keep-warm beat every fixed policy by more than the margin and the history holds enough gaps (Behaviour 50). */
