@@ -6,6 +6,8 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Subagent run.** A conversation a session delegated, stored under `<project>/<sessionId>/subagents/`. It belongs to its parent session, has its own cache timeline, and its cost counts toward the parent.
 
+**Fork.** A session Claude Code started as a copy of another session's conversation; each copied entry names the session it came from. The copies belong to the source session, not to the fork.
+
 **Segment.** The part of a session or subagent run between two compactions. A compaction rewrites the conversation, so each segment starts a fresh cache.
 
 **Cache timeline.** The ordered requests that share one cached prefix: one segment of one session or subagent run.
@@ -23,6 +25,10 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 **Background task.** Work the agent started to run without waiting on it (a background shell command, a background subagent, a monitor), from its starting tool call to its task notification.
 
 **Busy away gap.** An away gap during which at least one background task was running.
+
+**Near miss.** An away gap that ended after its cache went cold, but within one more window of going cold.
+
+**Warmth.** The share of a cache timeline's window that is still left at a given moment: 1 at its last request, 0 at expiry and after.
 
 **Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 
