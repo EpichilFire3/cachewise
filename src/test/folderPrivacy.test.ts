@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RunPowerShell } from '../server/windowsNotify';
+import { cannotStart } from './fakePowerShell';
 import { detailPath, readTree, tempDir } from './jsonl';
-import { closeRigs, deadline, LIVE_NOW, nextHookRecord, seedSettings, sessionDirs, startRig, waitingLines5m, type LiveRig } from './liveFixtures';
+import { closeRigs, LIVE_NOW, waitingLines5m, type LiveRig } from './liveFixtures';
+import { dueRig, END, firedRecord } from './notifyRig';
 import { HELPER, installExtension, withOrigin } from './origins';
-import { MIN } from './replayFixtures';
 
 // Ticket #28, the click target constraint: the session's folder is read from the transcript when the
 // notify fires and never stored in the parse cache or the hook log, or shown in the interface. The session
@@ -22,19 +22,14 @@ afterEach(async () => {
 
 const MARKER = 'private-folder-qx7';
 
-const notReachable: RunPowerShell = () => Promise.reject(new Error('spawn powershell.exe ENOENT'));
-
-/** The app after the notify of a session in the marked folder has fired: due 4 minutes after its end of turn, 2.5 s after LIVE_NOW. */
+/** The app after the notify of a session in the marked folder has fired. */
 async function firedRig(): Promise<LiveRig> {
   const userHome = await tempDir();
   await installExtension(userHome, HELPER);
   vi.stubEnv('HOME', userHome);
-  const end = LIVE_NOW - 4 * MIN + 2_500;
-  const lines = waitingLines5m(end).map((line) => withOrigin(line, { cwd: `/home/u/${MARKER}`, entrypoint: 'claude-vscode' }));
-  const dirs = await sessionDirs(end, ...lines);
-  await seedSettings(dirs.homeDir, { notifyOn: true, notifyBeforeMinutes: 1, notifyChannel: 'windows' });
-  const rig = await startRig(dirs, 0, notReachable);
-  await deadline(20_000, nextHookRecord(rig.homeDir, (r) => r.kind === 'fired'), 'the fired record');
+  const lines = waitingLines5m(END).map((line) => withOrigin(line, { cwd: `/home/u/${MARKER}`, entrypoint: 'claude-vscode' }));
+  const rig = await dueRig('windows', cannotStart, lines);
+  await firedRecord(rig);
   return rig;
 }
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Channel, Notice } from '../core/live';
 import { loadHookLog } from '../server/hookLog';
 import type { RunPowerShell, WindowsStatus } from '../server/windowsNotify';
-import { exits, fakePowerShell, ICON_PATH, statusOutput } from './fakePowerShell';
+import { cannotStart, exits, fakePowerShell, ICON_PATH, statusOutput } from './fakePowerShell';
 import { fixtureDirs, getJson, jsonl, SEC } from './jsonl';
 import { closeRigs, deadline, LIVE_NOW, liveOf, openEvents, seedSettings, sessionDirs, startRig, waitingLines, type LiveRig } from './liveFixtures';
 import { dueRig, END, firedRecord, report } from './notifyRig';
@@ -25,7 +25,6 @@ afterEach(async () => {
   await closeRigs();
 });
 
-const notReachable: RunPowerShell = () => Promise.reject(new Error('spawn powershell.exe ENOENT'));
 const exitsOne: RunPowerShell = () => Promise.resolve({ code: 1, stdout: '' });
 
 describe('channel of a fired notify', () => {
@@ -41,7 +40,7 @@ describe('channel of a fired notify', () => {
   }, 35_000);
 
   const failures: { name: string; run: RunPowerShell }[] = [
-    { name: 'is not reachable', run: notReachable },
+    { name: 'is not reachable', run: cannotStart },
     { name: 'exits 1', run: exitsOne },
     { name: 'fails to register the sender', run: fakePowerShell({ send: exits(3) }).run },
   ];
@@ -61,7 +60,7 @@ describe('channel of a fired notify', () => {
 
   // Behaviour 16 quotes "no tab open" and names PowerShell in the reason of the Windows channel.
   it.each(chosen)('records the reason for each channel when neither delivers, $channel chosen', async ({ channel }) => {
-    const rig = await dueRig(channel, notReachable);
+    const rig = await dueRig(channel, cannotStart);
 
     const record = await firedRecord(rig);
 
@@ -148,7 +147,7 @@ describe('hook log records written without a channel', () => {
 describe('GET /api/live/windows', () => {
   const unavailable: { name: string; run: RunPowerShell | undefined }[] = [
     { name: 'the server was given no PowerShell step', run: undefined },
-    { name: 'PowerShell cannot be started', run: notReachable },
+    { name: 'PowerShell cannot be started', run: cannotStart },
   ];
 
   it.each(unavailable)('reports Windows notifications as not available when $name', async ({ run }) => {
