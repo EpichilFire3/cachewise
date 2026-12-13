@@ -1,0 +1,182 @@
+import { createElement, type ReactElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { replayHook, type HookReplay as Hook, type HookRow } from '../core/hook';
+import type { Money } from '../core/pricing';
+import { replayHistory } from '../core/replay';
+import type { ReplayResponse, SettingsResponse } from '../server/app';
+import { HookLine, HookReplay } from '../ui/screens/HookReplay';
+import { Replay } from '../ui/screens/Replay';
+import { Shell } from '../ui/Shell';
+import { getJson, loadFixture, removeTempDirs } from './jsonl';
+import { textOf } from './liveFixtures';
+import { MIN, PRICES, workingSession } from './replayFixtures';
+import { renderSeeded } from './screens';
+import { liveResponse, NOW } from './shellFixtures';
+
+// Spec Behaviour 9 and 10, Failure 38 and 39: the table that ends the Replay screen and the one line
+// Settings shows under the hook's timing. The figures of M = 10 are those of the Behaviour 10 example.
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await removeTempDirs();
+});
+
+const point = (value: number): Money => ({ point: value, low: value, high: value });
+
+/** 72 in the ceiling, 38 back in time and 13 never resumed make the 123 notifies. */
+const TEN: HookRow = {
+  minutes: 10,
+  current: true,
+  notifies: 123,
+  perDay: 6,
+  nearMisses: { count: 41, money: point(17.75), tokens: 2_300_000 },
+  ceiling: { count: 72, money: point(45.93), tokens: 5_100_000 },
+  backInTime: 38,
+  neverResumed: 13,
+};
+
+/** 65 in the ceiling, 77 back in time and 14 never resumed make the 156 notifies. */
+const TWENTY: HookRow = {
+  minutes: 20,
+  current: false,
+  notifies: 156,
+  perDay: 7.6,
+  nearMisses: { count: 34, money: point(15.25), tokens: 1_900_000 },
+  ceiling: { count: 65, money: point(43.21), tokens: 4_700_000 },
+  backInTime: 77,
+  neverResumed: 14,
+};
+
+function hookAt(current: number, unpricedGaps = 0): Hook {
+  return { gaps: 200, unpricedGaps, rows: [TEN, TWENTY].map((row) => ({ ...row, current: row.minutes === current })) };
+}
+
+/** The hook replay of a history with one session that never ended its turn. */
+const noGaps = (): Hook => replayHook([workingSession([MIN])], 10, NOW);
+
+const render = (screen: ReactElement): string => renderSeeded([], screen, NOW);
+
+/** The text a reader sees, with no space left before a comma or colon by a tag. */
+const lineOf = (markup: string): string => textOf(markup).replace(/\s+([,:])/g, '$1');
+
+function tableOf(markup: string): string {
+  const table = /<table\b[\s\S]*?<\/table>/.exec(markup)?.[0];
+  if (table === undefined) throw new Error('the section has no table');
+  return table;
+}
+
+/** The table's rows that hold data cells, in document order: one per HookRow. */
+function dataRows(markup: string): string[] {
+  return [...tableOf(markup).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => m[0]).filter((row) => row.includes('<td'));
+}
+
+const EXAMPLE = '10 minutes before cold: 6.0 notifies a day, up to $17.75 in near misses (2.3m tokens), ceiling $45.93';
+
+describe('HookReplay', () => {
+  it('draws one row per M', () => {
+    expect(dataRows(render(createElement(HookReplay, { hook: hookAt(10) })))).toHaveLength(2);
+  });
+
+  it('names every column', () => {
+    const table = textOf(tableOf(render(createElement(HookReplay, { hook: hookAt(10) }))));
+
+    expect(['notifies', 'day', 'near miss', 'ceiling', 'back in time', 'never resumed'].filter((column) => !table.includes(column))).toEqual([]);
+  });
+
+  it('puts near misses before the ceiling', () => {
+    const table = textOf(tableOf(render(createElement(HookReplay, { hook: hookAt(10) }))));
+
+    expect(table.indexOf('near miss')).toBeLessThan(table.indexOf('ceiling'));
+  });
+
+  it("shows an M's counts and its money beside its tokens", () => {
+    const row = textOf(dataRows(render(createElement(HookReplay, { hook: hookAt(10) })))[0] ?? '');
+
+    const figures = [/\b10\b/, /\b123\b/, /\b6(\.0)?\b/, /\b41\b/, /\$17\.75/, /2\.3m|2,300,000/, /\b72\b/, /\$45\.93/, /5\.1m|5,100,000/, /\b38\b/, /\b13\b/];
+    expect(figures.filter((figure) => !figure.test(row)).map(String)).toEqual([]);
+  });
+
+  it('marks the row of the current M alone', () => {
+    const atTen = dataRows(render(createElement(HookReplay, { hook: hookAt(10) })));
+
+    const atTwenty = dataRows(render(createElement(HookReplay, { hook: hookAt(20) })));
+
+    expect({ ten: atTen[0] === atTwenty[0], twenty: atTen[1] === atTwenty[1] }).toEqual({ ten: false, twenty: false });
+  });
+
+  it('labels the figures as the most the hook could have saved', () => {
+    expect(render(createElement(HookReplay, { hook: hookAt(10) })).toLowerCase()).toContain('could have saved');
+  });
+
+  it('says how many gaps have no price', () => {
+    const text = textOf(render(createElement(HookReplay, { hook: hookAt(10, 29) })));
+
+    expect({ count: /\b29\b/.test(text), noPrice: text.includes('no price') }).toEqual({ count: true, noPrice: true });
+  });
+});
+
+describe('HookLine', () => {
+  const rows: { current: number; line: string }[] = [
+    { current: 10, line: EXAMPLE },
+    { current: 20, line: '20 minutes before cold: 7.6 notifies a day, up to $15.25 in near misses (1.9m tokens), ceiling $43.21' },
+  ];
+
+  it.each(rows)('reads the row of the current M, $current', ({ current, line }) => {
+    expect(lineOf(render(createElement(HookLine, { hook: hookAt(current) })))).toContain(line);
+  });
+});
+
+// Failure 39: "there are no away gaps to replay", no table and no zeros.
+describe('no away gap', () => {
+  const rows: { what: string; screen: () => ReactElement }[] = [
+    { what: 'the hook replay section', screen: () => createElement(HookReplay, { hook: noGaps() }) },
+    { what: 'the Settings line', screen: () => createElement(HookLine, { hook: noGaps() }) },
+  ];
+
+  it.each(rows)('is said by $what with no table and no zeros', ({ screen }) => {
+    const markup = render(screen());
+
+    const text = textOf(markup);
+    expect({ said: text.includes('no away gaps to replay'), table: markup.includes('<table'), zero: /\b0\b/.test(text) }).toEqual({
+      said: true,
+      table: false,
+      zero: false,
+    });
+  });
+});
+
+describe('Replay screen', () => {
+  it('ends with the hook replay', () => {
+    const hook = hookAt(10);
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay: replayHistory([workingSession([MIN])], PRICES), hook };
+    const section = textOf(render(createElement(HookReplay, { hook }))).trim();
+
+    const text = textOf(renderSeeded([[['replay'], response]], createElement(Replay), NOW)).trim();
+
+    expect({ figures: section.includes('$17.75'), end: text.endsWith(section) }).toEqual({ figures: true, end: true });
+  });
+});
+
+describe('Settings hook line', () => {
+  const rows: { state: string; notifyOn: boolean }[] = [
+    { state: 'on', notifyOn: true },
+    { state: 'off', notifyOn: false },
+  ];
+
+  it.each(rows)('is shown with the hook $state', async ({ notifyOn }) => {
+    const loaded = await loadFixture({});
+    const settings: SettingsResponse = { ...(await getJson<SettingsResponse>(loaded.app, '/api/settings')), hook: hookAt(10) };
+    const live = liveResponse([]);
+
+    const markup = renderSeeded(
+      [
+        [['settings'], settings],
+        [['live'], { ...live, settings: { ...live.settings, notifyOn } }],
+      ],
+      createElement(Shell, { route: { name: 'settings' } }),
+      NOW,
+    );
+
+    expect(lineOf(markup)).toContain(EXAMPLE);
+  });
+});
