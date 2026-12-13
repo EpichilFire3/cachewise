@@ -2,9 +2,9 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notice } from '../core/live';
+import { noticeText } from '../core/wording';
 import { loadHookLog } from '../server/hookLog';
 import type { LiveSnapshot } from '../server/live';
-import { noticeText } from '../ui/lib/format';
 import { cannotStart, exits, fakePowerShell } from './fakePowerShell';
 import { assistant, humanPrompt, jsonl, SEC, tempDir } from './jsonl';
 import {

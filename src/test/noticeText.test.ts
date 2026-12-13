@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildNotice, type Notice } from '../core/live';
-import { noticeText } from '../ui/lib/format';
+import { noticeText } from '../core/wording';
 import { showNotice } from '../ui/lib/notify';
 import { humanPrompt, T0 } from './jsonl';
 import { fakeNotification, liveReq, liveSession, WAKE_1H } from './liveFixtures';

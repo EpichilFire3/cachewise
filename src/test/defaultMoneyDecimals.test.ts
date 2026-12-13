@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Money } from '../core/pricing';
-import { formatMoney, usd } from '../ui/lib/format';
+import { formatMoney, usd } from '../core/wording';
 
 // Ticket #24 (bug, no spec; the ticket body is the authority). Money formatted without a decimals
 // argument takes its number of decimals from the amount's size: four decimals when its absolute value
