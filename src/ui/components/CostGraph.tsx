@@ -12,15 +12,17 @@ interface CostGraphProps {
   write: Money;
   /** The slider's time away in minutes, where the marker stands. */
   awayMinutes: number;
+  /** The prefix, model and prices behind the two costs, for their hover. */
+  inputs?: string;
 }
 
 const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 
 /** The cost of the next message's prefix against time away: the read price up to the window, the write price after, one jump between. Output tokens are left out. */
-export function CostGraph({ windowMinutes, read, write, awayMinutes }: CostGraphProps) {
+export function CostGraph({ windowMinutes, read, write, awayMinutes, inputs = '' }: CostGraphProps) {
   const now = isWithin(awayMinutes * MINUTE, windowMinutes * MINUTE) ? read : write;
-  const readTip = `read price ${formatMoney(read, 2)} up to and including ${formatMinutes(windowMinutes)}`;
-  const writeTip = `write price ${formatMoney(write, 2)} after ${formatMinutes(windowMinutes)}`;
+  const readTip = `read price ${formatMoney(read)} up to and including ${formatMinutes(windowMinutes)}\n${inputs}`;
+  const writeTip = `write price ${formatMoney(write)} after ${formatMinutes(windowMinutes)}\n${inputs}`;
   const series = [
     {
       id: 'cost',
@@ -33,7 +35,7 @@ export function CostGraph({ windowMinutes, read, write, awayMinutes }: CostGraph
       ],
     },
   ];
-  const marker = { x: awayMinutes, y: now.point, label: formatMoney(now, 2), tip: `${formatMinutes(awayMinutes)} away: ${formatMoney(now, 2)}` };
+  const marker = { x: awayMinutes, y: now.point, label: formatMoney(now, 2), tip: `${formatMinutes(awayMinutes)} away: ${formatMoney(now)}\n${inputs}` };
 
   return (
     <>

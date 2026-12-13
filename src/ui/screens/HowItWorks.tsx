@@ -8,7 +8,7 @@ import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
-import { formatDuration, formatMoney, formatTokens, priceTip } from '../lib/format';
+import { formatDuration, formatMoney, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
 import { usePlayback } from '../lib/usePlayback';
 
 const WINDOW_NAMES = { '5m': '5-minute', '1h': '1-hour' };
@@ -22,12 +22,13 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
   const isRead = staysWarm(minutes * MINUTE, how.window);
   const cost = prefixCost(how, minutes);
   const away = formatDuration(minutes * MINUTE);
+  const prices = priceTip(how.model, how.price);
 
   return (
     <>
       <p>
         {isExample ? 'Example numbers, not yours: ' : 'The request at the median prefix of the loaded history, the one the Replay curves use: '}
-        <Tip tip={priceTip(how.model, how.price)}>{formatTokens(how.tokens)}</Tip> of prefix on {how.model}, {windowName}.
+        <Tip tip={`${PREFIX_TIP}\n${prices}`}>{formatTokens(how.tokens)}</Tip> of prefix on {how.model}, {windowName}.
       </p>
       <div className="slider">
         <label htmlFor="time-away">Time away</label>
@@ -50,17 +51,18 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
         </button>
       </div>
       <p role="status">
-        After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}: {formatMoney(cost, 2)}.
+        After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}:{' '}
+        <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{formatMoney(cost, 2)}</Tip>.
       </p>
       <h2>The prefix, warm and cold</h2>
-      <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} />
+      <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
       <h2>Your requests in order</h2>
       <p>
         {isExample ? 'A made-up row of requests' : 'Your requests on the cache timeline of that request'}, ending at the median request, and what the time away does to its window.
       </p>
       <RequestTimeline requests={how.requests} awayMinutes={minutes} />
       <h2>Cost of the next message</h2>
-      <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} />
+      <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} inputs={`${formatTokens(how.tokens)} of prefix\n${prices}`} />
       <h2>Why the start of the prefix matters</h2>
       <EarlyChange tokens={how.tokens} changedAt={CHANGED_AT} />
     </>

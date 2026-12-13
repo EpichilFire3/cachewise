@@ -24,6 +24,13 @@ export function formatDayTime(ts: number): string {
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
+/** What the prefix token count on the How it works screen is, for its hover. */
+export const PREFIX_TIP = "the request's prefix: its uncached input, cache reads and cache writes added up; output tokens are not part of it";
+
+/** The inputs of one prefix price, for its hover: the tokens, how they are priced, and the prices behind it. */
+export const prefixCostTip = (tokens: number, isRead: boolean, cost: Money, inputs: string): string =>
+  `${formatTokens(tokens)} ${isRead ? 'read from cache' : 'written again'}: ${formatMoney(cost)}\n${inputs}`;
+
 /** The four kinds a token count is made of, for its hover. */
 export function tokensTip(t: Tokens): string {
   const count = (n: number): string => n.toLocaleString('en-US');
