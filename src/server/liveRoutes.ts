@@ -35,6 +35,8 @@ export function liveRoutes(live: Live): Hono {
     return patch ? c.json(await live.updateSettings(patch)) : c.json({ error: 'not a settings change' }, 400);
   });
 
+  app.get('/live/windows', async (c) => c.json(await live.windowsStatus()));
+
   app.post('/live/cancel', async (c) => {
     const body: unknown = await c.req.json().catch(() => null);
     const sessionId = typeof body === 'object' && body !== null ? (body as Record<string, unknown>).sessionId : undefined;

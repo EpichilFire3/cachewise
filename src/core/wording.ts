@@ -1,0 +1,39 @@
+// Pure: the words and numbers both the interface and the server show, so the Windows notification and the browser one read the same (Behaviour 17).
+import { MINUTE } from './keepWarm';
+import type { Notice } from './live';
+import type { Money } from './pricing';
+
+/** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
+export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
+
+export const formatMoney = (m: Money, decimals?: number): string =>
+  m.low === m.high ? usd(m.point, decimals) : `${usd(m.low, decimals)} to ${usd(m.high, decimals)}`;
+
+export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Weekday, day, month and 24-hour time in the local time zone, as "cold since" reads: Thu 11 Dec 14:05. */
+export function formatDayTime(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export interface Named {
+  title: string | null;
+  project: string;
+  startTs: number | null;
+}
+
+/** A session by its title, else its project and start time, else its project alone (Behaviour 52); the id belongs in a hover. */
+export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatTime(s.startTs)}`);
+
+/** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs (Behaviour 17). */
+export function noticeText(notice: Notice): { title: string; body: string } {
+  const left = notice.expiresAt - notice.at;
+  const warmth = left > 0 ? `${Math.ceil(left / MINUTE)} min left before cold` : `cold since ${formatDayTime(notice.expiresAt)}`;
+  const wake = notice.wake ? `wake now ${formatMoney(notice.wake.now, 2)}, after expiry ${formatMoney(notice.wake.cold, 2)}` : 'no price for this model';
+  return { title: sessionName(notice), body: `${warmth}\n${wake}` };
+}

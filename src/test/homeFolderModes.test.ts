@@ -15,7 +15,7 @@ import { closeRigs, startRig } from './liveFixtures';
 
 afterEach(closeRigs);
 
-const SETTINGS: LiveSettings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyOnSince: T0 };
+const SETTINGS: LiveSettings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', notifyOnSince: T0 };
 
 const RECORD: HookRecord = {
   kind: 'cancelled',

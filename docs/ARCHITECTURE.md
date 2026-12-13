@@ -24,7 +24,10 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   ping arithmetic. `live.ts` builds a live session's card (state, countdown,
   wake costs, recommendation), the replay gate behind the advice and the hook
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
-  timers and the hook replay) and the hook replay over every away gap of the history.
+  timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
+  session's folder and whether VS Code started it from its transcript and builds the
+  session-focus helper's address. `wording.ts` holds the money and time formatting and the
+  session name and notify text the screens and the server's Windows notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.
@@ -35,7 +38,12 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
   timers and pushes state to open tabs by server-sent events; `liveRoutes.ts`
   is its API and the hook endpoint; `liveSettings.ts` and `hookLog.ts` are the
-  settings file and the hook log in the home folder. `homeFolder.ts` holds the
+  settings file and the hook log in the home folder. `windowsNotify.ts` sends and
+  removes the Windows notifications and reports what has been registered for them,
+  through the PowerShell step `powershell.ts` wires in (the only place a process is
+  started); `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
+  fired notify to the chosen channel, then the other, and removes the Windows
+  notification when the away gap closes. `homeFolder.ts` holds the
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
 - `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
@@ -56,7 +64,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   feeds them text and a price file.
 - The server only reads the log folder and writes only in the cachewise home
   folder (parse cache, settings, hook log), private to the user: folder 0700,
-  files 0600. It binds to 127.0.0.1 and refuses
+  files 0600, with one exception: the first Windows notification registers a
+  registry entry and an icon file for the current Windows user, and a send writes
+  again whichever is missing (Settings names both and the command that removes them). It binds to 127.0.0.1 and refuses
   with 403 every request whose Host is not 127.0.0.1, localhost or [::1] on its
   own port, and every state-changing request carrying another origin (DNS
   rebinding); `refuse` in `start.ts` runs ahead of every route under the start

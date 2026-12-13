@@ -60,7 +60,10 @@ export interface LiveCard {
 /** What a fired notify shows in the tab. */
 export interface Notice {
   sessionId: string;
+  /** What names the session, by the title rule: its title, else its project and start time. */
+  title: string | null;
   project: string;
+  startTs: number | null;
   at: number;
   expiresAt: number;
   wake: WakeCosts | null;
@@ -72,7 +75,10 @@ export function computeWarmth(lastTs: number, expiresAt: number, now: number): n
   return Math.min(1, Math.max(0, (expiresAt - now) / (expiresAt - lastTs)));
 }
 
-/** One line of the hook log; numbers and ids only, no text. */
+export const CHANNELS = ['browser', 'windows'] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+/** One line of the hook log; numbers, ids and the fixed phrases of the channels' reasons, no foreign text. */
 export interface HookRecord {
   kind: 'fired' | 'cancelled' | 'missed';
   sessionId: string;
@@ -85,9 +91,16 @@ export interface HookRecord {
   delivered: boolean | null;
   /** fired: whether a tab was open, to tell "no tab open" from "the tab did not show it"; null for the other kinds. */
   tabOpen: boolean | null;
+  /** fired and delivered: the channel that showed it. Absent from records written before the channels existed (Failure 41). */
+  channel?: Channel | null;
+  /** fired and not delivered: why each channel could not. Absent from records written before the channels existed. */
+  reasons?: Partial<Record<Channel, string>>;
   wakeNow: Money | null;
   wakeCold: Money | null;
 }
+
+/** A record before the server stamps it with its time and the wake costs. */
+export type NewRecord = Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>;
 
 /** What the replay says about advice: recomputed when an away gap finishes (Behaviour 33). */
 export interface Gate {
@@ -196,7 +209,7 @@ export function buildLiveCards(sessions: SessionView[], activity: Record<string,
 
 export function buildNotice(session: SessionView, at: number): Notice | null {
   const last = lastOf(session.timelines);
-  return last ? { sessionId: session.id, project: session.project, at, expiresAt: windowEnd(last), wake: wakeCostsOf(session) } : null;
+  return last ? { sessionId: session.id, title: session.title, project: session.project, startTs: session.startTs, at, expiresAt: windowEnd(last), wake: wakeCostsOf(session) } : null;
 }
 
 /**

@@ -2,7 +2,8 @@ import { computeWarmth, type LiveCard as Card, type WakeCosts } from '../../core
 import { tokenTotal } from '../../core/sessions';
 import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
-import { forkTip, formatClock, formatCountdown, formatDayTime, formatMoney, formatTokens, priceTip, runName, sessionName, tokensTip } from '../lib/format';
+import { forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
+import { formatDayTime, formatMoney, sessionName } from '../../core/wording';
 import { useNow } from '../lib/useNow';
 import { Tip } from './Tip';
 

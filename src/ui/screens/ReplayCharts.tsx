@@ -3,7 +3,8 @@ import { POLICY_LABELS, type LineId, type ReplayResult } from '../../core/replay
 import type { Charts, MedianPrefix } from '../../core/replayCharts';
 import { Histogram } from '../components/Histogram';
 import { LineChart } from '../components/LineChart';
-import { costTip, formatMinutes, formatTime, priceTip, usd } from '../lib/format';
+import { costTip, formatMinutes, priceTip } from '../lib/format';
+import { formatTime, usd } from '../../core/wording';
 
 type ChartSeries = ComponentProps<typeof LineChart>['series'][number];
 

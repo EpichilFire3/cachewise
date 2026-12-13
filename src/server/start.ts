@@ -6,14 +6,16 @@ import { relative, resolve } from 'node:path';
 import { createApp } from './app';
 import type { Config } from './config';
 import { startLive, type Live } from './live';
+import type { RunPowerShell } from './windowsNotify';
 
 export interface Running {
   port: number;
   close: () => Promise<void>;
 }
 
-export async function buildApp(config: Config): Promise<{ app: Hono; live: Live }> {
-  const live = await startLive(config);
+/** `runPowerShell` is the step that starts Windows PowerShell; with none, Windows notifications are unavailable and nothing is started. */
+export async function buildApp(config: Config, runPowerShell?: RunPowerShell): Promise<{ app: Hono; live: Live }> {
+  const live = await startLive(config, runPowerShell);
   return { app: createApp(live.history(), config.homeDir, live), live };
 }
 
@@ -42,8 +44,8 @@ export function refuse(request: Request, port: number): Response | undefined {
   return foreignHost || foreignOrigin ? Response.json({ error: 'forbidden' }, { status: 403 }) : undefined;
 }
 
-export async function startServer(config: Config, uiDir: string): Promise<Running> {
-  const { app, live } = await buildApp(config);
+export async function startServer(config: Config, uiDir: string, runPowerShell?: RunPowerShell): Promise<Running> {
+  const { app, live } = await buildApp(config, runPowerShell);
   // serveStatic roots are relative to the working directory.
   const root = relative(process.cwd(), resolve(uiDir)) || '.';
   app.use('/*', serveStatic({ root }));

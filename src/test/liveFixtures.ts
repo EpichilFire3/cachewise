@@ -13,6 +13,7 @@ import type { Live, LiveSnapshot } from '../server/live';
 import type { LiveResponse } from '../server/liveRoutes';
 import { saveSettings, type LiveSettings } from '../server/liveSettings';
 import { buildApp } from '../server/start';
+import type { RunPowerShell } from '../server/windowsNotify';
 import {
   assistant,
   fixtureDirs,
@@ -178,7 +179,14 @@ export function endTurnAppend(at: number): string[] {
 
 /** Settings as the tab left them, the notify hook switched on an hour before LIVE_NOW unless the patch says otherwise. */
 export async function seedSettings(homeDir: string, patch: Partial<LiveSettings>): Promise<void> {
-  await saveSettings(homeDir, { hookRoute: false, notifyOn: false, notifyBeforeMinutes: 10, notifyOnSince: LIVE_NOW - HOUR, ...patch });
+  await saveSettings(homeDir, {
+    hookRoute: false,
+    notifyOn: false,
+    notifyBeforeMinutes: 10,
+    notifyChannel: 'browser',
+    notifyOnSince: LIVE_NOW - HOUR,
+    ...patch,
+  });
 }
 
 export interface LiveRig extends Dirs {
@@ -190,9 +198,12 @@ const lives: Live[] = [];
 const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
 const watchers: FSWatcher[] = [];
 
-/** The real app over the folders; `port` is its configured port, the one the hook snippet posts to. buildApp does not listen on it. */
-export async function startRig(dirs: Dirs, port = 0): Promise<LiveRig> {
-  const { app, live } = await buildApp({ port, logDir: dirs.logDir, homeDir: dirs.homeDir });
+/**
+ * The real app over the folders; `port` is its configured port, the one the hook snippet posts to. buildApp does not listen on it.
+ * `runPowerShell` is a fake of the step that starts Windows PowerShell; with none, Windows notifications are unavailable.
+ */
+export async function startRig(dirs: Dirs, port = 0, runPowerShell?: RunPowerShell): Promise<LiveRig> {
+  const { app, live } = await buildApp({ port, logDir: dirs.logDir, homeDir: dirs.homeDir }, runPowerShell);
   lives.push(live);
   return { ...dirs, app, live };
 }

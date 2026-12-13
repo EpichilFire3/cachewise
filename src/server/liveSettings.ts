@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DEFAULT_MINUTES, isMinutes } from '../core/hook';
+import { CHANNELS, type Channel } from '../core/live';
 import { DIR_MODE, FILE_MODE, HOME_FILES } from './homeFolder';
 
 export interface LiveSettings {
@@ -9,15 +10,19 @@ export interface LiveSettings {
   notifyOn: boolean;
   /** M: minutes before the cache goes cold that the hook fires. A saved N of milestone 2 sits under another key and is ignored (Behaviour 30). */
   notifyBeforeMinutes: number;
+  /** Where a fired notify goes first; the other channel takes it when this one cannot deliver (Behaviour 14, 15). */
+  notifyChannel: Channel;
   /** A gap whose notify, under the current M, came due before this gets none: the moment the hook was switched on or M last changed (Behaviour 5). */
   notifyOnSince: number;
 }
 
-export type SettingsPatch = Partial<Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyBeforeMinutes'>>;
+export type SettingsPatch = Partial<Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyBeforeMinutes' | 'notifyChannel'>>;
 
 const FILE = HOME_FILES.settings;
 
-const DEFAULTS: LiveSettings = { hookRoute: false, notifyOn: false, notifyBeforeMinutes: DEFAULT_MINUTES, notifyOnSince: 0 };
+const DEFAULTS: LiveSettings = { hookRoute: false, notifyOn: false, notifyBeforeMinutes: DEFAULT_MINUTES, notifyChannel: 'browser', notifyOnSince: 0 };
+
+const isChannel = (v: unknown): v is Channel => CHANNELS.some((channel) => channel === v);
 
 /** The settings file is foreign data: a field of the wrong type falls back to its default, a corrupt file to all of them. */
 export async function loadSettings(homeDir: string): Promise<LiveSettings> {
@@ -33,6 +38,7 @@ export async function loadSettings(homeDir: string): Promise<LiveSettings> {
     hookRoute: typeof d.hookRoute === 'boolean' ? d.hookRoute : DEFAULTS.hookRoute,
     notifyOn: typeof d.notifyOn === 'boolean' ? d.notifyOn : DEFAULTS.notifyOn,
     notifyBeforeMinutes: isMinutes(d.notifyBeforeMinutes) ? d.notifyBeforeMinutes : DEFAULTS.notifyBeforeMinutes,
+    notifyChannel: isChannel(d.notifyChannel) ? d.notifyChannel : DEFAULTS.notifyChannel,
     notifyOnSince: typeof d.notifyOnSince === 'number' ? d.notifyOnSince : DEFAULTS.notifyOnSince,
   };
 }
@@ -53,6 +59,10 @@ export function parsePatch(body: unknown): SettingsPatch | null {
   if (b.notifyBeforeMinutes !== undefined) {
     if (!isMinutes(b.notifyBeforeMinutes)) return null;
     patch.notifyBeforeMinutes = b.notifyBeforeMinutes;
+  }
+  if (b.notifyChannel !== undefined) {
+    if (!isChannel(b.notifyChannel)) return null;
+    patch.notifyChannel = b.notifyChannel;
   }
   return patch;
 }

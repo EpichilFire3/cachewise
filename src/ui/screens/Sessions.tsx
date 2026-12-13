@@ -4,7 +4,8 @@ import type { SessionSummary } from '../../server/app';
 import { useSessions } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { costTip, forkTip, formatMoney, formatTime, formatTokens, sessionName, tokensTip } from '../lib/format';
+import { costTip, forkTip, formatTokens, tokensTip } from '../lib/format';
+import { formatMoney, formatTime, sessionName } from '../../core/wording';
 
 type SortKey = 'name' | 'project' | 'startTs' | 'requestCount' | 'cost' | 'tokens' | 'subagentCount';
 

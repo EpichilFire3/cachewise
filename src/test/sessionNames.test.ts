@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tokenTotal, type RunTask } from '../core/sessions';
+import { sessionName } from '../core/wording';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
-import { runName, sessionName } from '../ui/lib/format';
+import { runName } from '../ui/lib/format';
 import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0, type Files, type Loaded } from './jsonl';
 import { textOf } from './liveFixtures';
 import { detailMarkup, hovers, sessionsMarkup } from './screens';

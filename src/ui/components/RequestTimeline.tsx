@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react';
 import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import type { TimelineRequest } from '../../core/howItWorks';
-import { formatDuration, formatTime } from '../lib/format';
+import { formatDuration } from '../lib/format';
+import { formatTime } from '../../core/wording';
 import { heatColour } from '../lib/heat';
 
 const [W, H, PAD, PITCH, BAR] = [720, 130, 16, 64, 46];
