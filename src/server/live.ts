@@ -1,15 +1,19 @@
 // The live side of the server: reads the transcripts again when they change, keeps each session's notify timer,
 // and pushes state to the open tabs. Parsing and card building are the same functions the history uses (spec 26).
 import { watch, type FSWatcher } from 'node:fs';
-import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type Notice } from '../core/live';
+import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Channel, type Gate, type HookRecord, type LiveCard, type Notice } from '../core/live';
 import { awayGapRequests, dueTime } from '../core/hook';
 import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
+import type { SessionView } from '../core/sessions';
+import { noticeText } from '../ui/lib/format';
 import type { Config } from './config';
+import { clickTarget } from './clickTarget';
 import { loadHistory, scanSignature, type History } from './history';
 import { narrowHomeFolder } from './homeFolder';
 import { appendHookRecord, appendHookRecordSync, loadHookLog } from './hookLog';
 import { loadSettings, saveSettings, type LiveSettings, type SettingsPatch } from './liveSettings';
+import { createWindowsChannel, type Attempt, type RunPowerShell, type WindowsStatus } from './windowsNotify';
 
 const SCAN_MS = 5000;
 const DEBOUNCE_MS = 50;
@@ -17,6 +21,9 @@ const DEBOUNCE_MS = 50;
 const GATE_EVERY_MS = MINUTE;
 /** How long a fired notify waits for its open tabs to report whether they showed it. */
 const REPORT_WAIT_MS = 3000;
+
+const NO_TAB: Attempt = { ok: false, reason: 'no tab open' };
+const NOT_SHOWN: Attempt = { ok: false, reason: 'the tab did not show it' };
 
 export interface LiveSnapshot {
   logDir: string;
@@ -41,6 +48,8 @@ export interface Live {
   updateSettings: (patch: SettingsPatch) => Promise<LiveSettings>;
   /** A tab's report of whether it showed the notification just fired for the session; resolves once the fire is recorded. */
   reportNotice: (sessionId: string, shown: boolean) => Promise<void>;
+  /** Whether Windows notifications can be sent from here, and what has been written for them. */
+  windowsStatus: () => Promise<WindowsStatus>;
   /** Cancels the session's pending notify for its current away gap; false when none is pending. */
   cancel: (sessionId: string) => Promise<boolean>;
   subscribe: (listener: (event: LiveEvent) => void) => () => void;
@@ -54,18 +63,25 @@ interface Pending {
   timer: NodeJS.Timeout;
 }
 
-/** A fired notify waiting for its tabs: it is recorded when one shows it, when all say they did not, or when the wait ends. */
+/** A fired notify waiting for its open tabs: settled when one shows it, when all say they did not, or when the wait ends. */
 interface Awaiting {
-  pending: Omit<Pending, 'timer'>;
   tabs: number;
   reports: number;
-  timer: NodeJS.Timeout;
+  settle: (attempt: Attempt) => void;
+}
+
+/** A fired notify on its way through the channels; recorded once, by whoever gets there first (a channel, or the server stopping). */
+interface Flight {
+  entry: Omit<Pending, 'timer'>;
+  tabOpen: boolean;
+  reasons: Partial<Record<Channel, string>>;
+  done: boolean;
 }
 
 const keyOf = (sessionId: string, awayStart: number): string => `${sessionId}:${awayStart}`;
 const report = (error: unknown): void => console.error('cachewise live:', error);
 
-export async function startLive(config: Config): Promise<Live> {
+export async function startLive(config: Config, runPowerShell?: RunPowerShell): Promise<Live> {
   const { logDir, homeDir } = config;
   await narrowHomeFolder(homeDir);
   let settings = await loadSettings(homeDir);
@@ -73,7 +89,11 @@ export async function startLive(config: Config): Promise<Live> {
   // At most one record per away gap, whatever its kind.
   const recorded = new Set(records.map((r) => keyOf(r.sessionId, r.awayStart)));
   const pending = new Map<string, Pending>();
+  const windows = createWindowsChannel(runPowerShell);
   const awaiting = new Map<string, Awaiting>();
+  const flights = new Map<Flight, Promise<void>>();
+  /** The away gap start of the Windows notification each session has standing, so closing the gap can remove it. */
+  const standing = new Map<string, number>();
   const listeners = new Set<(event: LiveEvent) => void>();
   let signature = await scanSignature(logDir);
   let history = await loadHistory(logDir, homeDir);
@@ -184,14 +204,61 @@ export async function startLive(config: Config): Promise<Live> {
     }
   }
 
-  function recordFired(a: Awaiting, delivered: boolean): Promise<void> {
+  /** The notification goes to open tabs; the first to show it settles the attempt, as do all of them failing or the wait running out. */
+  function tryBrowser(notice: Notice): Promise<Attempt> {
+    const tabs = listeners.size;
+    if (tabs === 0) return Promise.resolve(NO_TAB);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => settle(NOT_SHOWN), REPORT_WAIT_MS);
+      timer.unref();
+      const settle = (attempt: Attempt): void => {
+        clearTimeout(timer);
+        if (awaiting.get(notice.sessionId) === a) awaiting.delete(notice.sessionId);
+        resolve(attempt);
+      };
+      const a: Awaiting = { tabs, reports: 0, settle };
+      awaiting.set(notice.sessionId, a);
+      emit({ type: 'notify', notice });
+    });
+  }
+
+  async function tryWindows(notice: Notice, session: SessionView): Promise<Attempt> {
+    const { title, body } = noticeText(notice);
+    return windows.send({ sessionId: session.id, title, body, launch: await clickTarget(session, logDir, live.port) });
+  }
+
+  /** Records the flight once, as delivered by `channel` or, with none, as not delivered. */
+  function land(flight: Flight, channel: Channel | null): Promise<void> {
     return exclusive(async () => {
-      if (awaiting.get(a.pending.sessionId) !== a) return;
-      clearTimeout(a.timer);
-      awaiting.delete(a.pending.sessionId);
-      await record({ kind: 'fired', ...a.pending, delivered, tabOpen: a.tabs > 0 });
+      if (flight.done) return;
+      flight.done = true;
+      flights.delete(flight);
+      if (channel === 'windows') standing.set(flight.entry.sessionId, flight.entry.awayStart);
+      await record({ kind: 'fired', ...flight.entry, delivered: channel !== null, tabOpen: flight.tabOpen, channel, ...(channel === null && { reasons: flight.reasons }) });
       broadcast();
     });
+  }
+
+  /** The selected channel tries, then the other, once each (Behaviour 15). */
+  async function deliver(flight: Flight, notice: Notice, session: SessionView): Promise<void> {
+    const order: Channel[] = settings.notifyChannel === 'windows' ? ['windows', 'browser'] : ['browser', 'windows'];
+    for (const channel of order) {
+      if (flight.done) return;
+      const attempt = await (channel === 'browser' ? tryBrowser(notice) : tryWindows(notice, session));
+      if (attempt.ok) return land(flight, channel);
+      flight.reasons[channel] = attempt.reason;
+    }
+    await land(flight, null);
+  }
+
+  /** Removes the Windows notification of each session whose away gap has closed; tried once, and a failure touches nothing else (Failure 34). */
+  function removeStanding(): void {
+    for (const [sessionId, awayStart] of standing) {
+      const gap = history.sessions.find((s) => s.id === sessionId)?.awayGaps.find((g) => g.start === awayStart);
+      if (!gap || gap.end === null) continue;
+      standing.delete(sessionId);
+      void windows.remove(sessionId).catch(() => undefined);
+    }
   }
 
   async function fire(key: string, armedFor: number): Promise<void> {
@@ -207,14 +274,14 @@ export async function startLive(config: Config): Promise<Live> {
       recorded.add(key);
       const notice = buildNotice(session, Date.now());
       const entry = { sessionId: p.sessionId, awayStart: p.awayStart, dueAt: p.dueAt };
-      const tabs = listeners.size;
-      if (tabs === 0 || !notice) {
-        await record({ kind: 'fired', ...entry, delivered: false, tabOpen: tabs > 0 });
+      const tabOpen = listeners.size > 0;
+      if (!notice) {
+        await record({ kind: 'fired', ...entry, delivered: false, tabOpen });
       } else {
-        const a: Awaiting = { pending: entry, tabs, reports: 0, timer: setTimeout(() => void recordFired(a, false).catch(report), REPORT_WAIT_MS) };
-        a.timer.unref();
-        awaiting.set(p.sessionId, a);
-        emit({ type: 'notify', notice });
+        const flight: Flight = { entry, tabOpen, reasons: {}, done: false };
+        const run = deliver(flight, notice, session).catch(report);
+        flights.set(flight, run);
+        void run.finally(() => flights.delete(flight));
       }
       broadcast();
     });
@@ -227,6 +294,7 @@ export async function startLive(config: Config): Promise<Live> {
     // Only after the load: a reload that throws is tried again at the next scan.
     signature = next;
     await reconcile();
+    removeStanding();
   }
 
   function refresh(): Promise<void> {
@@ -249,7 +317,7 @@ export async function startLive(config: Config): Promise<Live> {
   const scan = setInterval(() => void refresh().catch(report), SCAN_MS);
   scan.unref();
 
-  return {
+  const live: Live = {
     port: config.port,
     history: () => history,
     snapshot,
@@ -275,8 +343,12 @@ export async function startLive(config: Config): Promise<Live> {
       const a = awaiting.get(sessionId);
       if (!a) return;
       a.reports += 1;
-      if (shown || a.reports >= a.tabs) await recordFired(a, shown);
+      if (!shown && a.reports < a.tabs) return;
+      a.settle(shown ? { ok: true } : NOT_SHOWN);
+      // Resolves once the fire is recorded; a late report finds nothing waiting and changes nothing (Failure 33).
+      await Promise.all([...flights].filter(([f]) => f.entry.sessionId === sessionId).map(([, run]) => run));
     },
+    windowsStatus: () => windows.status(),
     cancel: (sessionId) =>
       exclusive(async () => {
         const p = [...pending.values()].find((x) => x.sessionId === sessionId);
@@ -296,18 +368,21 @@ export async function startLive(config: Config): Promise<Live> {
       clearTimeout(debounce);
       clearTimeout(gateTimer);
       for (const key of [...pending.keys()]) clear(key);
-      // A fire still waiting for its tabs is written now, synchronously so it is in the log when close returns: once pushed it
-      // is never lost, and never listed missed at the next start. A fire reported earlier is already out of `awaiting`: one record each.
-      for (const a of awaiting.values()) {
-        clearTimeout(a.timer);
+      // A fire still on its way is written now, synchronously so it is in the log when close returns: once pushed it
+      // is never lost, and never listed missed at the next start. A fire landed earlier is already done: one record each.
+      for (const flight of flights.keys()) {
+        flight.done = true;
         try {
-          appendHookRecordSync(homeDir, stamp({ kind: 'fired', ...a.pending, delivered: false, tabOpen: true }));
+          appendHookRecordSync(homeDir, stamp({ kind: 'fired', ...flight.entry, delivered: false, tabOpen: flight.tabOpen, channel: null, reasons: flight.reasons }));
         } catch (error) {
           report(error);
         }
       }
+      for (const a of [...awaiting.values()]) a.settle(NOT_SHOWN);
+      flights.clear();
       awaiting.clear();
       listeners.clear();
     },
   };
+  return live;
 }
