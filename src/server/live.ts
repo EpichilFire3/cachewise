@@ -161,7 +161,7 @@ export async function startLive(config: Config): Promise<Live> {
           } else if (recorded.has(key)) {
             continue;
           } else if (dueAt > now || pending.has(key)) {
-            // A pending notify that a lower N has made due fires at once; only one the server never armed is missed.
+            // A pending notify that the new M has made due fires at once; only one the server never armed is missed.
             wanted.set(key, entry);
           } else {
             missed.push(entry);
