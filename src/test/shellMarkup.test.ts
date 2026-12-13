@@ -102,9 +102,16 @@ describe('Shell links', () => {
     expect(shell(new QueryClient(), { name: 'replay' })).toContain('cachewise');
   });
 
-  // Behaviour 20: the order Live, Sessions, Replay, Settings, each addressed to its fragment.
-  it('links the four screens in the order live, sessions, replay, settings', () => {
-    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/live', '#/sessions', '#/replay', '#/settings']);
+  // Behaviour 20: the order Live, Sessions, Replay, Settings, each addressed to its fragment; Behaviour 21
+  // (spec L1): a fifth link "How it works" at "#/how". Where the fifth sits among the others is not stated,
+  // so the four keep their order and the fifth is present exactly once.
+  it('links the screens live, sessions, replay, settings in order, and a fifth link to #/how', () => {
+    const links = screenLinks(shell(new QueryClient(), { name: 'replay' }));
+
+    expect({ four: links.filter((href) => href !== '#/how'), how: links.filter((href) => href === '#/how') }).toEqual({
+      four: ['#/live', '#/sessions', '#/replay', '#/settings'],
+      how: ['#/how'],
+    });
   });
 
   // Behaviour 21: the link of the screen being shown, and no other.
@@ -137,11 +144,11 @@ describe('Shell screen', () => {
     expect(shell(new QueryClient(), { name: 'notFound' })).toContain('No such page.');
   });
 
-  // Failure 29: a link to "#/live" in the main column, and the rail's four links still shown.
-  it('keeps the four screen links and adds a link to #/live from the not-found route', () => {
+  // Failure 29: a link to "#/live" in the main column, and the rail's five links (Behaviour 21) still shown.
+  it('keeps the rail five screen links and adds a link to #/live from the not-found route', () => {
     const links = screenLinks(shell(new QueryClient(), { name: 'notFound' }));
 
-    expect([...links].sort()).toEqual(['#/live', '#/live', '#/replay', '#/sessions', '#/settings']);
+    expect([...links].sort()).toEqual(['#/how', '#/live', '#/live', '#/replay', '#/sessions', '#/settings']);
   });
 
   // Failure 30: the session detail's existing not-found message, not the shell's "No such page.". The

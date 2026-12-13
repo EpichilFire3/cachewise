@@ -19,7 +19,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   builds a session's view (title, timelines, away gaps, wakeups, costs, token
   totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all
   5-minute, all 1-hour, fixed pings, smart keep-warm) and `replayCharts.ts`
-  builds the histogram and the two curves; `keepWarm.ts` holds their shared
+  builds the histogram and the two curves; `howItWorks.ts` holds the numbers of the
+  How it works screen (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
   ping arithmetic. `live.ts` builds a live session's card (state, countdown,
   wake costs, recommendation), the replay gate behind the advice and the hook
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
@@ -38,7 +39,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
 - `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
-  Replay and Settings; `api/` the query hooks; `components/` and `lib/` the shared
+  Replay, Settings and How it works; `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the hover that shows every number's inputs. The screen is
   chosen by the URL fragment, and the shell has its own stylesheet.
 - `src/test/`: the black-box suite.

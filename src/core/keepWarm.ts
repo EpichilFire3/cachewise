@@ -8,8 +8,10 @@ const PING_OUTPUT_TOKENS = 10;
 /** A history with fewer entries than this gives no ping (spec Behaviour 17, Failure 45). */
 export const MIN_HISTORY = 30;
 
-/** Whether a request this long after the last one still finds the cache alive. */
-export const staysWarm = (gapMs: number, window: Window): boolean => gapMs <= WINDOW_MS[window];
+/** Whether a request this long after the last one still finds a cache of this window alive: the window's last instant still counts. */
+export const isWithin = (gapMs: number, windowMs: number): boolean => gapMs <= windowMs;
+
+export const staysWarm = (gapMs: number, window: Window): boolean => isWithin(gapMs, WINDOW_MS[window]);
 
 /** Fixed pings land at 4.5, 9, 13.5 ... minutes, those strictly before the next request: a 12-minute gap gets two. */
 export const fixedPingCount = (gapMs: number): number => (staysWarm(gapMs, '5m') ? 0 : Math.ceil(gapMs / PING_EVERY_MS) - 1);

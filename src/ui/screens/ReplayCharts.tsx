@@ -1,14 +1,12 @@
 import type { ComponentProps } from 'react';
-import { MINUTE } from '../../core/keepWarm';
 import { POLICY_LABELS, type LineId, type ReplayResult } from '../../core/replay';
 import type { Charts, MedianPrefix } from '../../core/replayCharts';
 import { Histogram } from '../components/Histogram';
 import { LineChart } from '../components/LineChart';
-import { costTip, formatDuration, formatTime, priceTip, usd } from '../lib/format';
+import { costTip, formatMinutes, formatTime, priceTip, usd } from '../lib/format';
 
 type ChartSeries = ComponentProps<typeof LineChart>['series'][number];
 
-const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 const formatDay = (ts: number): string => new Date(ts).toLocaleDateString();
 
 export function CumulativeChart({ replay }: { replay: ReplayResult }) {

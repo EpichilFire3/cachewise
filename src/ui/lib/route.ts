@@ -1,16 +1,17 @@
-type Screen = 'live' | 'sessions' | 'replay' | 'settings';
+type Screen = 'live' | 'sessions' | 'replay' | 'settings' | 'how';
 
 /** A screen the interface can be on and write a fragment for. */
 export type Page = { name: Screen } | { name: 'session'; id: string };
 export type Route = Page | { name: 'notFound' };
 
-const FRAGMENTS: Record<Screen, string> = { live: '#/live', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
+const FRAGMENTS: Record<Screen, string> = { live: '#/live', sessions: '#/sessions', replay: '#/replay', settings: '#/settings', how: '#/how' };
 const TITLES: Record<Route['name'], string> = {
   live: 'Live',
   sessions: 'Sessions',
   session: 'Session detail',
   replay: 'Replay',
   settings: 'Settings',
+  how: 'How it works',
   notFound: 'Not found',
 };
 const NOT_FOUND: Route = { name: 'notFound' };
