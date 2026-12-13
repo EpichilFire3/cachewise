@@ -1,7 +1,8 @@
 import { awayRange } from '../../core/howItWorks';
 import { isWithin, MINUTE } from '../../core/keepWarm';
 import type { Money } from '../../core/pricing';
-import { formatMinutes, formatMoney, usd } from '../lib/format';
+import { formatMinutes } from '../lib/format';
+import { formatMoney, usd } from '../../core/wording';
 import { LineChart } from './LineChart';
 
 interface CostGraphProps {

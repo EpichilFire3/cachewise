@@ -1,5 +1,6 @@
 import type { Money } from '../../core/pricing';
-import { formatMoney, formatTokens, PREFIX_TIP, prefixCostTip } from '../lib/format';
+import { formatTokens, PREFIX_TIP, prefixCostTip } from '../lib/format';
+import { formatMoney } from '../../core/wording';
 import { heatColour } from '../lib/heat';
 import { Blocks, BLOCKS } from './Blocks';
 import { Tip } from './Tip';

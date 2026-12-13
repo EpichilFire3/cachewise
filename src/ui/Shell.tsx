@@ -5,7 +5,8 @@ import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
 import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
-import { forkTip, sessionName } from './lib/format';
+import { forkTip } from './lib/format';
+import { sessionName } from '../core/wording';
 import { routeFragment, type Route } from './lib/route';
 import { navigate } from './lib/useRoute';
 

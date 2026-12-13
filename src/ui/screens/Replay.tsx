@@ -3,7 +3,8 @@ import { useReplay } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { tokenTotal } from '../../core/sessions';
-import { costTip, formatMoney, formatTokens, tokensTip, usd } from '../lib/format';
+import { costTip, formatTokens, tokensTip } from '../lib/format';
+import { formatMoney, usd } from '../../core/wording';
 import { HookReplay } from './HookReplay';
 import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from './ReplayCharts';
 

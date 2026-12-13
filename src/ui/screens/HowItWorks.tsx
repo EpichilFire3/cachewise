@@ -8,7 +8,8 @@ import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
-import { formatDuration, formatMoney, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
+import { formatDuration, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
+import { formatMoney } from '../../core/wording';
 import { usePlayback } from '../lib/usePlayback';
 
 const WINDOW_NAMES = { '5m': '5-minute', '1h': '1-hour' };

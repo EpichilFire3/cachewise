@@ -3,9 +3,6 @@ import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { CostInputs, ForkSource, RequestView, RunTask } from '../../core/sessions';
 import { formatMoney, sessionName, type Named } from '../../core/wording';
 
-// The words both channels share live in core, where the server reads them too; the screens and their tests still import them from here.
-export { formatDayTime, formatMoney, formatTime, noticeText, sessionName, usd } from '../../core/wording';
-
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
 
 /** A token count to read at a glance, with the unit: 100,503 tokens. */

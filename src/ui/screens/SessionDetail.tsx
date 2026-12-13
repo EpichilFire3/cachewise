@@ -6,7 +6,8 @@ import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
-import { costTip, forkTip, formatDuration, formatMoney, formatTime, formatTokens, requestTip, runName, sessionName, tokensTip, unpricedTip } from '../lib/format';
+import { costTip, forkTip, formatDuration, formatTokens, requestTip, runName, tokensTip, unpricedTip } from '../lib/format';
+import { formatMoney, formatTime, sessionName } from '../../core/wording';
 
 const ROW_LIMIT = 200;
 

@@ -1,6 +1,7 @@
 import type { HookInputs, HookReplay as Hook, HookRow, Stake } from '../../core/hook';
 import { Tip } from '../components/Tip';
-import { formatCompactTokens, formatMoney, formatTokens, priceTip } from '../lib/format';
+import { formatCompactTokens, formatTokens, priceTip } from '../lib/format';
+import { formatMoney } from '../../core/wording';
 
 const NO_GAPS = 'There are no away gaps to replay.';
 const MOST_SAVED = 'the most the hook could have saved: no log records why a person came back';

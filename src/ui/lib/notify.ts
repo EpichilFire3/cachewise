@@ -1,5 +1,5 @@
 import type { Notice } from '../../core/live';
-import { noticeText } from './format';
+import { noticeText } from '../../core/wording';
 
 type Permission = NotificationPermission | 'unsupported';
 
