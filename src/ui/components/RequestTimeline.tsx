@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
-import { MINUTE, WINDOW_MS } from '../../core/keepWarm';
+import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import type { TimelineRequest } from '../../core/howItWorks';
-import { formatTime } from '../lib/format';
+import { formatDuration, formatTime } from '../lib/format';
 import { heatColour } from '../lib/heat';
 
 const [W, H, PAD, PITCH, BAR] = [720, 130, 16, 64, 46];
@@ -14,6 +14,7 @@ interface Span {
   x: number;
   /** The share of the window that had run out when the next request came, or the time away has so far. */
   share: number;
+  isCold: boolean;
   label: string;
   title: string;
 }
@@ -34,47 +35,46 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
   const spans: Span[] = shown.map((r, i) => {
     const next = shown[i + 1];
     const gapMs = next ? next.ts - r.ts : awayMinutes * MINUTE;
+    const length = formatDuration(gapMs);
     return {
       key: `${skipped + i}`,
       ts: r.ts,
       x: x(i),
       share: gapMs / WINDOW_MS[r.window],
-      label: `${Math.round(gapMs / MINUTE)} min`,
-      title: next ? `${Math.round(gapMs / MINUTE)} minutes before the next request, of a ${r.window} window` : `${Math.round(gapMs / MINUTE)} minutes away so far, of a ${last.window} window`,
+      isCold: !staysWarm(gapMs, r.window),
+      label: length,
+      title: next ? `${length} before the next request, of a ${r.window} window` : `${length} away so far, of a ${r.window} window`,
     };
   });
 
   return (
     <figure>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The requests of this cache timeline in order, and the time away after the last" className="chart timeline">
-        {spans.map((s, i) => {
-          const isCold = s.share > 1;
-          return (
-            <g key={s.key}>
-              <circle className={i === spans.length - 1 ? 'node median' : 'node'} cx={s.x} cy={NODE_Y} r={6}>
-                <title>{formatTime(s.ts)}</title>
-              </circle>
-              <rect className="track" x={s.x + 10} y={BAR_Y} width={BAR} height={12} rx={3} />
-              <rect
-                className={isCold ? 'span cold' : 'span'}
-                x={s.x + 10}
-                y={BAR_Y}
-                width={Math.min(1, s.share) * BAR}
-                height={12}
-                rx={3}
-                style={{ '--heat': heatColour(1 - s.share) } as CSSProperties}
-              >
-                <title>{s.title}</title>
-              </rect>
-              <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 28} textAnchor="middle">
-                {s.label}
-              </text>
-              <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 48} textAnchor="middle">
-                {isCold ? 'cold' : `${Math.round(s.share * 100)}%`}
-              </text>
-            </g>
-          );
-        })}
+        {spans.map((s, i) => (
+          <g key={s.key}>
+            <circle className={i === spans.length - 1 ? 'node median' : 'node'} cx={s.x} cy={NODE_Y} r={6}>
+              <title>{formatTime(s.ts)}</title>
+            </circle>
+            <rect className="track" x={s.x + 10} y={BAR_Y} width={BAR} height={12} rx={3} />
+            <rect
+              className={s.isCold ? 'span cold' : 'span'}
+              x={s.x + 10}
+              y={BAR_Y}
+              width={Math.min(1, s.share) * BAR}
+              height={12}
+              rx={3}
+              style={{ '--heat': heatColour(1 - s.share) } as CSSProperties}
+            >
+              <title>{s.title}</title>
+            </rect>
+            <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 28} textAnchor="middle">
+              {s.label}
+            </text>
+            <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 48} textAnchor="middle">
+              {s.isCold ? 'cold' : `${Math.round(s.share * 100)}%`}
+            </text>
+          </g>
+        ))}
         <text className="axis" x={x(shown.length - 1)} y={H - 14} textAnchor="middle">
           this request, then the time away
         </text>
