@@ -1,4 +1,5 @@
 import { MINUTE } from '../../core/keepWarm';
+import type { Notice } from '../../core/live';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { CostInputs, ForkSource, RequestView, RunTask } from '../../core/sessions';
 
@@ -52,6 +53,14 @@ interface Named {
 
 /** A session by its title, else its project and start time, else its project alone (Behaviour 52); the id belongs in a hover. */
 export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatTime(s.startTs)}`);
+
+/** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs (Behaviour 17). */
+export function noticeText(notice: Notice): { title: string; body: string } {
+  const left = notice.expiresAt - notice.at;
+  const warmth = left > 0 ? `${Math.ceil(left / MINUTE)} min left before cold` : `cold since ${formatDayTime(notice.expiresAt)}`;
+  const wake = notice.wake ? `wake now ${formatMoney(notice.wake.now, 2)}, after expiry ${formatMoney(notice.wake.cold, 2)}` : 'no price for this model';
+  return { title: sessionName(notice), body: `${warmth}\n${wake}` };
+}
 
 /** What a fork's name hover adds to the session's id: where it was copied from, named as every session is (Behaviour 13, Failure 36). */
 export const forkTip = (fork: ForkSource | null): string =>
