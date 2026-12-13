@@ -2,9 +2,18 @@ import { useEffect, useState } from 'react';
 import { useReducedMotion } from './useReducedMotion';
 
 const PLAY_MS = 8000;
-/** Reduced motion visits these shares of the window, so one is before the cache goes cold and one after. */
-const STILL_SHARES = [0.5, 1, 1.5, 2];
+/** Reduced motion visits these shares of the slider's range, which is twice the window: so from 0 one stop is before the cache goes cold and one after. */
+const STILL_SHARES = [0.25, 0.5, 0.75, 1];
 const STILL_MS = PLAY_MS / STILL_SHARES.length;
+/** Fewest still positions a reduced-motion play visits. */
+const MIN_STOPS = 3;
+
+/** The marks after the start; when fewer than MIN_STOPS remain, MIN_STOPS evenly spaced positions from the start to the end instead. */
+function stillStops(from: number, max: number): number[] {
+  const marks = STILL_SHARES.map((share) => Math.round(share * max)).filter((stop) => stop > from);
+  if (marks.length >= MIN_STOPS) return marks;
+  return [...new Set(Array.from({ length: MIN_STOPS }, (_, i) => Math.round(from + ((max - from) * (i + 1)) / MIN_STOPS)))];
+}
 
 interface Playback {
   playing: boolean;
@@ -13,8 +22,8 @@ interface Playback {
 }
 
 /**
- * Moves a value from where it is to `max` in about eight seconds, once. With reduced motion it steps through a few
- * still positions at half-window marks instead. Nothing starts until `toggle` is called.
+ * Moves a value from where it is to `max` in about eight seconds, once. With reduced motion it steps through three to six
+ * still positions instead. Nothing starts until `toggle` is called.
  */
 export function usePlayback(value: number, max: number, setValue: (value: number) => void): Playback {
   const reduced = useReducedMotion();
@@ -24,7 +33,7 @@ export function usePlayback(value: number, max: number, setValue: (value: number
     if (from === null) return;
     const done = () => setFrom(null);
     if (reduced) {
-      const stops = STILL_SHARES.map((share) => Math.round((share * max) / 2)).filter((stop) => stop > from);
+      const stops = stillStops(from, max);
       const timers = stops.map((stop, i) =>
         setTimeout(() => {
           setValue(stop);
