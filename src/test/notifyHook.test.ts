@@ -32,6 +32,7 @@ import {
   startRig,
   stopRig,
   waitingLines,
+  waitingLines5m,
   type LiveRig,
 } from './liveFixtures';
 import { MIN } from './replayFixtures';
@@ -57,11 +58,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await closeRigs();
 });
-
-/** A turn that ends at endTs, as waitingLines, whose last request wrote 5-minute cache tokens. */
-function waitingLines5m(endTs: number): string[] {
-  return [humanPrompt(endTs - 5 * SEC), assistant({ id: 'msg_end', at: endTs, stop: 'end_turn', usage: { write5m: 100_000 } })];
-}
 
 /** A session waiting for the user since `end`, with the notify hook on with M minutes before cold. */
 async function waitingRig(end: number, notifyBeforeMinutes: number, linesOf: (endTs: number) => string[] = waitingLines): Promise<LiveRig> {

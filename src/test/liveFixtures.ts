@@ -152,6 +152,11 @@ export function waitingLines(endTs: number): string[] {
   return [humanPrompt(endTs - 5 * SEC), assistant({ id: 'msg_end', at: endTs, stop: 'end_turn', usage: { write1h: 100_000 } })];
 }
 
+/** A turn that ends at endTs, as waitingLines, whose last request wrote 5-minute cache tokens. */
+export function waitingLines5m(endTs: number): string[] {
+  return [humanPrompt(endTs - 5 * SEC), assistant({ id: 'msg_end', at: endTs, stop: 'end_turn', usage: { write5m: 100_000 } })];
+}
+
 /** A turn whose last request, at lastTs, stopped for a tool use and wrote 1-hour cache tokens. */
 export function workingLines(lastTs: number): string[] {
   return [
