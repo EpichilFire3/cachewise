@@ -13,7 +13,7 @@ import {
   WINDOW_MS,
 } from './keepWarm';
 import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
-import { MAX_TIMELINE, type HowItWorks } from './howItWorks';
+import type { HowItWorks } from './howItWorks';
 import { buildCharts, pickMedian, type Charts, type ClosedAway, type MedianPrefix } from './replayCharts';
 import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView, type SessionView } from './sessions';
 
@@ -197,10 +197,10 @@ function replayLine(line: Line, spec: Spec, prices: PriceFile, out: Charge[]): n
   return pings;
 }
 
-/** The median request on its cache timeline: the requests up to and including it in time order, the newest MAX_TIMELINE of them. */
+/** The median request on its cache timeline: the requests up to and including it, in time order. */
 function howItWorksOf(median: MedianPrefix, request: RequestView, line: Line): HowItWorks {
   const byTime = [...line.requests].sort((a, b) => a.ts - b.ts);
-  const upTo = byTime.slice(0, byTime.indexOf(request) + 1).slice(-MAX_TIMELINE);
+  const upTo = byTime.slice(0, byTime.indexOf(request) + 1);
   return { ...median, window: request.window, requests: upTo.map((r) => ({ ts: r.ts, window: r.window })) };
 }
 

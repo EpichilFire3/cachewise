@@ -3,9 +3,6 @@ import { WINDOW_MS, staysWarm } from './keepWarm';
 import { priceRequest, type Money, type Window } from './pricing';
 import { prefixTokens, type MedianPrefix } from './replayCharts';
 
-/** The most requests of a timeline that leave the server; the drawing shows the newest that fit its width. */
-export const MAX_TIMELINE = 100;
-
 export interface TimelineRequest {
   ts: number;
   window: Window;
