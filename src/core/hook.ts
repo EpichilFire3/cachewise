@@ -2,7 +2,7 @@
 // The live timers and the replay both take their due time from dueTime, so the replay cannot drift from the hook.
 import { MINUTE, WINDOW_MS } from './keepWarm';
 import { inputTotal, wakeCostsOfRequest } from './live';
-import { addMoney, NO_MONEY, type Money } from './pricing';
+import { addMoney, NO_MONEY, priceOf, type Money, type PriceFile } from './pricing';
 import type { RequestView, SessionView } from './sessions';
 
 /** The hook's M is whole minutes before cold, one to 30; the server rejects anything else and the tab offers nothing else. */
@@ -84,12 +84,22 @@ export interface HookRow {
   neverResumed: number;
 }
 
+/** What the replay's figures were computed from, for their hovers (Behaviour 12 of the weekend spec). */
+export interface HookInputs {
+  /** The price-file entries of the models of the gaps' last requests: the rates and multipliers the money used. */
+  prices: PriceFile;
+  /** The divisor of a day figure: first to last request of the loaded history, at least one day. */
+  days: number;
+}
+
 export interface HookReplay {
   /** Away gaps of the loaded history, busy ones included; 0 leaves nothing to replay. */
   gaps: number;
   /** Closed away gaps whose last request before the return has no price. */
   unpricedGaps: number;
   rows: HookRow[];
+  /** Always set by replayHook; a screen without it shows the figures without these lines. */
+  inputs?: HookInputs;
 }
 
 interface ReplayGap {
@@ -107,9 +117,12 @@ function addStake(stake: Stake, gap: ReplayGap): Stake {
 
 /** The hook replay: every away gap of the loaded history under M = 1, 2, 5, 10, 15, 20 and 30 and the current setting. `now` decides whether an open gap's due time has come. */
 export function replayHook(sessions: SessionView[], current: number, now: number): HookReplay {
+  const prices: PriceFile = {};
   const gaps = sessions.flatMap((s) =>
     awayGapRequests(s).flatMap((requests, i): ReplayGap[] => {
       const last = requests[requests.length - 1];
+      const price = last && priceOf(s.prices, last.model);
+      if (last && price) prices[last.model] = price;
       const end = s.awayGaps[i]?.end ?? null;
       return last ? [{ requests, end, penalty: wakeCostsOfRequest(last, s.prices)?.penalty ?? null, tokens: inputTotal(last.tokens) }] : [];
     }),
@@ -142,5 +155,5 @@ export function replayHook(sessions: SessionView[], current: number, now: number
       row.perDay = row.notifies / days;
       return row;
     });
-  return { gaps: gaps.length, unpricedGaps: gaps.filter((g) => g.end !== null && !g.penalty).length, rows };
+  return { gaps: gaps.length, unpricedGaps: gaps.filter((g) => g.end !== null && !g.penalty).length, rows, inputs: { prices, days } };
 }

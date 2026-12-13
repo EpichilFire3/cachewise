@@ -1,6 +1,6 @@
-import type { HookReplay as Hook, HookRow, Stake } from '../../core/hook';
+import type { HookInputs, HookReplay as Hook, HookRow, Stake } from '../../core/hook';
 import { Tip } from '../components/Tip';
-import { formatCompactTokens, formatMoney, formatTokens } from '../lib/format';
+import { formatCompactTokens, formatMoney, formatTokens, priceTip } from '../lib/format';
 
 const NO_GAPS = 'There are no away gaps to replay.';
 const MOST_SAVED = 'the most the hook could have saved: no log records why a person came back';
@@ -19,33 +19,57 @@ export function HookLine({ hook }: { hook: Hook }) {
   );
 }
 
-function StakeCells({ stake, what }: { stake: Stake; what: string }) {
+const count = (n: number): string => n.toLocaleString('en-US');
+
+/** The price lines of a money hover: the rates and multipliers the figure used, with the price file's checked date. */
+const priceLines = (inputs: HookInputs | undefined): string[] =>
+  Object.entries(inputs?.prices ?? {}).map(([model, price]) => priceTip(model, price));
+
+function StakeCells({ stake, what, inputs }: { stake: Stake; what: string; inputs: HookInputs | undefined }) {
+  const money = [
+    `${what}: ${MOST_SAVED}; an away gap whose last request has no price is left out of the money`,
+    `each gap: the last request's input tokens written cold on its window (5-minute or 1-hour write multiplier) less the same tokens read warm (read multiplier)`,
+    ...priceLines(inputs),
+  ];
   return (
     <>
-      <td className="num">{stake.count}</td>
       <td className="num">
-        <Tip tip={`${what}: ${MOST_SAVED}; an away gap whose last request has no price is left out of the money`}>{formatMoney(stake.money, 2)}</Tip>
+        <Tip tip={`${what}: ${count(stake.count)} away gaps`}>{stake.count}</Tip>
       </td>
       <td className="num">
-        <Tip tip={`${what}: the input tokens of the last request before each return`}>{formatTokens(stake.tokens)}</Tip>
+        <Tip tip={money.join('\n')}>{formatMoney(stake.money, 2)}</Tip>
+      </td>
+      <td className="num">
+        <Tip tip={`${what}: the input tokens (uncached input, cache reads and cache writes) of the last request before each return, ${count(stake.tokens)} in all`}>
+          {formatTokens(stake.tokens)}
+        </Tip>
       </td>
     </>
   );
 }
 
-function Row({ row }: { row: HookRow }) {
+function Row({ row, inputs }: { row: HookRow; inputs: HookInputs | undefined }) {
+  const days = inputs ? `${inputs.days.toFixed(1)} days: first to last request of the loaded history, at least one day` : 'the days of the loaded history';
   return (
     <tr aria-current={row.current ? 'true' : undefined}>
       <td className="num">
         {row.minutes}
         {row.current && ' (current)'}
       </td>
-      <td className="num">{row.notifies}</td>
-      <td className="num">{row.perDay.toFixed(1)}</td>
-      <StakeCells stake={row.nearMisses} what="near misses" />
-      <StakeCells stake={row.ceiling} what="ceiling: near misses and later returns" />
-      <td className="num">{row.backInTime}</td>
-      <td className="num">{row.neverResumed}</td>
+      <td className="num">
+        <Tip tip={`away gaps in which the hook would notify at ${row.minutes} minutes before cold: ${count(row.notifies)}`}>{row.notifies}</Tip>
+      </td>
+      <td className="num">
+        <Tip tip={`${count(row.notifies)} notifies over ${days}`}>{row.perDay.toFixed(1)}</Tip>
+      </td>
+      <StakeCells stake={row.nearMisses} what="near misses" inputs={inputs} />
+      <StakeCells stake={row.ceiling} what="ceiling: near misses and later returns" inputs={inputs} />
+      <td className="num">
+        <Tip tip={`notifies after which the person came back before the cache went cold: ${count(row.backInTime)}`}>{row.backInTime}</Tip>
+      </td>
+      <td className="num">
+        <Tip tip={`notifies with no human prompt after them by the end of the log: ${count(row.neverResumed)}`}>{row.neverResumed}</Tip>
+      </td>
     </tr>
   );
 }
@@ -92,7 +116,7 @@ export function HookReplay({ hook }: { hook: Hook }) {
             </thead>
             <tbody>
               {hook.rows.map((row) => (
-                <Row key={row.minutes} row={row} />
+                <Row key={row.minutes} row={row} inputs={hook.inputs} />
               ))}
             </tbody>
           </table>
