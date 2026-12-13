@@ -100,6 +100,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       }),
     report,
   });
+  delivery.restore(records, (sessionId, awayStart) => findGap(sessionId, awayStart)?.end === null);
 
   function currentGate(): Gate {
     const closed = closedAwayGaps(history.sessions);

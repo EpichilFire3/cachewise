@@ -1,5 +1,5 @@
 // Where a fired notify goes: the selected channel, then the other, and the removal of a Windows notification when the user comes back.
-import type { Channel, NewRecord, Notice } from '../core/live';
+import type { Channel, HookRecord, NewRecord, Notice } from '../core/live';
 import type { SessionView } from '../core/sessions';
 import { noticeText } from '../core/wording';
 import { clickTarget } from './clickTarget';
@@ -51,6 +51,8 @@ export interface Delivery {
   start: (fire: Fire, tabOpen: boolean, notice: Notice, session: SessionView) => void;
   /** A tab's report of whether it showed the notification; resolves once the fire is recorded. A late report changes nothing (Failure 33). */
   reportNotice: (sessionId: string, shown: boolean) => Promise<void>;
+  /** Learns from the hook log which sessions have a Windows notification standing for an away gap still open, so a restart does not forget them (Failure 34). */
+  restore: (records: HookRecord[], isOpen: (sessionId: string, awayStart: number) => boolean) => void;
   /** Removes the Windows notification of each session whose away gap has closed; tried once, and a failure touches nothing else (Failure 34). */
   removeClosed: (isClosed: (sessionId: string, awayStart: number) => boolean) => void;
   /** Ends every flight still on its way, handing each to `write` so it is recorded once. */
@@ -123,6 +125,11 @@ export function createDelivery({ windows, logDir, port, channel, tabs, show, com
       if (!shown && a.reports < a.tabs) return;
       a.settle(shown ? { ok: true } : NOT_SHOWN);
       await Promise.all([...flights].filter(([f]) => f.fire.sessionId === sessionId).map(([, run]) => run));
+    },
+    restore: (records, isOpen) => {
+      // Later records of a session replace earlier ones: its newer notification replaced the older in Windows.
+      for (const r of records) if (r.kind === 'fired' && r.channel === 'windows') standing.set(r.sessionId, r.awayStart);
+      for (const [sessionId, awayStart] of standing) if (!isOpen(sessionId, awayStart)) standing.delete(sessionId);
     },
     removeClosed: (isClosed) => {
       for (const [sessionId, awayStart] of standing) {
