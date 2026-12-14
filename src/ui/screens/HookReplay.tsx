@@ -1,6 +1,6 @@
 import type { HookInputs, HookReplay as Hook, HookRow, Stake } from '../../core/hook';
 import { Tip } from '../components/Tip';
-import { formatCompactTokens, formatTokens, priceTip } from '../lib/format';
+import { formatCompactTokens, formatMinuteCount, formatTokens, priceTip } from '../lib/format';
 import { formatMoney } from '../../core/wording';
 
 const NO_GAPS = 'There are no away gaps to replay.';
@@ -10,10 +10,12 @@ const MOST_SAVED = 'the most the hook could have saved: no log records why a per
 export function HookLine({ hook }: { hook: Hook }) {
   const row = hook.rows.find((r) => r.current);
   if (!row) return <p className="empty">{NO_GAPS}</p>;
+  const isRange = row.nearMisses.money.low !== row.nearMisses.money.high;
   return (
     <p>
-      <Tip tip={`the hook replay's row for ${row.minutes} minutes: every away gap of the loaded history, ${MOST_SAVED}`}>
-        {row.minutes} minutes before cold: {row.perDay.toFixed(1)} notifies a day, up to {formatMoney(row.nearMisses.money, 2)} in near misses (
+      <Tip tip={`the hook replay's row for ${formatMinuteCount(row.minutes)}: every away gap of the loaded history, ${MOST_SAVED}`}>
+        {formatMinuteCount(row.minutes)} before cold: {row.perDay.toFixed(1)} notifies a day, {isRange ? '' : 'up to '}
+        {formatMoney(row.nearMisses.money, 2)} in near misses (
         {formatCompactTokens(row.nearMisses.tokens)}), ceiling {formatMoney(row.ceiling.money, 2)}
       </Tip>
     </p>
@@ -58,7 +60,7 @@ function Row({ row, inputs }: { row: HookRow; inputs: HookInputs }) {
         {row.current && ' (current)'}
       </td>
       <td className="num">
-        <Tip tip={`away gaps in which the hook would notify at ${row.minutes} minutes before cold: ${count(row.notifies)}`}>{row.notifies}</Tip>
+        <Tip tip={`away gaps in which the hook would notify at ${formatMinuteCount(row.minutes)} before cold: ${count(row.notifies)}`}>{row.notifies}</Tip>
       </td>
       <td className="num">
         <Tip tip={`${count(row.notifies)} notifies over ${days}`}>{row.perDay.toFixed(1)}</Tip>
