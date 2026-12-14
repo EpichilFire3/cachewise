@@ -1,10 +1,58 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { isMinutes, MAX_MINUTES } from '../../core/hook';
 import { CHANNELS } from '../../core/live';
 import { useSettings } from '../api/history';
 import { useLive, useUpdateLiveSettings, useWindowsStatus } from '../api/live';
 import { askPermission, currentPermission } from '../lib/notify';
 import { HookLine } from './HookReplay';
+
+/** Long enough for the second digit of 15 to follow the first, so that 1 is not saved on the way. */
+const TYPING_PAUSE_MS = 800;
+
+interface MinutesFieldProps {
+  saved: number;
+  save: (minutes: number) => Promise<unknown>;
+}
+
+/** Shows what is being typed, otherwise the saved minutes; saves when the typing pauses or the field is left. */
+function MinutesField({ saved, save }: MinutesFieldProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  // Not cleared when the screen closes: a number typed just before that is still saved.
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  function commit(text: string) {
+    clearTimeout(pause.current);
+    pause.current = undefined;
+    const minutes = Number(text);
+    if (!isMinutes(minutes)) return;
+    // More may have been typed while the save was on its way; only the text it saved gives way to the saved minutes.
+    const settle = () => setDraft((current) => (current === text ? null : current));
+    save(minutes).then(settle, settle);
+  }
+
+  function leave() {
+    if (draft === null) return;
+    if (!isMinutes(Number(draft))) setDraft(null);
+    else if (pause.current !== undefined) commit(draft);
+  }
+
+  return (
+    <input
+      type="number"
+      min={1}
+      max={MAX_MINUTES}
+      aria-label="Notify minutes before cold"
+      value={draft ?? saved}
+      onChange={(e) => {
+        const text = e.target.value;
+        setDraft(text);
+        clearTimeout(pause.current);
+        pause.current = setTimeout(() => commit(text), TYPING_PAUSE_MS);
+      }}
+      onBlur={leave}
+    />
+  );
+}
 
 export function LiveSettings() {
   const { data, isPending, error } = useLive();
@@ -40,18 +88,7 @@ export function LiveSettings() {
         <label>
           <input type="checkbox" checked={settings.notifyOn} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
         </label>{' '}
-        <input
-          key={settings.notifyBeforeMinutes}
-          type="number"
-          min={1}
-          max={MAX_MINUTES}
-          aria-label="Notify minutes before cold"
-          defaultValue={settings.notifyBeforeMinutes}
-          onChange={(e) => {
-            const minutes = e.target.valueAsNumber;
-            if (isMinutes(minutes) && minutes !== settings.notifyBeforeMinutes) update.mutate({ notifyBeforeMinutes: minutes });
-          }}
-        />{' '}
+        <MinutesField saved={settings.notifyBeforeMinutes} save={(minutes) => update.mutateAsync({ notifyBeforeMinutes: minutes })} />{' '}
         minutes before the cache goes cold, notify with the wake cost
       </p>
       {hook && <HookLine hook={hook} />}
