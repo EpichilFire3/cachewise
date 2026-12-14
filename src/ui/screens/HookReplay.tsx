@@ -15,7 +15,7 @@ export function HookLine({ hook }: { hook: Hook }) {
     <p>
       <Tip tip={`the hook replay's row for ${formatMinuteCount(row.minutes)}: every away gap of the loaded history, ${MOST_SAVED}`}>
         {formatMinuteCount(row.minutes)} before cold: {row.perDay.toFixed(1)} notifies a day, {isRange ? '' : 'up to '}
-        {formatMoney(row.nearMisses.money, 2)} in near misses (
+        {formatMoney(row.nearMisses.money, 2)} in near misses{isRange ? ', at most' : ''} (
         {formatCompactTokens(row.nearMisses.tokens)}), ceiling {formatMoney(row.ceiling.money, 2)}
       </Tip>
     </p>
