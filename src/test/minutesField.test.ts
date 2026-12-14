@@ -65,4 +65,30 @@ describe('the minutes before cold field', () => {
 
     expect({ shown: field.state().shown, sent: field.sent() }).toEqual({ shown: '20', sent: [] });
   });
+
+  it('still saves a number typed just before the screen closes', async () => {
+    const field = await mount(10);
+
+    await field.typeOver('15');
+    expect(field.sent()).toEqual([]);
+    await field.close();
+    await field.rest();
+
+    expect({ saved: field.saved(), sent: field.sent() }).toEqual({ saved: 15, sent: [15] });
+  });
+
+  it('keeps the text typed while a save is on its way when its answer arrives, and then saves that text', async () => {
+    const field = await mount(10, true, true);
+    await field.typeOver('15');
+    await field.rest();
+    expect(field.sent()).toEqual([15]);
+
+    await field.typeOver('20');
+    await field.answer();
+    expect({ ...field.state(), sent: field.sent() }).toEqual({ shown: '20', focused: true, sent: [15] });
+
+    await field.rest();
+    await field.answer();
+    expect({ ...field.state(), saved: field.saved(), sent: field.sent() }).toEqual({ shown: '20', focused: true, saved: 20, sent: [15, 20] });
+  });
 });

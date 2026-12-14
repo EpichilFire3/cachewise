@@ -162,11 +162,18 @@ export interface MinutesField {
   saved: () => number;
   /** Every M this tab asked the server to save, in order. */
   sent: () => number[];
+  /** Lets the oldest save still waiting for its answer have it; only for a server that holds its answers. */
+  answer: () => Promise<void>;
+  /** Closes the screen and nothing else: the page, the server and the clock go on. */
+  close: () => Promise<void>;
   unmount: () => void;
 }
 
-/** The hook settings over a server that has `minutes` saved, with the minutes field clicked into when `focused`. */
-export async function mountMinutesField(minutes: number, focused = true): Promise<MinutesField> {
+/**
+ * The hook settings over a server that has `minutes` saved, with the minutes field clicked into when `focused`.
+ * A server that holds its answers saves at once, and answers a save only when `answer` is called.
+ */
+export async function mountMinutesField(minutes: number, focused = true, holdsAnswers = false): Promise<MinutesField> {
   const page = new FakeDocument();
   vi.stubGlobal('window', globalThis);
   vi.stubGlobal('document', page);
@@ -177,12 +184,18 @@ export async function mountMinutesField(minutes: number, focused = true): Promis
   const base = liveResponse([]);
   let live: LiveResponse = { ...base, settings: { ...base.settings, notifyBeforeMinutes: minutes } };
   const sent: number[] = [];
-  vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+  const held: (() => void)[] = [];
+  vi.stubGlobal('fetch',(path: string, init?: RequestInit) => {
     if (init?.method !== 'PUT') return Promise.resolve(Response.json(path === '/api/live' ? live : {}));
     const patch = parsePatch(JSON.parse(String(init.body)));
     if (patch?.notifyBeforeMinutes !== undefined) sent.push(patch.notifyBeforeMinutes);
     if (patch) live = { ...live, settings: { ...live.settings, ...patch } };
-    return Promise.resolve(Response.json(patch ? live.settings : {}, { status: patch ? 200 : 400 }));
+    // Written now, so an answer that comes late still tells of the settings as this save left them.
+    const answer = Response.json(patch ? live.settings : {}, { status: patch ? 200 : 400 });
+    if (!holdsAnswers) return Promise.resolve(answer);
+    return new Promise<Response>((resolve) => {
+      held.push(() => resolve(answer));
+    });
   });
 
   // React looks for a page once, when it loads, so it loads after the page is in place.
@@ -244,6 +257,16 @@ export async function mountMinutesField(minutes: number, focused = true): Promis
     state: () => ({ shown: field().value, focused: isFocused() }),
     saved: () => live.settings.notifyBeforeMinutes,
     sent: () => sent,
+    answer: async () => {
+      const release = held.shift();
+      if (!release) throw new Error('no save is waiting for its answer');
+      release();
+      await run(KEY_GAP);
+    },
+    close: async () => {
+      root.unmount();
+      await run(KEY_GAP);
+    },
     unmount: () => {
       root.unmount();
       client.clear();
