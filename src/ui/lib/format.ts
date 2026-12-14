@@ -48,6 +48,9 @@ export function formatDuration(ms: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
+/** A whole number of minutes in words, in the singular at one: 1 minute, 10 minutes. */
+export const formatMinuteCount = (m: number): string => `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+
 /** A length of time given in minutes, as formatDuration reads it. */
 export const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 

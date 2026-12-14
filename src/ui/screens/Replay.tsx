@@ -87,7 +87,7 @@ export function Replay() {
         <>
           <p>
             Cost of one gap at the median prefix of the history,{' '}
-            <Tip tip={`the middle prefix (reads plus writes) of every priced request in the loaded history, from ${charts.median.model}`}>{charts.median.tokens}</Tip> tokens.
+            <Tip tip={`the middle prefix (reads plus writes) of every priced request in the loaded history, from ${charts.median.model}`}>{formatTokens(charts.median.tokens)}</Tip>.
             Ticks on the axis are your non-busy away gaps
             {charts.awayBeyondRange > 0 && (
               <>
