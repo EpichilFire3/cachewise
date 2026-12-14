@@ -33,6 +33,8 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
   const last = shown.at(-1);
   if (!last) return <p className="empty">No requests to draw.</p>;
   const x = (i: number) => PAD + i * PITCH + 8;
+  // Centred under the last bar, the caption ran off whichever edge that bar was near: it hangs from the side with room.
+  const isCaptionRight = x(shown.length - 1) > W / 2;
   const spans: Span[] = shown.map((r, i) => {
     const next = shown[i + 1];
     const gapMs = next ? next.ts - r.ts : awayMinutes * MINUTE;
@@ -76,7 +78,7 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
             </text>
           </g>
         ))}
-        <text className="axis" x={x(shown.length - 1)} y={H - 14} textAnchor="middle">
+        <text className="axis" x={isCaptionRight ? x(shown.length - 1) + 10 + BAR : x(shown.length - 1) - 8} y={H - 14} textAnchor={isCaptionRight ? 'end' : 'start'}>
           this request, then the time away
         </text>
       </svg>
