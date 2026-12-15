@@ -1,4 +1,5 @@
 import type { HookInputs, HookReplay as Hook, HookRow, Stake } from '../../core/hook';
+import { Details, DetailsButton } from '../components/Details';
 import { Tip } from '../components/Tip';
 import { formatCompactTokens, formatMinuteCount, formatTokens, priceTip } from '../lib/format';
 import { formatMoney } from '../../core/wording';
@@ -12,13 +13,16 @@ export function HookLine({ hook }: { hook: Hook }) {
   if (!row) return <p className="empty">{NO_GAPS}</p>;
   const isRange = row.nearMisses.money.low !== row.nearMisses.money.high;
   return (
-    <p>
-      <Tip tip={`the hook replay's row for ${formatMinuteCount(row.minutes)}: every away gap of the loaded history, ${MOST_SAVED}`}>
-        {formatMinuteCount(row.minutes)} before cold: {row.perDay.toFixed(1)} notifies a day, {isRange ? '' : 'up to '}
-        {formatMoney(row.nearMisses.money, 2)} in near misses{isRange ? ', at most' : ''} (
-        {formatCompactTokens(row.nearMisses.tokens)}), ceiling {formatMoney(row.ceiling.money, 2)}
-      </Tip>
-    </p>
+    <Details>
+      <DetailsButton of="the notify hook line" />
+      <p>
+        <Tip tip={`the hook replay's row for ${formatMinuteCount(row.minutes)}: every away gap of the loaded history, ${MOST_SAVED}`}>
+          {formatMinuteCount(row.minutes)} before cold: {row.perDay.toFixed(1)} notifies a day, {isRange ? '' : 'up to '}
+          {formatMoney(row.nearMisses.money, 2)} in near misses{isRange ? ', at most' : ''} (
+          {formatCompactTokens(row.nearMisses.tokens)}), ceiling {formatMoney(row.ceiling.money, 2)}
+        </Tip>
+      </p>
+    </Details>
   );
 }
 
@@ -85,7 +89,8 @@ export function HookReplay({ hook }: { hook: Hook }) {
       {hook.gaps === 0 ? (
         <p className="empty">{NO_GAPS}</p>
       ) : (
-        <>
+        <Details>
+          <DetailsButton of="the notify hook table" />
           <p>
             Every away gap of the loaded history, busy ones included, under each timing of the hook. Near-miss and ceiling money and tokens are{' '}
             {MOST_SAVED}.
@@ -129,7 +134,7 @@ export function HookReplay({ hook }: { hook: Hook }) {
               away gaps have no price and are left out of the money
             </p>
           )}
-        </>
+        </Details>
       )}
     </>
   );

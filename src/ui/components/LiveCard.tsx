@@ -5,6 +5,7 @@ import { useCancelNotify } from '../api/live';
 import { forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
 import { formatDayTime, formatMoney, sessionName } from '../../core/wording';
 import { useNow } from '../lib/useNow';
+import { Details, DetailsButton } from './Details';
 import { Tip } from './Tip';
 
 interface LiveCardProps {
@@ -46,6 +47,7 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
   const share = cold ? 0 : computeWarmth(card.lastTs, card.expiresAt, now);
   const percent = Math.round(share * 100);
   const windowName = card.window === '5m' ? '5-minute' : '1-hour';
+  const reading = `${percent}% of the ${windowName} window left; expires at ${formatClock(card.expiresAt)}`;
   return (
     <div
       className="meter"
@@ -54,7 +56,8 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      title={`${percent}% of the ${windowName} window left; expires at ${formatClock(card.expiresAt)}`}
+      aria-valuetext={reading}
+      title={reading}
       tabIndex={0}
       style={{ '--warmth': share } as CSSProperties}
     />
@@ -74,49 +77,52 @@ export function LiveCard({ card }: LiveCardProps) {
   );
 
   return (
-    <article className="card">
-      <h2>
-        <Tip tip={`session ${card.sessionId}, project ${card.project}${forkTip(card.forkedFrom)}`}>{name}</Tip> {card.title && <small>{card.project}</small>}{' '}
-        <span className={`badge state-${state}`}>{label}</span>
-      </h2>
-      <WarmthMeter card={card} now={now} cold={state === 'cold'} />
-      {state !== 'cold' && (
-        <p>
-          <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${card.window === '5m' ? '5-minute' : '1-hour'} window at ${formatClock(card.expiresAt)}`}>
-            {formatCountdown(left)} left
-          </Tip>
-        </p>
-      )}
-      {card.notifyDue !== null && card.notifyDue > now && (
-        <p>
-          <Tip tip={`the notify hook fires at ${formatClock(card.notifyDue)} unless you prompt or cancel`}>notify in {formatCountdown(card.notifyDue - now)}</Tip>{' '}
-          <button type="button" onClick={() => cancel.mutate(card.sessionId)} disabled={cancel.isPending}>
-            Cancel notify
-          </button>
-        </p>
-      )}
-      {wake ? (
-        <p>
-          wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatMoney(wake.now, 2)}</Tip>, after expiry{' '}
-          <Tip tip={wakeTip(`${card.window === '5m' ? '5-minute' : '1-hour'} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
-          <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>, last request {lastTokens}
-        </p>
-      ) : (
-        <p className="warn">
-          no price for this model, last request {lastTokens}
-        </p>
-      )}
-      {state === 'waiting' && wake && <Recommendation card={card} wake={wake} />}
-      {card.runs.length > 0 && (
-        <ul>
-          {card.runs.map((run) => (
-            <li key={run.id}>
-              <Tip tip={`subagent run ${run.id}`}>{runName(run.task, card)}</Tip>:{' '}
-              {run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : `cold since ${formatDayTime(run.expiresAt)}`}
-            </li>
-          ))}
-        </ul>
-      )}
-    </article>
+    <Details>
+      <article className="card">
+        <h2>
+          <Tip tip={`session ${card.sessionId}, project ${card.project}${forkTip(card.forkedFrom)}`}>{name}</Tip> {card.title && <small>{card.project}</small>}{' '}
+          <span className={`badge state-${state}`}>{label}</span>
+        </h2>
+        <WarmthMeter card={card} now={now} cold={state === 'cold'} />
+        <DetailsButton of={name} />
+        {state !== 'cold' && (
+          <p>
+            <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${card.window === '5m' ? '5-minute' : '1-hour'} window at ${formatClock(card.expiresAt)}`}>
+              {formatCountdown(left)} left
+            </Tip>
+          </p>
+        )}
+        {card.notifyDue !== null && card.notifyDue > now && (
+          <p>
+            <Tip tip={`the notify hook fires at ${formatClock(card.notifyDue)} unless you prompt or cancel`}>notify in {formatCountdown(card.notifyDue - now)}</Tip>{' '}
+            <button type="button" onClick={() => cancel.mutate(card.sessionId)} disabled={cancel.isPending}>
+              Cancel notify
+            </button>
+          </p>
+        )}
+        {wake ? (
+          <p>
+            wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatMoney(wake.now, 2)}</Tip>, after expiry{' '}
+            <Tip tip={wakeTip(`${card.window === '5m' ? '5-minute' : '1-hour'} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
+            <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>, last request {lastTokens}
+          </p>
+        ) : (
+          <p className="warn">
+            no price for this model, last request {lastTokens}
+          </p>
+        )}
+        {state === 'waiting' && wake && <Recommendation card={card} wake={wake} />}
+        {card.runs.length > 0 && (
+          <ul>
+            {card.runs.map((run) => (
+              <li key={run.id}>
+                <Tip tip={`subagent run ${run.id}`}>{runName(run.task, card)}</Tip>:{' '}
+                {run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : `cold since ${formatDayTime(run.expiresAt)}`}
+              </li>
+            ))}
+          </ul>
+        )}
+      </article>
+    </Details>
   );
 }

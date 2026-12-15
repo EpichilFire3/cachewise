@@ -3,6 +3,7 @@ import { EXAMPLE, maxAway, prefixCost, warmthAfter, type HowItWorks as Numbers }
 import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import { useReplay } from '../api/history';
 import { CostGraph } from '../components/CostGraph';
+import { Details, DetailsButton } from '../components/Details';
 import { EarlyChange } from '../components/EarlyChange';
 import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
@@ -29,36 +30,42 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
 
   return (
     <>
-      <p>
-        {isExample ? 'Example numbers, not yours: ' : 'The request at the median prefix of the loaded history, the one the Replay curves use: '}
-        <Tip tip={`${PREFIX_TIP}\n${prices}`}>{formatTokens(how.tokens)}</Tip> of prefix on {how.model}, {windowName}.
-      </p>
-      <div className="slider">
-        <label htmlFor="time-away">Time away</label>
-        <input
-          id="time-away"
-          type="range"
-          min={0}
-          max={max}
-          step={1}
-          value={minutes}
-          aria-valuetext={away}
-          onChange={(e) => {
-            playback.pause();
-            setMinutes(Number(e.target.value));
-          }}
-        />
-        <output htmlFor="time-away">{away}</output>
-        <button type="button" onClick={playback.toggle}>
-          {playback.playing ? 'Pause' : 'Play'}
-        </button>
-      </div>
-      <p role="status">
-        After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}:{' '}
-        <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{formatMoney(cost, 2)}</Tip>.
-      </p>
+      <Details>
+        <DetailsButton of="the prefix size and the cost after the time away" />
+        <p>
+          {isExample ? 'Example numbers, not yours: ' : 'The request at the median prefix of the loaded history, the one the Replay curves use: '}
+          <Tip tip={`${PREFIX_TIP}\n${prices}`}>{formatTokens(how.tokens)}</Tip> of prefix on {how.model}, {windowName}.
+        </p>
+        <div className="slider">
+          <label htmlFor="time-away">Time away</label>
+          <input
+            id="time-away"
+            type="range"
+            min={0}
+            max={max}
+            step={1}
+            value={minutes}
+            aria-valuetext={away}
+            onChange={(e) => {
+              playback.pause();
+              setMinutes(Number(e.target.value));
+            }}
+          />
+          <output htmlFor="time-away">{away}</output>
+          <button type="button" onClick={playback.toggle}>
+            {playback.playing ? 'Pause' : 'Play'}
+          </button>
+        </div>
+        <p role="status">
+          After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}:{' '}
+          <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{formatMoney(cost, 2)}</Tip>.
+        </p>
+      </Details>
       <h2>The prefix, warm and cold</h2>
-      <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
+      <Details>
+        <DetailsButton of="the prefix sizes and costs" />
+        <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
+      </Details>
       <h2>Your requests in order</h2>
       <p>
         {isExample ? 'A made-up row of requests' : 'Your requests on the cache timeline of that request'}, ending at the median request, and what the time away does to its window.
@@ -67,7 +74,10 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
       <h2>Cost of the next message</h2>
       <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} inputs={`${formatTokens(how.tokens)} of prefix\n${prices}`} />
       <h2>Why the start of the prefix matters</h2>
-      <EarlyChange tokens={how.tokens} changedAt={CHANGED_AT} />
+      <Details>
+        <DetailsButton of="the prefix sizes in this illustration" />
+        <EarlyChange tokens={how.tokens} changedAt={CHANGED_AT} />
+      </Details>
     </>
   );
 }
@@ -75,8 +85,8 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
 export function HowItWorks() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <p role="status">Loading...</p>;
-  if (error) return <p role="alert">Could not load the replay numbers: {error.message}</p>;
+  if (isPending) return <><h1>How it works</h1><p role="status">Loading...</p></>;
+  if (error) return <><h1>How it works</h1><p role="alert">Could not load the replay numbers: {error.message}</p></>;
   const mine = data.found ? data.replay.howItWorks : null;
 
   return (

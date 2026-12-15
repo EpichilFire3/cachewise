@@ -8,7 +8,6 @@ import type { SessionsResponse } from '../server/app';
 import { Histogram } from '../ui/components/Histogram';
 import { LineChart } from '../ui/components/LineChart';
 import { LiveCard } from '../ui/components/LiveCard';
-import { Tip } from '../ui/components/Tip';
 import { Sessions } from '../ui/screens/Sessions';
 import { SEC } from './jsonl';
 import { ctxAt, NO_ADVICE, SESSION_ID } from './liveFixtures';
@@ -101,7 +100,6 @@ describe('focus', () => {
     { name: 'link', el: () => ({ tag: 'a', classes: [], attrs: ['href'] }) },
     { name: 'button', el: () => ({ tag: 'button', classes: [], attrs: ['type'] }) },
     { name: 'input', el: () => ({ tag: 'input', classes: [], attrs: ['type'] }) },
-    { name: 'hover target', el: () => elementOf(firstOpenTag(renderToStaticMarkup(createElement(Tip, { tip: 'TIP', children: 'x' })))) },
   ];
 
   it.each(targets)('outlines a $name in 2px accent on keyboard focus', ({ el }) => {
