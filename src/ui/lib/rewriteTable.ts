@@ -1,9 +1,8 @@
 import type { Rewrite } from '../../core/rewrites';
 import type { RequestView } from '../../core/sessions';
-import { formatTime } from '../../core/wording';
+import { formatTime, NOT_IN_LOG } from '../../core/wording';
 import { formatDuration } from './format';
 
-const NOT_IN_LOG = 'not in the log';
 const WINDOWS = { '5m': '5 minutes', '1h': '1 hour' } as const;
 const COLUMNS = [
   'time',

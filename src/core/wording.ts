@@ -47,11 +47,15 @@ export function runName(task: RunTask | null, session: Named): string {
   return task.agentType ? `${task.description} (${task.agentType})` : task.description;
 }
 
+/** What a value the log lacks reads as, in the heading and the copy table alike (Failure 25). */
+export const NOT_IN_LOG = 'not in the log';
+
 const WINDOW_NAMES: Record<Window, string> = { '5m': '5-minute window', '1h': '1-hour window' };
 
 /**
  * The cache window a timeline's heading names, each change with the time of the first request on the new window. Only requests whose
- * write recorded a window count: before the first write the 1-hour window is a fallback for the arithmetic, not a fact (Failure 24).
+ * write recorded a window count: before the first write the 1-hour window is a fallback for the arithmetic, not a fact (Failure 24). A
+ * timeline that wrote only unsplit says its window is not in the log; "no cache write" is for one on which no request wrote.
  */
 export function windowHeading(timeline: Pick<TimelineView, 'requests'>): string {
   const writes = timeline.requests.filter((r) => r.tokens.write5m + r.tokens.write1h > 0).sort((a, b) => a.logIndex - b.logIndex);
@@ -62,7 +66,8 @@ export function windowHeading(timeline: Pick<TimelineView, 'requests'>): string 
     parts.push(current === null ? WINDOW_NAMES[r.window] : `${WINDOW_NAMES[r.window]} from ${formatHourMinute(r.ts)}`);
     current = r.window;
   }
-  return parts.length > 0 ? parts.join(', ') : 'no cache write';
+  if (parts.length > 0) return parts.join(', ');
+  return timeline.requests.some((r) => r.tokens.writeUnsplit > 0) ? `window ${NOT_IN_LOG}` : 'no cache write';
 }
 
 /** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
