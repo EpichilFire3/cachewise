@@ -1,6 +1,6 @@
 import type { RewriteTotals as Totals } from '../../core/rewrites';
 import { formatMoney, formatTime } from '../../core/wording';
-import { formatTokens } from '../lib/format';
+import { COMPACTION_NOTE, formatTokens } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { Details, DetailsButton } from './Details';
 import { Tip } from './Tip';
@@ -35,6 +35,7 @@ export function RewriteTotals({ totals }: { totals: Totals }) {
                 <tr key={c.cause}>
                   <td>
                     {c.cause}
+                    {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
                     {c.cause === 'expiry' && (
                       <>
                         {' '}
