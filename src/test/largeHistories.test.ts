@@ -46,6 +46,7 @@ function requestView(k: number): RequestView {
     logIndex: k,
     tokens: { input: 0, read: first ? 0 : TOKENS, write5m: 0, write1h: first ? TOKENS : 0, writeUnsplit: 0, output: 0 },
     cost: { point, low: point, high: point },
+    rewrite: null,
   };
 }
 

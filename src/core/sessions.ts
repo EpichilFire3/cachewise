@@ -22,8 +22,8 @@ export interface RequestView {
   tokens: { input: number; read: number; write5m: number; write1h: number; writeUnsplit: number; output: number };
   /** null: the model has no price-file entry. */
   cost: Money | null;
-  /** Set when the request rewrote a prefix the request before it had cached; null or absent otherwise, and for a first write. */
-  rewrite?: Rewrite | null;
+  /** Set when the request rewrote a prefix the request before it had cached; null otherwise, and for a first write. */
+  rewrite: Rewrite | null;
 }
 
 export interface TimelineView {
@@ -177,9 +177,10 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
   // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
   // A rewrite is compared with the request before it in the log even across a compaction.
   const windows: Window[] = [];
+  const bySegment = new Map<number, RequestView[]>();
   let lastWriteWindow: Window | null = null;
   let segmentStart = 0;
-  const views = requests.map((r, i): RequestView => {
+  requests.forEach((r, i) => {
     const prev = requests[i - 1];
     const before = prev && prev.segment === r.segment ? prev : undefined;
     if (!before) {
@@ -195,7 +196,7 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
     if (cost) built.cost = addMoney(built.cost, cost);
     else built.unpriced++;
     const prevWindow = windows[i - 1];
-    return {
+    const view: RequestView = {
       ts: r.ts,
       model: r.model,
       stop: r.stop,
@@ -208,16 +209,12 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
       cost,
       rewrite: prev && prevWindow ? rewriteOf(prev, r, prevWindow, window, price) : null,
     };
+    const group = bySegment.get(r.segment);
+    if (group) group.push(view);
+    else bySegment.set(r.segment, [view]);
   });
 
-  const segments = new Map<number, RequestView[]>();
-  views.forEach((v, i) => {
-    const segment = requests[i]?.segment ?? 0;
-    const group = segments.get(segment);
-    if (group) group.push(v);
-    else segments.set(segment, [v]);
-  });
-  for (const [segment, group] of [...segments].sort((a, b) => a[0] - b[0])) {
+  for (const [segment, group] of [...bySegment].sort((a, b) => a[0] - b[0])) {
     built.timelines.push({ segment, requests: group.sort((a, b) => a.ts - b.ts) });
   }
   return built;
