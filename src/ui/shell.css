@@ -11,6 +11,7 @@
 .shell-live a { display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
 .shell-live a:hover { text-decoration: underline; }
 .shell-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
+.shell-dot-working { background: var(--fg); }
 .shell-dot-waiting { background: var(--warm); }
 .shell-dot-cold { background: var(--cold); }
 
