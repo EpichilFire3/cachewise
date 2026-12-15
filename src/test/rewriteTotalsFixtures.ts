@@ -21,7 +21,10 @@ export const DAY = 24 * HOUR;
 export const requestLine = (id: string, at: number, usage: Usage, model?: string): string =>
   model === undefined ? assistant({ id, at, usage }) : assistant({ id, at, usage, model });
 
-/** The rewrite totals of a session list with no rewrite: one zero row per cause, nothing unpriced, no period. */
+/**
+ * The rewrite totals of a session list with no rewrite: one zero row per cause, nothing unpriced, no period,
+ * and no compaction call (every figure zero, nothing unpriced).
+ */
 export const NO_REWRITES: RewriteTotals = {
   causes: [
     { cause: 'compaction', count: 0, tokens: 0, extra: NO_MONEY },
@@ -31,6 +34,7 @@ export const NO_REWRITES: RewriteTotals = {
     { cause: 'unknown', count: 0, tokens: 0, extra: NO_MONEY },
   ],
   unpriced: 0,
+  compactionCalls: { count: 0, cold: 0, auto: 0, contextTokens: 0, cost: NO_MONEY, unpriced: 0 },
   period: null,
 };
 

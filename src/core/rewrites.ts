@@ -1,4 +1,5 @@
 // Pure: works out whether a request rewrote a prefix the cache already held, and why, and totals those rewrites. The one place a request's cause is worked out.
+import { totalCompactionCalls, type CompactionCall, type CompactionCallTotals } from './compactionCalls';
 import { prefixOf, WINDOW_MS } from './keepWarm';
 import { addMoney, NO_MONEY, type Money, type ModelPrice, type Window } from './pricing';
 import type { DecidingMissReason, PrefixPart } from './requestRecords';
@@ -98,12 +99,14 @@ export interface RewriteTotals {
   causes: CauseTotal[];
   /** Rewrites whose model has no price-file entry: counted, with no extra cost. */
   unpriced: number;
+  /** The estimated calls of the compactions, kept apart: never part of a row above. */
+  compactionCalls: CompactionCallTotals;
   /** The earliest and the latest request of the loaded logs; null when there is none. */
   period: { from: number; to: number } | null;
 }
 
 /** The rewrites of the given requests (every session's and subagent run's, on the Sessions screen), summed per cause from the same per-request rewrites the session page lists. */
-export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null }[]): RewriteTotals {
+export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null; compactionCall?: CompactionCall }[]): RewriteTotals {
   const rewrites = requests.flatMap((r) => (r.rewrite ? [r.rewrite] : []));
   const times = requests.map((r) => r.ts);
   return {
@@ -117,6 +120,7 @@ export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null }[
       };
     }),
     unpriced: rewrites.filter((r) => !r.extra).length,
+    compactionCalls: totalCompactionCalls(requests.flatMap((r) => (r.compactionCall ? [r.compactionCall] : []))),
     period: times.length > 0 ? { from: times.reduce((a, b) => Math.min(a, b)), to: times.reduce((a, b) => Math.max(a, b)) } : null,
   };
 }

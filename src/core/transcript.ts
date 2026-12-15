@@ -4,10 +4,25 @@
 import { addRecord, addShape, newRecords, readRequest, toMissReason, type MissReason, type PrefixPart, type Records, type RecordEntry } from './requestRecords';
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
-export const PARSER_VERSION = 4;
+export const PARSER_VERSION = 5;
 
 export type StopReason = 'tool_use' | 'end_turn' | 'other';
 export type UserClass = 'human' | 'task' | 'handback' | 'other';
+
+/** The numbers Claude Code records with a compaction: the context it summarised and the summary it wrote (the context left after it). */
+export interface CompactionNumbers {
+  trigger: 'manual' | 'auto';
+  contextTokens: number;
+  summaryTokens: number;
+  durationMs: number;
+}
+
+export interface CompactionRecord {
+  /** When the compaction finished, which is when its boundary entry is logged. */
+  ts: number;
+  /** null: an older Claude Code recorded no numbers. */
+  numbers: CompactionNumbers | null;
+}
 
 export interface RawRequest {
   ts: number;
@@ -28,6 +43,8 @@ export interface RawRequest {
   changed?: PrefixPart[];
   /** The miss reason Claude Code recorded on the response; absent when it recorded none. */
   missReason?: MissReason;
+  /** The compaction that came right before this request; absent on any other request. */
+  compaction?: CompactionRecord;
 }
 
 export interface BackgroundTask {
@@ -78,6 +95,7 @@ interface Entry extends RecordEntry {
   requestRef?: string;
   timestamp?: string;
   forkedFrom?: { sessionId?: unknown };
+  compactMetadata?: { trigger?: unknown; preTokens?: unknown; postTokens?: unknown; durationMs?: unknown };
   isMeta?: boolean;
   origin?: { kind?: string };
   promptSource?: string;
@@ -132,6 +150,13 @@ function textOf(content: string | Block[] | undefined): string {
   return content.map((b) => (b?.type === 'text' && typeof b.text === 'string' ? b.text : '')).join('\n');
 }
 
+function toCompactionNumbers(meta: Entry['compactMetadata']): CompactionNumbers | null {
+  const { trigger, preTokens, postTokens, durationMs } = meta ?? {};
+  const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if ((trigger !== 'manual' && trigger !== 'auto') || !isCount(preTokens) || !isCount(postTokens) || !isCount(durationMs)) return null;
+  return { trigger, contextTokens: preTokens, summaryTokens: postTokens, durationMs };
+}
+
 const titleOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 export function parseTranscript(text: string): ParsedFile {
@@ -154,6 +179,7 @@ export function parseTranscript(text: string): ParsedFile {
   const lines = text.split('\n');
   const lastIsPartial = !text.endsWith('\n');
   let segment = 0;
+  let compaction: CompactionRecord | undefined;
 
   lines.forEach((line, index) => {
     if (!line.trim()) return;
@@ -189,12 +215,19 @@ export function parseTranscript(text: string): ParsedFile {
       out.generatedTitle = titleOf(entry.aiTitle) ?? out.generatedTitle;
     } else if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
       segment++;
+      compaction = Number.isFinite(ts) ? { ts, numbers: toCompactionNumbers(entry.compactMetadata) } : { ts: out.lastTs, numbers: null };
     } else if (entry.type === 'api-request-shape') {
       addShape(entry, records);
     } else if (entry.type === 'api-request' && Number.isFinite(ts)) {
       addRecord(entry, ts, records);
     } else if (entry.type === 'assistant' && Number.isFinite(ts)) {
+      const before = out.requests.length;
       readAssistant(entry, ts, segment, out, byMessage, records, openTasks);
+      const added = out.requests.length > before ? out.requests.at(-1) : undefined;
+      if (added && compaction) {
+        added.compaction = compaction;
+        compaction = undefined;
+      }
     } else if (entry.type === 'user' && Number.isFinite(ts)) {
       readUser(entry, ts, out, openTasks);
     }

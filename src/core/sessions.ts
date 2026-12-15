@@ -1,6 +1,7 @@
 // Pure: turns parsed files into the numbers the screens show. The server feeds it.
 import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type ModelPrice, type PriceFile, type Window } from './pricing';
 import { prefixOf } from './keepWarm';
+import { compactionCallOf, type CompactionCall } from './compactionCalls';
 import { rewriteOf, type Rewrite } from './rewrites';
 import type { ParsedFile, RawRequest, StopReason, UserClass } from './transcript';
 
@@ -24,6 +25,8 @@ export interface RequestView {
   cost: Money | null;
   /** Set when the request rewrote a prefix the request before it had cached; null otherwise, and for a first write. */
   rewrite: Rewrite | null;
+  /** The estimated call of the compaction right before this request; absent on any other request, and when the log lacks the compaction's numbers. */
+  compactionCall?: CompactionCall;
 }
 
 export interface TimelineView {
@@ -213,6 +216,8 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
       cost,
       rewrite: prev && prevWindow ? rewriteOf(prev, r, prevWindow, window, price) : null,
     };
+    const call = r.compaction && prev && prevWindow && compactionCallOf(r.compaction, prev, prevWindow, priceOf(prices, prev.model));
+    if (call) view.compactionCall = call;
     const group = bySegment.get(r.segment);
     if (group) group.push(view);
     else bySegment.set(r.segment, [view]);
