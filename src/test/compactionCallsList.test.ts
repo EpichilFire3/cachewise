@@ -99,10 +99,16 @@ describe('compaction call on the Rewrites list', () => {
     expect({ context: text.includes('150,000'), summary: text.includes('20,000'), noPrice: text.includes('no price') }).toEqual({ context: true, summary: true, noPrice: true });
   });
 
+  // The same requests as the warm fixture, so the rewrite's own measured figures are the warm page's
+  // (criterion 9); "no estimate" is no money figure beyond those, and neither end of the warm call's range.
   it('says the log lacks the detail and shows no estimate for a compaction recorded without the numbers', async () => {
     const page = await pageOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }, PRICED), compaction(T0 + 2 * MIN), requestLine('msg_2', T0 + 3 * MIN, { write5m: 25_000 }, PRICED)));
+    const moneyIn = (s: string): string[] => s.match(/\$[\d,]+(?:\.\d+)?/g) ?? [];
+    const warmFigures = new Set(moneyIn(sectionText(await pageOf(warmSession()))));
+    const callEstimate = ['$0.2480', '$0.3875'];
 
     const text = sectionText(page);
-    expect({ lacks: text.includes('the log lacks the detail'), estimated: text.includes('estimated') }).toEqual({ lacks: true, estimated: false });
+    const estimates = moneyIn(text).filter((f) => !warmFigures.has(f) || callEstimate.includes(f));
+    expect({ lacks: text.includes('the log lacks the detail'), estimates }).toEqual({ lacks: true, estimates: [] });
   });
 });
