@@ -104,7 +104,7 @@ export function LiveSettings() {
             }}
           >
             <option value="browser">Browser</option>
-            {(windows?.available || settings.notifyChannel === 'windows') && <option value="windows">Windows</option>}
+            {windows?.available && <option value="windows">Windows</option>}
           </select>
         </label>{' '}
         A fired notify goes to this channel, and to the other one when this one cannot deliver.
