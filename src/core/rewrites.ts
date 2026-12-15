@@ -1,5 +1,4 @@
-// Pure: works out whether a request rewrote a prefix the cache already held, and why. The session view and the
-// totals both read it, so the two cannot disagree on a cause.
+// Pure: works out whether a request rewrote a prefix the cache already held, and why. The one place a request's cause is worked out.
 import { prefixOf, WINDOW_MS } from './keepWarm';
 import type { Money, ModelPrice, Window } from './pricing';
 import type { DecidingMissReason, PrefixPart } from './requestRecords';
@@ -20,7 +19,7 @@ export interface Rewrite {
   isRecorded: boolean;
   also: AlsoChanged[];
   /** An unknown cause: a change could not be seen because a request record is missing. Otherwise the records showed no change. */
-  lacksDetail: boolean;
+  isDetailMissing: boolean;
   /** Rewritten tokens at the write price of the window written on, less the read price; null: the model has no price-file entry. */
   extra: Money | null;
 }
@@ -71,7 +70,7 @@ export function rewriteOf(prev: RawRequest, cur: RawRequest, prevWindow: Window,
   if (cause === 'compaction' && isExpired) also.push('expiry');
   if (cause !== 'model switch' && isModelChanged) also.push('model switch');
   // After a compaction the messages differ by definition, which says nothing.
-  if (cause !== 'compaction') also.push(...seen.filter((part) => !changed.includes(part)));
+  also.push(...seen.filter((part) => !changed.includes(part) && !(cause === 'compaction' && part === 'earlier messages')));
 
   return {
     tokens,
@@ -79,7 +78,7 @@ export function rewriteOf(prev: RawRequest, cur: RawRequest, prevWindow: Window,
     changed,
     isRecorded,
     also,
-    lacksDetail: !cur.changed || prev.startTs === undefined,
+    isDetailMissing: !cur.changed || prev.startTs === undefined,
     extra: price ? priceWriteOverRead(tokens, window, price).extra : null,
   };
 }

@@ -116,7 +116,7 @@ const REMEDY: Record<Exclude<RewriteCause, 'unknown'>, string> = {
 
 /** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
 export function causeLabel(r: Rewrite): string {
-  if (r.cause === 'unknown') return r.lacksDetail ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
+  if (r.cause === 'unknown') return r.isDetailMissing ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
   return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
 }
 
@@ -125,7 +125,7 @@ export function rewriteTip(r: Rewrite): string {
   const lines = [r.isRecorded ? 'Claude Code recorded this cause.' : 'cachewise worked this cause out.'];
   if (r.also.length > 0) lines.push(`Also: ${r.also.map((a) => ALSO_WORDS[a]).join('; ')}.`);
   if (r.cause !== 'unknown') lines.push(REMEDY[r.cause]);
-  else if (r.lacksDetail) lines.push('A request record is missing, so a change could not be seen. Newer Claude Code versions write them.');
+  else if (r.isDetailMissing) lines.push('A request record is missing, so a change could not be seen. Newer Claude Code versions write them.');
   else lines.push('Both request records show no change, so there is nothing to change on your side.');
   return lines.join('\n');
 }

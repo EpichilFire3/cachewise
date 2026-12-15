@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelPrice, Window } from '../core/pricing';
+import type { PrefixPart } from '../core/requestRecords';
 import { rewriteOf, type Rewrite, type RewriteCause } from '../core/rewrites';
 import type { RawRequest } from '../core/transcript';
 import { causeLabel, rewriteTip } from '../ui/lib/format';
@@ -213,20 +214,37 @@ describe('rewriteOf second change', () => {
   it('names no second change for a model switch alone', () => {
     expect(rewrite(PREV, cur({ model: OTHER_MODEL })).also).toEqual([]);
   });
+
+  // Behaviour 9 across a compaction inside the window, same model: the cause is compaction and any other
+  // part that also changed is a second change. Behaviour 5.1: after a compaction the earlier messages
+  // differ by definition, so that alone is no second change.
+  const compacted: { part: PrefixPart }[] = [{ part: 'tools' }, { part: 'system prompt' }, { part: 'settings' }];
+
+  it.each(compacted)('names a $part change across a compaction as a second change', ({ part }) => {
+    const found = rewrite(PREV, cur({ segment: 1, changed: [part] }));
+
+    expect({ cause: found.cause, hasPart: found.also.includes(part) }).toEqual({ cause: 'compaction', hasPart: true });
+  });
+
+  it('names no second change across a compaction whose only change is the earlier messages', () => {
+    const found = rewrite(PREV, cur({ segment: 1, changed: ['earlier messages'] }));
+
+    expect({ cause: found.cause, also: found.also }).toEqual({ cause: 'compaction', also: [] });
+  });
 });
 
 describe('rewriteOf unknown', () => {
   // Behaviour 10: unknown lacks the detail when either request has no record.
-  const rows: { name: string; prev: RawRequest; current: RawRequest; lacksDetail: boolean }[] = [
-    { name: 'this request has no record', prev: PREV, current: raw({ ts: T0 + 65 * SEC, write5m: 100_000 }), lacksDetail: true },
-    { name: 'the request before it has no record', prev: raw({ ts: T0 + 5 * SEC, write5m: 100_000 }), current: cur({}), lacksDetail: true },
-    { name: 'both records show no change', prev: PREV, current: cur({}), lacksDetail: false },
+  const rows: { name: string; prev: RawRequest; current: RawRequest; isDetailMissing: boolean }[] = [
+    { name: 'this request has no record', prev: PREV, current: raw({ ts: T0 + 65 * SEC, write5m: 100_000 }), isDetailMissing: true },
+    { name: 'the request before it has no record', prev: raw({ ts: T0 + 5 * SEC, write5m: 100_000 }), current: cur({}), isDetailMissing: true },
+    { name: 'both records show no change', prev: PREV, current: cur({}), isDetailMissing: false },
   ];
 
-  it.each(rows)('gives lacksDetail $lacksDetail when $name', ({ prev, current, lacksDetail }) => {
+  it.each(rows)('gives isDetailMissing $isDetailMissing when $name', ({ prev, current, isDetailMissing }) => {
     const found = rewrite(prev, current);
 
-    expect({ cause: found.cause, lacksDetail: found.lacksDetail }).toEqual({ cause: 'unknown', lacksDetail });
+    expect({ cause: found.cause, isDetailMissing: found.isDetailMissing }).toEqual({ cause: 'unknown', isDetailMissing });
   });
 });
 
@@ -268,7 +286,7 @@ const rw = (fields: Partial<Rewrite>): Rewrite => ({
   changed: [],
   isRecorded: false,
   also: [],
-  lacksDetail: false,
+  isDetailMissing: false,
   extra: null,
   ...fields,
 });
@@ -276,8 +294,8 @@ const rw = (fields: Partial<Rewrite>): Rewrite => ({
 describe('causeLabel', () => {
   // Behaviour 10 quotes both wordings.
   const rows: { name: string; rewrite: Rewrite; label: string }[] = [
-    { name: 'an unknown cause with a record missing', rewrite: rw({ lacksDetail: true }), label: 'unknown: the log lacks the detail' },
-    { name: 'an unknown cause with both records and no change', rewrite: rw({ lacksDetail: false }), label: 'unknown: nothing in the request changed' },
+    { name: 'an unknown cause with a record missing', rewrite: rw({ isDetailMissing: true }), label: 'unknown: the log lacks the detail' },
+    { name: 'an unknown cause with both records and no change', rewrite: rw({ isDetailMissing: false }), label: 'unknown: nothing in the request changed' },
   ];
 
   it.each(rows)('reads "$label" for $name', ({ rewrite: r, label }) => {

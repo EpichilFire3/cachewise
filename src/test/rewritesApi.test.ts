@@ -169,7 +169,7 @@ describe('logs without request records', () => {
   it('says an unknown cause lacks the detail when the log has no request records', async () => {
     const body = await detailOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { write5m: 100_000 })));
 
-    expect(rewriteAt(own(body), T0 + MIN)?.lacksDetail).toBe(true);
+    expect(rewriteAt(own(body), T0 + MIN)?.isDetailMissing).toBe(true);
   });
 });
 
@@ -225,7 +225,7 @@ describe('causes from request records', () => {
   it('says an unknown cause is no change when both records show none', async () => {
     const found = await recordedRewrite([first(), second()], T0 + 65 * SEC);
 
-    expect({ cause: found?.cause, lacksDetail: found?.lacksDetail }).toEqual({ cause: 'unknown', lacksDetail: false });
+    expect({ cause: found?.cause, isDetailMissing: found?.isDetailMissing }).toEqual({ cause: 'unknown', isDetailMissing: false });
   });
 
   it('names the model switch as a second change on an expiry', async () => {
