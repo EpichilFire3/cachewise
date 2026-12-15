@@ -1,4 +1,5 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelPrice, PriceFile } from '../core/pricing';
 import { buildSession, WAKE_CAUSES, type RunTask, type SessionView, type WakeCause } from '../core/sessions';
@@ -95,11 +96,19 @@ async function listSources(logDir: string): Promise<Source[]> {
   return sources;
 }
 
-/** The path and modification time of every transcript: when it is unchanged, so is the history a load would build. */
+/** One transcript's part of the signature: its modification time and whether it can be read, so a file that becomes readable (or stops being) changes the signature. A file whose stat fails counts as time 0. */
+async function fileSignature(path: string): Promise<string> {
+  const st = await stat(path).catch(() => null);
+  if (!st) return '0';
+  const readable = await access(path, constants.R_OK).then(() => 'r', () => 'x');
+  return `${st.mtimeMs}:${readable}`;
+}
+
+/** The path, modification time and readability of every transcript: when it is unchanged, so is the history a load would build. */
 export async function scanSignature(logDir: string): Promise<string> {
   const sources = await listSources(logDir);
-  const mtimes = await Promise.all(sources.map((s) => stat(s.path).then((st) => st.mtimeMs, () => 0)));
-  return sources.map((s, i) => `${s.path}:${mtimes[i]}`).join('\n');
+  const parts = await Promise.all(sources.map((s) => fileSignature(s.path)));
+  return sources.map((s, i) => `${s.path}:${parts[i]}`).join('\n');
 }
 
 export async function loadHistory(logDir: string, homeDir: string): Promise<History> {
@@ -113,17 +122,30 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
 
   for (const source of sources) {
     // Stat before reading: a file that changes mid-read then has a newer mtime and is read again next scan.
-    const { mtimeMs } = await stat(source.path);
+    let mtimeMs: number;
+    try {
+      ({ mtimeMs } = await stat(source.path));
+    } catch {
+      // A dangling link or a file removed since the listing: the rest of the folder still loads, and the scan signature sees it return.
+      continue;
+    }
     let parsed = lookup(cache, source.path, mtimeMs);
     if (!parsed) {
-      parsed = parseTranscript(await readFile(source.path, 'utf8'));
+      let text: string;
+      try {
+        text = await readFile(source.path, 'utf8');
+      } catch {
+        // A file that stats but cannot be read (permissions, removed since the stat): skipped like the one above. Only the two I/O calls are guarded; a parser error still propagates.
+        continue;
+      }
+      parsed = parseTranscript(text);
       filesRead++;
     }
     next[source.path] = { mtimeMs, parsed };
     parsedBy.set(source, parsed);
     mtimeOf.set(source, mtimeMs);
   }
-  if (filesRead > 0 || Object.keys(cache).length !== sources.length) await saveParseCache(homeDir, next);
+  if (filesRead > 0 || Object.keys(cache).length !== Object.keys(next).length) await saveParseCache(homeDir, next);
 
   const report: ParseReport = {
     linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0, negativeGaps: 0,
@@ -141,13 +163,19 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
   const activity: Record<string, number> = {};
   for (const [source, parsed] of parsedBy) {
     if (source.parentId) continue;
-    const runs = sources.filter((s) => s.parentId === source.id && s.project === source.project);
+    const runs = sources.filter((s) => s.parentId === source.id && s.project === source.project && parsedBy.has(s));
     const children = await Promise.all(runs.map(async (s) => ({ id: s.id, parsed: parsedBy.get(s) as ParsedFile, task: await loadTask(s.path) })));
     const { view, counts } = buildSession(source.id, source.project, parsed, children, prices);
     sessions.push(view);
     activity[source.id] = Math.max(...[source, ...runs].map((s) => mtimeOf.get(s) ?? 0));
     report.negativeGaps += counts.negativeGaps;
     for (const cause of WAKE_CAUSES) report.wakeCauses[cause] += counts.wakeCauses[cause];
+  }
+  // A fork names its source by id; the name is known only once every session is built.
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  for (const s of sessions) {
+    const source = s.forkedFrom && byId.get(s.forkedFrom.id);
+    if (s.forkedFrom && source) s.forkedFrom.session = { title: source.title, project: source.project, startTs: source.startTs };
   }
   return { logDir, found: sessions.length > 0, sessions, report, prices, filesTotal: sources.length, filesRead, activity };
 }

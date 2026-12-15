@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { tokenTotal } from '../../core/sessions';
 import type { SessionSummary } from '../../server/app';
 import { useSessions } from '../api/history';
+import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
+import { RewriteTotals } from '../components/RewriteTotals';
 import { Tip } from '../components/Tip';
-import { costTip, formatMoney, formatTime, formatTokens, sessionName, tokensTip } from '../lib/format';
+import { costTip, forkTip, formatTokens, tokensTip } from '../lib/format';
+import { formatMoney, formatTime, sessionName } from '../../core/wording';
 
 type SortKey = 'name' | 'project' | 'startTs' | 'requestCount' | 'cost' | 'tokens' | 'subagentCount';
 
@@ -29,9 +32,20 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
-  if (isPending) return <p>Loading sessions...</p>;
-  if (error) return <p role="alert">Could not load sessions: {error.message}</p>;
-  if (!data.found) return <NoLogs logDir={data.logDir} />;
+  if (isPending) return <><h1>Sessions</h1><p role="status">Loading sessions...</p></>;
+  if (error) return <><h1>Sessions</h1><p role="alert">Could not load sessions: {error.message}</p></>;
+  if (!data.found) return <><h1>Sessions</h1><NoLogs logDir={data.logDir} /></>;
+
+  if (data.sessions.length === 0) {
+    return (
+      <section>
+        <h1>Sessions</h1>
+        <p className="empty" role="status">
+          No sessions in the log folder yet.
+        </p>
+      </section>
+    );
+  }
 
   const rows = [...data.sessions].sort((a, b) => {
     const [x, y] = [sortValue(a, sort.key), sortValue(b, sort.key)];
@@ -44,74 +58,78 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <section>
       <h1>Sessions</h1>
-      <table>
-        <thead>
-          <tr>
-            {COLUMNS.map((c) => (
-              <th key={c.key} className={c.numeric ? 'num' : undefined} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-                <button type="button" onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
-                  {c.label}
-                </button>
-              </th>
+      <Details>
+        <DetailsButton of="the sessions table" />
+        <table>
+          <thead>
+            <tr>
+              {COLUMNS.map((c) => (
+                <th key={c.key} className={c.numeric ? 'num' : undefined} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+                  <button type="button" onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
+                    {c.label}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.id}>
+                <td>
+                  <button type="button" className="link" title={`session ${s.id}${forkTip(s.forkedFrom)}`} onClick={() => onOpen(s.id)}>
+                    {sessionName(s)}
+                  </button>
+                </td>
+                <td>{s.project}</td>
+                <td className="num">
+                  {s.startTs === null ? (
+                    <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
+                  ) : (
+                    <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
+                  )}
+                </td>
+                <td className="num">
+                  <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
+                </td>
+                <td className="num">
+                  <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
+                  {s.unpriced > 0 && (
+                    <span className="warn">
+                      {' '}
+                      - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
+                    </span>
+                  )}
+                </td>
+                <td className="num">
+                  <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
+                </td>
+                <td className="num">
+                  <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
+                </td>
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((s) => (
-            <tr key={s.id}>
-              <td>
-                <button type="button" className="link" title={`session ${s.id}`} onClick={() => onOpen(s.id)}>
-                  {sessionName(s)}
-                </button>
-              </td>
-              <td>{s.project}</td>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={4}>Total</td>
               <td className="num">
-                {s.startTs === null ? (
-                  <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
-                ) : (
-                  <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
-                )}
-              </td>
-              <td className="num">
-                <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
-              </td>
-              <td className="num">
-                <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
-                {s.unpriced > 0 && (
+                <Tip tip={costTip('sum of the session costs above', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
+                {data.totals.unpriced > 0 && (
                   <span className="warn">
                     {' '}
-                    - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
+                    - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
                   </span>
                 )}
               </td>
               <td className="num">
-                <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
+                <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
               </td>
-              <td className="num">
-                <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
-              </td>
+              <td />
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <td colSpan={4}>Total</td>
-            <td className="num">
-              <Tip tip={costTip('sum of the session costs above', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
-              {data.totals.unpriced > 0 && (
-                <span className="warn">
-                  {' '}
-                  - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
-                </span>
-              )}
-            </td>
-            <td className="num">
-              <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
-            </td>
-            <td />
-          </tr>
-        </tfoot>
-      </table>
+          </tfoot>
+        </table>
+      </Details>
+      <RewriteTotals totals={data.totals.rewrites} />
     </section>
   );
 }

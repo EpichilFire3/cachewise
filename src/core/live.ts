@@ -1,9 +1,9 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
 import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
-import { priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
+import { priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import type { PolicyId, ReplayResult } from './replay';
-import { prefixTokens, type ClosedAway } from './replayCharts';
-import type { RequestView, RunTask, SessionView, TimelineView } from './sessions';
+import { priceWriteOverRead, type ClosedAway } from './replayCharts';
+import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
 
 type LiveState = 'working' | 'waiting' | 'cold';
 
@@ -40,6 +40,8 @@ export interface LiveCard {
   /** The session's title and start, which name it on the card (Behaviour 52). */
   title: string | null;
   startTs: number | null;
+  /** Where the session was forked from, for its name's hover; null for a session that is no fork. */
+  forkedFrom: ForkSource | null;
   state: LiveState;
   lastTs: number;
   /** The last request's tokens, for the count beside the wake costs. */
@@ -58,17 +60,25 @@ export interface LiveCard {
 /** What a fired notify shows in the tab. */
 export interface Notice {
   sessionId: string;
+  /** What names the session, by the title rule: its title, else its project and start time. */
+  title: string | null;
   project: string;
+  startTs: number | null;
   at: number;
   expiresAt: number;
   wake: WakeCosts | null;
 }
 
-/** The notify hook's N is whole minutes, one to a day; the server rejects anything else and the tab offers nothing else. */
-export const MAX_MINUTES = 24 * 60;
-export const isMinutes = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MINUTES;
+/** The share of a cache window still left at `now`: 1 at the last request, 0 at expiry and after; 0 when the window is empty. */
+export function computeWarmth(lastTs: number, expiresAt: number, now: number): number {
+  if (expiresAt <= lastTs) return 0;
+  return Math.min(1, Math.max(0, (expiresAt - now) / (expiresAt - lastTs)));
+}
 
-/** One line of the hook log; numbers and ids only, no text. */
+export const CHANNELS = ['browser', 'windows'] as const;
+export type Channel = (typeof CHANNELS)[number];
+
+/** One line of the hook log; numbers, ids and the fixed phrases of the channels' reasons, no foreign text. */
 export interface HookRecord {
   kind: 'fired' | 'cancelled' | 'missed';
   sessionId: string;
@@ -81,9 +91,16 @@ export interface HookRecord {
   delivered: boolean | null;
   /** fired: whether a tab was open, to tell "no tab open" from "the tab did not show it"; null for the other kinds. */
   tabOpen: boolean | null;
+  /** fired and delivered: the channel that showed it. Absent from records written before the channels existed (Failure 41). */
+  channel?: Channel | null;
+  /** fired and not delivered: why each channel could not. Absent from records written before the channels existed. */
+  reasons?: Partial<Record<Channel, string>>;
   wakeNow: Money | null;
   wakeCold: Money | null;
 }
+
+/** A record before the server stamps it with its time and the wake costs. */
+export type NewRecord = Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>;
 
 /** What the replay says about advice: recomputed when an away gap finishes (Behaviour 33). */
 export interface Gate {
@@ -118,17 +135,22 @@ const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
 
 const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
 
-/** Wake costs of the session's last request: C x base input price x the read multiplier now, x the window's write multiplier after expiry. */
+/** Uncached input plus reads plus writes: what waking the cache has to carry. */
+export const inputTotal = (t: Tokens): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
+
+/** Wake costs of one request: C x base input price x the read multiplier now, x the window's write multiplier after expiry. */
+export function wakeCostsOfRequest(last: RequestView, prices: PriceFile): WakeCosts | null {
+  const price = priceOf(prices, last.model);
+  if (!price) return null;
+  const tokens = inputTotal(last.tokens);
+  const { read: now, write: cold, extra: penalty } = priceWriteOverRead(tokens, last.window, price);
+  return { tokens, model: last.model, price, now, cold, penalty };
+}
+
+/** Wake costs of the session's last request. */
 export function wakeCostsOf(session: SessionView): WakeCosts | null {
   const last = lastOf(session.timelines);
-  const price = last && session.prices[last.model];
-  if (!last || !price) return null;
-  const t = last.tokens;
-  const tokens = t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
-  const now = priceRequest(prefixTokens('read', tokens), last.window, price);
-  const cold = priceRequest(prefixTokens(last.window === '5m' ? 'write5m' : 'write1h', tokens), last.window, price);
-  const penalty = { point: cold.point - now.point, low: cold.low - now.low, high: cold.high - now.high };
-  return { tokens, model: last.model, price, now, cold, penalty };
+  return last ? wakeCostsOfRequest(last, session.prices) : null;
 }
 
 function recommend(last: RequestView, wake: WakeCosts, awayStart: number, ctx: LiveContext): Recommendation {
@@ -154,6 +176,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     project: session.project,
     title: session.title,
     startTs: session.startTs,
+    forkedFrom: session.forkedFrom,
     state,
     lastTs: last.ts,
     lastTokens: last.tokens,
@@ -184,15 +207,20 @@ export function buildLiveCards(sessions: SessionView[], activity: Record<string,
 
 export function buildNotice(session: SessionView, at: number): Notice | null {
   const last = lastOf(session.timelines);
-  return last ? { sessionId: session.id, project: session.project, at, expiresAt: windowEnd(last), wake: wakeCostsOf(session) } : null;
+  return last ? { sessionId: session.id, title: session.title, project: session.project, startTs: session.startTs, at, expiresAt: windowEnd(last), wake: wakeCostsOf(session) } : null;
 }
 
-/** The hook command: posts the event to the local server, gives up after a second and always exits 0 so a stopped server never blocks Claude Code. */
-const hookCommand = (host: string): string =>
-  `curl -s -m 1 -X POST -H 'content-type: application/json' --data-binary @- http://${host}/api/hook >/dev/null 2>&1 || true`;
+/**
+ * The hook command: posts the session id alone to the local server, never the rest of Claude Code's hook payload (prompt text, folders),
+ * gives up after a second and always exits 0 so a stopped server never blocks Claude Code. The id is held to a safe alphabet because it is
+ * spliced into a JSON body and a shell word; a payload without one makes no request.
+ */
+const hookCommand = (port: number): string =>
+  `id=$(sed -n 's/.*"session_id" *: *"\\([A-Za-z0-9_-][A-Za-z0-9_-]*\\)".*/\\1/p'); ` +
+  `case "$id" in ?*) curl -s -m 1 -X POST -H 'content-type: application/json' -d '{"session_id":"'"$id"'"}' http://127.0.0.1:${port}/api/hook >/dev/null 2>&1;; esac; exit 0`;
 
 /** The snippet to paste into Claude Code's settings; the tool never writes it there. */
-export function hookSnippet(host: string): string {
-  const entry = [{ hooks: [{ type: 'command', command: hookCommand(host) }] }];
+export function hookSnippet(port: number): string {
+  const entry = [{ hooks: [{ type: 'command', command: hookCommand(port) }] }];
   return JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
 }

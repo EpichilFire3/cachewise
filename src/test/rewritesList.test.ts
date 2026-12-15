@@ -1,0 +1,143 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assistant, compaction, HOUR, humanPrompt, jsonl, loadFixture, oneSession, removeTempDirs, SEC, T0, type Files, type Loaded, type Usage } from './jsonl';
+import { textOf } from './liveFixtures';
+import { MIN } from './replayFixtures';
+import { detailMarkup, hovers } from './screens';
+import { customTitle, metaJson, runPaths } from './titles';
+
+// Spec m4 Behaviour 11 to 13 and Failure 18 and 20 on the session page, through the static-markup
+// harness. Every request uses a model with no price-file entry, so each extra cost reads "no price".
+// The Rewrites list is the markup from the heading whose text begins "rewrites" to the next heading
+// (ledger Ruling 6); token counts are matched as grouped numbers (Ruling 9).
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await removeTempDirs();
+});
+
+const SCREEN_NOW = T0 + HOUR;
+const SESSION_ID = 'sess-rw';
+const paths = runPaths('proj-a', SESSION_ID, 'agent-r1');
+
+const a = (id: string, at: number, usage: Usage): string => assistant({ id, at, usage });
+
+function onlyId(loaded: Loaded): string {
+  const found = loaded.history.sessions[0];
+  if (found === undefined) throw new Error('the fixture has no session');
+  return found.id;
+}
+
+async function pageOf(files: Files): Promise<string> {
+  const loaded = await loadFixture(files);
+  return detailMarkup(loaded, onlyId(loaded), SCREEN_NOW);
+}
+
+/** The text of the Rewrites list: from its heading to the next heading. */
+function rewritesSection(markup: string): string {
+  const headings = [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)];
+  const at = headings.findIndex((m) => textOf(m[2] ?? '').trim().startsWith('rewrites'));
+  const start = headings[at]?.index;
+  if (start === undefined) throw new Error('the page has no Rewrites heading');
+  return textOf(markup.slice(start, headings[at + 1]?.index ?? markup.length));
+}
+
+// Three rewrites, none a cause the records could show (no request records): the session's at T0 + 1 min
+// (100,000 cached, 21,000 read: 79,000), the run's at T0 + 3 min (50,000 cached, 19,000 read: 31,000)
+// and the session's at T0 + 4 min (100,000 cached, 55,000 read: 45,000).
+const listFixture: Files = {
+  [paths.session]: jsonl(
+    customTitle('Rewrite study', SESSION_ID),
+    humanPrompt(T0 - SEC),
+    a('msg_s0', T0, { write5m: 100_000 }),
+    a('msg_s1', T0 + MIN, { read: 21_000, write5m: 79_000 }),
+    a('msg_s2', T0 + 4 * MIN, { read: 55_000, write5m: 45_000 }),
+  ),
+  [paths.run]: jsonl(a('msg_r0', T0 + 2 * MIN, { write5m: 50_000 }), a('msg_r1', T0 + 3 * MIN, { read: 19_000, write5m: 31_000 })),
+  [paths.meta]: metaJson({ description: 'Index the repo', agentType: 'Explore' }),
+};
+
+/** One session, one rewrite of 79,000 tokens a minute after the first request. */
+const oneRewrite: Files = oneSession(a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { read: 21_000, write5m: 79_000 }));
+
+const LACKS_DETAIL = 'unknown: the log lacks the detail';
+
+describe('Rewrites list', () => {
+  it('lists the rewrites of the session and its subagent run earliest first', async () => {
+    const section = rewritesSection(await pageOf(listFixture));
+
+    const positions = ['79,000', '31,000', '45,000'].map((tokens) => section.indexOf(tokens));
+    expect({ found: positions.every((p) => p >= 0), ordered: [...positions].sort((x, y) => x - y) }).toEqual({ found: true, ordered: positions });
+  });
+
+  it('names the subagent run of a rewrite as the page names it', async () => {
+    expect(rewritesSection(await pageOf(listFixture))).toContain('index the repo (explore)');
+  });
+
+  it('shows the rewrite cause on the list row', async () => {
+    expect(rewritesSection(await pageOf(oneRewrite))).toContain(LACKS_DETAIL);
+  });
+
+  it('shows the rewritten tokens and no price for a model with no price-file entry', async () => {
+    const section = rewritesSection(await pageOf(oneRewrite));
+
+    expect({ tokens: section.includes('79,000'), noPrice: section.includes('no price') }).toEqual({ tokens: true, noPrice: true });
+  });
+});
+
+// AC13: rewrites past the requests table's row limit. ROW_LIMIT is 200 request rows per timeline (ledger
+// "Bundle, round 1"). 403 requests five seconds apart: a first write of 100,000, warm reads of the
+// 100,000, and one rewrite at position 201 (0-based) reading 33,000 and writing 67,000 (67,000 rewritten
+// tokens). Position 201 lies outside both the first 200 rows and the last 200, so the table hides it
+// whichever end it keeps.
+const PAST_LIMIT_COUNT = 403;
+const PAST_LIMIT_AT = 201;
+const pastLimit: Files = oneSession(
+  ...Array.from({ length: PAST_LIMIT_COUNT }, (_, i) =>
+    a(`msg_l${i}`, T0 + i * 5 * SEC, i === 0 ? { write5m: 100_000 } : i === PAST_LIMIT_AT ? { read: 33_000, write5m: 67_000 } : { read: 100_000 }),
+  ),
+);
+
+describe('Rewrites list past the row limit', () => {
+  it("lists a rewrite the requests table's row limit leaves out", async () => {
+    const section = rewritesSection(await pageOf(pastLimit));
+
+    expect({ tokens: section.includes('67,000'), cause: section.includes(LACKS_DETAIL) }).toEqual({ tokens: true, cause: true });
+  });
+});
+
+describe('requests table', () => {
+  // Behaviour 12: the cause on the rewrite's own row too, so the label shows at least twice on the page.
+  it("shows the rewrite cause on the rewrite's own request row", async () => {
+    const text = textOf(await pageOf(oneRewrite));
+
+    expect(text.split(LACKS_DETAIL).length - 1).toBeGreaterThanOrEqual(2);
+  });
+
+  it('carries the cause hover on the page', async () => {
+    const tips = hovers(await pageOf(oneRewrite)).map((h) => h.toLowerCase());
+
+    expect(tips.some((h) => h.includes('cachewise'))).toBe(true);
+  });
+});
+
+describe('no rewrites', () => {
+  it('says no rewrites in this session when it has none', async () => {
+    const markup = await pageOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { read: 100_000 })));
+
+    expect(textOf(markup)).toContain('no rewrites in this session.');
+  });
+
+  it('does not say no rewrites when the session has one', async () => {
+    expect(textOf(await pageOf(oneRewrite))).not.toContain('no rewrites in this session');
+  });
+});
+
+describe('compaction', () => {
+  // Behaviour 13, by the stems of Ruling 2: the compaction's own call is not in the log, so not in the cost.
+  it('says on the page that the compaction call is not in the log or the cost', async () => {
+    const markup = await pageOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), compaction(T0 + 30 * SEC), a('msg_2', T0 + MIN, { write5m: 30_000 })));
+
+    const places = [rewritesSection(markup), ...hovers(markup).map((h) => h.toLowerCase())];
+    expect(places.some((p) => p.includes('compaction') && p.includes('log') && p.includes('cost'))).toBe(true);
+  });
+});

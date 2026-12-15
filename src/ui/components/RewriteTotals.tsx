@@ -1,0 +1,68 @@
+import type { RewriteTotals as Totals } from '../../core/rewrites';
+import { formatMoney, formatTime } from '../../core/wording';
+import { COMPACTION_NOTE, formatTokens } from '../lib/format';
+import { routeFragment } from '../lib/route';
+import { Details, DetailsButton } from './Details';
+import { Tip } from './Tip';
+
+/** The rewrites of every loaded session, per rewrite cause, over the period the loaded logs cover (Behaviours 15 to 17, Failures 19 and 20). */
+export function RewriteTotals({ totals }: { totals: Totals }) {
+  const { causes, period, unpriced } = totals;
+  return (
+    <>
+      <h2>Rewrites by cause</h2>
+      {period && (
+        <p>
+          From {formatTime(period.from)} to {formatTime(period.to)}. Claude Code deletes old transcripts, so this period can be shorter than you expect.
+        </p>
+      )}
+      {causes.every((c) => c.count === 0) ? (
+        <p>No rewrites in these logs.</p>
+      ) : (
+        <Details>
+          <DetailsButton of="the rewrites by cause" />
+          <table>
+            <thead>
+              <tr>
+                <th>Rewrite cause</th>
+                <th className="num">Rewrites</th>
+                <th className="num">Rewritten tokens</th>
+                <th className="num">Extra cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {causes.map((c) => (
+                <tr key={c.cause}>
+                  <td>
+                    {c.cause}
+                    {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
+                    {c.cause === 'expiry' && (
+                      <>
+                        {' '}
+                        - <a href={routeFragment({ name: 'replay' })}>what other cache windows would have cost, in Replay</a>
+                      </>
+                    )}
+                  </td>
+                  <td className="num">
+                    <Tip tip="requests of every loaded session and its subagent runs that rewrote what the request before them had cached, for this cause">{c.count}</Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip="what the request before had cached that the request did not read, summed">{formatTokens(c.tokens)}</Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip="rewritten tokens priced at the cache write price less the cache read price, summed; rewrites with no price add nothing">{formatMoney(c.extra)}</Tip>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {unpriced > 0 && (
+            <p className="warn">
+              <Tip tip="rewrites whose model has no price-file entry: counted with their tokens, with no extra cost">{unpriced}</Tip> rewrites have no price and add nothing to the extra cost
+            </p>
+          )}
+        </Details>
+      )}
+    </>
+  );
+}

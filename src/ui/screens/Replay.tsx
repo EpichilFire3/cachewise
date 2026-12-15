@@ -1,17 +1,20 @@
 import { MIN_HISTORY } from '../../core/keepWarm';
 import { useReplay } from '../api/history';
+import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { tokenTotal } from '../../core/sessions';
-import { costTip, formatMoney, formatTokens, tokensTip, usd } from '../lib/format';
+import { costTip, formatTokens, tokensTip } from '../lib/format';
+import { formatMoney, usd } from '../../core/wording';
+import { HookReplay } from './HookReplay';
 import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from './ReplayCharts';
 
 export function Replay() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <p>Loading replay...</p>;
-  if (error) return <p role="alert">Could not load the replay: {error.message}</p>;
-  if (!data.found) return <NoLogs logDir={data.logDir} />;
+  if (isPending) return <><h1>Replay</h1><p role="status">Loading replay...</p></>;
+  if (error) return <><h1>Replay</h1><p role="alert">Could not load the replay: {error.message}</p></>;
+  if (!data.found) return <><h1>Replay</h1><NoLogs logDir={data.logDir} /></>;
 
   const { replay } = data;
   const { charts } = replay;
@@ -25,89 +28,99 @@ export function Replay() {
       <h2>Cumulative cost</h2>
       <CumulativeChart replay={replay} />
       <h2>Totals</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Policy</th>
-            <th className="num">Total</th>
-            <th className="num">Tokens</th>
-            <th className="num">Against actual</th>
-            <th className="num">Pings</th>
-          </tr>
-        </thead>
-        <tbody>
-          {replay.policies.map((p) => {
-            const diff = p.total.point - (actual?.total.point ?? 0);
-            return (
-              <tr key={p.id}>
-                <td>{p.label}</td>
-                <td className="num">
-                  <Tip tip={costTip(`${p.label}: requests re-priced under the policy${p.pings > 0 ? ', plus its pings' : ''}`, p.inputs)}>{formatMoney(p.total)}</Tip>
-                </td>
-                <td className="num">
-                  <Tip tip={`as ${p.label} re-prices them${p.pings > 0 ? ', pings included' : ''}: ${tokensTip(p.inputs.tokens)}`}>{formatTokens(tokenTotal(p.inputs.tokens))}</Tip>
-                </td>
-                <td className="num">
-                  <Tip tip={`${p.label} total ${usd(p.total.point)} minus actual ${usd(actual?.total.point ?? 0)}, point figures`}>
-                    {p.id === 'actual' ? '-' : `${diff < 0 ? '-' : '+'}${usd(Math.abs(diff))}`}
-                  </Tip>
-                </td>
-                <td className="num">
-                  <Tip tip="pings sent in request gaps longer than 5 minutes, never after a timeline's last request">{p.pings}</Tip>
-                </td>
-              </tr>
-            );
-          })}
-          <tr>
-            <td>No caching (reference line, not a policy)</td>
-            <td className="num">
-              <Tip tip={costTip('every prompt token (uncached input, reads and writes) priced as uncached input', replay.noCaching.inputs)}>
-                {formatMoney(replay.noCaching.total)}
-              </Tip>
-            </td>
-            <td className="num">
-              <Tip tip={`every prompt token as uncached input: ${tokensTip(replay.noCaching.inputs.tokens)}`}>{formatTokens(tokenTotal(replay.noCaching.inputs.tokens))}</Tip>
-            </td>
-            <td />
-            <td />
-          </tr>
-        </tbody>
-      </table>
-      {unpriced > 0 && (
-        <p className="warn">
-          <Tip tip="requests whose model has no price-file entry, left out of every total">{unpriced}</Tip> requests have no price and are left out
-        </p>
-      )}
+      <Details>
+        <DetailsButton of="the totals table" />
+        <table>
+          <thead>
+            <tr>
+              <th>Policy</th>
+              <th className="num">Total</th>
+              <th className="num">Tokens</th>
+              <th className="num">Against actual</th>
+              <th className="num">Pings</th>
+            </tr>
+          </thead>
+          <tbody>
+            {replay.policies.map((p) => {
+              const diff = p.total.point - (actual?.total.point ?? 0);
+              return (
+                <tr key={p.id}>
+                  <td>{p.label}</td>
+                  <td className="num">
+                    <Tip tip={costTip(`${p.label}: requests re-priced under the policy${p.pings > 0 ? ', plus its pings' : ''}`, p.inputs)}>{formatMoney(p.total)}</Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip={`as ${p.label} re-prices them${p.pings > 0 ? ', pings included' : ''}: ${tokensTip(p.inputs.tokens)}`}>{formatTokens(tokenTotal(p.inputs.tokens))}</Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip={`${p.label} total ${usd(p.total.point)} minus actual ${usd(actual?.total.point ?? 0)}, point figures`}>
+                      {p.id === 'actual' ? '-' : `${diff < 0 ? '-' : '+'}${usd(Math.abs(diff))}`}
+                    </Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip="pings sent in request gaps longer than 5 minutes, never after a timeline's last request">{p.pings}</Tip>
+                  </td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td>No caching (reference line, not a policy)</td>
+              <td className="num">
+                <Tip tip={costTip('every prompt token (uncached input, reads and writes) priced as uncached input', replay.noCaching.inputs)}>
+                  {formatMoney(replay.noCaching.total)}
+                </Tip>
+              </td>
+              <td className="num">
+                <Tip tip={`every prompt token as uncached input: ${tokensTip(replay.noCaching.inputs.tokens)}`}>{formatTokens(tokenTotal(replay.noCaching.inputs.tokens))}</Tip>
+              </td>
+              <td />
+              <td />
+            </tr>
+          </tbody>
+        </table>
+        {unpriced > 0 && (
+          <p className="warn">
+            <Tip tip="requests whose model has no price-file entry, left out of every total">{unpriced}</Tip> requests have no price and are left out
+          </p>
+        )}
+      </Details>
       <h2>Away gaps</h2>
       <HistogramChart charts={charts} />
       <h2>Break-even</h2>
       {charts.median ? (
         <>
-          <p>
-            Cost of one gap at the median prefix of the history,{' '}
-            <Tip tip={`the middle prefix (reads plus writes) of every priced request in the loaded history, from ${charts.median.model}`}>{charts.median.tokens}</Tip> tokens.
-            Ticks on the axis are your non-busy away gaps
-            {charts.awayBeyondRange > 0 && (
-              <>
-                {' '}
-                (<Tip tip="non-busy away gaps longer than 8 hours, off the axis">{charts.awayBeyondRange}</Tip> longer than 8 hours are off it)
-              </>
-            )}
-            .
-          </p>
+          <Details>
+            <DetailsButton of="the break-even figures" />
+            <p>
+              Cost of one gap at the median prefix of the history,{' '}
+              <Tip tip={`the middle prefix (reads plus writes) of every priced request in the loaded history, from ${charts.median.model}`}>{formatTokens(charts.median.tokens)}</Tip>.
+              Ticks on the axis are your non-busy away gaps
+              {charts.awayBeyondRange > 0 && (
+                <>
+                  {' '}
+                  (<Tip tip="non-busy away gaps longer than 8 hours, off the axis">{charts.awayBeyondRange}</Tip> longer than 8 hours are off it)
+                </>
+              )}
+              .
+            </p>
+          </Details>
           <BreakEvenChart charts={charts} median={charts.median} />
           <h2>Value of the next ping</h2>
           {charts.nextPing.length > 0 ? (
             <NextPingChart charts={charts} median={charts.median} />
           ) : (
-            <p className="empty">
-              Fewer than {MIN_HISTORY} non-busy away gaps (<Tip tip="closed non-busy away gaps in the loaded history">{charts.nonBusyCount}</Tip>): smart keep-warm sends no pings.
-            </p>
+            <Details>
+              <DetailsButton of="the non-busy gap count" />
+              <p className="empty">
+                Fewer than {MIN_HISTORY} non-busy away gaps (<Tip tip="closed non-busy away gaps in the loaded history">{charts.nonBusyCount}</Tip>): smart keep-warm sends no pings.
+              </p>
+            </Details>
           )}
         </>
       ) : (
         <p className="empty">No priced request in the history, so there is no prefix to price.</p>
       )}
+      <HookReplay hook={data.hook} />
     </section>
   );
 }

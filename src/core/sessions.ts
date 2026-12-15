@@ -1,5 +1,7 @@
 // Pure: turns parsed files into the numbers the screens show. The server feeds it.
-import { addMoney, NO_MONEY, priceRequest, type Money, type ModelPrice, type PriceFile, type Window } from './pricing';
+import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type ModelPrice, type PriceFile, type Window } from './pricing';
+import { prefixOf } from './keepWarm';
+import { rewriteOf, type Rewrite } from './rewrites';
 import type { ParsedFile, RawRequest, StopReason, UserClass } from './transcript';
 
 export type WakeCause = 'task notification' | 'subagent hand-back' | 'scheduled wakeup' | 'other';
@@ -20,6 +22,8 @@ export interface RequestView {
   tokens: { input: number; read: number; write5m: number; write1h: number; writeUnsplit: number; output: number };
   /** null: the model has no price-file entry. */
   cost: Money | null;
+  /** Set when the request rewrote a prefix the request before it had cached; null otherwise, and for a first write. */
+  rewrite: Rewrite | null;
 }
 
 export interface TimelineView {
@@ -57,6 +61,12 @@ export interface RunView {
   unpriced: number;
 }
 
+/** The session a fork was copied from. `session` is what names it; null when the source is not in the log folder (Failure 36). */
+export interface ForkSource {
+  id: string;
+  session: { title: string | null; project: string; startTs: number | null } | null;
+}
+
 export interface SessionView {
   id: string;
   project: string;
@@ -64,6 +74,8 @@ export interface SessionView {
   title: string | null;
   /** The first request, else the first timestamped entry; null when the log has no timestamped entry. */
   startTs: number | null;
+  /** null: the session is no fork. The history fills in `session` once every session is built. */
+  forkedFrom: ForkSource | null;
   requestCount: number;
   timelines: TimelineView[];
   subagents: RunView[];
@@ -77,6 +89,10 @@ export interface SessionView {
 
 /** Uncached input, reads, writes and output: every token a request, a run or a policy spent. */
 export const tokenTotal = (t: RequestView['tokens']): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit + t.output;
+
+/** Every request of a session and of its subagent runs: the session's own timelines first, then each run's. */
+export const sessionRequests = (s: Pick<SessionView, 'timelines' | 'subagents'>): RequestView[] =>
+  [...s.timelines, ...s.subagents.flatMap((run) => run.timelines)].flatMap((t) => t.requests);
 
 /** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
 export interface CostInputs {
@@ -113,7 +129,7 @@ export function addCostInputs(a: CostInputs, b: CostInputs): CostInputs {
 /** The inputs of the cost of these requests; only the prices of the models they used are kept. */
 export function costInputs(requests: Pick<RequestView, 'model' | 'tokens' | 'cost'>[], prices: PriceFile): CostInputs {
   return requests.reduce<CostInputs>((sum, r) => {
-    const price = prices[r.model];
+    const price = priceOf(prices, r.model);
     return addCostInputs(sum, {
       priced: r.cost ? 1 : 0,
       unpriced: r.cost ? 0 : 1,
@@ -143,9 +159,12 @@ function windowOf(request: RawRequest, lastWriteWindow: Window | null): Window {
   return lastWriteWindow ?? '1h';
 }
 
-function badgeOf(r: RawRequest): Badge {
+/** `prev` is the request before it on its timeline, none for a first write or the first request after a compaction. */
+function badgeOf(r: RawRequest, prev: RawRequest | undefined): Badge {
+  const written = r.write5m + r.write1h + r.writeUnsplit;
+  if (prev && prefixOf(prev) > 0 && r.read + written > 0) return r.read * 2 < prefixOf(prev) ? 'cold' : 'warm';
   if (r.read > 0) return 'warm';
-  return r.write5m + r.write1h + r.writeUnsplit > 0 ? 'cold' : 'uncached';
+  return written > 0 ? 'cold' : 'uncached';
 }
 
 interface Built {
@@ -157,86 +176,103 @@ interface Built {
 }
 
 function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
-  const segments = new Map<number, RawRequest[]>();
-  for (const r of requests) {
-    const group = segments.get(r.segment);
-    if (group) group.push(r);
-    else segments.set(r.segment, [r]);
-  }
   const built: Built = { timelines: [], cost: NO_MONEY, unpriced: 0, count: requests.length, negativeGaps: 0 };
+  // Gaps and the fallback window are worked out in log order: a timestamp that runs backwards gets gap 0 and is
+  // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
+  // A rewrite is compared with the request before it in the log even across a compaction.
+  const windows: Window[] = [];
+  const bySegment = new Map<number, RequestView[]>();
+  let lastWriteWindow: Window | null = null;
+  let segmentStart = 0;
+  requests.forEach((r, i) => {
+    const prev = requests[i - 1];
+    const before = prev && prev.segment === r.segment ? prev : undefined;
+    if (!before) {
+      lastWriteWindow = null;
+      segmentStart = i;
+    }
+    const window = windowOf(r, lastWriteWindow);
+    windows.push(window);
+    if (r.write5m + r.write1h + r.writeUnsplit > 0) lastWriteWindow = window;
+    if (before && r.ts < before.ts) built.negativeGaps++;
+    const price: ModelPrice | undefined = priceOf(prices, r.model);
+    const cost = price ? priceRequest(r, window, price) : null;
+    if (cost) built.cost = addMoney(built.cost, cost);
+    else built.unpriced++;
+    const prevWindow = windows[i - 1];
+    const view: RequestView = {
+      ts: r.ts,
+      model: r.model,
+      stop: r.stop,
+      badge: badgeOf(r, before),
+      window,
+      gapMs: before ? Math.max(0, r.ts - before.ts) : null,
+      prevTs: before ? before.ts : null,
+      logIndex: i - segmentStart,
+      tokens: { input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output },
+      cost,
+      rewrite: prev && prevWindow ? rewriteOf(prev, r, prevWindow, window, price) : null,
+    };
+    const group = bySegment.get(r.segment);
+    if (group) group.push(view);
+    else bySegment.set(r.segment, [view]);
+  });
 
-  for (const [segment, logOrder] of [...segments].sort((a, b) => a[0] - b[0])) {
-    // Gaps and the fallback window are worked out in log order: a timestamp that runs backwards gets gap 0 and is
-    // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
-    let lastWriteWindow: Window | null = null;
-    const views: RequestView[] = logOrder.map((r, i) => {
-      const window = windowOf(r, lastWriteWindow);
-      if (r.write5m + r.write1h + r.writeUnsplit > 0) lastWriteWindow = window;
-      const prev = logOrder[i - 1];
-      if (prev && r.ts < prev.ts) built.negativeGaps++;
-      const price: ModelPrice | undefined = prices[r.model];
-      const cost = price ? priceRequest(r, window, price) : null;
-      if (cost) built.cost = addMoney(built.cost, cost);
-      else built.unpriced++;
-      return {
-        ts: r.ts,
-        model: r.model,
-        stop: r.stop,
-        badge: badgeOf(r),
-        window,
-        gapMs: prev ? Math.max(0, r.ts - prev.ts) : null,
-        prevTs: prev ? prev.ts : null,
-        logIndex: i,
-        tokens: { input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output },
-        cost,
-      };
-    });
-    views.sort((a, b) => a.ts - b.ts);
-    built.timelines.push({ segment, requests: views });
+  for (const [segment, group] of [...bySegment].sort((a, b) => a[0] - b[0])) {
+    built.timelines.push({ segment, requests: group.sort((a, b) => a.ts - b.ts) });
   }
   return built;
 }
 
-/** Merge intervals and total their length, so overlapping tasks are not counted twice. */
-function unionLength(intervals: [number, number][]): number {
-  let total = 0;
-  let end = -Infinity;
+/** Merge intervals into sorted, disjoint ones, dropping empty and reversed ones. */
+function mergeIntervals(intervals: [number, number][]): [number, number][] {
+  const merged: [number, number][] = [];
   for (const [s, e] of intervals.sort((a, b) => a[0] - b[0])) {
-    if (e <= end) continue;
-    total += e - Math.max(s, end);
-    end = e;
+    if (e <= s) continue;
+    const last = merged[merged.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else merged.push([s, e]);
   }
-  return total;
+  return merged;
 }
 
+// One pass over the sorted lists: openers, human prompts, wake causes and the merged task intervals only move
+// forward, because a gap ends before the next opener and every gap starts at or after the one before it.
 function buildAwayGaps(parsed: ParsedFile): AwayGapView[] {
   const requests = [...parsed.requests].sort((a, b) => a.ts - b.ts);
   const humans = parsed.prompts.filter((p) => p.cls === 'human').map((p) => p.ts).sort((a, b) => a - b);
   const causes = parsed.prompts.filter((p) => p.cls !== 'human').sort((a, b) => a.ts - b.ts);
+  const tasks = mergeIntervals(parsed.tasks.map((t): [number, number] => [t.start, t.end ?? parsed.lastTs]));
+  const firstSchedule = parsed.scheduleCalls.reduce((min, t) => Math.min(min, t), Infinity);
   const gaps: AwayGapView[] = [];
+  let human = 0;
+  let cause = 0;
+  let task = 0;
 
   for (let i = 0; i < requests.length; i++) {
     const opener = requests[i];
     if (!opener || opener.stop !== 'end_turn') continue;
-    const end = humans.find((t) => t > opener.ts) ?? null;
+    while ((humans[human] ?? Infinity) <= opener.ts) human++;
+    const end = humans[human] ?? null;
     const wakeups: WakeupView[] = [];
     let next = i + 1;
     for (; next < requests.length; next++) {
       const r = requests[next];
       if (!r || (end !== null && r.ts >= end)) break;
-      const cause = causes.findLast((c) => c.ts > opener.ts && c.ts <= r.ts);
-      let label: WakeCause = cause ? CAUSE_OF[cause.cls] : 'other';
-      if (label === 'other' && parsed.scheduleCalls.some((t) => t < r.ts)) label = 'scheduled wakeup';
+      while ((causes[cause]?.ts ?? Infinity) <= r.ts) cause++;
+      const latest = causes[cause - 1];
+      let label: WakeCause = latest && latest.ts > opener.ts ? CAUSE_OF[latest.cls] : 'other';
+      if (label === 'other' && firstSchedule < r.ts) label = 'scheduled wakeup';
       wakeups.push({ ts: r.ts, cause: label });
     }
     const limit = end ?? parsed.lastTs;
-    const overlaps: [number, number][] = [];
-    for (const t of parsed.tasks) {
-      const s = Math.max(t.start, opener.ts);
-      const e = Math.min(t.end ?? parsed.lastTs, limit);
-      if (e > s) overlaps.push([s, e]);
+    while ((tasks[task]?.[1] ?? Infinity) <= opener.ts) task++;
+    let overlapMs = 0;
+    for (let k = task; ; k++) {
+      const t = tasks[k];
+      if (!t || t[0] >= limit) break;
+      overlapMs += Math.max(0, Math.min(t[1], limit) - Math.max(t[0], opener.ts));
     }
-    const overlapMs = unionLength(overlaps);
     gaps.push({ start: opener.ts, end, wakeups, busy: overlapMs > 0, overlapMs });
     i = next - 1;
   }
@@ -264,7 +300,7 @@ export function buildSession(
   const models = new Set([...parsed.requests, ...subagents.flatMap((s) => s.parsed.requests)].map((r) => r.model));
   const used: PriceFile = {};
   for (const m of models) {
-    const p = prices[m];
+    const p = priceOf(prices, m);
     if (p) used[m] = p;
   }
   const first = parsed.requests.reduce((min, r) => Math.min(min, r.ts), Infinity);
@@ -273,6 +309,7 @@ export function buildSession(
     project,
     title: parsed.customTitle ?? parsed.generatedTitle ?? null,
     startTs: Number.isFinite(first) ? first : parsed.firstTs,
+    forkedFrom: parsed.forkedFrom === null ? null : { id: parsed.forkedFrom, session: null },
     requestCount: own.count,
     timelines: own.timelines,
     subagents: runs.map(({ negativeGaps: _n, ...run }) => run),

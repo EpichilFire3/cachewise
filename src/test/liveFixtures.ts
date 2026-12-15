@@ -13,6 +13,7 @@ import type { Live, LiveSnapshot } from '../server/live';
 import type { LiveResponse } from '../server/liveRoutes';
 import { saveSettings, type LiveSettings } from '../server/liveSettings';
 import { buildApp } from '../server/start';
+import type { RunPowerShell } from '../server/windowsNotify';
 import {
   assistant,
   fixtureDirs,
@@ -152,6 +153,11 @@ export function waitingLines(endTs: number): string[] {
   return [humanPrompt(endTs - 5 * SEC), assistant({ id: 'msg_end', at: endTs, stop: 'end_turn', usage: { write1h: 100_000 } })];
 }
 
+/** A turn that ends at endTs, as waitingLines, whose last request wrote 5-minute cache tokens. */
+export function waitingLines5m(endTs: number): string[] {
+  return [humanPrompt(endTs - 5 * SEC), assistant({ id: 'msg_end', at: endTs, stop: 'end_turn', usage: { write5m: 100_000 } })];
+}
+
 /** A turn whose last request, at lastTs, stopped for a tool use and wrote 1-hour cache tokens. */
 export function workingLines(lastTs: number): string[] {
   return [
@@ -173,7 +179,14 @@ export function endTurnAppend(at: number): string[] {
 
 /** Settings as the tab left them, the notify hook switched on an hour before LIVE_NOW unless the patch says otherwise. */
 export async function seedSettings(homeDir: string, patch: Partial<LiveSettings>): Promise<void> {
-  await saveSettings(homeDir, { hookRoute: false, notifyOn: false, notifyMinutes: 10, notifyOnSince: LIVE_NOW - HOUR, ...patch });
+  await saveSettings(homeDir, {
+    hookRoute: false,
+    notifyOn: false,
+    notifyBeforeMinutes: 10,
+    notifyChannel: 'browser',
+    notifyOnSince: LIVE_NOW - HOUR,
+    ...patch,
+  });
 }
 
 export interface LiveRig extends Dirs {
@@ -185,8 +198,12 @@ const lives: Live[] = [];
 const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
 const watchers: FSWatcher[] = [];
 
-export async function startRig(dirs: Dirs): Promise<LiveRig> {
-  const { app, live } = await buildApp({ port: 0, logDir: dirs.logDir, homeDir: dirs.homeDir });
+/**
+ * The real app over the folders; `port` is its configured port, the one the hook snippet posts to. buildApp does not listen on it.
+ * `runPowerShell` is a fake of the step that starts Windows PowerShell; with none, Windows notifications are unavailable.
+ */
+export async function startRig(dirs: Dirs, port = 0, runPowerShell?: RunPowerShell): Promise<LiveRig> {
+  const { app, live } = await buildApp({ port, logDir: dirs.logDir, homeDir: dirs.homeDir }, runPowerShell);
   lives.push(live);
   return { ...dirs, app, live };
 }
@@ -351,15 +368,22 @@ export interface HookRun {
   ms: number;
 }
 
-/** Runs a hook command as Claude Code does: through the shell, with the hook input on stdin. */
-export function runHookCommand(command: string): Promise<HookRun> {
+/**
+ * Runs a hook command as Claude Code does: through the shell, with the hook input on stdin. Without
+ * `env` the command inherits the test runner's environment; with it, the command sees only `env`.
+ */
+export function runHookCommand(
+  command: string,
+  input: string = JSON.stringify({ session_id: SESSION_ID, hook_event_name: 'Stop' }),
+  env?: NodeJS.ProcessEnv,
+): Promise<HookRun> {
   return new Promise((resolve, reject) => {
     const started = performance.now();
-    const child = spawn('sh', ['-c', command], { stdio: ['pipe', 'ignore', 'ignore'] });
+    const child = spawn('sh', ['-c', command], { stdio: ['pipe', 'ignore', 'ignore'], env: env ?? process.env });
     child.once('error', reject);
     child.once('exit', (code) => resolve({ code, ms: performance.now() - started }));
     // The command may exit before it reads its input; a closed pipe then is not what is measured.
     child.stdin.once('error', () => undefined);
-    child.stdin.end(JSON.stringify({ session_id: SESSION_ID, hook_event_name: 'Stop' }));
+    child.stdin.end(input);
   });
 }

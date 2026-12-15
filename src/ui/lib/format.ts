@@ -1,28 +1,26 @@
+import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
-import type { CostInputs, RequestView, RunTask } from '../../core/sessions';
-
-/** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
-export const usd = (n: number, decimals = n < 1 ? 4 : 2): string => `$${n.toFixed(decimals)}`;
-
-export const formatMoney = (m: Money, decimals?: number): string =>
-  m.low === m.high ? usd(m.point, decimals) : `${usd(m.low, decimals)} to ${usd(m.high, decimals)}`;
-
-export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
+import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
+import type { CostInputs, ForkSource, RequestView, RunTask } from '../../core/sessions';
+import { formatMoney, sessionName, type Named } from '../../core/wording';
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** Weekday, day, month and 24-hour time in the browser's time zone, as "cold since" reads: Thu 11 Dec 14:05. */
-export function formatDayTime(ts: number): string {
-  const d = new Date(ts);
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
+
+/** A token count in millions or thousands, for a line that has little room: 2.3M tokens. */
+export function formatCompactTokens(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M tokens`;
+  return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : formatTokens(n);
+}
+
+/** What the prefix token count on the How it works screen is, for its hover. */
+export const PREFIX_TIP = "the request's prefix: its uncached input, cache reads and cache writes added up; output tokens are not part of it";
+
+/** The inputs of one prefix price, for its hover: the tokens, how they are priced, and the prices behind it. */
+export const prefixCostTip = (tokens: number, isRead: boolean, cost: Money, inputs: string): string =>
+  `${formatTokens(tokens)} ${isRead ? 'read from cache' : 'written again'}: ${formatMoney(cost)}\n${inputs}`;
 
 /** The four kinds a token count is made of, for its hover. */
 export function tokensTip(t: Tokens): string {
@@ -30,14 +28,9 @@ export function tokensTip(t: Tokens): string {
   return `uncached input ${count(t.input)}, cache reads ${count(t.read)}, cache writes ${count(t.write5m + t.write1h + t.writeUnsplit)}, output ${count(t.output)}`;
 }
 
-interface Named {
-  title: string | null;
-  project: string;
-  startTs: number | null;
-}
-
-/** A session by its title, else its project and start time, else its project alone (Behaviour 52); the id belongs in a hover. */
-export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatTime(s.startTs)}`);
+/** What a fork's name hover adds to the session's id: where it was copied from, named as every session is (Behaviour 13, Failure 36). */
+export const forkTip = (fork: ForkSource | null): string =>
+  fork ? `, forked from ${fork.session ? sessionName(fork.session) : 'a session no longer in the log folder'}` : '';
 
 /** A subagent run by its task and agent type, else by its session's name. */
 export function runName(task: RunTask | null, session: Named): string {
@@ -55,6 +48,12 @@ export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+/** A whole number of minutes in words, in the singular at one: 1 minute, 10 minutes. */
+export const formatMinuteCount = (m: number): string => `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+
+/** A length of time given in minutes, as formatDuration reads it. */
+export const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 
 const checkedLine = (price: ModelPrice): string =>
   `price checked ${price.checked}, ${price.verified ? 'verified' : 'unverified: shown as a band, 0.8x to 1.25x'}`;
@@ -97,4 +96,45 @@ export function costTip(what: string, inputs: CostInputs): string {
 export function unpricedTip(requests: RequestView[]): string {
   const models = [...new Set(requests.filter((r) => !r.cost).map((r) => r.model))];
   return `requests whose model has no price-file entry, left out of the cost: ${models.join(', ')}`;
+}
+
+const ALSO_WORDS: Record<AlsoChanged, string> = {
+  expiry: 'the cache had also expired',
+  'model switch': 'the model also changed',
+  tools: 'the tools also changed',
+  'system prompt': 'the system prompt also changed',
+  'earlier messages': 'an earlier message also changed',
+  settings: 'a setting also changed',
+};
+
+const REMEDY: Record<Exclude<RewriteCause, 'unknown'>, string> = {
+  compaction: 'A compaction starts a fresh cache by design; compact while the cache is still warm to save the rewrite.',
+  expiry: 'Come back inside the cache window, or use the 1-hour window where your plan allows it.',
+  'model switch': 'Stay on one model within a conversation; each model keeps a cache of its own.',
+  'early prefix change': 'Keep the tools, the system prompt, the settings and earlier messages as they are during a session; change them between sessions.',
+};
+
+/** What a compaction rewrite says wherever it is shown, alone or counted in a total (Behaviour 13). */
+export const COMPACTION_NOTE = "the compaction's own call is not in the log, so not in the cost; each row stands for the first request after a compaction";
+
+/** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
+export function causeLabel(r: Rewrite): string {
+  if (r.cause === 'unknown') return r.isDetailMissing ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
+  return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
+}
+
+/** What a rewrite cause's hover says: who found it, what else changed, and what can be done about it (Behaviour 9). */
+export function rewriteTip(r: Rewrite): string {
+  const lines = [r.isRecorded ? 'Claude Code recorded this cause.' : 'cachewise worked this cause out.'];
+  if (r.also.length > 0) lines.push(`Also: ${r.also.map((a) => ALSO_WORDS[a]).join('; ')}.`);
+  if (r.cause !== 'unknown') lines.push(REMEDY[r.cause]);
+  else if (r.isDetailMissing) lines.push('A request record is missing, so a change could not be seen. Newer Claude Code versions write them.');
+  else lines.push('Both request records show no change, so there is nothing to change on your side.');
+  return lines.join('\n');
+}
+
+/** The inputs of a rewrite's extra cost, for its hover. */
+export function rewriteCostTip(r: Rewrite, price: ModelPrice | undefined): string {
+  if (!price) return "this request's model has no price-file entry, so there is no extra cost to show";
+  return `${formatTokens(r.tokens)} rewritten, priced at the cache write price less the cache read price (reads x${price.readMult} of $${price.inputPerM}/M)\n${checkedLine(price)}`;
 }

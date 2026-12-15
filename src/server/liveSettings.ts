@@ -1,21 +1,28 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { isMinutes } from '../core/live';
+import { DEFAULT_MINUTES, isMinutes } from '../core/hook';
+import { CHANNELS, type Channel } from '../core/live';
+import { DIR_MODE, FILE_MODE, HOME_FILES } from './homeFolder';
 
 export interface LiveSettings {
   /** Claude Code hook events make the watcher read early; file watching is always on. */
   hookRoute: boolean;
   notifyOn: boolean;
-  notifyMinutes: number;
-  /** A gap whose notify, under the current N, came due before this gets none: the moment the hook was switched on or N last changed (Behaviour 30). */
+  /** M: minutes before the cache goes cold that the hook fires. A saved N of milestone 2 sits under another key and is ignored (Behaviour 30). */
+  notifyBeforeMinutes: number;
+  /** Where a fired notify goes first; the other channel takes it when this one cannot deliver (Behaviour 14, 15). */
+  notifyChannel: Channel;
+  /** A gap whose notify, under the current M, came due before this gets none: the moment the hook was switched on or M last changed (Behaviour 5). */
   notifyOnSince: number;
 }
 
-export type SettingsPatch = Partial<Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyMinutes'>>;
+export type SettingsPatch = Partial<Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyBeforeMinutes' | 'notifyChannel'>>;
 
-const FILE = 'settings.json';
+const FILE = HOME_FILES.settings;
 
-const DEFAULTS: LiveSettings = { hookRoute: false, notifyOn: false, notifyMinutes: 10, notifyOnSince: 0 };
+const DEFAULTS: LiveSettings = { hookRoute: false, notifyOn: false, notifyBeforeMinutes: DEFAULT_MINUTES, notifyChannel: 'browser', notifyOnSince: 0 };
+
+const isChannel = (v: unknown): v is Channel => CHANNELS.some((channel) => channel === v);
 
 /** The settings file is foreign data: a field of the wrong type falls back to its default, a corrupt file to all of them. */
 export async function loadSettings(homeDir: string): Promise<LiveSettings> {
@@ -30,7 +37,8 @@ export async function loadSettings(homeDir: string): Promise<LiveSettings> {
   return {
     hookRoute: typeof d.hookRoute === 'boolean' ? d.hookRoute : DEFAULTS.hookRoute,
     notifyOn: typeof d.notifyOn === 'boolean' ? d.notifyOn : DEFAULTS.notifyOn,
-    notifyMinutes: isMinutes(d.notifyMinutes) ? d.notifyMinutes : DEFAULTS.notifyMinutes,
+    notifyBeforeMinutes: isMinutes(d.notifyBeforeMinutes) ? d.notifyBeforeMinutes : DEFAULTS.notifyBeforeMinutes,
+    notifyChannel: isChannel(d.notifyChannel) ? d.notifyChannel : DEFAULTS.notifyChannel,
     notifyOnSince: typeof d.notifyOnSince === 'number' ? d.notifyOnSince : DEFAULTS.notifyOnSince,
   };
 }
@@ -48,16 +56,20 @@ export function parsePatch(body: unknown): SettingsPatch | null {
     if (typeof b.notifyOn !== 'boolean') return null;
     patch.notifyOn = b.notifyOn;
   }
-  if (b.notifyMinutes !== undefined) {
-    if (!isMinutes(b.notifyMinutes)) return null;
-    patch.notifyMinutes = b.notifyMinutes;
+  if (b.notifyBeforeMinutes !== undefined) {
+    if (!isMinutes(b.notifyBeforeMinutes)) return null;
+    patch.notifyBeforeMinutes = b.notifyBeforeMinutes;
+  }
+  if (b.notifyChannel !== undefined) {
+    if (!isChannel(b.notifyChannel)) return null;
+    patch.notifyChannel = b.notifyChannel;
   }
   return patch;
 }
 
 export async function saveSettings(homeDir: string, settings: LiveSettings): Promise<void> {
-  await mkdir(homeDir, { recursive: true });
+  await mkdir(homeDir, { recursive: true, mode: DIR_MODE });
   const target = join(homeDir, FILE);
-  await writeFile(`${target}.tmp`, JSON.stringify(settings));
+  await writeFile(`${target}.tmp`, JSON.stringify(settings), { mode: FILE_MODE });
   await rename(`${target}.tmp`, target);
 }

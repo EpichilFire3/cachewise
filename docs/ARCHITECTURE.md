@@ -14,15 +14,26 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 
 - `src/core/`: pure functions with no I/O, shared by the server and the UI.
   `transcript.ts` parses one transcript's text into numbers (requests,
-  prompts, background tasks, parse counts). `pricing.ts` prices a request from
-  a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
+  prompts, background tasks, parse counts) and, from the request records a
+  newer Claude Code writes, keeps only labels: each request's start time, which
+  parts of its prefix changed and any recorded miss reason; `requestRecords.ts`
+  reads and compares those records for it. `rewrites.ts` is the
+  one pure function that says whether a request rewrote what the request before
+  it had cached and why (its rewrite cause), shared by the session view and the
+  totals, which it also sums per cause for the Sessions screen. `pricing.ts`
+  prices a request from a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
   builds a session's view (title, timelines, away gaps, wakeups, costs, token
   totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all
   5-minute, all 1-hour, fixed pings, smart keep-warm) and `replayCharts.ts`
-  builds the histogram and the two curves; `keepWarm.ts` holds their shared
+  builds the histogram and the two curves; `howItWorks.ts` holds the numbers of the
+  How it works screen (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
   ping arithmetic. `live.ts` builds a live session's card (state, countdown,
   wake costs, recommendation), the replay gate behind the advice and the hook
-  snippet.
+  snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
+  timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
+  session's folder and whether VS Code started it from its transcript and builds the
+  session-focus helper's address. `wording.ts` holds the money and time formatting and the
+  session name and notify text the screens and the server's Windows notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.
@@ -33,12 +44,19 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
   timers and pushes state to open tabs by server-sent events; `liveRoutes.ts`
   is its API and the hook endpoint; `liveSettings.ts` and `hookLog.ts` are the
-  settings file and the hook log in the home folder.
+  settings file and the hook log in the home folder. `windowsNotify.ts` sends and
+  removes the Windows notifications and reports what has been registered for them,
+  through the PowerShell step `powershell.ts` wires in (the only place a process is
+  started); `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
+  fired notify to the chosen channel, then the other, and removes the Windows
+  notification when the away gap closes. `homeFolder.ts` holds the
+  home folder's modes (folder 0700, files 0600) and narrows what an earlier
+  version left wider at start.
 - `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
-  Replay and Settings; `api/` the query hooks; `components/` and `lib/` the shared
-  pieces, among them the hover that shows every number's inputs.
-- `src/test/`: the black-box suite; `src/core` and `src/server` also hold
-  colocated `*.test.ts` files.
+  Replay, Settings and How it works; `api/` the query hooks; `components/` and `lib/` the shared
+  pieces, among them the hover that shows every number's inputs. The screen is
+  chosen by the URL fragment, and the shell has its own stylesheet.
+- `src/test/`: the black-box suite.
 - `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
   the interface sketch, prior art and open questions.
 - `docs/CONTEXT.md`: the glossary of the terms the build uses.
@@ -51,9 +69,18 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 - Parsing, pricing and view building in `src/core/` do no I/O; the server
   feeds them text and a price file.
 - The server only reads the log folder and writes only in the cachewise home
-  folder (parse cache, settings, hook log). It binds to 127.0.0.1. It never
+  folder (parse cache, settings, hook log), private to the user: folder 0700,
+  files 0600, with one exception: the first Windows notification registers a
+  registry entry and an icon file for the current Windows user, and a send writes
+  again whichever is missing (Settings names both and the command that removes them). It binds to 127.0.0.1 and refuses
+  with 403 every request whose Host is not 127.0.0.1, localhost or [::1] on its
+  own port, and every state-changing request carrying another origin (DNS
+  rebinding); `refuse` in `start.ts` runs ahead of every route under the start
+  command and ahead of `/api/` under the development command (Vite's own
+  middleware is left alone). A Host or Origin with no port means port 80. It never
   writes under the Claude Code configuration folder; the hook snippet is shown,
-  not installed.
+  not installed, and its command sends the session id and nothing else of Claude
+  Code's hook payload, to 127.0.0.1 and the configured port.
 - Only numbers and labels leave the parser, with two exceptions the spec allows:
   a session's custom and generated titles, and a subagent run's task
   description and agent type (read at the server edge from the metadata file
@@ -74,9 +101,10 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 
 The terms the build uses (session, subagent run, segment, cache timeline,
 request, request gap, away gap, human prompt, wakeup, background task, busy
-away gap, policy, replay, price file) are defined in `docs/CONTEXT.md`. The
-design's own terms (the Ledger, the Warmth Clock, the Save Catalogue, Memory
-Hooks and the rest) are defined in `docs/PROJECT_IDEA.md`, section 3.
+away gap, policy, replay, price file, first write, rewrite, rewrite cause) are
+defined in `docs/CONTEXT.md`. The design's own terms (the Ledger, the Warmth
+Clock, the Save Catalogue, Memory Hooks and the rest) are defined in
+`docs/PROJECT_IDEA.md`, section 3.
 
 ## Setup and CI
 

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tokenTotal, type RunTask } from '../core/sessions';
+import { sessionName } from '../core/wording';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
-import { runName, sessionName } from '../ui/lib/format';
+import { runName } from '../ui/lib/format';
 import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0, type Files, type Loaded } from './jsonl';
 import { textOf } from './liveFixtures';
 import { detailMarkup, hovers, sessionsMarkup } from './screens';
@@ -197,8 +198,8 @@ describe('Session detail run names', () => {
 });
 
 // Failure 56: title and metadata entries are not requests. claude-sonnet-5-5 (shipped price file, as
-// replayApi.test.ts reads it): input 2 and output 10 per million, write 1h x2, read x0.1. The request:
-// 3 x 2e-6 + 90,000 x 0.2e-6 + 10,000 x 4e-6 + 500 x 10e-6 = 0.063006; 100,503 tokens.
+// replayApi.test.ts reads it): input 2 and output 10 per million, write 1h x2, read x0.05 (ticket #15).
+// The request: 3 x 2e-6 + 90,000 x 0.1e-6 + 10,000 x 4e-6 + 500 x 10e-6 = 0.054006; 100,503 tokens.
 describe('counts unchanged', () => {
   it('counts title entries as no request, cost or token', async () => {
     const loaded = await loadFixture(
@@ -214,7 +215,7 @@ describe('counts unchanged', () => {
     const body = await getJson<SessionsResponse>(loaded.app, '/api/sessions');
 
     expect(body.sessions.map((s) => ({ requests: s.requestCount, cost: s.cost.point, tokens: tokenTotal(s.inputs.tokens) }))).toEqual([
-      { requests: 1, cost: expect.closeTo(0.063006, 6), tokens: 100_503 },
+      { requests: 1, cost: expect.closeTo(0.054006, 6), tokens: 100_503 },
     ]);
   });
 

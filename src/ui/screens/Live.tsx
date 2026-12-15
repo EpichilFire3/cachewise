@@ -5,9 +5,9 @@ import { NoLogs } from '../components/NoLogs';
 export function Live() {
   const { data, isPending, error } = useLive();
 
-  if (isPending) return <p>Loading live view...</p>;
-  if (error) return <p role="alert">Could not load the live view: {error.message}</p>;
-  if (!data.found) return <NoLogs logDir={data.logDir} />;
+  if (isPending) return <><h1>Live</h1><p role="status">Loading live view...</p></>;
+  if (error) return <><h1>Live</h1><p role="alert">Could not load the live view: {error.message}</p></>;
+  if (!data.found) return <><h1>Live</h1><NoLogs logDir={data.logDir} /></>;
 
   return (
     <section>

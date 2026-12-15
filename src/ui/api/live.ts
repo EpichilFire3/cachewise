@@ -1,15 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { Notice } from '../../core/live';
 import type { LiveResponse } from '../../server/liveRoutes';
 import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
+import type { WindowsStatus } from '../../server/windowsNotify';
 import { apiGet, apiSend } from '../lib/api';
 import { showNotice } from '../lib/notify';
-import { useRefreshSessions } from './history';
+import { useRefreshHookReplay, useRefreshSessions } from './history';
 
-const keys = { live: ['live'] as const };
+const keys = { live: ['live'] as const, windows: ['live', 'windows'] as const };
+
+/** Only the live state: the Windows status sits under the same prefix, and asking for it starts Windows PowerShell, so a saved setting must not. */
+const invalidateLive = (queryClient: QueryClient) => queryClient.invalidateQueries({ queryKey: keys.live, exact: true });
 
 export const useLive = () => useQuery({ queryKey: keys.live, queryFn: () => apiGet<LiveResponse>('/api/live') });
+
+/** Whether Windows notifications can be sent from the server and what has been written for them; asked again each time Settings opens. */
+export const useWindowsStatus = () => useQuery({ queryKey: keys.windows, queryFn: () => apiGet<WindowsStatus>('/api/live/windows') });
 
 const RECONNECT_MS = 2000;
 
@@ -50,9 +57,10 @@ export function useLiveStream(): void {
 
 export function useUpdateLiveSettings() {
   const queryClient = useQueryClient();
+  const refreshHookReplay = useRefreshHookReplay();
   return useMutation({
     mutationFn: (patch: SettingsPatch) => apiSend<LiveSettings>('PUT', '/api/live/settings', patch),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.live }),
+    onSuccess: () => Promise.all([invalidateLive(queryClient), refreshHookReplay()]),
   });
 }
 
@@ -60,6 +68,6 @@ export function useCancelNotify() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (sessionId: string) => apiSend<{ ok: true }>('POST', '/api/live/cancel', { sessionId }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.live }),
+    onSuccess: () => invalidateLive(queryClient),
   });
 }

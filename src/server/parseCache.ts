@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PARSER_VERSION, type ParsedFile } from '../core/transcript';
+import { DIR_MODE, FILE_MODE, HOME_FILES } from './homeFolder';
 
 interface CacheEntry {
   mtimeMs: number;
@@ -9,7 +10,7 @@ interface CacheEntry {
 
 export type ParseCache = Record<string, CacheEntry>;
 
-const FILE = 'parse-cache.json';
+const FILE = HOME_FILES.parseCache;
 
 /** An unreadable or corrupt cache file is discarded, never fatal: the files are simply read again. */
 export async function loadParseCache(homeDir: string): Promise<ParseCache> {
@@ -34,6 +35,7 @@ function isParsedFile(v: unknown): v is ParsedFile {
     (p.firstTs === null || typeof p.firstTs === 'number') &&
     (p.customTitle === null || typeof p.customTitle === 'string') &&
     (p.generatedTitle === null || typeof p.generatedTitle === 'string') &&
+    (p.forkedFrom === null || typeof p.forkedFrom === 'string') &&
     Array.isArray(p.requests) &&
     Array.isArray(p.prompts) &&
     Array.isArray(p.scheduleCalls) &&
@@ -53,8 +55,8 @@ export function lookup(cache: ParseCache, path: string, mtimeMs: number): Parsed
 }
 
 export async function saveParseCache(homeDir: string, cache: ParseCache): Promise<void> {
-  await mkdir(homeDir, { recursive: true });
+  await mkdir(homeDir, { recursive: true, mode: DIR_MODE });
   const target = join(homeDir, FILE);
-  await writeFile(`${target}.tmp`, JSON.stringify(cache));
+  await writeFile(`${target}.tmp`, JSON.stringify(cache), { mode: FILE_MODE });
   await rename(`${target}.tmp`, target);
 }

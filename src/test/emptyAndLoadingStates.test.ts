@@ -1,0 +1,85 @@
+import { createElement, type ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NO_MONEY } from '../core/pricing';
+import { NO_INPUTS } from '../core/sessions';
+import type { SessionsResponse } from '../server/app';
+import { Histogram } from '../ui/components/Histogram';
+import { Live } from '../ui/screens/Live';
+import { LiveSettings } from '../ui/screens/LiveSettings';
+import { SessionDetail } from '../ui/screens/SessionDetail';
+import { Sessions } from '../ui/screens/Sessions';
+import { humanPrompt, SEC, T0 } from './jsonl';
+import { fakeNotification, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
+import { MIN } from './replayFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
+import { renderSeeded } from './screens';
+
+// Spec Behaviour 7: the paragraphs that say a screen is loading carry role "status" (their text is not
+// in the bundle, Ruling 13; Replay and Settings props are not in the bundle, Ruling 15). Failure 35:
+// with the history found and zero sessions, the Sessions screen shows "No sessions in the log folder
+// yet." in place of the table. Failure 36: a histogram given zero bars shows "Nothing to draw yet."
+// and draws no chart. Screens are rendered with an empty query cache (loading) or with ['sessions']
+// seeded, the clock pinned.
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const NOW = T0 + 2 * MIN;
+
+describe('loading state', () => {
+  const screens: { name: string; screen: () => ReactElement }[] = [
+    { name: 'Live', screen: () => createElement(Live) },
+    { name: 'Sessions', screen: () => createElement(Sessions, { onOpen: () => undefined }) },
+    { name: 'Session detail', screen: () => createElement(SessionDetail, { id: 'sess-1', onBack: () => undefined }) },
+    {
+      name: 'Live settings',
+      screen: () => {
+        fakeNotification('default');
+        return createElement(LiveSettings);
+      },
+    },
+  ];
+
+  it.each(screens)('marks the loading paragraph of the $name screen with role status', ({ screen }) => {
+    const markup = renderSeeded([], screen(), NOW);
+
+    expect(markup).toMatch(/<p\b[^>]*\srole="status"[^>]*>/);
+  });
+});
+
+/** GET /api/sessions with the log folder found and no session in it. */
+function emptyHistory(): SessionsResponse {
+  const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
+  return { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES } };
+}
+
+function zeroSessionsMarkup(): string {
+  return renderSeeded([[['sessions'], emptyHistory()]], createElement(Sessions, { onOpen: () => undefined }), NOW);
+}
+
+describe('Sessions zero state', () => {
+  it('shows No sessions in the log folder yet. when the history holds zero sessions', () => {
+    expect(textOf(zeroSessionsMarkup())).toContain('no sessions in the log folder yet.');
+  });
+
+  it('draws no table when the history holds zero sessions', () => {
+    expect(zeroSessionsMarkup()).not.toContain('<table');
+  });
+});
+
+describe('Histogram zero bars', () => {
+  it('shows Nothing to draw yet. for a histogram with zero bars', () => {
+    const markup = renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars: [] }));
+
+    expect(textOf(markup)).toContain('nothing to draw yet.');
+  });
+
+  it('draws no chart for a histogram with zero bars', () => {
+    const markup = renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars: [] }));
+
+    expect(markup).not.toContain('<svg');
+  });
+});

@@ -46,6 +46,7 @@ function requestView(k: number): RequestView {
     logIndex: k,
     tokens: { input: 0, read: first ? 0 : TOKENS, write5m: 0, write1h: first ? TOKENS : 0, writeUnsplit: 0, output: 0 },
     cost: { point, low: point, high: point },
+    rewrite: null,
   };
 }
 
@@ -55,6 +56,7 @@ function manyRequests(): SessionView {
     project: 'proj-a',
     title: null,
     startTs: T0,
+    forkedFrom: null,
     requestCount: REQUESTS,
     timelines: [{ segment: 0, requests: Array.from({ length: REQUESTS }, (_, k) => requestView(k)) }],
     subagents: [],
@@ -121,9 +123,9 @@ describe('replayHistory on a large history', () => {
 });
 
 // AC2 through the API, on a synthetic log folder (Ruling 3) priced from the shipped price file
-// (Ruling 5): claude-sonnet-5-5 input 2 per million, write 1h x2, read x0.1.
-// msg_0: 1,000 x 2 x 2 / 1e6 = 0.004; each of 59,999 reads: 1,000 x 2 x 0.1 / 1e6 = 0.0002.
-// actual: 0.004 + 11.9998 = 12.0038.
+// (Ruling 5): claude-sonnet-5-5 input 2 per million, write 1h x2, read x0.05 (ticket #15).
+// msg_0: 1,000 x 2 x 2 / 1e6 = 0.004; each of 59,999 reads: 1,000 x 2 x 0.05 / 1e6 = 0.0001.
+// actual: 0.004 + 5.9999 = 6.0039.
 function largeLogFolder(): Files {
   const lines = Array.from({ length: REQUESTS }, (_, k) =>
     assistant({
@@ -147,7 +149,7 @@ describe('GET /api/replay on a large log folder', () => {
       const body = (await response.json()) as ReplayResponse;
       expect({ status: response.status, actual: body.replay.policies.find((p) => p.id === 'actual')?.total.point }).toEqual({
         status: 200,
-        actual: expect.closeTo(12.0038, 6),
+        actual: expect.closeTo(6.0039, 6),
       });
     },
     SCALE_MS,
@@ -246,6 +248,7 @@ function parsedFile(requests: RawRequest[], lastTs: number): ParsedFile {
     firstTs: null,
     customTitle: null,
     generatedTitle: null,
+    forkedFrom: null,
     counts: { linesRead: requests.length, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
 }

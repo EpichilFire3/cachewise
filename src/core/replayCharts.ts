@@ -1,6 +1,6 @@
 // The replay's three charts: the away-gap histogram, the break-even curve and the value of the next ping.
 import { fixedPingCount, MIN_HISTORY, MINUTE, penalty, pingCost, returnProbability, staysWarm } from './keepWarm';
-import { priceRequest, type ModelPrice, type PriceFile, type Tokens } from './pricing';
+import { priceOf, priceRequest, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 
 /** An away gap that ended in a human prompt; an open one is used nowhere. */
 export interface ClosedAway {
@@ -72,6 +72,13 @@ export const prefixTokens = (field: 'read' | 'write5m' | 'write1h', prefix: numb
   [field]: prefix,
 });
 
+/** What a prefix costs read, written on `window`, and the write less the read: the extra a cold cache costs over a warm one. */
+export function priceWriteOverRead(prefix: number, window: Window, price: ModelPrice): { read: Money; write: Money; extra: Money } {
+  const read = priceRequest(prefixTokens('read', prefix), window, price);
+  const write = priceRequest(prefixTokens(window === '5m' ? 'write5m' : 'write1h', prefix), window, price);
+  return { read, write, extra: { point: write.point - read.point, low: write.low - read.low, high: write.high - read.high } };
+}
+
 function buildHistogram(closed: ClosedAway[]): HistogramBin[] {
   const bins: HistogramBin[] = BIN_EDGES_MIN.map((fromMin, i) => ({ fromMin, toMin: BIN_EDGES_MIN[i + 1] ?? null, nonBusy: 0, busy: 0 }));
   for (const gap of closed) {
@@ -82,10 +89,15 @@ function buildHistogram(closed: ClosedAway[]): HistogramBin[] {
   return bins;
 }
 
+/** The request at the median prefix, which the charts and the How it works screen both start from. */
+export function pickMedian<T extends { prefix: number }>(priced: T[]): T | undefined {
+  return [...priced].sort((a, b) => a.prefix - b.prefix)[priced.length >> 1];
+}
+
 /** The median of the priced requests' prefixes, with the model of the request that sits there. */
 function medianOf(priced: { prefix: number; model: string }[], prices: PriceFile): MedianPrefix | null {
-  const middle = [...priced].sort((a, b) => a.prefix - b.prefix)[priced.length >> 1];
-  const price = middle && prices[middle.model];
+  const middle = pickMedian(priced);
+  const price = middle && priceOf(prices, middle.model);
   return middle && price ? { tokens: middle.prefix, model: middle.model, price } : null;
 }
 

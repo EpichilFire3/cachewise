@@ -2,8 +2,9 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { HookRecord } from '../core/live';
+import { DIR_MODE, FILE_MODE, HOME_FILES } from './homeFolder';
 
-const FILE = 'hook-log.jsonl';
+const FILE = HOME_FILES.hookLog;
 const KINDS = ['fired', 'cancelled', 'missed'];
 
 function isRecord(v: unknown): v is HookRecord {
@@ -33,12 +34,12 @@ export async function loadHookLog(homeDir: string): Promise<HookRecord[]> {
 }
 
 export async function appendHookRecord(homeDir: string, record: HookRecord): Promise<void> {
-  await mkdir(homeDir, { recursive: true });
-  await appendFile(join(homeDir, FILE), `${JSON.stringify(record)}\n`);
+  await mkdir(homeDir, { recursive: true, mode: DIR_MODE });
+  await appendFile(join(homeDir, FILE), `${JSON.stringify(record)}\n`, { mode: FILE_MODE });
 }
 
 /** For a server stop, where the record has to be in the log before the process can end. */
 export function appendHookRecordSync(homeDir: string, record: HookRecord): void {
-  mkdirSync(homeDir, { recursive: true });
-  appendFileSync(join(homeDir, FILE), `${JSON.stringify(record)}\n`);
+  mkdirSync(homeDir, { recursive: true, mode: DIR_MODE });
+  appendFileSync(join(homeDir, FILE), `${JSON.stringify(record)}\n`, { mode: FILE_MODE });
 }

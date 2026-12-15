@@ -1,8 +1,10 @@
 import { Hono } from 'hono';
 import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
+import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
+import { totalRewrites, type RewriteTotals } from '../core/rewrites';
 import type { HookRecord } from '../core/live';
-import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type SessionView } from '../core/sessions';
+import { addCostInputs, costInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 import type { Live } from './live';
 import { liveRoutes } from './liveRoutes';
@@ -14,6 +16,8 @@ export interface SessionSummary {
   title: string | null;
   /** null: no timestamped entry in the log. */
   startTs: number | null;
+  /** Where the session was forked from, for its name's hover; null for a session that is no fork. */
+  forkedFrom: ForkSource | null;
   requestCount: number;
   subagentCount: number;
   cost: Money;
@@ -30,7 +34,7 @@ export interface SessionsResponse {
   logDir: string;
   found: boolean;
   sessions: SessionSummary[];
-  totals: { cost: Money; unpriced: number; inputs: CostInputs };
+  totals: { cost: Money; unpriced: number; inputs: CostInputs; rewrites: RewriteTotals };
 }
 
 /** A session with the fired and missed notifies of its timeline (Behaviour 31). */
@@ -40,6 +44,8 @@ export interface ReplayResponse {
   logDir: string;
   found: boolean;
   replay: ReplayResult;
+  /** The hook replay, which ends the Replay screen. */
+  hook: HookReplay;
 }
 
 export interface SettingsResponse {
@@ -50,6 +56,8 @@ export interface SettingsResponse {
   report: ParseReport;
   filesTotal: number;
   filesRead: number;
+  /** The hook replay, of which Settings shows the current M's row. */
+  hook: HookReplay;
 }
 
 function summarise(s: SessionView): SessionSummary {
@@ -59,13 +67,14 @@ function summarise(s: SessionView): SessionSummary {
     project: s.project,
     title: s.title,
     startTs: s.startTs,
+    forkedFrom: s.forkedFrom,
     requestCount: s.requestCount,
     subagentCount: s.subagents.length,
     cost: s.cost,
     unpriced: s.unpriced,
     ownCost: { point: own('point'), low: own('low'), high: own('high') },
     checkedDates: [...new Set(Object.values(s.prices).map((p) => p.checked))].sort(),
-    inputs: costInputs([...s.timelines, ...s.subagents.flatMap((r) => r.timelines)].flatMap((t) => t.requests), s.prices),
+    inputs: costInputs(sessionRequests(s), s.prices),
   };
 }
 
@@ -76,6 +85,9 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
   // The replay walks every timeline five times: kept until the history it was taken from is replaced.
   let replay: { of: History; result: ReplayResult } | undefined;
   if (live) app.route('/api', liveRoutes(live));
+  // Not kept with the replay: whether an open gap's due time has come depends on the clock.
+  const hookReplay = (history: History): HookReplay =>
+    replayHook(history.sessions, live?.settings().notifyBeforeMinutes ?? DEFAULT_MINUTES, Date.now());
 
   app.get('/api/sessions', (c) => {
     const sessions = current().sessions.map(summarise);
@@ -83,6 +95,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       cost: sessions.reduce((sum, s) => addMoney(sum, s.cost), NO_MONEY),
       unpriced: sessions.reduce((sum, s) => sum + s.unpriced, 0),
       inputs: sessions.reduce((sum, s) => addCostInputs(sum, s.inputs), NO_INPUTS),
+      rewrites: totalRewrites(current().sessions.flatMap(sessionRequests)),
     };
     const body: SessionsResponse = { logDir: current().logDir, found: current().found, sessions, totals };
     return c.json(body);
@@ -98,7 +111,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
   app.get('/api/replay', (c) => {
     const history = current();
     if (replay?.of !== history) replay = { of: history, result: replayHistory(history.sessions, history.prices) };
-    const body: ReplayResponse = { logDir: history.logDir, found: history.found, replay: replay.result };
+    const body: ReplayResponse = { logDir: history.logDir, found: history.found, replay: replay.result, hook: hookReplay(history) };
     return c.json(body);
   });
 
@@ -112,6 +125,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       report: history.report,
       filesTotal: history.filesTotal,
       filesRead: history.filesRead,
+      hook: hookReplay(history),
     };
     return c.json(body);
   });

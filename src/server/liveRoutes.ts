@@ -5,7 +5,7 @@ import type { Live, LiveSnapshot } from './live';
 import { parsePatch } from './liveSettings';
 
 export interface LiveResponse extends LiveSnapshot {
-  /** The hook entries to paste into Claude Code's settings, pointing at the host the tab used. */
+  /** The hook entries to paste into Claude Code's settings, pointing at the server's own address. */
   hookSnippet: string;
 }
 
@@ -13,7 +13,7 @@ export function liveRoutes(live: Live): Hono {
   const app = new Hono();
 
   app.get('/live', (c) => {
-    const body: LiveResponse = { ...live.snapshot(), hookSnippet: hookSnippet(new URL(c.req.url).host) };
+    const body: LiveResponse = { ...live.snapshot(), hookSnippet: hookSnippet(live.port) };
     return c.json(body);
   });
 
@@ -34,6 +34,8 @@ export function liveRoutes(live: Live): Hono {
     const patch = parsePatch(await c.req.json().catch(() => null));
     return patch ? c.json(await live.updateSettings(patch)) : c.json({ error: 'not a settings change' }, 400);
   });
+
+  app.get('/live/windows', async (c) => c.json(await live.windowsStatus()));
 
   app.post('/live/cancel', async (c) => {
     const body: unknown = await c.req.json().catch(() => null);

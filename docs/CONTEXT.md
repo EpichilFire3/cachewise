@@ -6,13 +6,15 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Subagent run.** A conversation a session delegated, stored under `<project>/<sessionId>/subagents/`. It belongs to its parent session, has its own cache timeline, and its cost counts toward the parent.
 
+**Fork.** A session Claude Code started as a copy of another session's conversation; each copied entry names the session it came from. The copies belong to the source session, not to the fork.
+
 **Segment.** The part of a session or subagent run between two compactions. A compaction rewrites the conversation, so each segment starts a fresh cache.
 
 **Cache timeline.** The ordered requests that share one cached prefix: one segment of one session or subagent run.
 
 **Request.** One API call, seen in the log as one distinct message id with token usage. The log can repeat an assistant entry for one message id; the repeats are the same request.
 
-**Request gap.** Wall time between two consecutive requests on the same cache timeline. Cache expiry is judged on request gaps.
+**Request gap.** Wall time between two consecutive requests on the same cache timeline, from one reply to the next. Whether a rewrite was an expiry is judged from the start of one request to the start of the next, because the cache is counted from when a request starts.
 
 **Away gap.** Wall time from an agent reply that ends its turn (it is waiting for the user) to the next human prompt in that session. Not ended by wakeups.
 
@@ -23,6 +25,16 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 **Background task.** Work the agent started to run without waiting on it (a background shell command, a background subagent, a monitor), from its starting tool call to its task notification.
 
 **Busy away gap.** An away gap during which at least one background task was running.
+
+**Near miss.** An away gap that ended after its cache went cold, but within one more window of going cold.
+
+**Warmth.** The share of a cache timeline's window that is still left at a given moment: 1 at its last request, 0 at expiry and after.
+
+**First write.** The first request of a session, subagent run or fork. It has nothing to read yet, so what it writes is not a rewrite. The first request after a compaction is not a first write: it is compared with the last request before the compaction.
+
+**Rewrite.** Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least 2,000 tokens.
+
+**Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup.
 
 **Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 

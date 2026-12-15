@@ -1,8 +1,10 @@
 // Pure: takes a transcript's text, returns numbers and labels only. The only text that
 // leaves this function is the session titles (spec Addendum 2, 52), because ParsedFile is what the parse cache stores.
+// The request records' fingerprints are compared in requestRecords.ts and dropped: only which part differs is kept.
+import { addRecord, addShape, newRecords, readRequest, toMissReason, type MissReason, type PrefixPart, type Records, type RecordEntry } from './requestRecords';
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 4;
 
 export type StopReason = 'tool_use' | 'end_turn' | 'other';
 export type UserClass = 'human' | 'task' | 'handback' | 'other';
@@ -20,6 +22,12 @@ export interface RawRequest {
   stop: StopReason;
   /** Index of the segment: the number of compactions before this request. */
   segment: number;
+  /** Start time from the request's record; absent when the log holds no record for it. */
+  startTs?: number;
+  /** The parts that differ from the request before it in the file; absent when either has no record or the records cannot say. */
+  changed?: PrefixPart[];
+  /** The miss reason Claude Code recorded on the response; absent when it recorded none. */
+  missReason?: MissReason;
 }
 
 export interface BackgroundTask {
@@ -49,6 +57,8 @@ export interface ParsedFile {
   /** The latest title entry of each kind in log order; null when the log has none. */
   customTitle: string | null;
   generatedTitle: string | null;
+  /** The session this one was forked from, named by the entries it copied; null for a session that is no fork. */
+  forkedFrom: string | null;
   counts: ParseCounts;
 }
 
@@ -60,11 +70,14 @@ interface Block {
   input?: { run_in_background?: boolean };
 }
 
-interface Entry {
+interface Entry extends RecordEntry {
   type?: string;
   subtype?: string;
   uuid?: string;
+  /** On a response: the id of the request record it answers. */
+  requestRef?: string;
   timestamp?: string;
+  forkedFrom?: { sessionId?: unknown };
   isMeta?: boolean;
   origin?: { kind?: string };
   promptSource?: string;
@@ -72,7 +85,8 @@ interface Entry {
   aiTitle?: unknown;
   message?: {
     id?: string;
-    model?: string;
+    model?: unknown;
+    diagnostics?: { cache_miss_reason?: { type?: unknown } };
     stop_reason?: string | null;
     content?: string | Block[];
     usage?: {
@@ -131,9 +145,11 @@ export function parseTranscript(text: string): ParsedFile {
     firstTs: null,
     customTitle: null,
     generatedTitle: null,
+    forkedFrom: null,
     counts: { linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
   const byMessage = new Map<string, RawRequest>();
+  const records = newRecords();
   const openTasks = new Map<string, BackgroundTask>();
   const lines = text.split('\n');
   const lastIsPartial = !text.endsWith('\n');
@@ -141,15 +157,26 @@ export function parseTranscript(text: string): ParsedFile {
 
   lines.forEach((line, index) => {
     if (!line.trim()) return;
-    let entry: Entry;
+    let parsed: unknown;
     try {
-      entry = JSON.parse(line) as Entry;
+      parsed = JSON.parse(line);
     } catch {
+      parsed = null;
+    }
+    // A line that is valid JSON but not an object (null, a number, a string, an array) is no entry, so it is skipped like text that is not JSON.
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       // The last line of a file still being written is not yet written, not unparseable.
       if (!(lastIsPartial && index === lines.length - 1)) out.counts.skipped++;
       return;
     }
+    const entry = parsed as Entry;
     out.counts.linesRead++;
+    // A copied entry belongs to its source session: it counts as nothing here, its timestamp included (Behaviour 11).
+    const source = entry.forkedFrom?.sessionId;
+    if (typeof source === 'string' && source) {
+      out.forkedFrom ??= source;
+      return;
+    }
     const ts = Date.parse(entry.timestamp ?? '');
     if (Number.isFinite(ts)) {
       out.lastTs = Math.max(out.lastTs, ts);
@@ -162,8 +189,12 @@ export function parseTranscript(text: string): ParsedFile {
       out.generatedTitle = titleOf(entry.aiTitle) ?? out.generatedTitle;
     } else if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
       segment++;
+    } else if (entry.type === 'api-request-shape') {
+      addShape(entry, records);
+    } else if (entry.type === 'api-request' && Number.isFinite(ts)) {
+      addRecord(entry, ts, records);
     } else if (entry.type === 'assistant' && Number.isFinite(ts)) {
-      readAssistant(entry, ts, segment, out, byMessage, openTasks);
+      readAssistant(entry, ts, segment, out, byMessage, records, openTasks);
     } else if (entry.type === 'user' && Number.isFinite(ts)) {
       readUser(entry, ts, out, openTasks);
     }
@@ -177,6 +208,7 @@ function readAssistant(
   segment: number,
   out: ParsedFile,
   byMessage: Map<string, RawRequest>,
+  records: Records,
   openTasks: Map<string, BackgroundTask>,
 ): void {
   const message = entry.message;
@@ -201,7 +233,7 @@ function readAssistant(
   const written = usage.cache_creation_input_tokens ?? 0;
   const fresh: RawRequest = {
     ts,
-    model: message.model ?? 'unknown',
+    model: typeof message.model === 'string' ? message.model : 'unknown',
     input: usage.input_tokens ?? 0,
     read: usage.cache_read_input_tokens ?? 0,
     write5m: split5m,
@@ -213,7 +245,10 @@ function readAssistant(
   };
   const key = message.id ?? entry.uuid ?? String(ts);
   const known = byMessage.get(key);
+  const missReason = toMissReason(message.diagnostics?.cache_miss_reason?.type);
   if (!known) {
+    Object.assign(fresh, readRequest(entry.requestRef, records));
+    if (missReason) fresh.missReason = missReason;
     byMessage.set(key, fresh);
     out.requests.push(fresh);
     if (fresh.writeUnsplit > 0) out.counts.unsplitWrites++;
@@ -221,6 +256,7 @@ function readAssistant(
   }
   // Repeats of one message id carry the same usage; the stop reason is only on the last block.
   if (message.stop_reason) known.stop = fresh.stop;
+  if (missReason) known.missReason ??= missReason;
 }
 
 function readUser(entry: Entry, ts: number, out: ParsedFile, openTasks: Map<string, BackgroundTask>): void {

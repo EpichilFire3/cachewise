@@ -12,8 +12,9 @@ import {
   staysWarm,
   WINDOW_MS,
 } from './keepWarm';
-import { addMoney, NO_MONEY, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
-import { buildCharts, type Charts, type ClosedAway } from './replayCharts';
+import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
+import type { HowItWorks } from './howItWorks';
+import { buildCharts, pickMedian, type Charts, type ClosedAway, type MedianPrefix } from './replayCharts';
 import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView, type SessionView } from './sessions';
 
 export type PolicyId = 'actual' | 'all5m' | 'all1h' | 'fixedPings' | 'smartKeepWarm';
@@ -52,6 +53,8 @@ export interface ReplayResult {
   noCaching: { label: string; total: Money; inputs: CostInputs };
   cumulative: CumulativePoint[];
   charts: Charts;
+  /** null: no priced request in the history. */
+  howItWorks: HowItWorks | null;
 }
 
 /** A request or a ping, as one line of a policy's bill. */
@@ -144,7 +147,7 @@ function planSmartKeepWarm(lines: Line[], closed: ClosedAway[], prices: PriceFil
     for (let a = away.entries[away.next]; a && a.end <= gap.from.ts; a = away.entries[++away.next]) insertSorted(away.sorted, a.durationMs);
     for (let o = other.entries[other.next]; o && o.end <= gap.from.ts; o = other.entries[++other.next]) insertSorted(other.sorted, o.durationMs);
     const history = gap.awayStart === null ? other.sorted : away.sorted;
-    const price = prices[gap.from.model];
+    const price = priceOf(prices, gap.from.model);
     const prefix = prefixOf(gap.from.tokens);
     let pings = 0;
     if (price && !staysWarm(gap.durationMs, '5m') && history.length >= MIN_HISTORY) {
@@ -159,7 +162,7 @@ function planSmartKeepWarm(lines: Line[], closed: ClosedAway[], prices: PriceFil
 }
 
 function charge(ts: number, model: string, tokens: Tokens, window: Window, prices: PriceFile): Charge {
-  const price = prices[model];
+  const price = priceOf(prices, model);
   return { ts, model, tokens, cost: price ? priceRequest(tokens, window, price) : null };
 }
 
@@ -184,7 +187,7 @@ function replayLine(line: Line, spec: Spec, prices: PriceFile, out: Charge[]): n
     const gap = line.gaps[i];
     if (!gap) return;
     const plan = spec.plan(gap);
-    if (prices[r.model]) {
+    if (priceOf(prices, r.model)) {
       for (let n = 1; n <= plan.pings; n++) out.push(charge(r.ts + n * PING_EVERY_MS, r.model, pingTokens(prefix), '5m', prices));
       pings += plan.pings;
     }
@@ -192,6 +195,13 @@ function replayLine(line: Line, spec: Spec, prices: PriceFile, out: Charge[]): n
     previousPrefix = prefix;
   });
   return pings;
+}
+
+/** The median request on its cache timeline: the requests up to and including it, in time order. */
+function howItWorksOf(median: MedianPrefix, request: RequestView, line: Line): HowItWorks {
+  const byTime = [...line.requests].sort((a, b) => a.ts - b.ts);
+  const upTo = byTime.slice(0, byTime.indexOf(request) + 1);
+  return { ...median, window: request.window, requests: upTo.map((r) => ({ ts: r.ts, window: r.window })) };
 }
 
 const sumCost = (charges: Charge[]): Money => charges.reduce((sum, c) => (c.cost ? addMoney(sum, c.cost) : sum), NO_MONEY);
@@ -254,11 +264,14 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
     return charge(r.ts, r.model, { input: t.input + prefixOf(t), read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: t.output }, '5m', prices);
   });
 
-  const priced = requests.filter((r) => r.cost).map((r) => ({ prefix: prefixOf(r.tokens), model: r.model }));
+  const priced = lines.flatMap((line) => line.requests.filter((r) => r.cost).map((request) => ({ prefix: prefixOf(request.tokens), model: request.model, request, line })));
+  const charts = buildCharts(closed, priced, prices);
+  const middle = pickMedian(priced);
   return {
     policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
     noCaching: { label: NO_CACHING_LABEL, total: sumCost(bills.noCaching), inputs: costInputs(bills.noCaching, prices) },
     cumulative: sampleCumulative(bills, prices),
-    charts: buildCharts(closed, priced, prices),
+    charts,
+    howItWorks: charts.median && middle ? howItWorksOf(charts.median, middle.request, middle.line) : null,
   };
 }
