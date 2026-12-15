@@ -2,7 +2,7 @@
 import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
 import type { Money } from './pricing';
-import type { Rewrite } from './rewrites';
+import type { AlertRewrite, Rewrite } from './rewrites';
 import type { RunTask } from './sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
@@ -53,4 +53,11 @@ export function noticeText(notice: Notice): { title: string; body: string } {
   const warmth = left > 0 ? `${Math.ceil(left / MINUTE)} min left before cold` : `cold since ${formatDayTime(notice.expiresAt)}`;
   const wake = notice.wake ? `wake now ${formatMoney(notice.wake.now, 2)}, after expiry ${formatMoney(notice.wake.cold, 2)}` : 'no price for this model';
   return { title: sessionName(notice), body: `${warmth}\n${wake}` };
+}
+
+/** The words of a rewrite alert, the same on both channels: the session, the conversation, the cause and what changed, the rewritten tokens and the extra cost. */
+export function alertText({ session, run, rewrite }: AlertRewrite): { title: string; body: string } {
+  const conversation = run ? `subagent run ${runName(run.task, session)}` : 'the session';
+  const cost = rewrite.extra ? formatMoney(rewrite.extra) : 'no price';
+  return { title: `Rewrite alert: ${sessionName(session)}`, body: `${conversation}: ${causeLabel(rewrite)}\n${formatTokens(rewrite.tokens)} rewritten, extra cost ${cost}` };
 }

@@ -69,6 +69,13 @@ export interface Notice {
   wake: WakeCosts | null;
 }
 
+/** What a rewrite alert shows on either channel; the words are made once, on the server. */
+export interface RewriteAlert {
+  sessionId: string;
+  title: string;
+  body: string;
+}
+
 /** The share of a cache window still left at `now`: 1 at the last request, 0 at expiry and after; 0 when the window is empty. */
 export function computeWarmth(lastTs: number, expiresAt: number, now: number): number {
   if (expiresAt <= lastTs) return 0;
