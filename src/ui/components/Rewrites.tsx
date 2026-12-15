@@ -3,7 +3,8 @@ import type { Rewrite } from '../../core/rewrites';
 import type { SessionView, TimelineView } from '../../core/sessions';
 import { formatTime } from '../../core/wording';
 import { formatTokens, runName } from '../lib/format';
-import { CauseCell, CompactionCallCell } from './CauseCell';
+import { CauseCell } from './CauseCell';
+import { CompactionCallCell } from './CompactionCallCell';
 import { Details, DetailsButton } from './Details';
 import { ExtraCostCell } from './ExtraCostCell';
 

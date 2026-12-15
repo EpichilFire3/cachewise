@@ -81,7 +81,7 @@ export interface SessionView {
   forkedFrom: ForkSource | null;
   requestCount: number;
   timelines: TimelineView[];
-  /** The estimated call of each compaction in the session's own conversation whose numbers the log records; buildSession always sets it. */
+  /** The estimated call of each compaction in the session's own conversation whose numbers the log records. */
   compactionCalls: CompactionCallEntry[];
   subagents: RunView[];
   awayGaps: AwayGapView[];
@@ -98,10 +98,6 @@ export const tokenTotal = (t: RequestView['tokens']): number => t.input + t.read
 /** Every request of a session and of its subagent runs: the session's own timelines first, then each run's. */
 export const sessionRequests = (s: Pick<SessionView, 'timelines' | 'subagents'>): RequestView[] =>
   [...s.timelines, ...s.subagents.flatMap((run) => run.timelines)].flatMap((t) => t.requests);
-
-/** Every compaction call of a session and of its subagent runs: the session's own first, then each run's. */
-export const sessionCompactionCalls = (s: Pick<SessionView, 'compactionCalls' | 'subagents'>): CompactionCallEntry[] =>
-  [...(s.compactionCalls), ...s.subagents.flatMap((run) => run.compactionCalls)];
 
 /** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
 export interface CostInputs {

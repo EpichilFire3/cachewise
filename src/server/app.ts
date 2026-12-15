@@ -4,7 +4,7 @@ import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
 import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
 import type { HookRecord } from '../core/live';
-import { addCostInputs, costInputs, NO_INPUTS, sessionCompactionCalls, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
+import { addCostInputs, costInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 import type { Live } from './live';
 import { liveRoutes } from './liveRoutes';
@@ -97,7 +97,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       cost: sessions.reduce((sum, s) => addMoney(sum, s.cost), NO_MONEY),
       unpriced: sessions.reduce((sum, s) => sum + s.unpriced, 0),
       inputs: sessions.reduce((sum, s) => addCostInputs(sum, s.inputs), NO_INPUTS),
-      rewrites: totalRewrites(current().sessions.flatMap(sessionRequests), current().sessions.flatMap(sessionCompactionCalls).map((e) => e.call)),
+      rewrites: totalRewrites(current().sessions.flatMap(sessionRequests), current().sessions.flatMap((s) => [...s.compactionCalls, ...s.subagents.flatMap((run) => run.compactionCalls)]).map((e) => e.call)),
     };
     const body: SessionsResponse = { logDir: current().logDir, found: current().found, sessions, totals };
     return c.json(body);
