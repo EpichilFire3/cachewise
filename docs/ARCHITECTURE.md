@@ -16,7 +16,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `transcript.ts` parses one transcript's text into numbers (requests,
   prompts, background tasks, parse counts) and, from the request records a
   newer Claude Code writes, keeps only labels: each request's start time, which
-  parts of its prefix changed and any recorded miss reason. `rewrites.ts` is the
+  parts of its prefix changed and any recorded miss reason; `requestRecords.ts`
+  reads and compares those records for it. `rewrites.ts` is the
   one pure function that says whether a request rewrote what the request before
   it had cached and why (its rewrite cause), shared by the session view and,
   later, the totals. `pricing.ts` prices a request from
