@@ -36,6 +36,10 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup.
 
+**Compaction call.** The request Claude Code sends to summarise a conversation when it compacts. The log records its context and summary sizes but not its usage, so cachewise can only estimate its cost: warm when it started inside the window of the last request before it, cold otherwise. Started by the person (manual) or by Claude Code (auto).
+
+**Rewrite alert.** A notification cachewise sends while a session runs, when a new request rewrites at least 20,000 tokens for a rewrite cause other than expiry or compaction.
+
 **Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 
 **Replay.** Re-pricing a set of past cache timelines as if a given policy had been in force.
