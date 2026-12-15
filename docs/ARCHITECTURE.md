@@ -32,7 +32,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   builds the histogram and the two curves; `howItWorks.ts` holds the numbers of the
   How it works screen (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
   ping arithmetic. `live.ts` builds a live session's card (state, countdown,
-  wake costs, recommendation), the replay gate behind the advice and the hook
+  wake costs, recommendation), the exposure summed over the cards that are not cold, the replay gate behind the advice and the hook
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the

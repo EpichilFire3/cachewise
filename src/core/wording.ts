@@ -14,6 +14,9 @@ export const formatMoney = (m: Money, decimals?: number): string =>
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
+/** What both exposure figures on Live qualify themselves with: a model switch or a tools change only costs when it rewrites the cache. */
+export const EXPOSURE_NOTE = 'holds only if the change rewrites the cache; adding deferred MCP tools does not';
+
 export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
