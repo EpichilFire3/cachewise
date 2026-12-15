@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useLive } from './api/live';
 import { HowItWorks } from './screens/HowItWorks';
 import { Live } from './screens/Live';
@@ -27,7 +28,9 @@ function LiveNow() {
 
   return (
     <section className="shell-live" aria-labelledby="shell-live-heading">
-      <h2 id="shell-live-heading">Live now</h2>
+      <p id="shell-live-heading" className="shell-live-title">
+        Live now
+      </p>
       <ul>
         {cards.map((card) => (
           <li key={card.sessionId}>
@@ -57,17 +60,33 @@ function Screen({ route }: { route: Route }) {
       return <HowItWorks />;
     case 'notFound':
       return (
-        <p className="empty">
-          No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
-        </p>
+        <>
+          <h1>Not found</h1>
+          <p className="empty">
+            No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
+          </p>
+        </>
       );
   }
 }
 
 /** The frame of the interface, drawn from a route value alone so it renders with no browser. */
 export function Shell({ route }: { route: Route }) {
+  const main = useRef<HTMLElement>(null);
+
   return (
     <div className="shell">
+      {/* The address bar holds the route, so a #main link would change the screen; the click moves focus instead. */}
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          main.current?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
       <header className="shell-nav">
         <strong>cachewise</strong>
         <nav aria-label="Screens">
@@ -79,7 +98,7 @@ export function Shell({ route }: { route: Route }) {
         </nav>
         <LiveNow />
       </header>
-      <main className="shell-main">
+      <main id="main" className="shell-main" tabIndex={-1} ref={main}>
         <Screen route={route} />
       </main>
     </div>
