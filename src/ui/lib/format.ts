@@ -1,3 +1,4 @@
+import type { CompactionCall } from '../../core/compactionCalls';
 import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
@@ -125,4 +126,22 @@ export function rewriteTip(r: Rewrite): string {
 export function rewriteCostTip(r: Rewrite, price: ModelPrice | undefined): string {
   if (!price) return "this request's model has no price-file entry, so there is no extra cost to show";
   return `${formatTokens(r.tokens)} rewritten, priced at the cache write price less the cache read price (reads x${price.readMult} of $${price.inputPerM}/M)\n${checkedLine(price)}`;
+}
+
+/** The inputs of a compaction call's estimate, for its hover; a cold one says what compacting while warm would have done. */
+export function compactionCallTip(call: CompactionCall, price: ModelPrice | undefined): string {
+  const estimated = "estimated: the log records the compaction call's sizes and not its usage, so it is not in the measured cost or any total";
+  if (!price) return `${estimated}\n${call.model} has no price-file entry, so there is no cost to show`;
+  return [
+    estimated,
+    call.isWarm
+      ? `ran warm, inside the window of the last request before it: ${formatTokens(call.cachedTokens)} read from cache, reads x${price.readMult} of $${price.inputPerM}/M`
+      : 'ran cold, after the window of the last request before it had run out',
+    `${formatTokens(call.contextTokens - call.cachedTokens)} at the input price $${price.inputPerM}/M`,
+    `${formatTokens(call.summaryTokens)} summary at the output price $${price.outputPerM}/M`,
+    call.isWarm ? '' : 'Compacting before a break, while the cache is warm, reads the context at the cache read price instead.',
+    checkedLine(price),
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

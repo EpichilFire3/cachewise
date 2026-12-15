@@ -97,7 +97,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       cost: sessions.reduce((sum, s) => addMoney(sum, s.cost), NO_MONEY),
       unpriced: sessions.reduce((sum, s) => sum + s.unpriced, 0),
       inputs: sessions.reduce((sum, s) => addCostInputs(sum, s.inputs), NO_INPUTS),
-      rewrites: totalRewrites(current().sessions.flatMap(sessionRequests)),
+      rewrites: totalRewrites(current().sessions.flatMap(sessionRequests), current().sessions.flatMap((s) => [...s.compactionCalls, ...s.subagents.flatMap((run) => run.compactionCalls)]).map((e) => e.call)),
     };
     const body: SessionsResponse = { logDir: current().logDir, found: current().found, sessions, totals };
     return c.json(body);

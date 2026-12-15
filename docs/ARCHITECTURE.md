@@ -16,12 +16,15 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `transcript.ts` parses one transcript's text into numbers (requests,
   prompts, background tasks, parse counts) and, from the request records a
   newer Claude Code writes, keeps only labels: each request's start time, which
-  parts of its prefix changed and any recorded miss reason; `requestRecords.ts`
+  parts of its prefix changed and any recorded miss reason; and for each compaction
+  only the numbers Claude Code records with it and its trigger label; `requestRecords.ts`
   reads and compares those records for it. `rewrites.ts` is the
   one pure function that says whether a request rewrote what the request before
   it had cached and why (its rewrite cause), shared by the session view and the
   totals, which it also sums per cause for the Sessions screen, and it picks the
-  rewrites that send a rewrite alert. `pricing.ts`
+  rewrites that send a rewrite alert. `compactionCalls.ts`
+  estimates the cost of each compaction's own call (warm or cold, from the numbers Claude Code
+  records with the compaction) and sums those, never into a measured cost. `pricing.ts`
   prices a request from a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
   builds a session's view (title, timelines, away gaps, wakeups, costs, token
   totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all

@@ -59,6 +59,7 @@ function manyRequests(): SessionView {
     forkedFrom: null,
     requestCount: REQUESTS,
     timelines: [{ segment: 0, requests: Array.from({ length: REQUESTS }, (_, k) => requestView(k)) }],
+    compactionCalls: [],
     subagents: [],
     awayGaps: [],
     cost: { point: 6.0019, low: 6.0019, high: 6.0019 },
@@ -250,6 +251,7 @@ function parsedFile(requests: RawRequest[], lastTs: number): ParsedFile {
     generatedTitle: null,
     forkedFrom: null,
     counts: { linesRead: requests.length, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
+    compactions: [],
   };
 }
 

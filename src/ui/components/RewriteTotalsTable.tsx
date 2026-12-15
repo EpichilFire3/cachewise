@@ -7,7 +7,7 @@ import { Tip } from './Tip';
 
 /** The rewrites of every loaded session, per rewrite cause, over the period the loaded logs cover (Behaviours 15 to 17, Failures 19 and 20). */
 export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
-  const { causes, period, unpriced } = totals;
+  const { causes, period, unpriced, compactionCalls } = totals;
   return (
     <>
       <h2>Rewrites by cause</h2>
@@ -62,6 +62,16 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
             </p>
           )}
         </Details>
+      )}
+      {compactionCalls.count > 0 && (
+        <p>
+          Compaction calls (estimated): <Tip tip="compactions whose numbers the log records, from every loaded session and subagent run">{compactionCalls.count}</Tip>, {compactionCalls.cold} ran cold,{' '}
+          {compactionCalls.auto} started by Claude Code, {formatTokens(compactionCalls.contextTokens)} summarised,{' '}
+          <Tip tip="estimated: the log has the sizes of each compaction call and not its usage; these costs are in no total above, and calls with no price add nothing">
+            {formatMoney(compactionCalls.cost)}
+          </Tip>
+          {compactionCalls.unpriced > 0 && <span className="warn"> - {compactionCalls.unpriced} have no price</span>}
+        </p>
       )}
     </>
   );
