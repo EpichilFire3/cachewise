@@ -29,12 +29,12 @@ const LIGHT: Palette = {
   cold: '#3b3a98',
   uncached: '#5b6275',
   ...HEAT,
-  s0: '#0e6b74',
-  s1: '#b4470c',
-  s2: '#3b3a98',
-  s3: '#a3246b',
-  s4: '#6b7a1e',
-  s5: '#5b6275',
+  s0: '#026058',
+  s1: '#803100',
+  s2: '#7281fb',
+  s3: '#5937af',
+  s4: '#d0750a',
+  s5: '#8c8c8c',
 };
 
 const DARK: Palette = {
@@ -49,12 +49,12 @@ const DARK: Palette = {
   cold: '#9d9bf0',
   uncached: '#9aa1b5',
   ...HEAT,
-  s0: '#5fc4cf',
-  s1: '#f6a04a',
-  s2: '#9d9bf0',
-  s3: '#ee7fb5',
-  s4: '#b9cc5a',
-  s5: '#9aa1b5',
+  s0: '#3c9b90',
+  s1: '#cd632d',
+  s2: '#886de9',
+  s3: '#8ced77',
+  s4: '#eeaafe',
+  s5: '#e4e4e4',
 };
 
 const lightVars = rootVars(unconditional);
