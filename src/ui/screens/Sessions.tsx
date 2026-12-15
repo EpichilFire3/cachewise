@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { tokenTotal } from '../../core/sessions';
 import type { SessionSummary } from '../../server/app';
 import { useSessions } from '../api/history';
+import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { costTip, forkTip, formatTokens, tokensTip } from '../lib/format';
@@ -26,7 +27,7 @@ function sortValue(s: SessionSummary, key: SortKey): number | string | null {
   return key === 'tokens' ? tokenTotal(s.inputs.tokens) : s[key];
 }
 
-export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
+function SessionList({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
@@ -56,6 +57,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <section>
       <h1>Sessions</h1>
+      <DetailsButton of="the sessions table" />
       <table>
         <thead>
           <tr>
@@ -125,5 +127,13 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
         </tfoot>
       </table>
     </section>
+  );
+}
+
+export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
+  return (
+    <Details>
+      <SessionList onOpen={onOpen} />
+    </Details>
   );
 }

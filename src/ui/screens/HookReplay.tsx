@@ -1,4 +1,5 @@
 import type { HookInputs, HookReplay as Hook, HookRow, Stake } from '../../core/hook';
+import { Details, DetailsButton } from '../components/Details';
 import { Tip } from '../components/Tip';
 import { formatCompactTokens, formatMinuteCount, formatTokens, priceTip } from '../lib/format';
 import { formatMoney } from '../../core/wording';
@@ -85,7 +86,8 @@ export function HookReplay({ hook }: { hook: Hook }) {
       {hook.gaps === 0 ? (
         <p className="empty">{NO_GAPS}</p>
       ) : (
-        <>
+        <Details>
+          <DetailsButton of="the notify hook table" />
           <p>
             Every away gap of the loaded history, busy ones included, under each timing of the hook. Near-miss and ceiling money and tokens are{' '}
             {MOST_SAVED}.
@@ -129,7 +131,7 @@ export function HookReplay({ hook }: { hook: Hook }) {
               away gaps have no price and are left out of the money
             </p>
           )}
-        </>
+        </Details>
       )}
     </>
   );

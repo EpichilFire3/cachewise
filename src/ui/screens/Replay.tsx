@@ -1,5 +1,6 @@
 import { MIN_HISTORY } from '../../core/keepWarm';
 import { useReplay } from '../api/history';
+import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { tokenTotal } from '../../core/sessions';
@@ -8,7 +9,7 @@ import { formatMoney, usd } from '../../core/wording';
 import { HookReplay } from './HookReplay';
 import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from './ReplayCharts';
 
-export function Replay() {
+function ReplayScreen() {
   const { data, isPending, error } = useReplay();
 
   if (isPending) return <p role="status">Loading replay...</p>;
@@ -23,6 +24,7 @@ export function Replay() {
   return (
     <section>
       <h1>Replay</h1>
+      <DetailsButton of="the totals and charts" />
       <p>Every cache timeline in the loaded history, priced as if each policy had been in force.</p>
       <h2>Cumulative cost</h2>
       <CumulativeChart replay={replay} />
@@ -112,5 +114,13 @@ export function Replay() {
       )}
       <HookReplay hook={data.hook} />
     </section>
+  );
+}
+
+export function Replay() {
+  return (
+    <Details>
+      <ReplayScreen />
+    </Details>
   );
 }

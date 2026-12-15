@@ -5,6 +5,7 @@ import { useCancelNotify } from '../api/live';
 import { forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
 import { formatDayTime, formatMoney, sessionName } from '../../core/wording';
 import { useNow } from '../lib/useNow';
+import { Details, DetailsButton } from './Details';
 import { Tip } from './Tip';
 
 interface LiveCardProps {
@@ -63,7 +64,7 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
   );
 }
 
-export function LiveCard({ card }: LiveCardProps) {
+function CardBody({ card }: LiveCardProps) {
   const now = useNow();
   const cancel = useCancelNotify();
   const left = card.expiresAt - now;
@@ -82,6 +83,7 @@ export function LiveCard({ card }: LiveCardProps) {
         <span className={`badge state-${state}`}>{label}</span>
       </h2>
       <WarmthMeter card={card} now={now} cold={state === 'cold'} />
+      <DetailsButton of={name} />
       {state !== 'cold' && (
         <p>
           <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${card.window === '5m' ? '5-minute' : '1-hour'} window at ${formatClock(card.expiresAt)}`}>
@@ -120,5 +122,13 @@ export function LiveCard({ card }: LiveCardProps) {
         </ul>
       )}
     </article>
+  );
+}
+
+export function LiveCard({ card }: LiveCardProps) {
+  return (
+    <Details>
+      <CardBody card={card} />
+    </Details>
   );
 }

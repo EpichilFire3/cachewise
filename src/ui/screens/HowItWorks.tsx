@@ -3,6 +3,7 @@ import { EXAMPLE, maxAway, prefixCost, warmthAfter, type HowItWorks as Numbers }
 import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import { useReplay } from '../api/history';
 import { CostGraph } from '../components/CostGraph';
+import { Details, DetailsButton } from '../components/Details';
 import { EarlyChange } from '../components/EarlyChange';
 import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
@@ -29,6 +30,7 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
 
   return (
     <>
+      <DetailsButton of="the numbers on this screen" />
       <p>
         {isExample ? 'Example numbers, not yours: ' : 'The request at the median prefix of the loaded history, the one the Replay curves use: '}
         <Tip tip={`${PREFIX_TIP}\n${prices}`}>{formatTokens(how.tokens)}</Tip> of prefix on {how.model}, {windowName}.
@@ -85,7 +87,9 @@ export function HowItWorks() {
       <p>A cache that goes cold makes the next message cost more: the whole prefix is written again instead of read. Drag the time away and watch it happen.</p>
       {!data.found && <NoLogs logDir={data.logDir} />}
       {!mine && <p className="empty">These are examples: there is no priced request in the history, so the screen uses made-up numbers.</p>}
-      <Explainer how={mine ?? EXAMPLE} isExample={!mine} />
+      <Details>
+        <Explainer how={mine ?? EXAMPLE} isExample={!mine} />
+      </Details>
     </section>
   );
 }

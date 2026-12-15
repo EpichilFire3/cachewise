@@ -1,10 +1,11 @@
 import { WAKE_CAUSES } from '../../core/sessions';
 import { useSettings } from '../api/history';
+import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { LiveSettings } from './LiveSettings';
 
-export function Settings() {
+function SettingsScreen() {
   const { data, isPending, error } = useSettings();
 
   if (isPending) return <p role="status">Loading settings...</p>;
@@ -14,6 +15,7 @@ export function Settings() {
   return (
     <section>
       <h1>Settings</h1>
+      <DetailsButton of="the figures on this screen" />
       {!data.found && <NoLogs logDir={data.logDir} />}
       <LiveSettings />
       <h2>Price file</h2>
@@ -89,5 +91,13 @@ export function Settings() {
         ))}
       </dl>
     </section>
+  );
+}
+
+export function Settings() {
+  return (
+    <Details>
+      <SettingsScreen />
+    </Details>
   );
 }

@@ -4,6 +4,7 @@ import { priceOf, type ModelPrice } from '../../core/pricing';
 import { costInputs, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
+import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
 import { costTip, forkTip, formatDuration, formatTokens, requestTip, runName, tokensTip, unpricedTip } from '../lib/format';
@@ -28,7 +29,8 @@ function Timeline({ timeline, prices }: TimelineProps) {
   const shown = showAll ? timeline.requests : timeline.requests.slice(0, ROW_LIMIT);
 
   return (
-    <>
+    <Details>
+      <DetailsButton of="the requests table" />
       <table>
         <thead>
           <tr>
@@ -68,7 +70,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
           Show all {timeline.requests.length} requests
         </button>
       )}
-    </>
+    </Details>
   );
 }
 
@@ -162,7 +164,7 @@ function Run({ run, session, prices }: { run: RunView; session: SessionView; pri
   );
 }
 
-export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }) {
+function SessionPage({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
 
@@ -199,6 +201,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       <h1>
         <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>
       </h1>
+      <DetailsButton of="the rest of this session" />
       <p>
         project {data.project}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
         <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{formatMoney(data.cost)}</Tip>,{' '}
@@ -219,5 +222,13 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       <h2>Subagent runs</h2>
       {data.subagents.length === 0 ? <p>No subagent runs.</p> : data.subagents.map((run) => <Run key={run.id} run={run} session={data} prices={data.prices} />)}
     </section>
+  );
+}
+
+export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }) {
+  return (
+    <Details>
+      <SessionPage id={id} onBack={onBack} />
+    </Details>
   );
 }
