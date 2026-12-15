@@ -37,7 +37,13 @@ The suite runs on POSIX only. This list is how cachewise is checked on native Wi
 - [ ] `Get-Content $env:USERPROFILE\.cachewise\hook-log.jsonl -Tail 3` holds the session id and none of your prompt text.
 - [ ] Stop cachewise, run another turn: Claude Code shows no hook error and no delay of more than a second.
 - [ ] To check the hook command by hand, with cachewise stopped, first save the snippet's command as a script. In `%USERPROFILE%\.claude\settings.json` it is stored with JSON escapes, so read it back through the JSON parser: `(Get-Content $env:USERPROFILE\.claude\settings.json -Raw | ConvertFrom-Json).hooks.Stop.hooks | Where-Object shell -eq powershell | Select-Object -First 1 -ExpandProperty command | Set-Content $env:TEMP\cw-hook.ps1`. Then `Get-Content $env:TEMP\cw-hook.ps1` prints one line starting `try { $id =` with plain quotes and no backslash before them.
-- [ ] Start a throwaway listener on the snippet's port (4178 by default), which prints what it receives and answers 204: `$l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 4178); $l.Start(); $c = $l.AcceptTcpClient(); $s = $c.GetStream(); Start-Sleep -Milliseconds 500; $b = New-Object byte[] 8192; $n = $s.Read($b, 0, 8192); [Text.Encoding]::UTF8.GetString($b, 0, $n); $r = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 204 No Content`r`nConnection: close`r`n`r`n"); $s.Write($r, 0, $r.Length); $c.Close(); $l.Stop()`. It waits for one request.
+- [ ] Start a throwaway listener on the snippet's port (4178 by default), which prints what it receives and answers 204:
+
+  ```powershell
+  $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 4178); $l.Start(); $c = $l.AcceptTcpClient(); $s = $c.GetStream(); Start-Sleep -Milliseconds 500; $b = New-Object byte[] 8192; $n = $s.Read($b, 0, 8192); [Text.Encoding]::UTF8.GetString($b, 0, $n); $r = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 204 No Content`r`nConnection: close`r`n`r`n"); $s.Write($r, 0, $r.Length); $c.Close(); $l.Stop()
+  ```
+
+  It waits for one request.
 - [ ] In a second PowerShell window, send a payload that carries more than the id: `'{"session_id":"abc-1","prompt":"secret words"}' | powershell -NoProfile -File $env:TEMP\cw-hook.ps1`. It prints nothing and `$LASTEXITCODE` prints `0`.
 - [ ] The listener window prints a `POST /api/hook` request whose body is exactly `{"session_id":"abc-1"}`: the id is there and `secret words` is not anywhere in the request. A form that posted the whole payload fails here.
 - [ ] With the listener stopped (it ends after one request), run the same `'{"session_id":"abc-1"}' | powershell -NoProfile -File $env:TEMP\cw-hook.ps1` again: it prints nothing, returns within about a second, and `$LASTEXITCODE` prints `0`.
