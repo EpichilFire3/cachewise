@@ -104,7 +104,7 @@ export function LiveSettings() {
             }}
           >
             <option value="browser">Browser</option>
-            <option value="windows">Windows</option>
+            {(windows?.available || settings.notifyChannel === 'windows') && <option value="windows">Windows</option>}
           </select>
         </label>{' '}
         A fired notify goes to this channel, and to the other one when this one cannot deliver.
@@ -143,10 +143,13 @@ export function LiveSettings() {
       {update.error && <p role="alert">Could not save the setting: {update.error.message}</p>}
       <h3>Hook snippet</h3>
       <p>
-        Paste this into Claude Code's settings to make the hook route work. cachewise never writes it there. The command gives up after a second and always
-        exits 0, so a stopped server never blocks Claude Code.
+        Paste one of these into Claude Code's settings to make the hook route work, the one for where Claude Code runs. cachewise never writes it there. The
+        command gives up after a second and always exits 0, so a stopped server never blocks Claude Code.
       </p>
+      <h4>macOS, Linux, WSL, Git Bash</h4>
       <pre>{data.hookSnippet}</pre>
+      <h4>Windows PowerShell</h4>
+      <pre>{data.hookSnippetPowerShell}</pre>
     </>
   );
 }

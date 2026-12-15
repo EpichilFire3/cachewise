@@ -11,10 +11,11 @@ import { MIN } from './replayFixtures';
 export const NOW = T0 + 2 * MIN;
 
 const SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } });
+const SNIPPET_POWERSHELL = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'exit 0' }] }] } });
 const SETTINGS: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', rewriteAlerts: true, notifyOnSince: T0 - MIN };
 
 export function liveResponse(cards: LiveCard[]): LiveResponse {
-  return { logDir: '/logs', found: true, now: NOW, cards, settings: SETTINGS, hookSnippet: SNIPPET };
+  return { logDir: '/logs', found: true, now: NOW, cards, settings: SETTINGS, hookSnippet: SNIPPET, hookSnippetPowerShell: SNIPPET_POWERSHELL };
 }
 
 /** A live card built from one transcript; `stop` and `now` give it the working, waiting or cold state. */

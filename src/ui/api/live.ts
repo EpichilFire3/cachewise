@@ -38,8 +38,8 @@ export function useLiveStream(): void {
     const open = () => {
       source = new EventSource('/api/live/events');
       source.addEventListener('live', (e) => {
-        const snapshot = JSON.parse((e as MessageEvent<string>).data) as Omit<LiveResponse, 'hookSnippet'>;
-        // The first fetch carries the hook snippet the stream does not; until it lands there is nothing to merge into.
+        const snapshot = JSON.parse((e as MessageEvent<string>).data) as Omit<LiveResponse, 'hookSnippet' | 'hookSnippetPowerShell'>;
+        // The first fetch carries the hook snippets the stream does not; until it lands there is nothing to merge into.
         queryClient.setQueryData(keys.live, (old?: LiveResponse) => old && { ...old, ...snapshot });
       });
       source.addEventListener('notify', (e) => {

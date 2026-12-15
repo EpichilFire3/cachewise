@@ -226,8 +226,18 @@ const hookCommand = (port: number): string =>
   `id=$(sed -n 's/.*"session_id" *: *"\\([A-Za-z0-9_-][A-Za-z0-9_-]*\\)".*/\\1/p'); ` +
   `case "$id" in ?*) curl -s -m 1 -X POST -H 'content-type: application/json' -d '{"session_id":"'"$id"'"}' http://127.0.0.1:${port}/api/hook >/dev/null 2>&1;; esac; exit 0`;
 
+/**
+ * The same command for Windows PowerShell: the id is read from the parsed payload and held to the same alphabet (`\z`, because `$` also
+ * matches before a trailing newline), and every failure, a stopped server included, ends in exit 0 with nothing printed.
+ */
+const powerShellHookCommand = (port: number): string =>
+  `try { $id = [string]([Console]::In.ReadToEnd() | ConvertFrom-Json).session_id; ` +
+  `if ($id -match '^[A-Za-z0-9_-]+\\z') { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:${port}/api/hook -ContentType application/json -Body ('{"session_id":"' + $id + '"}') -TimeoutSec 1 -ErrorAction Stop | Out-Null } } catch {}; exit 0`;
+
+const snippetOf = (entry: object): string => JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
+
 /** The snippet to paste into Claude Code's settings; the tool never writes it there. */
-export function hookSnippet(port: number): string {
-  const entry = [{ hooks: [{ type: 'command', command: hookCommand(port) }] }];
-  return JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
-}
+export const hookSnippet = (port: number): string => snippetOf([{ hooks: [{ type: 'command', command: hookCommand(port) }] }]);
+
+/** The snippet for Claude Code on native Windows, whose hook entry sets its shell to PowerShell. */
+export const hookSnippetPowerShell = (port: number): string => snippetOf([{ hooks: [{ type: 'command', shell: 'powershell', command: powerShellHookCommand(port) }] }]);
