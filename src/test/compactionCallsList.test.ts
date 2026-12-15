@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { coldSession, warmSession, type Trigger } from './compactionCallFixtures';
+import type { CompactionNumbers } from '../core/transcript';
+import { coldSession, warmSession } from './compactionCallFixtures';
 import { compaction, HOUR, loadFixture, MODEL, oneSession, onlyId, removeTempDirs, T0, type Files } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
@@ -46,7 +47,7 @@ describe('compaction call on the Rewrites list', () => {
   });
 
   // Ruling S6: the Demo's "started by you", and criterion 1's "by Claude Code".
-  const starters: { trigger: Trigger; says: string }[] = [
+  const starters: { trigger: CompactionNumbers['trigger']; says: string }[] = [
     { trigger: 'manual', says: 'started by you' },
     { trigger: 'auto', says: 'by claude code' },
   ];

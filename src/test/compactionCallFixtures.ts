@@ -1,3 +1,4 @@
+import type { CompactionNumbers } from '../core/transcript';
 import { compaction, HOUR, iso, jsonl, oneSession, PRIVATE, SEC, T0, type Files } from './jsonl';
 import { MIN } from './replayFixtures';
 import { PRICED, requestLine } from './rewriteTotalsFixtures';
@@ -10,20 +11,11 @@ import { runPaths } from './titles';
 // (bundle): claude-sonnet-5-5 input 2, output 10, read 0.1 per million; claude-haiku-5-5 input 0.1, output
 // 0.5, read 0.01 per million; all unverified, so a cost is the range 0.8x to 1.25x of its point.
 
-export type Trigger = 'manual' | 'auto';
-
 /** Priced by the shipped price file at a twentieth of sonnet's input price. */
 export const HAIKU = 'claude-haiku-5-5';
 
-export interface CompactionNumbersSpec {
-  trigger: Trigger;
-  contextTokens: number;
-  summaryTokens: number;
-  durationMs: number;
-}
-
 /** A compaction line with its numbers, as current Claude Code versions write it. */
-export function compactionWith(at: number, numbers: CompactionNumbersSpec): string {
+export function compactionWith(at: number, numbers: CompactionNumbers): string {
   return JSON.stringify({
     type: 'system',
     subtype: 'compact_boundary',
@@ -35,7 +27,7 @@ export function compactionWith(at: number, numbers: CompactionNumbersSpec): stri
 }
 
 /** The context and summary of the warm and cold fixtures, with a 30-second duration. */
-export const standardNumbers = (trigger: Trigger): CompactionNumbersSpec => ({ trigger, contextTokens: 150_000, summaryTokens: 20_000, durationMs: 30 * SEC });
+export const standardNumbers = (trigger: CompactionNumbers['trigger']): CompactionNumbers => ({ trigger, contextTokens: 150_000, summaryTokens: 20_000, durationMs: 30 * SEC });
 
 /**
  * Warm: a request at T0 writes 100,000 on the 5-minute window; the compaction at T0 + 2 min took 30 s, so
@@ -43,7 +35,7 @@ export const standardNumbers = (trigger: Trigger): CompactionNumbersSpec => ({ t
  * 100,000 x 0.1e-6 + 50,000 x 2e-6 + 20,000 x 10e-6 = 0.31 (0.248 to 0.3875); the measured cost is
  * 0.25 + 0.0625 = 0.3125 (0.25 to 0.390625).
  */
-export function warmLines(trigger: Trigger = 'manual', before: string = PRICED, after: string = PRICED): string[] {
+export function warmLines(trigger: CompactionNumbers['trigger'] = 'manual', before: string = PRICED, after: string = PRICED): string[] {
   return [
     requestLine('msg_1', T0, { write5m: 100_000 }, before),
     compactionWith(T0 + 2 * MIN, standardNumbers(trigger)),
@@ -51,7 +43,7 @@ export function warmLines(trigger: Trigger = 'manual', before: string = PRICED, 
   ];
 }
 
-export function warmSession(trigger: Trigger = 'manual', before: string = PRICED, after: string = PRICED): Files {
+export function warmSession(trigger: CompactionNumbers['trigger'] = 'manual', before: string = PRICED, after: string = PRICED): Files {
   return oneSession(...warmLines(trigger, before, after));
 }
 
@@ -64,7 +56,7 @@ export function warmSessionWithoutNumbers(): Files {
  * Cold: the warm fixture with the compaction at T0 + 7 min (call start T0 + 6.5 min, past the 5-minute
  * window). On sonnet the call costs 150,000 x 2e-6 + 20,000 x 10e-6 = 0.50 (0.40 to 0.625).
  */
-export function coldLines(trigger: Trigger = 'manual'): string[] {
+export function coldLines(trigger: CompactionNumbers['trigger'] = 'manual'): string[] {
   return [
     requestLine('msg_1', T0, { write5m: 100_000 }, PRICED),
     compactionWith(T0 + 7 * MIN, standardNumbers(trigger)),
@@ -72,7 +64,7 @@ export function coldLines(trigger: Trigger = 'manual'): string[] {
   ];
 }
 
-export function coldSession(trigger: Trigger = 'manual'): Files {
+export function coldSession(trigger: CompactionNumbers['trigger'] = 'manual'): Files {
   return oneSession(...coldLines(trigger));
 }
 

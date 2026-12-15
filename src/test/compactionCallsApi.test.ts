@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CompactionCall, CompactionCallEntry } from '../core/compactionCalls';
+import type { CompactionNumbers } from '../core/transcript';
 import type { SessionDetailResponse } from '../server/app';
-import { compactionWith, coldSession, fourCalls, HAIKU, runCompaction, standardNumbers, warmSession, windowCase, type Trigger } from './compactionCallFixtures';
+import { compactionWith, coldSession, fourCalls, HAIKU, runCompaction, standardNumbers, warmSession, windowCase } from './compactionCallFixtures';
 import { compaction, detailPath, getJson, loadFixture, MODEL, oneSession, onlySessionDetail, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN } from './replayFixtures';
 import { recordedLines } from './requestRecords';
@@ -18,7 +19,7 @@ async function detailOf(files: Files): Promise<SessionDetailResponse> {
 }
 
 async function entriesOf(files: Files): Promise<CompactionCallEntry[]> {
-  return (await detailOf(files)).compactionCalls ?? [];
+  return (await detailOf(files)).compactionCalls;
 }
 
 async function onlyCall(files: Files): Promise<CompactionCall> {
@@ -57,7 +58,7 @@ describe('warm compaction call', () => {
 });
 
 describe('who started the compaction', () => {
-  const rows: { trigger: Trigger }[] = [{ trigger: 'manual' }, { trigger: 'auto' }];
+  const rows: { trigger: CompactionNumbers['trigger'] }[] =[{ trigger: 'manual' }, { trigger: 'auto' }];
 
   it.each(rows)('records a $trigger compaction as started $trigger', async ({ trigger }) => {
     expect((await onlyCall(warmSession(trigger))).trigger).toBe(trigger);
@@ -165,7 +166,7 @@ describe('where the calls are', () => {
     const loaded = await loadFixture(fourCalls);
     const body = await getJson<SessionDetailResponse>(loaded.app, detailPath('sess-cx'));
 
-    const found = (body.compactionCalls ?? []).map((entry) => ({ ts: entry.ts, contextTokens: entry.call.contextTokens })).sort((x, y) => x.ts - y.ts);
+    const found = body.compactionCalls.map((entry) => ({ ts: entry.ts, contextTokens: entry.call.contextTokens })).sort((x, y) => x.ts - y.ts);
     expect(found).toEqual([
       { ts: T0 + 2 * MIN, contextTokens: 150_000 },
       { ts: T0 + 20 * MIN, contextTokens: 100_000 },

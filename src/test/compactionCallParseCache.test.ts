@@ -7,7 +7,7 @@ import { coldLines, warmLines } from './compactionCallFixtures';
 import { detailPath, fixtureDirs, getJson, jsonl, loadDirs, loadFixture, PRIVATE, readTree, removeTempDirs, type Dirs, type Loaded } from './jsonl';
 
 // Ticket #38 criterion 10. Two session files, each with a compaction line that carries its numbers and
-// transcript text marked PRIVATE. A parse cache written before this change is version 4 with no compactions
+// transcript text marked PRIVATE. The older parse cache is one parser version 4 wrote, with no compactions
 // field (Ruling S11).
 
 afterEach(removeTempDirs);
@@ -17,7 +17,7 @@ const twoSessions = {
   'proj-b/sess-2.jsonl': jsonl(...coldLines()),
 };
 
-/** A parse as the parser before this change cached it: version 4, no compactions field. */
+/** A parse as parser version 4 cached it: no compactions field (Ruling S11). */
 type OlderParse = Omit<ParsedFile, 'compactions'>;
 
 function older(parsed: ParsedFile): OlderParse {
@@ -25,7 +25,7 @@ function older(parsed: ParsedFile): OlderParse {
   return { ...rest, parserVersion: 4 };
 }
 
-/** The log folder, with a parse cache as the parser before this change wrote it. */
+/** The log folder, with a parse cache as parser version 4 wrote it. */
 async function withOlderCache(): Promise<Dirs> {
   const dirs = await fixtureDirs(twoSessions);
   await loadHistory(dirs.logDir, dirs.homeDir);
@@ -52,7 +52,7 @@ describe('a parse cache written before compaction calls', () => {
 
     const body = await getJson<SessionDetailResponse>(restarted.app, detailPath('sess-1'));
 
-    expect((body.compactionCalls ?? []).map((entry) => entry.call.contextTokens)).toEqual([150_000]);
+    expect(body.compactionCalls.map((entry) => entry.call.contextTokens)).toEqual([150_000]);
   });
 
   it('reads the transcripts only once', async () => {
