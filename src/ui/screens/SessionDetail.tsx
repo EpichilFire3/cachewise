@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import type { HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
-import type { Rewrite } from '../../core/rewrites';
 import { costInputs, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
+import { CauseCell } from '../components/CauseCell';
 import { Details, DetailsButton } from '../components/Details';
+import { ExtraCostCell } from '../components/ExtraCostCell';
 import { NoLogs } from '../components/NoLogs';
+import { Rewrites } from '../components/Rewrites';
 import { Tip } from '../components/Tip';
-import { causeLabel, costTip, forkTip, formatDuration, formatTokens, requestTip, rewriteCostTip, rewriteTip, runName, tokensTip, unpricedTip } from '../lib/format';
+import { costTip, forkTip, formatDuration, formatTokens, requestTip, runName, tokensTip, unpricedTip } from '../lib/format';
 import { formatMoney, formatTime, sessionName } from '../../core/wording';
 
 const ROW_LIMIT = 200;
@@ -18,73 +20,6 @@ function gapTip(r: RequestView): string {
   const lines = [`between the request at ${formatTime(r.prevTs)} and this one at ${formatTime(r.ts)}`];
   if (r.ts < r.prevTs) lines.push('this timestamp runs backwards in the log, so the gap is counted as zero');
   return lines.join('\n');
-}
-
-/** The rewrite cause with its hover; a compaction says its own call is not in the log (Behaviour 13). */
-function RewriteCause({ rewrite }: { rewrite: Rewrite }) {
-  return (
-    <>
-      <Tip tip={rewriteTip(rewrite)}>{causeLabel(rewrite)}</Tip>
-      {rewrite.cause === 'compaction' && <small> the compaction's own call is not in the log, so not in the cost; this row is the first request after it</small>}
-    </>
-  );
-}
-
-function ExtraCost({ rewrite, prices, model }: { rewrite: Rewrite; prices: Record<string, ModelPrice>; model: string }) {
-  return <Tip tip={rewriteCostTip(rewrite, priceOf(prices, model))}>{rewrite.extra ? formatMoney(rewrite.extra) : <span className="warn">no price</span>}</Tip>;
-}
-
-interface RewriteRow {
-  ts: number;
-  conversation: string;
-  model: string;
-  rewrite: Rewrite;
-}
-
-/** Every rewrite of the session and its subagent runs, earliest first, whatever the requests tables show. */
-function rewriteRows(session: SessionView): RewriteRow[] {
-  const rowsOf = (conversation: string, timelines: TimelineView[]): RewriteRow[] =>
-    timelines.flatMap((t) => t.requests.flatMap((r) => (r.rewrite ? [{ ts: r.ts, conversation, model: r.model, rewrite: r.rewrite }] : [])));
-  return [
-    ...rowsOf('this session', session.timelines),
-    ...session.subagents.flatMap((run) => rowsOf(runName(run.task, session), run.timelines)),
-  ].sort((a, b) => a.ts - b.ts);
-}
-
-function Rewrites({ session }: { session: SessionView }) {
-  const rows = rewriteRows(session);
-  if (rows.length === 0) return <p>No rewrites in this session.</p>;
-  return (
-    <Details>
-      <DetailsButton of="the rewrites" />
-      <table>
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Conversation</th>
-            <th>Rewrite cause</th>
-            <th className="num">Rewritten tokens</th>
-            <th className="num">Extra cost</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={`${row.ts}-${i}`}>
-              <td>{formatTime(row.ts)}</td>
-              <td>{row.conversation}</td>
-              <td>
-                <RewriteCause rewrite={row.rewrite} />
-              </td>
-              <td className="num">{formatTokens(row.rewrite.tokens)}</td>
-              <td className="num">
-                <ExtraCost rewrite={row.rewrite} prices={session.prices} model={row.model} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Details>
-  );
 }
 
 interface TimelineProps {
@@ -126,7 +61,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
               <td>
                 {r.rewrite && (
                   <>
-                    <RewriteCause rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCost rewrite={r.rewrite} prices={prices} model={r.model} />
+                    <CauseCell rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} />
                   </>
                 )}
               </td>
