@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { Hono } from 'hono';
 import type { AddressInfo } from 'node:net';
-import { relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { createApp } from './app';
 import type { Config } from './config';
 import { startLive, type Live } from './live';
@@ -46,15 +46,21 @@ export function refuse(request: Request, port: number): Response | undefined {
 
 export async function startServer(config: Config, uiDir: string, runPowerShell?: RunPowerShell): Promise<Running> {
   const { app, live } = await buildApp(config, runPowerShell);
-  // serveStatic roots are relative to the working directory.
-  const root = relative(process.cwd(), resolve(uiDir)) || '.';
+  // Absolute: a path relative to the working directory has none to be relative to when the interface is on another Windows drive.
+  const root = resolve(uiDir);
   app.use('/*', serveStatic({ root }));
   app.get('*', serveStatic({ root, path: 'index.html' }));
 
   let port = config.port;
-  return new Promise((resolveStart) => {
+  return new Promise((resolveStart, rejectStart) => {
+    // A port already in use is the caller's to report; the live watchers started above would keep the process running.
+    const fail = (error: Error): void => {
+      live.close();
+      rejectStart(error);
+    };
     // Loopback only: transcripts are private work and nothing here authenticates.
     const server = serve({ fetch: (request, env) => refuse(request, port) ?? app.fetch(request, env), port: config.port, hostname: '127.0.0.1' }, (info: AddressInfo) => {
+      server.off('error', fail);
       port = info.port;
       live.port = port;
       resolveStart({
@@ -68,5 +74,6 @@ export async function startServer(config: Config, uiDir: string, runPowerShell?:
           }),
       });
     });
+    server.once('error', fail);
   });
 }

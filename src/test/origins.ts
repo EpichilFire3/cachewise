@@ -10,9 +10,13 @@ export function withOrigin(line: string, fields: Record<string, unknown>): strin
   return JSON.stringify({ ...(JSON.parse(line) as Record<string, unknown>), ...fields });
 }
 
-/** Creates an extension folder of this name under the user's VS Code server folder. */
-export async function installExtension(userHome: string, folderName: string): Promise<void> {
-  await mkdir(join(userHome, '.vscode-server', 'extensions', folderName), { recursive: true });
+/** The user home's VS Code folders whose extensions folder holds the helper: WSL's VS Code server, and VS Code on Windows (ticket #41, Behaviour 9). */
+export const VSCODE_SERVER = '.vscode-server';
+export const VSCODE_WINDOWS = '.vscode';
+
+/** Creates an extension folder of this name under the extensions folder of the user's VS Code folder, the VS Code server's unless another is given. */
+export async function installExtension(userHome: string, folderName: string, vscodeFolder: string = VSCODE_SERVER): Promise<void> {
+  await mkdir(join(userHome, vscodeFolder, 'extensions', folderName), { recursive: true });
 }
 
 export const HELPER = 'epichilfire3.claude-session-focus-0.1.0';

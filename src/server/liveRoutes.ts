@@ -1,19 +1,21 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { hookSnippet } from '../core/live';
+import { hookSnippet, hookSnippetPowerShell } from '../core/live';
 import type { Live, LiveSnapshot } from './live';
 import { parsePatch } from './liveSettings';
 
 export interface LiveResponse extends LiveSnapshot {
   /** The hook entries to paste into Claude Code's settings, pointing at the server's own address. */
   hookSnippet: string;
+  /** The same hook entries for Claude Code on native Windows. */
+  hookSnippetPowerShell: string;
 }
 
 export function liveRoutes(live: Live): Hono {
   const app = new Hono();
 
   app.get('/live', (c) => {
-    const body: LiveResponse = { ...live.snapshot(), hookSnippet: hookSnippet(live.port) };
+    const body: LiveResponse = { ...live.snapshot(), hookSnippet: hookSnippet(live.port), hookSnippetPowerShell: hookSnippetPowerShell(live.port) };
     return c.json(body);
   });
 

@@ -6,10 +6,13 @@ import type { SessionView } from '../core/sessions';
 
 const HELPER_PREFIX = 'epichilfire3.claude-session-focus-';
 
-/** The helper is installed when VS Code's server on this machine has an extension folder of its name; any failure to look reads as not installed. */
+/** VS Code's server under WSL keeps its extensions in the first folder, VS Code on native Windows in the second. */
+const EXTENSION_FOLDERS = [['.vscode-server', 'extensions'], ['.vscode', 'extensions']];
+
+/** The helper is installed when either extensions folder on this machine has a folder of its name; any failure to look reads as not installed. */
 async function isHelperInstalled(): Promise<boolean> {
-  const names = await readdir(join(homedir(), '.vscode-server', 'extensions')).catch(() => [] as string[]);
-  return names.some((name) => name.toLowerCase().startsWith(HELPER_PREFIX));
+  const lists = await Promise.all(EXTENSION_FOLDERS.map((folder) => readdir(join(homedir(), ...folder)).catch(() => [] as string[])));
+  return lists.some((names) => names.some((name) => name.toLowerCase().startsWith(HELPER_PREFIX)));
 }
 
 /** A session's detail page here. */

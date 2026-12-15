@@ -43,10 +43,17 @@ const SNIPPET = JSON.stringify({
   },
 });
 
+const SNIPPET_POWERSHELL = JSON.stringify({
+  hooks: {
+    Stop: [{ hooks: [{ type: 'command', command: 'exit 0' }] }],
+    UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'exit 0' }] }],
+  },
+});
+
 const HOOK_ON: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', rewriteAlerts: true, notifyOnSince: T0 - MIN };
 
 function liveResponse(cards: LiveCard[], settings: Settings = HOOK_ON): LiveResponse {
-  return { logDir: '/logs', found: true, now: NOW, cards, settings, hookSnippet: SNIPPET };
+  return { logDir: '/logs', found: true, now: NOW, cards, settings, hookSnippet: SNIPPET, hookSnippetPowerShell: SNIPPET_POWERSHELL };
 }
 
 function seededLive(response: LiveResponse): QueryClient {

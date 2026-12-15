@@ -60,6 +60,8 @@ export interface SettingsResponse {
   hook: HookReplay;
   /** How many rewrites in the loaded logs would have sent a rewrite alert. */
   alertCount: number;
+  /** Whether cachewise runs on native Windows, where the home folder is private through the user profile and not through file modes. */
+  isWindows: boolean;
 }
 
 function summarise(s: SessionView): SessionSummary {
@@ -129,6 +131,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       filesRead: history.filesRead,
       hook: hookReplay(history),
       alertCount: findAlertRewrites(history.sessions).length,
+      isWindows: process.platform === 'win32',
     };
     return c.json(body);
   });

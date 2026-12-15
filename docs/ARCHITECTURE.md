@@ -47,7 +47,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `prices.json` is the shipped price file. `app.ts` is the Hono app with the
   read-only API. `start.ts` serves the API and the built UI; `main.ts` is the
   start command and `dev.ts` the development command with reload.
-  `config.ts` reads the port, log folder and home folder. `live.ts` re-reads
+  `config.ts` reads the port, log folder and home folder, and the command line. `live.ts` re-reads
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
   timers, sends a rewrite alert for each new request that rewrites enough of the cache
   and pushes state to open tabs by server-sent events; `liveRoutes.ts`
@@ -72,14 +72,19 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 
 ## Boundaries and entry points
 
-- Entry points: `npm start` builds the UI and serves everything on one port
-  (4178 by default); `npm run dev` runs the same server with reload;
-  `npm test` runs the suite.
+- Entry points: the `cachewise` command (`src/server/main.ts`, built to
+  `dist/server/main.js` as the package's `bin`; `--port`, `--help`, `--version`);
+  `npm start` builds the UI and runs the same file from source, serving everything
+  on one port (4178 by default); `npm run dev` runs the same server with reload;
+  `npm test` runs the suite. The installed package holds only `dist/`: the built
+  interface and the server bundle, which carries the shipped price file.
 - Parsing, pricing and view building in `src/core/` do no I/O; the server
   feeds them text and a price file.
 - The server only reads the log folder and writes only in the cachewise home
   folder (parse cache, settings, hook log), private to the user: folder 0700,
-  files 0600, with one exception: the first Windows notification registers a
+  files 0600, with two exceptions. On native Windows the modes are not enforced: the
+  folder is private through the user profile's own permissions, cachewise sets no
+  permissions by any other means and still starts. The other: the first Windows notification registers a
   registry entry and an icon file for the current Windows user, and a send writes
   again whichever is missing (Settings names both and the command that removes them). It binds to 127.0.0.1 and refuses
   with 403 every request whose Host is not 127.0.0.1, localhost or [::1] on its
