@@ -39,6 +39,22 @@ function showDetailsNames(markup: string): string[] {
     .map((b) => `${textOf(b.inner)} ${(attrOf(b.tag, 'aria-label') ?? '').toLowerCase()}`.trim());
 }
 
+/** Each chart's own control: the button right after a figure that draws a chart, with that chart's title and the button's name. */
+function chartControls(markup: string): { title: string; name: string }[] {
+  const chartThenButton = /<figure\b[^>]*>(?:(?!<\/figure>)[\s\S])*<\/figure>(<button\b[^>]*>[\s\S]*?<\/button>)/g;
+  return [...markup.matchAll(chartThenButton)].flatMap((m) => {
+    const title = /<svg\b[^>]*\srole="img"[^>]*>/.exec(m[0])?.[0];
+    const button = buttonsIn(m[1] ?? '')[0];
+    if (title === undefined || button === undefined) return [];
+    return [
+      {
+        title: (attrOf(title, 'aria-label') ?? '').toLowerCase(),
+        name: `${textOf(button.inner)} ${(attrOf(button.tag, 'aria-label') ?? '').toLowerCase()}`.trim(),
+      },
+    ];
+  });
+}
+
 /** Where each figure's hover target starts: an opening tag with a title attribute, the warmth meter's left out. */
 function figureHovers(markup: string): number[] {
   return [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)]
@@ -126,10 +142,21 @@ describe('keyboard stops', () => {
     expect({ shown: showDetails(markup).length >= 1 }).toEqual({ shown: true });
   });
 
-  it.each(figured)('gives no Show details button on $name a name that claims chart values', async ({ route }) => {
+  // Since #32 each chart has its own control, which opens that chart's values and is named after its title.
+  // Any other control must not claim chart values.
+  it.each(figured)('gives no Show details button on $name besides a chart\'s own a name that claims chart values', async ({ route }) => {
     const markup = await shellScreen(route);
 
-    const names = showDetailsNames(markup);
-    expect({ named: names.length > 0, chart: names.filter((name) => name.includes('chart')) }).toEqual({ named: true, chart: [] });
+    const others = showDetailsNames(markup);
+    const charts = chartControls(markup);
+    for (const chart of charts) {
+      const at = others.indexOf(chart.name);
+      if (at >= 0) others.splice(at, 1);
+    }
+    expect({
+      named: others.length + charts.length > 0,
+      chartNamedAfterTitle: charts.filter((chart) => !chart.name.endsWith(`: ${chart.title}`)),
+      claimsChart: others.filter((name) => name.includes('chart')),
+    }).toEqual({ named: true, chartNamedAfterTitle: [], claimsChart: [] });
   });
 });
