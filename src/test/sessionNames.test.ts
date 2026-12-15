@@ -3,7 +3,7 @@ import { tokenTotal, type RunTask } from '../core/sessions';
 import { sessionName } from '../core/wording';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import { runName } from '../ui/lib/format';
-import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0, type Files, type Loaded } from './jsonl';
+import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, onlyId, removeTempDirs, SEC, T0, type Files, type Loaded } from './jsonl';
 import { textOf } from './liveFixtures';
 import { detailMarkup, hovers, sessionsMarkup } from './screens';
 import { aiTitle, customTitle, metaJson, runPaths } from './titles';
@@ -60,12 +60,6 @@ function namesFixture(meta: string | null): Files {
 }
 
 const FULL_META = metaJson({ description: 'Decide repo name', agentType: 'general-purpose' });
-
-function onlyId(loaded: Loaded): string {
-  const found = loaded.history.sessions[0];
-  if (found === undefined) throw new Error('the fixture has no session');
-  return found.id;
-}
 
 describe('Sessions names', () => {
   it('names the session Compaction study', async () => {

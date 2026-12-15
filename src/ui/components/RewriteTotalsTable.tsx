@@ -1,4 +1,4 @@
-import type { RewriteTotals as Totals } from '../../core/rewrites';
+import type { RewriteTotals } from '../../core/rewrites';
 import { formatMoney, formatTime } from '../../core/wording';
 import { COMPACTION_NOTE, formatTokens } from '../lib/format';
 import { routeFragment } from '../lib/route';
@@ -6,7 +6,7 @@ import { Details, DetailsButton } from './Details';
 import { Tip } from './Tip';
 
 /** The rewrites of every loaded session, per rewrite cause, over the period the loaded logs cover (Behaviours 15 to 17, Failures 19 and 20). */
-export function RewriteTotals({ totals }: { totals: Totals }) {
+export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
   const { causes, period, unpriced } = totals;
   return (
     <>

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { assistant, compaction, HOUR, humanPrompt, jsonl, loadFixture, oneSession, removeTempDirs, SEC, T0, type Files, type Loaded, type Usage } from './jsonl';
+import { compaction, HOUR, humanPrompt, jsonl, loadFixture, oneSession, onlyId, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
+import { requestLine } from './rewriteTotalsFixtures';
 import { detailMarkup, hovers } from './screens';
 import { customTitle, metaJson, runPaths } from './titles';
 
@@ -18,14 +19,6 @@ afterEach(async () => {
 const SCREEN_NOW = T0 + HOUR;
 const SESSION_ID = 'sess-rw';
 const paths = runPaths('proj-a', SESSION_ID, 'agent-r1');
-
-const a = (id: string, at: number, usage: Usage): string => assistant({ id, at, usage });
-
-function onlyId(loaded: Loaded): string {
-  const found = loaded.history.sessions[0];
-  if (found === undefined) throw new Error('the fixture has no session');
-  return found.id;
-}
 
 async function pageOf(files: Files): Promise<string> {
   const loaded = await loadFixture(files);
@@ -48,16 +41,16 @@ const listFixture: Files = {
   [paths.session]: jsonl(
     customTitle('Rewrite study', SESSION_ID),
     humanPrompt(T0 - SEC),
-    a('msg_s0', T0, { write5m: 100_000 }),
-    a('msg_s1', T0 + MIN, { read: 21_000, write5m: 79_000 }),
-    a('msg_s2', T0 + 4 * MIN, { read: 55_000, write5m: 45_000 }),
+    requestLine('msg_s0', T0, { write5m: 100_000 }),
+    requestLine('msg_s1', T0 + MIN, { read: 21_000, write5m: 79_000 }),
+    requestLine('msg_s2', T0 + 4 * MIN, { read: 55_000, write5m: 45_000 }),
   ),
-  [paths.run]: jsonl(a('msg_r0', T0 + 2 * MIN, { write5m: 50_000 }), a('msg_r1', T0 + 3 * MIN, { read: 19_000, write5m: 31_000 })),
+  [paths.run]: jsonl(requestLine('msg_r0', T0 + 2 * MIN, { write5m: 50_000 }), requestLine('msg_r1', T0 + 3 * MIN, { read: 19_000, write5m: 31_000 })),
   [paths.meta]: metaJson({ description: 'Index the repo', agentType: 'Explore' }),
 };
 
 /** One session, one rewrite of 79,000 tokens a minute after the first request. */
-const oneRewrite: Files = oneSession(a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { read: 21_000, write5m: 79_000 }));
+const oneRewrite: Files = oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { read: 21_000, write5m: 79_000 }));
 
 const LACKS_DETAIL = 'unknown: the log lacks the detail';
 
@@ -93,7 +86,7 @@ const PAST_LIMIT_COUNT = 403;
 const PAST_LIMIT_AT = 201;
 const pastLimit: Files = oneSession(
   ...Array.from({ length: PAST_LIMIT_COUNT }, (_, i) =>
-    a(`msg_l${i}`, T0 + i * 5 * SEC, i === 0 ? { write5m: 100_000 } : i === PAST_LIMIT_AT ? { read: 33_000, write5m: 67_000 } : { read: 100_000 }),
+    requestLine(`msg_l${i}`, T0 + i * 5 * SEC, i === 0 ? { write5m: 100_000 } : i === PAST_LIMIT_AT ? { read: 33_000, write5m: 67_000 } : { read: 100_000 }),
   ),
 );
 
@@ -122,7 +115,7 @@ describe('requests table', () => {
 
 describe('no rewrites', () => {
   it('says no rewrites in this session when it has none', async () => {
-    const markup = await pageOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { read: 100_000 })));
+    const markup = await pageOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { read: 100_000 })));
 
     expect(textOf(markup)).toContain('no rewrites in this session.');
   });
@@ -135,7 +128,7 @@ describe('no rewrites', () => {
 describe('compaction', () => {
   // Behaviour 13, by the stems of Ruling 2: the compaction's own call is not in the log, so not in the cost.
   it('says on the page that the compaction call is not in the log or the cost', async () => {
-    const markup = await pageOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), compaction(T0 + 30 * SEC), a('msg_2', T0 + MIN, { write5m: 30_000 })));
+    const markup = await pageOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), compaction(T0 + 30 * SEC), requestLine('msg_2', T0 + MIN, { write5m: 30_000 })));
 
     const places = [rewritesSection(markup), ...hovers(markup).map((h) => h.toLowerCase())];
     expect(places.some((p) => p.includes('compaction') && p.includes('log') && p.includes('cost'))).toBe(true);
