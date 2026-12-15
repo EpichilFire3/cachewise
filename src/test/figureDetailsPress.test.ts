@@ -12,7 +12,7 @@ import { removeTempDirs } from './jsonl';
 import { SESSION_ID } from './liveFixtures';
 import { NOW, WAITING } from './shellFixtures';
 import { screenData } from './shellScreens';
-import { declared, rulesCovering, type El } from './theme';
+import { hides } from './theme';
 
 // Ticket #25, criterion 5 (WCAG 4.1.2, 1.3.1, 2.1.1) under the owner's rulings: one "show details"
 // control per table, and one per section for the figures outside any table, each placed with what it
@@ -50,18 +50,6 @@ function card(name: string, tips: string[]) {
     ...tips.map((tip, i) => createElement(Tip, { key: tip, tip, children: String(10 + i) })),
   );
   return createElement(Details, { children });
-}
-
-/** Whether the element is kept from a reader: hidden, aria-hidden, or hidden by a rule of the theme. */
-function hides(el: El): boolean {
-  const covering = rulesCovering(el);
-  return (
-    el.attrs.includes('hidden') ||
-    el.attrs.includes('aria-hidden') ||
-    declared(covering, ['display']).includes('none') ||
-    declared(covering, ['visibility']).includes('hidden') ||
-    declared(covering, ['clip', 'clip-path']).some((v) => !['auto', 'none'].includes(v))
-  );
 }
 
 describe('Show details', () => {

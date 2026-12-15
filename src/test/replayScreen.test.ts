@@ -1,13 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { buildCharts, type Charts, type ClosedAway, type MedianPrefix } from '../core/replayCharts';
-import { replayHistory } from '../core/replay';
+import { buildCharts } from '../core/replayCharts';
 import { Histogram } from '../ui/components/Histogram';
 import { LineChart } from '../ui/components/LineChart';
 import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from '../ui/screens/ReplayCharts';
 import { T0 } from './jsonl';
-import { MIN, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
+import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, REPLAY_MODEL } from './replayFixtures';
 
 // Spec Behaviour 21 and 18: the Replay screen draws the cumulative cost per policy with the
 // "no caching" reference line, the away-gap histogram with non-busy and busy series, the
@@ -15,23 +14,8 @@ import { MIN, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixture
 // next ping with its zero line. Spec 12: every displayed number has a hover showing its inputs,
 // among them the price file's checked date. A hover is an SVG <title> text.
 
-function replay() {
-  return replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 10 * MIN, { read: PREFIX })])], PRICES);
-}
-
 function titles(markup: string): string[] {
   return [...markup.matchAll(/<title[^>]*>([\s\S]*?)<\/title>/g)].map((m) => m[1] ?? '');
-}
-
-/** Forty closed non-busy away gaps of 1 to 40 minutes: past the 30-gap floor, so the next-ping curve is drawn. */
-function nonBusyGaps(): ClosedAway[] {
-  return Array.from({ length: 40 }, (_, k) => ({ end: T0 + (k + 1) * 60 * MIN, durationMs: (k + 1) * MIN, busy: false }));
-}
-
-function chartsOf(closed: ClosedAway[]): { charts: Charts; median: MedianPrefix } {
-  const charts = buildCharts(closed, [{ prefix: PREFIX, model: REPLAY_MODEL }], PRICES);
-  if (charts.median === null) throw new Error('the charts carry no median prefix');
-  return { charts, median: charts.median };
 }
 
 describe('Replay charts markup', () => {
