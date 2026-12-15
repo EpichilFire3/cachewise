@@ -9,7 +9,41 @@ Built:
 - the live view: one card per live session with its cache countdown and a recommendation;
 - the notify hook: a hook snippet and a notification when a session's cache is about to expire.
 
-## Run it
+## Install
+
+Needs Node 24 or later and git. It runs on macOS, Linux, WSL and native Windows.
+
+```
+npm i -g github:EpichilFire3/cachewise
+```
+
+This works once the repository is public. Until then, install from a clone:
+
+```
+git clone git@github.com:EpichilFire3/cachewise.git
+cd cachewise
+npm ci
+npm i -g .
+```
+
+The install builds the interface and the server, and leaves a `cachewise` command on your PATH. Run it from any directory (on Windows, from any drive):
+
+```
+cachewise            # serve on 127.0.0.1, port 4178; prints the URL, the log folder and the home folder
+cachewise --port 5000
+cachewise --help     # the options and the environment variables
+cachewise --version
+```
+
+It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
+
+### Paste the hook snippet
+
+Settings shows two hook snippets: "macOS, Linux, WSL, Git Bash" and "Windows PowerShell". Copy the one for where Claude Code runs and paste its `hooks` entries into Claude Code's settings file (`~/.claude/settings.json`, or `%USERPROFILE%\.claude\settings.json` on Windows), merging them with any `hooks` you already have. cachewise never writes that file. Each snippet sends the session id and nothing else of the hook payload to 127.0.0.1 and your port. The Windows PowerShell snippet's hook entry sets its shell to PowerShell, so it needs no Git Bash. Settings offers the Windows notification channel only where `powershell.exe` can be found: on native Windows, and under WSL.
+
+The steps to check an install on native Windows are in `docs/WINDOWS_CHECKLIST.md`.
+
+## Run it from a clone
 
 ```
 npm ci            # install
@@ -18,11 +52,11 @@ npm run dev       # the same server, with reload on change
 npm test          # run the suite
 ```
 
-The tool serves on 127.0.0.1, port 4178 by default (`CACHEWISE_PORT` changes the port). Open `http://127.0.0.1:4178`.
+The tool serves on 127.0.0.1, port 4178 by default (`CACHEWISE_PORT` or `--port` changes the port). Open `http://127.0.0.1:4178`.
 
 ## What it touches
 
-It only reads the Claude Code log folder (`~/.claude/projects` by default) and writes only in its own home folder (`~/.cachewise` by default): the parse cache, the settings file and the hook log. It never writes under the Claude Code configuration folder.
+It only reads the Claude Code log folder (`~/.claude/projects` by default) and writes only in its own home folder (`~/.cachewise` by default): the parse cache, the settings file and the hook log. It never writes under the Claude Code configuration folder. The home folder is private to you: folder mode 0700 and files 0600, except on native Windows, where file modes are not enforced and the folder is private through your user profile's own permissions.
 
 ## Design
 
