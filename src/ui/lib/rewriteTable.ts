@@ -31,7 +31,7 @@ function rowOf(r: RequestView, cause: Rewrite | null): string[] {
     formatTime(r.ts),
     r.gapMs === null ? '-' : formatDuration(r.gapMs),
     r.model,
-    WINDOWS[r.window],
+    r.isWindowRecorded ? WINDOWS[r.window] : NOT_IN_LOG,
     String(tokens.input),
     String(tokens.read),
     String(tokens.write5m),

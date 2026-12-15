@@ -14,6 +14,8 @@ export interface RequestView {
   stop: StopReason;
   badge: Badge;
   window: Window;
+  /** Absent or false when no write on the timeline up to this request recorded a window: `window` is then the 1-hour fallback of the arithmetic, not a fact (Failure 24). */
+  isWindowRecorded?: boolean;
   /** Gap since the previous request on the timeline, null for the first. */
   gapMs: number | null;
   /** Time of the request the gap is measured from, in log order; null for the first. */
@@ -204,7 +206,7 @@ function buildTimelines(parsed: ParsedFile, prices: PriceFile): Built {
     }
     const window = windowOf(r, lastWriteWindow);
     windows.push(window);
-    if (r.write5m + r.write1h + r.writeUnsplit > 0) lastWriteWindow = window;
+    if (r.write5m + r.write1h > 0) lastWriteWindow = window;
     if (before && r.ts < before.ts) built.negativeGaps++;
     const price: ModelPrice | undefined = priceOf(prices, r.model);
     const cost = price ? priceRequest(r, window, price) : null;
@@ -217,6 +219,7 @@ function buildTimelines(parsed: ParsedFile, prices: PriceFile): Built {
       stop: r.stop,
       badge: badgeOf(r, before),
       window,
+      isWindowRecorded: lastWriteWindow !== null,
       gapMs: before ? Math.max(0, r.ts - before.ts) : null,
       prevTs: before ? before.ts : null,
       logIndex: i - segmentStart,
