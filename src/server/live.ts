@@ -1,10 +1,12 @@
 // The live side of the server: reads the transcripts again when they change, keeps each session's notify timer,
 // and pushes state to the open tabs. Parsing and card building are the same functions the history uses (spec 26).
 import { watch, type FSWatcher } from 'node:fs';
-import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice } from '../core/live';
+import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
 import { awayGapRequests, dueTime } from '../core/hook';
 import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
+import { findAlertRewrites } from '../core/rewrites';
+import { alertText } from '../core/wording';
 import type { Config } from './config';
 import { createDelivery } from './delivery';
 import { loadHistory, scanSignature, type History } from './history';
@@ -25,7 +27,7 @@ export interface LiveSnapshot {
   settings: LiveSettings;
 }
 
-type LiveEvent = { type: 'live'; snapshot: LiveSnapshot } | { type: 'notify'; notice: Notice };
+type LiveEvent = { type: 'live'; snapshot: LiveSnapshot } | { type: 'notify'; notice: Notice } | { type: 'alert'; alert: RewriteAlert };
 
 export interface Live {
   /** The port the hook snippet posts to: the configured one until the server listens, then the one it bound (a configured 0 is chosen by the system). */
@@ -42,6 +44,8 @@ export interface Live {
   reportNotice: (sessionId: string, shown: boolean) => Promise<void>;
   /** Whether Windows notifications can be sent from here, and what has been written for them. */
   windowsStatus: () => Promise<WindowsStatus>;
+  /** A tab's report of whether it showed the rewrite alert just sent for the session. */
+  reportAlert: (sessionId: string, shown: boolean) => void;
   /** Cancels the session's pending notify for its current away gap; false when none is pending. */
   cancel: (sessionId: string) => Promise<boolean>;
   subscribe: (listener: (event: LiveEvent) => void) => () => void;
@@ -74,6 +78,11 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   let gateAt = 0;
   let gateTimer: NodeJS.Timeout | undefined;
   let chain: Promise<unknown> = Promise.resolve();
+  // What is in the logs at the start sends no alert; a request seen again by a later read sends none a second time, whether or not alerts are on.
+  const alerted = new Set(findAlertRewrites(history.sessions).map((a) => a.key));
+  // One alert at a time: a session's newer alert replaces its older, and a tab's report is matched to the alert it answers.
+  let alerting: Promise<unknown> = Promise.resolve();
+  let isClosed = false;
 
   /** Runs one change of live state at a time: reloads, settings, cancels and fires all touch the same timers. */
   const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -91,6 +100,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     channel: () => settings.notifyChannel,
     tabs: () => listeners.size,
     show: (notice) => emit({ type: 'notify', notice }),
+    showAlert: (alert) => emit({ type: 'alert', alert }),
     commit: (make) =>
       exclusive(async () => {
         const entry = make();
@@ -220,12 +230,24 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     });
   }
 
+  /** Sends an alert for each rewrite the last read brought that no earlier read held. */
+  function alertNew(): void {
+    for (const rewrite of findAlertRewrites(history.sessions)) {
+      if (alerted.has(rewrite.key)) continue;
+      alerted.add(rewrite.key);
+      if (!settings.rewriteAlerts) continue;
+      const alert: RewriteAlert = { sessionId: rewrite.session.id, ...alertText(rewrite) };
+      alerting = alerting.then(() => (isClosed ? undefined : delivery.alert(alert))).catch(report);
+    }
+  }
+
   async function reload(): Promise<void> {
     const next = await scanSignature(logDir);
     if (next === signature) return;
     history = await loadHistory(logDir, homeDir);
     // Only after the load: a reload that throws is tried again at the next scan.
     signature = next;
+    alertNew();
     await reconcile();
     delivery.removeClosed((sessionId, awayStart) => {
       const gap = findGap(sessionId, awayStart);
@@ -276,6 +298,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
         return settings;
       }),
     reportNotice: delivery.reportNotice,
+    reportAlert: delivery.reportAlert,
     windowsStatus: () => windows.status(),
     cancel: (sessionId) =>
       exclusive(async () => {
@@ -291,6 +314,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       return () => listeners.delete(listener);
     },
     close: () => {
+      isClosed = true;
       watcher?.close();
       clearInterval(scan);
       clearTimeout(debounce);

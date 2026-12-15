@@ -262,6 +262,18 @@ export function declared(from: Rule[], props: string[]): string[] {
   return from.flatMap((rule) => rule.decls.filter(([p]) => props.includes(p)).map(([, v]) => v.toLowerCase()));
 }
 
+/** Whether the element is kept from a reader: hidden, aria-hidden, or hidden by a rule of the theme. */
+export function hides(el: El): boolean {
+  const covering = rulesCovering(el);
+  return (
+    el.attrs.includes('hidden') ||
+    el.attrs.includes('aria-hidden') ||
+    declared(covering, ['display']).includes('none') ||
+    declared(covering, ['visibility']).includes('hidden') ||
+    declared(covering, ['clip', 'clip-path']).some((v) => !['auto', 'none'].includes(v))
+  );
+}
+
 /** A #rgb or #rrggbb colour as six lower-case hex digits. */
 export function hexOf(value: string): string {
   const digits = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim())?.[1];

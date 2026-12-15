@@ -4,6 +4,7 @@ import { prefixOf, WINDOW_MS } from './keepWarm';
 import { addMoney, NO_MONEY, type Money, type ModelPrice, type Window } from './pricing';
 import type { DecidingMissReason, PrefixPart } from './requestRecords';
 import { priceWriteOverRead } from './replayCharts';
+import type { RunView, SessionView } from './sessions';
 import type { RawRequest } from './transcript';
 
 export type RewriteCause = 'compaction' | 'expiry' | 'model switch' | 'early prefix change' | 'unknown';
@@ -123,4 +124,32 @@ export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null }[
     compactionCalls: totalCompactionCalls(calls),
     period: times.length > 0 ? { from: times.reduce((a, b) => Math.min(a, b)), to: times.reduce((a, b) => Math.max(a, b)) } : null,
   };
+}
+
+/** Rewrites from this many tokens, for these causes, send a rewrite alert; an expiry is the person's own time away and a compaction cannot be avoided. */
+const ALERT_MIN_TOKENS = 20_000;
+const ALERT_CAUSES: RewriteCause[] = ['model switch', 'early prefix change', 'unknown'];
+
+export interface AlertRewrite {
+  /** Names the request across reads: its place in its conversation's log, which a later request never moves. */
+  key: string;
+  session: SessionView;
+  /** null: the request is the session's own. */
+  run: RunView | null;
+  rewrite: Rewrite;
+}
+
+/** The rewrites of the sessions and their subagent runs that would send a rewrite alert. */
+export function findAlertRewrites(sessions: SessionView[]): AlertRewrite[] {
+  return sessions.flatMap((session) =>
+    [{ run: null, timelines: session.timelines }, ...session.subagents.map((run) => ({ run, timelines: run.timelines }))].flatMap(({ run, timelines }) =>
+      timelines.flatMap((t) =>
+        t.requests.flatMap(({ logIndex, rewrite }) =>
+          rewrite && rewrite.tokens >= ALERT_MIN_TOKENS && ALERT_CAUSES.includes(rewrite.cause)
+            ? [{ key: `${session.id}/${run?.id ?? ''}/${t.segment}/${logIndex}`, session, run, rewrite }]
+            : [],
+        ),
+      ),
+    ),
+  );
 }

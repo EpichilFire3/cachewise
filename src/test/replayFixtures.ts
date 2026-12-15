@@ -1,5 +1,6 @@
 import type { ModelPrice, PriceFile } from '../core/pricing';
-import type { PolicyId, PolicyResult, ReplayResult } from '../core/replay';
+import { replayHistory, type PolicyId, type PolicyResult, type ReplayResult } from '../core/replay';
+import { buildCharts, type Charts, type ClosedAway, type MedianPrefix } from '../core/replayCharts';
 import { buildSession, type SessionView } from '../core/sessions';
 import { parseTranscript } from '../core/transcript';
 import { assistant, humanPrompt, jsonl, SEC, T0, toolResult, type Usage } from './jsonl';
@@ -46,6 +47,23 @@ export function policy(result: ReplayResult, id: PolicyId): PolicyResult {
   const found = result.policies.find((p) => p.id === id);
   if (found === undefined) throw new Error(`the replay has no policy ${id}`);
   return found;
+}
+
+/** The replay the Replay chart tests draw: one session, a 1-hour write of PREFIX tokens, then a read of them 10 minutes later. */
+export function replay(): ReplayResult {
+  return replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 10 * MIN, { read: PREFIX })])], PRICES);
+}
+
+/** Forty closed non-busy away gaps of 1 to 40 minutes: past the 30-gap floor, so the next-ping curve is drawn. */
+export function nonBusyGaps(): ClosedAway[] {
+  return Array.from({ length: 40 }, (_, k) => ({ end: T0 + (k + 1) * 60 * MIN, durationMs: (k + 1) * MIN, busy: false }));
+}
+
+/** The Replay charts over the closed away gaps, every request's prefix PREFIX on REPLAY_MODEL, with their median prefix. */
+export function chartsOf(closed: ClosedAway[]): { charts: Charts; median: MedianPrefix } {
+  const charts = buildCharts(closed, [{ prefix: PREFIX, model: REPLAY_MODEL }], PRICES);
+  if (charts.median === null) throw new Error('the charts carry no median prefix');
+  return { charts, median: charts.median };
 }
 
 export function times(count: number, ms: number): number[] {

@@ -20,7 +20,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   reads and compares those records for it. `rewrites.ts` is the
   one pure function that says whether a request rewrote what the request before
   it had cached and why (its rewrite cause), shared by the session view and the
-  totals, which it also sums per cause for the Sessions screen. `compactionCalls.ts`
+  totals, which it also sums per cause for the Sessions screen, and it picks the
+  rewrites that send a rewrite alert. `compactionCalls.ts`
   estimates the cost of each compaction's own call (warm or cold, from the numbers Claude Code
   records with the compaction) and sums those, never into a measured cost. `pricing.ts`
   prices a request from a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
@@ -35,7 +36,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
   session-focus helper's address. `wording.ts` holds the money and time formatting and the
-  session name and notify text the screens and the server's Windows notification share.
+  session name, notify text and rewrite alert text the screens and the server's Windows
+  notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.
@@ -44,13 +46,14 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   start command and `dev.ts` the development command with reload.
   `config.ts` reads the port, log folder and home folder. `live.ts` re-reads
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
-  timers and pushes state to open tabs by server-sent events; `liveRoutes.ts`
+  timers, sends a rewrite alert for each new request that rewrites enough of the cache
+  and pushes state to open tabs by server-sent events; `liveRoutes.ts`
   is its API and the hook endpoint; `liveSettings.ts` and `hookLog.ts` are the
   settings file and the hook log in the home folder. `windowsNotify.ts` sends and
   removes the Windows notifications and reports what has been registered for them,
   through the PowerShell step `powershell.ts` wires in (the only place a process is
   started); `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
-  fired notify to the chosen channel, then the other, and removes the Windows
+  fired notify or a rewrite alert to the chosen channel, then the other, and removes the Windows
   notification when the away gap closes. `homeFolder.ts` holds the
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.

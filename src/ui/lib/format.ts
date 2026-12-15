@@ -2,13 +2,13 @@ import type { CompactionCall } from '../../core/compactionCalls';
 import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
-import type { CostInputs, ForkSource, RequestView, RunTask } from '../../core/sessions';
-import { formatMoney, sessionName, type Named } from '../../core/wording';
+import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
+import { formatMoney, formatTokens, sessionName } from '../../core/wording';
+
+// These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
+export { causeLabel, formatTokens, runName } from '../../core/wording';
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
-
-/** A token count to read at a glance, with the unit: 100,503 tokens. */
-export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
 /** A token count in millions or thousands, for a line that has little room: 2.3M tokens. */
 export function formatCompactTokens(n: number): string {
@@ -32,12 +32,6 @@ export function tokensTip(t: Tokens): string {
 /** What a fork's name hover adds to the session's id: where it was copied from, named as every session is (Behaviour 13, Failure 36). */
 export const forkTip = (fork: ForkSource | null): string =>
   fork ? `, forked from ${fork.session ? sessionName(fork.session) : 'a session no longer in the log folder'}` : '';
-
-/** A subagent run by its task and agent type, else by its session's name. */
-export function runName(task: RunTask | null, session: Named): string {
-  if (!task) return `subagent of ${sessionName(session)}`;
-  return task.agentType ? `${task.description} (${task.agentType})` : task.description;
-}
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {
@@ -117,12 +111,6 @@ const REMEDY: Record<Exclude<RewriteCause, 'unknown'>, string> = {
 
 /** What a compaction rewrite says wherever it is shown, alone or counted in a total (Behaviour 13). */
 export const COMPACTION_NOTE = "the compaction's own call is not in the log, so not in the cost; each row stands for the first request after a compaction";
-
-/** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
-export function causeLabel(r: Rewrite): string {
-  if (r.cause === 'unknown') return r.isDetailMissing ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
-  return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
-}
 
 /** What a rewrite cause's hover says: who found it, what else changed, and what can be done about it (Behaviour 9). */
 export function rewriteTip(r: Rewrite): string {
