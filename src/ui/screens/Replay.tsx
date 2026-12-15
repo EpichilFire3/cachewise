@@ -63,6 +63,33 @@ export function Replay() {
                 </tr>
               );
             })}
+            {replay.settings.map((row) => {
+              const diff = row.total.point - (actual?.total.point ?? 0);
+              return (
+                <tr key={row.id}>
+                  <td>
+                    {row.label}
+                    <br />
+                    <small>
+                      Claude Code setting <code>{row.setting}</code>
+                      {row.covers && `, covering ${row.covers}`}; Claude Code {row.minVersion} or later
+                    </small>
+                  </td>
+                  <td className="num">
+                    <Tip tip={costTip(`${row.label}: the timelines it covers re-priced on the 1-hour window, the rest as they were`, row.inputs)}>{formatMoney(row.total)}</Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip={`as ${row.label} re-prices them: ${tokensTip(row.inputs.tokens)}`}>{formatTokens(tokenTotal(row.inputs.tokens))}</Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip={`${row.label} total ${usd(row.total.point)} minus actual ${usd(actual?.total.point ?? 0)}, point figures`}>
+                      {`${diff < 0 ? '-' : '+'}${usd(Math.abs(diff))}`}
+                    </Tip>
+                  </td>
+                  <td className="num">-</td>
+                </tr>
+              );
+            })}
             <tr>
               <td>No caching (reference line, not a policy)</td>
               <td className="num">

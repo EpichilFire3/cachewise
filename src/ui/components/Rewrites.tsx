@@ -1,10 +1,11 @@
 import type { CompactionCall, CompactionCallEntry } from '../../core/compactionCalls';
 import type { Rewrite } from '../../core/rewrites';
-import type { SessionView, TimelineView } from '../../core/sessions';
+import type { RequestView, SessionView, TimelineView } from '../../core/sessions';
 import { formatTime } from '../../core/wording';
 import { formatTokens, runName } from '../lib/format';
 import { CauseCell } from './CauseCell';
 import { CompactionCallCell } from './CompactionCallCell';
+import { CopyRewrite } from './CopyRewrite';
 import { Details, DetailsButton } from './Details';
 import { ExtraCostCell } from './ExtraCostCell';
 
@@ -15,17 +16,22 @@ interface RewriteRow {
   /** null: a compaction call with no rewrite to share a row with (no request followed it, or its rewrite was too small to count). */
   rewrite: Rewrite | null;
   call?: CompactionCall;
+  /** The rewriting request and the request before it in the log, across a compaction; absent on a compaction call's own row. */
+  request?: RequestView;
+  before?: RequestView;
 }
 
 /** The rows of one conversation: each rewrite, with the call of the compaction before it on a compaction's row, and each call left over on a row of its own. */
 function rowsOf(conversation: string, timelines: TimelineView[], calls: CompactionCallEntry[]): RewriteRow[] {
   const unshared = [...calls];
-  const rewrites = timelines.flatMap((t) =>
+  const inLog = timelines.map((t) => [...t.requests].sort((a, b) => a.logIndex - b.logIndex));
+  const rewrites = timelines.flatMap((t, i) =>
     t.requests.flatMap((r): RewriteRow[] => {
       if (!r.rewrite) return [];
+      const before = r.logIndex > 0 ? inLog[i]?.[r.logIndex - 1] : inLog[i - 1]?.at(-1);
       const at = r.rewrite.cause === 'compaction' ? unshared.findIndex((e) => e.requestTs === r.ts) : -1;
       const shared = at >= 0 ? unshared.splice(at, 1)[0] : undefined;
-      return [{ ts: r.ts, conversation, model: r.model, rewrite: r.rewrite, call: shared?.call }];
+      return [{ ts: r.ts, conversation, model: r.model, rewrite: r.rewrite, call: shared?.call, request: r, before }];
     }),
   );
   return [...rewrites, ...unshared.map((e): RewriteRow => ({ ts: e.ts, conversation, model: e.call.model, rewrite: null, call: e.call }))];
@@ -53,6 +59,7 @@ export function Rewrites({ session }: { session: SessionView }) {
             <th>Rewrite cause</th>
             <th className="num">Rewritten tokens</th>
             <th className="num">Extra cost</th>
+            <th>Copy</th>
           </tr>
         </thead>
         <tbody>
@@ -72,6 +79,7 @@ export function Rewrites({ session }: { session: SessionView }) {
               </td>
               <td className="num">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
               <td className="num">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
+              <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
             </tr>
           ))}
         </tbody>

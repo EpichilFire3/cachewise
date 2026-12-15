@@ -1,9 +1,9 @@
 // Pure: the words and numbers both the interface and the server show, so the Windows notification and the browser one read the same (Behaviour 17).
 import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
-import type { Money } from './pricing';
+import type { Money, Window } from './pricing';
 import type { AlertRewrite, Rewrite } from './rewrites';
-import type { RunTask } from './sessions';
+import type { RunTask, TimelineView } from './sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
 export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
@@ -19,11 +19,17 @@ export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** The 24-hour clock time in the local time zone: 14:05. */
+function formatHourMinute(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 /** Weekday, day, month and 24-hour time in the local time zone, as "cold since" reads: Thu 11 Dec 14:05. */
 export function formatDayTime(ts: number): string {
   const d = new Date(ts);
-  const pad = (n: number): string => String(n).padStart(2, '0');
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${formatHourMinute(ts)}`;
 }
 
 export interface Named {
@@ -39,6 +45,29 @@ export const sessionName = (s: Named): string => s.title ?? (s.startTs === null 
 export function runName(task: RunTask | null, session: Named): string {
   if (!task) return `subagent of ${sessionName(session)}`;
   return task.agentType ? `${task.description} (${task.agentType})` : task.description;
+}
+
+/** What a value the log lacks reads as, in the heading and the copy table alike (Failure 25). */
+export const NOT_IN_LOG = 'not in the log';
+
+const WINDOW_NAMES: Record<Window, string> = { '5m': '5-minute window', '1h': '1-hour window' };
+
+/**
+ * The cache window a timeline's heading names, each change with the time of the first request on the new window. Only requests whose
+ * write recorded a window count: before the first write the 1-hour window is a fallback for the arithmetic, not a fact (Failure 24). A
+ * timeline that wrote only unsplit says its window is not in the log; "no cache write" is for one on which no request wrote.
+ */
+export function windowHeading(timeline: Pick<TimelineView, 'requests'>): string {
+  const writes = timeline.requests.filter((r) => r.tokens.write5m + r.tokens.write1h > 0).sort((a, b) => a.logIndex - b.logIndex);
+  const parts: string[] = [];
+  let current: Window | null = null;
+  for (const r of writes) {
+    if (r.window === current) continue;
+    parts.push(current === null ? WINDOW_NAMES[r.window] : `${WINDOW_NAMES[r.window]} from ${formatHourMinute(r.ts)}`);
+    current = r.window;
+  }
+  if (parts.length > 0) return parts.join(', ');
+  return timeline.requests.some((r) => r.tokens.writeUnsplit > 0) ? `window ${NOT_IN_LOG}` : 'no cache write';
 }
 
 /** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */

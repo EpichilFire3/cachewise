@@ -16,7 +16,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `transcript.ts` parses one transcript's text into numbers (requests,
   prompts, background tasks, parse counts) and, from the request records a
   newer Claude Code writes, keeps only labels: each request's start time, which
-  parts of its prefix changed and any recorded miss reason; and for each compaction
+  parts of its prefix changed and any recorded miss reason, its message id, request id and Claude Code
+  version; and for each compaction
   only the numbers Claude Code records with it and its trigger label; `requestRecords.ts`
   reads and compares those records for it. `rewrites.ts` is the
   one pure function that says whether a request rewrote what the request before
@@ -28,7 +29,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   prices a request from a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
   builds a session's view (title, timelines, away gaps, wakeups, costs, token
   totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all
-  5-minute, all 1-hour, fixed pings, smart keep-warm) and `replayCharts.ts`
+  5-minute, all 1-hour, fixed pings, smart keep-warm) and under the two Claude Code settings that move part
+  of the history to the 1-hour window (shown as text, never read or written), and `replayCharts.ts`
   builds the histogram and the two curves; `howItWorks.ts` holds the numbers of the
   How it works screen (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
   ping arithmetic. `live.ts` builds a live session's card (state, countdown,
@@ -36,8 +38,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
-  session-focus helper's address. `wording.ts` holds the money and time formatting and the
-  session name, notify text and rewrite alert text the screens and the server's Windows
+  session-focus helper's address. `wording.ts` holds the money and time formatting, a timeline's
+  cache window heading and the session name, notify text and rewrite alert text the screens and the server's Windows
   notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
@@ -60,7 +62,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   version left wider at start.
 - `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
   Replay, Settings and How it works; `api/` the query hooks; `components/` and `lib/` the shared
-  pieces, among them the hover that shows every number's inputs. The screen is
+  pieces, among them the hover that shows every number's inputs and the Copy button that
+  turns a rewrite into a Markdown table (`lib/rewriteTable.ts`). The screen is
   chosen by the URL fragment, and the shell has its own stylesheet.
 - `src/test/`: the black-box suite.
 - `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
