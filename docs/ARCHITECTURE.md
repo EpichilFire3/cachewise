@@ -101,9 +101,10 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 
 The terms the build uses (session, subagent run, segment, cache timeline,
 request, request gap, away gap, human prompt, wakeup, background task, busy
-away gap, policy, replay, price file) are defined in `docs/CONTEXT.md`. The
-design's own terms (the Ledger, the Warmth Clock, the Save Catalogue, Memory
-Hooks and the rest) are defined in `docs/PROJECT_IDEA.md`, section 3.
+away gap, policy, replay, price file, first write, rewrite, rewrite cause) are
+defined in `docs/CONTEXT.md`. The design's own terms (the Ledger, the Warmth
+Clock, the Save Catalogue, Memory Hooks and the rest) are defined in
+`docs/PROJECT_IDEA.md`, section 3.
 
 ## Setup and CI
 
