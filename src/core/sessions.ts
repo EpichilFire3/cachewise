@@ -1,5 +1,7 @@
 // Pure: turns parsed files into the numbers the screens show. The server feeds it.
 import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type ModelPrice, type PriceFile, type Window } from './pricing';
+import { prefixOf } from './keepWarm';
+import { rewriteOf, type Rewrite } from './rewrites';
 import type { ParsedFile, RawRequest, StopReason, UserClass } from './transcript';
 
 export type WakeCause = 'task notification' | 'subagent hand-back' | 'scheduled wakeup' | 'other';
@@ -20,6 +22,8 @@ export interface RequestView {
   tokens: { input: number; read: number; write5m: number; write1h: number; writeUnsplit: number; output: number };
   /** null: the model has no price-file entry. */
   cost: Money | null;
+  /** Set when the request rewrote a prefix the request before it had cached; null or absent otherwise, and for a first write. */
+  rewrite?: Rewrite | null;
 }
 
 export interface TimelineView {
@@ -151,9 +155,12 @@ function windowOf(request: RawRequest, lastWriteWindow: Window | null): Window {
   return lastWriteWindow ?? '1h';
 }
 
-function badgeOf(r: RawRequest): Badge {
+/** `prev` is the request before it on its timeline, none for a first write or the first request after a compaction. */
+function badgeOf(r: RawRequest, prev: RawRequest | undefined): Badge {
+  const written = r.write5m + r.write1h + r.writeUnsplit;
+  if (prev && prefixOf(prev) > 0 && r.read + written > 0) return r.read * 2 < prefixOf(prev) ? 'cold' : 'warm';
   if (r.read > 0) return 'warm';
-  return r.write5m + r.write1h + r.writeUnsplit > 0 ? 'cold' : 'uncached';
+  return written > 0 ? 'cold' : 'uncached';
 }
 
 interface Built {
@@ -165,42 +172,53 @@ interface Built {
 }
 
 function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
-  const segments = new Map<number, RawRequest[]>();
-  for (const r of requests) {
-    const group = segments.get(r.segment);
-    if (group) group.push(r);
-    else segments.set(r.segment, [r]);
-  }
   const built: Built = { timelines: [], cost: NO_MONEY, unpriced: 0, count: requests.length, negativeGaps: 0 };
+  // Gaps and the fallback window are worked out in log order: a timestamp that runs backwards gets gap 0 and is
+  // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
+  // A rewrite is compared with the request before it in the log even across a compaction.
+  const windows: Window[] = [];
+  let lastWriteWindow: Window | null = null;
+  let segmentStart = 0;
+  const views = requests.map((r, i): RequestView => {
+    const prev = requests[i - 1];
+    const before = prev && prev.segment === r.segment ? prev : undefined;
+    if (!before) {
+      lastWriteWindow = null;
+      segmentStart = i;
+    }
+    const window = windowOf(r, lastWriteWindow);
+    windows.push(window);
+    if (r.write5m + r.write1h + r.writeUnsplit > 0) lastWriteWindow = window;
+    if (before && r.ts < before.ts) built.negativeGaps++;
+    const price: ModelPrice | undefined = priceOf(prices, r.model);
+    const cost = price ? priceRequest(r, window, price) : null;
+    if (cost) built.cost = addMoney(built.cost, cost);
+    else built.unpriced++;
+    const prevWindow = windows[i - 1];
+    return {
+      ts: r.ts,
+      model: r.model,
+      stop: r.stop,
+      badge: badgeOf(r, before),
+      window,
+      gapMs: before ? Math.max(0, r.ts - before.ts) : null,
+      prevTs: before ? before.ts : null,
+      logIndex: i - segmentStart,
+      tokens: { input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output },
+      cost,
+      rewrite: prev && prevWindow ? rewriteOf(prev, r, prevWindow, window, price) : null,
+    };
+  });
 
-  for (const [segment, logOrder] of [...segments].sort((a, b) => a[0] - b[0])) {
-    // Gaps and the fallback window are worked out in log order: a timestamp that runs backwards gets gap 0 and is
-    // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
-    let lastWriteWindow: Window | null = null;
-    const views: RequestView[] = logOrder.map((r, i) => {
-      const window = windowOf(r, lastWriteWindow);
-      if (r.write5m + r.write1h + r.writeUnsplit > 0) lastWriteWindow = window;
-      const prev = logOrder[i - 1];
-      if (prev && r.ts < prev.ts) built.negativeGaps++;
-      const price: ModelPrice | undefined = priceOf(prices, r.model);
-      const cost = price ? priceRequest(r, window, price) : null;
-      if (cost) built.cost = addMoney(built.cost, cost);
-      else built.unpriced++;
-      return {
-        ts: r.ts,
-        model: r.model,
-        stop: r.stop,
-        badge: badgeOf(r),
-        window,
-        gapMs: prev ? Math.max(0, r.ts - prev.ts) : null,
-        prevTs: prev ? prev.ts : null,
-        logIndex: i,
-        tokens: { input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output },
-        cost,
-      };
-    });
-    views.sort((a, b) => a.ts - b.ts);
-    built.timelines.push({ segment, requests: views });
+  const segments = new Map<number, RequestView[]>();
+  views.forEach((v, i) => {
+    const segment = requests[i]?.segment ?? 0;
+    const group = segments.get(segment);
+    if (group) group.push(v);
+    else segments.set(segment, [v]);
+  });
+  for (const [segment, group] of [...segments].sort((a, b) => a[0] - b[0])) {
+    built.timelines.push({ segment, requests: group.sort((a, b) => a.ts - b.ts) });
   }
   return built;
 }
