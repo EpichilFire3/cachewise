@@ -211,6 +211,32 @@ export function declared(from: Rule[], props: string[]): string[] {
   return from.flatMap((rule) => rule.decls.filter(([p]) => props.includes(p)).map(([, v]) => v.toLowerCase()));
 }
 
+/** A #rgb or #rrggbb colour as six lower-case hex digits. */
+export function hexOf(value: string): string {
+  const digits = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim())?.[1];
+  if (digits === undefined) throw new Error(`not a hex colour: '${value}'`);
+  return (digits.length === 3 ? [...digits].map((d) => d + d).join('') : digits).toLowerCase();
+}
+
+/** sRGB channels of a hex colour, each 0 to 1. */
+export function rgbOf(value: string): [number, number, number] {
+  const full = hexOf(value);
+  const channel = (at: number): number => parseInt(full.slice(at, at + 2), 16) / 255;
+  return [channel(0), channel(2), channel(4)];
+}
+
+/** WCAG 2 relative luminance of a #rgb or #rrggbb colour. */
+export function luminance(value: string): number {
+  const [r, g, b] = rgbOf(value).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+}
+
+/** WCAG 2 contrast ratio of two hex colours. */
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}
+
 /** The first opening tag in the markup. */
 export function firstOpenTag(markup: string): string {
   return /<[a-zA-Z][\w-]*\b[^>]*>/.exec(markup)?.[0] ?? '';

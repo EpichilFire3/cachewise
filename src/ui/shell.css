@@ -13,6 +13,9 @@
 .shell-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
 .shell-dot-waiting { background: var(--warm); }
 .shell-dot-cold { background: var(--cold); }
+@media (prefers-color-scheme: dark) {
+  .shell-dot-working { background: var(--fg); }
+}
 
 @media (min-width: 60rem) {
   .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: start; min-height: 100vh; }
