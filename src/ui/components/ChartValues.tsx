@@ -4,7 +4,7 @@ interface ChartValuesProps {
   /** The chart's title: names the control and the table. */
   title: string;
   columns: string[];
-  /** One row per bar, point or marker; its last cell is the hover text. */
+  /** One row per bar, point or marker, with a cell under each column. */
   rows: { key: string; cells: string[] }[];
 }
 
@@ -25,8 +25,8 @@ function ValuesTable({ title, columns, rows }: ChartValuesProps) {
       <tbody>
         {rows.map((r) => (
           <tr key={r.key}>
-            {r.cells.map((cell, i) => (
-              <td key={columns[i]}>{cell}</td>
+            {columns.map((c, i) => (
+              <td key={c}>{r.cells[i]}</td>
             ))}
           </tr>
         ))}
