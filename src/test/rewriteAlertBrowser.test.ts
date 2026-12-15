@@ -3,13 +3,13 @@ import { sessionFragment } from '../core/focus';
 import { buildNotice, type Notice, type RewriteAlert } from '../core/live';
 import { showAlert, showNotice } from '../ui/lib/notify';
 import { humanPrompt, T0 } from './jsonl';
-import { liveReq, liveSession, WAKE_1H } from './liveFixtures';
+import { fakeNotification, liveReq, liveSession, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
 
 // Ticket #39 AC6 in the browser: a session's newer rewrite alert replaces its older one and never the
 // notify's own notification; alerts are one per session. Replacement is the Notification tag (ledger
-// Ruling 9). The browser's Notification is the external boundary the bundle declares, faked here as
-// liveFixtures.ts fakes it, keeping the tag each notification was given.
+// Ruling 9). The browser's Notification is the external boundary the bundle declares, faked by the
+// shared fakeNotification of liveFixtures.ts, extended here to keep each notification and its tag.
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -17,37 +17,22 @@ afterEach(() => {
 });
 
 interface Made {
-  title: string;
   tag: string | undefined;
+  notification: Notification;
 }
 
-/** A fake browser Notification holding the given permission; returns what it is asked to show, with each tag. */
+/** The shared fake browser Notification holding the given permission, keeping every notification made with the tag it was given. */
 function taggedNotification(permission: NotificationPermission): Made[] {
   const made: Made[] = [];
-  class FakeNotification {
-    static permission: NotificationPermission = permission;
-    static requestPermission(): Promise<NotificationPermission> {
-      return Promise.resolve(permission);
-    }
-    onclick: ((event: unknown) => void) | null = null;
-    onclose: ((event: unknown) => void) | null = null;
-    onerror: ((event: unknown) => void) | null = null;
-    onshow: ((event: unknown) => void) | null = null;
-    readonly title: string;
-    readonly body: string;
-    readonly tag: string;
+  fakeNotification(permission);
+  const SharedFake = globalThis.Notification;
+  class TaggedNotification extends SharedFake {
     constructor(title: string, options?: NotificationOptions) {
-      this.title = title;
-      this.body = options?.body ?? '';
-      this.tag = options?.tag ?? '';
-      made.push({ title, tag: options?.tag });
-    }
-    close(): void {
-      return undefined;
+      super(title, options);
+      made.push({ tag: options?.tag, notification: this });
     }
   }
-  vi.stubGlobal('Notification', FakeNotification);
-  vi.stubGlobal('window', globalThis);
+  vi.stubGlobal('Notification', TaggedNotification);
   return made;
 }
 
@@ -108,38 +93,12 @@ describe('showAlert', () => {
 // sessionFragment writes for the session's detail page. The fake location keeps a hash as a browser does,
 // with its leading '#', so either way of writing the fragment reads the same (ledger Ruling 11).
 
-interface Clickable {
-  onclick: ((this: unknown, event: Event) => unknown) | null;
-}
-
 /** As a browser keeps location.hash: '' when unset, else with one leading '#'. */
 const asHash = (fragment: string): string => (fragment === '' || fragment.startsWith('#') ? fragment : `#${fragment}`);
 
-/** A fake Notification under a granted permission keeping every notification made, and a fake location whose hash starts empty. */
-function clickableNotification(): { made: Clickable[]; location: { hash: string } } {
-  const made: Clickable[] = [];
-  class FakeNotification {
-    static permission: NotificationPermission = 'granted';
-    static requestPermission(): Promise<NotificationPermission> {
-      return Promise.resolve('granted');
-    }
-    onclick: ((this: unknown, event: Event) => unknown) | null = null;
-    onclose: ((event: unknown) => void) | null = null;
-    onerror: ((event: unknown) => void) | null = null;
-    onshow: ((event: unknown) => void) | null = null;
-    readonly title: string;
-    readonly body: string;
-    readonly tag: string;
-    constructor(title: string, options?: NotificationOptions) {
-      this.title = title;
-      this.body = options?.body ?? '';
-      this.tag = options?.tag ?? '';
-      made.push(this);
-    }
-    close(): void {
-      return undefined;
-    }
-  }
+/** The tagged fake Notification under a granted permission, and a fake location whose hash starts empty. */
+function clickableNotification(): { made: Made[]; location: { hash: string } } {
+  const made = taggedNotification('granted');
   let hash = '';
   const location = {
     get hash(): string {
@@ -149,15 +108,14 @@ function clickableNotification(): { made: Clickable[]; location: { hash: string 
       hash = asHash(value);
     },
   };
-  vi.stubGlobal('Notification', FakeNotification);
   vi.stubGlobal('location', location);
   vi.stubGlobal('focus', () => undefined);
-  vi.stubGlobal('window', globalThis);
   return { made, location };
 }
 
-function click(n: Clickable | undefined): void {
-  if (n === undefined) throw new Error('no notification was made');
+function click(m: Made | undefined): void {
+  if (m === undefined) throw new Error('no notification was made');
+  const n = m.notification;
   if (n.onclick === null) throw new Error('the notification has no click handler');
   n.onclick.call(n, new Event('click'));
 }
