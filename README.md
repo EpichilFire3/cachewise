@@ -17,7 +17,7 @@ Needs Node 24 or later and git. It runs on macOS, Linux, WSL and native Windows.
 npx github:EpichilFire3/cachewise
 ```
 
-That runs cachewise from the git repository without installing it. A global install from git, `npm i -g github:EpichilFire3/cachewise`, is unverified on npm 11 until the repository is public (a trial on npm 11.19.1 failed). The route that works today is to install from a clone:
+That runs cachewise from the git repository without installing it. A global install from git, `npm i -g github:EpichilFire3/cachewise`, is unverified on npm 11 until the repository is public: it has not been tried, and the one trial made, a global install from a local git URL (`npm i -g git+file://<clone>`), failed on npm 11.19.1. The route that works today is to install from a clone:
 
 ```
 git clone git@github.com:EpichilFire3/cachewise.git
