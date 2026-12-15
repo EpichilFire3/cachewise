@@ -4,7 +4,7 @@
 import { addRecord, addShape, newRecords, readRequest, toMissReason, type MissReason, type PrefixPart, type Records, type RecordEntry } from './requestRecords';
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
-export const PARSER_VERSION = 6;
+export const PARSER_VERSION = 7;
 
 export type StopReason = 'tool_use' | 'end_turn' | 'other';
 export type UserClass = 'human' | 'task' | 'handback' | 'other';
@@ -45,6 +45,10 @@ export interface RawRequest {
   changed?: PrefixPart[];
   /** The miss reason Claude Code recorded on the response; absent when it recorded none. */
   missReason?: MissReason;
+  /** Labels the copy table shows, absent when the log does not carry them (older Claude Code versions): the API's message id, Claude Code's request id and its version. */
+  messageId?: string;
+  requestId?: string;
+  version?: string;
 }
 
 export interface BackgroundTask {
@@ -95,6 +99,8 @@ interface Entry extends RecordEntry {
   uuid?: string;
   /** On a response: the id of the request record it answers. */
   requestRef?: string;
+  requestId?: unknown;
+  version?: unknown;
   timestamp?: string;
   forkedFrom?: { sessionId?: unknown };
   compactMetadata?: { trigger?: unknown; preTokens?: unknown; postTokens?: unknown; durationMs?: unknown };
@@ -158,6 +164,8 @@ function toCompactionNumbers(meta: Entry['compactMetadata']): CompactionNumbers 
   if ((trigger !== 'manual' && trigger !== 'auto') || !isCount(preTokens) || !isCount(postTokens) || !isCount(durationMs)) return null;
   return { trigger, contextTokens: preTokens, summaryTokens: postTokens, durationMs };
 }
+
+const labelOf = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
 const titleOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
@@ -279,6 +287,10 @@ function readAssistant(
   if (!known) {
     Object.assign(fresh, readRequest(entry.requestRef, records));
     if (missReason) fresh.missReason = missReason;
+    for (const [name, value] of [['messageId', message.id], ['requestId', entry.requestId], ['version', entry.version]] as const) {
+      const label = labelOf(value);
+      if (label) fresh[name] = label;
+    }
     byMessage.set(key, fresh);
     out.requests.push(fresh);
     if (fresh.writeUnsplit > 0) out.counts.unsplitWrites++;
