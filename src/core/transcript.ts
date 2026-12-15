@@ -1,16 +1,13 @@
 // Pure: takes a transcript's text, returns numbers and labels only. The only text that
 // leaves this function is the session titles (spec Addendum 2, 52), because ParsedFile is what the parse cache stores.
-// The request records' fingerprints (shape, settings, message hashes) are compared here and dropped: only which part differs is kept.
+// The request records' fingerprints are compared in requestRecords.ts and dropped: only which part differs is kept.
+import { addRecord, addShape, newRecords, readRequest, toMissReason, type MissReason, type PrefixPart, type Records, type RecordEntry } from './requestRecords';
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
 export const PARSER_VERSION = 4;
 
 export type StopReason = 'tool_use' | 'end_turn' | 'other';
 export type UserClass = 'human' | 'task' | 'handback' | 'other';
-/** The parts of a request's prefix a request record can show changed. */
-export type PrefixPart = 'tools' | 'system prompt' | 'earlier messages' | 'settings';
-/** The miss reasons Claude Code recorded that decide a rewrite cause; any other value is 'other' and decides nothing. */
-export type MissReason = 'model_changed' | 'system_changed' | 'tools_changed' | 'messages_changed' | 'other';
 
 export interface RawRequest {
   ts: number;
@@ -73,21 +70,12 @@ interface Block {
   input?: { run_in_background?: boolean };
 }
 
-interface Entry {
+interface Entry extends RecordEntry {
   type?: string;
   subtype?: string;
   uuid?: string;
-  id?: string;
   /** On a response: the id of the request record it answers. */
   requestRef?: string;
-  /** On a request record: the shape (system prompt and tools) it sent, by hash; the shape entry holds the content. */
-  shapeHash?: string;
-  shape?: { system?: unknown; tools?: unknown };
-  params?: Record<string, unknown>;
-  /** On a request record: the record its messages continue, how many of that record's messages it keeps, and the hashes of the rest. */
-  base?: string;
-  keep?: number;
-  tail?: unknown;
   timestamp?: string;
   forkedFrom?: { sessionId?: unknown };
   isMeta?: boolean;
@@ -109,60 +97,6 @@ interface Entry {
       cache_creation?: { ephemeral_5m_input_tokens?: number; ephemeral_1h_input_tokens?: number };
     };
   };
-}
-
-/** What one request record holds, as fingerprints compared in memory and never stored. */
-interface Fingerprints {
-  startTs: number;
-  shape: string;
-  settings: string;
-  /** null: the record continues one that is not in the file, so its messages cannot be listed. */
-  messages: string[] | null;
-}
-
-interface Records {
-  /** Shape content by hash, as strings to compare. */
-  shapes: Map<string, { system: string; tools: string }>;
-  byId: Map<string, Fingerprints>;
-  /** The record of the latest request, null when that request had none. */
-  previous: Fingerprints | null;
-}
-
-const MISS_REASONS = new Set<string>(['model_changed', 'system_changed', 'tools_changed', 'messages_changed']);
-
-const toMissReason = (type: unknown): MissReason | undefined =>
-  typeof type !== 'string' ? undefined : MISS_REASONS.has(type) ? (type as MissReason) : 'other';
-
-function addRecord(entry: Entry, ts: number, records: Records): void {
-  if (typeof entry.id !== 'string') return;
-  const { model: _model, ...settings } = entry.params ?? {};
-  const tail = Array.isArray(entry.tail) ? entry.tail.filter((h): h is string => typeof h === 'string') : [];
-  const kept = typeof entry.keep === 'number' ? entry.keep : 0;
-  const base = entry.base === undefined ? undefined : records.byId.get(entry.base)?.messages;
-  records.byId.set(entry.id, {
-    startTs: ts,
-    shape: entry.shapeHash ?? '',
-    settings: JSON.stringify(settings),
-    messages: kept === 0 ? tail : base && base.length >= kept ? [...base.slice(0, kept), ...tail] : null,
-  });
-}
-
-/** The parts that differ between two request records; null when none is seen to differ and something could not be compared. */
-function changedParts(before: Fingerprints, after: Fingerprints, shapes: Records['shapes']): PrefixPart[] | null {
-  const parts: PrefixPart[] = [];
-  let isBlind = false;
-  if (before.shape !== after.shape) {
-    const [x, y] = [shapes.get(before.shape), shapes.get(after.shape)];
-    if (!x || !y) isBlind = true;
-    else {
-      if (x.tools !== y.tools) parts.push('tools');
-      if (x.system !== y.system) parts.push('system prompt');
-    }
-  }
-  if (!before.messages || !after.messages) isBlind = true;
-  else if (after.messages.length < before.messages.length || before.messages.some((h, i) => h !== after.messages?.[i])) parts.push('earlier messages');
-  if (before.settings !== after.settings) parts.push('settings');
-  return parts.length === 0 && isBlind ? null : parts;
 }
 
 const SCHEDULE_TOOLS = new Set(['ScheduleWakeup', 'CronCreate']);
@@ -215,7 +149,7 @@ export function parseTranscript(text: string): ParsedFile {
     counts: { linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
   const byMessage = new Map<string, RawRequest>();
-  const records: Records = { shapes: new Map(), byId: new Map(), previous: null };
+  const records = newRecords();
   const openTasks = new Map<string, BackgroundTask>();
   const lines = text.split('\n');
   const lastIsPartial = !text.endsWith('\n');
@@ -255,8 +189,8 @@ export function parseTranscript(text: string): ParsedFile {
       out.generatedTitle = titleOf(entry.aiTitle) ?? out.generatedTitle;
     } else if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
       segment++;
-    } else if (entry.type === 'api-request-shape' && entry.shapeHash) {
-      records.shapes.set(entry.shapeHash, { system: JSON.stringify(entry.shape?.system), tools: JSON.stringify(entry.shape?.tools) });
+    } else if (entry.type === 'api-request-shape') {
+      addShape(entry, records);
     } else if (entry.type === 'api-request' && Number.isFinite(ts)) {
       addRecord(entry, ts, records);
     } else if (entry.type === 'assistant' && Number.isFinite(ts)) {
@@ -313,12 +247,8 @@ function readAssistant(
   const known = byMessage.get(key);
   const missReason = toMissReason(message.diagnostics?.cache_miss_reason?.type);
   if (!known) {
-    const record = (entry.requestRef && records.byId.get(entry.requestRef)) || null;
-    if (record) fresh.startTs = record.startTs;
-    const changed = record && records.previous ? changedParts(records.previous, record, records.shapes) : null;
-    if (changed) fresh.changed = changed;
+    Object.assign(fresh, readRequest(entry.requestRef, records));
     if (missReason) fresh.missReason = missReason;
-    records.previous = record;
     byMessage.set(key, fresh);
     out.requests.push(fresh);
     if (fresh.writeUnsplit > 0) out.counts.unsplitWrites++;

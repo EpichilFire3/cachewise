@@ -2,7 +2,8 @@
 // totals both read it, so the two cannot disagree on a cause.
 import { prefixOf, WINDOW_MS } from './keepWarm';
 import { priceRequest, type Money, type ModelPrice, type Window } from './pricing';
-import type { MissReason, PrefixPart, RawRequest } from './transcript';
+import type { DecidingMissReason, PrefixPart } from './requestRecords';
+import type { RawRequest } from './transcript';
 
 export type RewriteCause = 'compaction' | 'expiry' | 'model switch' | 'early prefix change' | 'unknown';
 /** A change that applied besides the cause. */
@@ -27,7 +28,7 @@ export interface Rewrite {
 const MIN_SHARE = 0.05;
 const MIN_TOKENS = 2000;
 
-const RECORDED: Record<Exclude<MissReason, 'other'>, { cause: RewriteCause; part?: PrefixPart }> = {
+const RECORDED: Record<DecidingMissReason, { cause: RewriteCause; part?: PrefixPart }> = {
   model_changed: { cause: 'model switch' },
   system_changed: { cause: 'early prefix change', part: 'system prompt' },
   tools_changed: { cause: 'early prefix change', part: 'tools' },
