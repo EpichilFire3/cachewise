@@ -57,8 +57,8 @@ function MinutesField({ saved, save }: MinutesFieldProps) {
 export function LiveSettings() {
   const { data, isPending, error } = useLive();
   const update = useUpdateLiveSettings();
-  const settingsData = useSettings().data;
-  const hook = settingsData?.hook;
+  const serverSettings = useSettings().data;
+  const hook = serverSettings?.hook;
   const { data: windows, isPending: isWindowsPending, error: windowsError } = useWindowsStatus();
   const [permission, setPermission] = useState(currentPermission);
 
@@ -115,7 +115,7 @@ export function LiveSettings() {
           when a new request rewrites 20,000 tokens or more for a model switch, an early prefix change or an unknown cause
         </label>
       </p>
-      {settingsData && <p>Rewrites in the loaded logs that would have sent an alert: {settingsData.alertCount === 0 ? 'none' : settingsData.alertCount}.</p>}
+      {serverSettings && <p>Rewrites in the loaded logs that would have sent an alert: {serverSettings.alertCount === 0 ? 'none' : serverSettings.alertCount}.</p>}
       {windows && !windows.available && (
         <p className="warn" role="status">
           Windows notifications are not available on this machine (Windows PowerShell cannot be reached){settings.notifyChannel === 'windows' ? ': the browser is used instead' : ''}.
