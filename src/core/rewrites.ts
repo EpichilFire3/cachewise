@@ -1,8 +1,9 @@
 // Pure: works out whether a request rewrote a prefix the cache already held, and why. The session view and the
 // totals both read it, so the two cannot disagree on a cause.
 import { prefixOf, WINDOW_MS } from './keepWarm';
-import { priceRequest, type Money, type ModelPrice, type Window } from './pricing';
+import type { Money, ModelPrice, Window } from './pricing';
 import type { DecidingMissReason, PrefixPart } from './requestRecords';
+import { priceWriteOverRead } from './replayCharts';
 import type { RawRequest } from './transcript';
 
 export type RewriteCause = 'compaction' | 'expiry' | 'model switch' | 'early prefix change' | 'unknown';
@@ -34,13 +35,6 @@ const RECORDED: Record<DecidingMissReason, { cause: RewriteCause; part?: PrefixP
   tools_changed: { cause: 'early prefix change', part: 'tools' },
   messages_changed: { cause: 'early prefix change', part: 'earlier messages' },
 };
-
-function extraCost(tokens: number, window: Window, price: ModelPrice): Money {
-  const none = { input: 0, read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: 0 };
-  const written = priceRequest({ ...none, [window === '5m' ? 'write5m' : 'write1h']: tokens }, window, price);
-  const read = priceRequest({ ...none, read: tokens }, window, price);
-  return { point: written.point - read.point, low: written.low - read.low, high: written.high - read.high };
-}
 
 /**
  * The rewrite `cur` made of the prefix `prev` had cached, or null when it is none. `prev` is the request before it
@@ -86,6 +80,6 @@ export function rewriteOf(prev: RawRequest, cur: RawRequest, prevWindow: Window,
     isRecorded,
     also,
     lacksDetail: !cur.changed || prev.startTs === undefined,
-    extra: price ? extraCost(tokens, window, price) : null,
+    extra: price ? priceWriteOverRead(tokens, window, price).extra : null,
   };
 }
