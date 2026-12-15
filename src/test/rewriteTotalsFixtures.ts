@@ -7,6 +7,7 @@ import { runPaths } from './titles';
 
 // Transcript trees for the rewrite totals (spec m4 Behaviour 15 to 17, Failure 19 and 20). Each rewrite
 // uses a shape rewritesApi.test.ts proves on the session page, so the totals are the hand sums below.
+// requestLine and SWITCHED_MODEL are the one definition; rewritesApi.test.ts imports them.
 
 /** The model a model switch moves to; it has no price-file entry. */
 export const SWITCHED_MODEL = 'synthetic-model-b';
