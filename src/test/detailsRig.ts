@@ -76,7 +76,7 @@ class FakeNode {
       type,
       target: this,
       bubbles: true,
-      timeStamp: Date.now(),
+      timeStamp: 0,
       defaultPrevented: false,
       preventDefault: () => {
         event.defaultPrevented = true;
