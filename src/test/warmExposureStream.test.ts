@@ -24,6 +24,7 @@ afterEach(async () => {
 });
 
 const SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } });
+const SNIPPET_POWERSHELL = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true', shell: 'powershell' }] }] } });
 
 const REPLY_AT = LIVE_NOW + SEC;
 
@@ -44,7 +45,7 @@ describe('Exposure over the event stream', () => {
     );
     const pushed = await deadline(5_000, events.next((e) => e.event === 'live' && isReply(e.data)), 'the live event after the reply');
 
-    const response: LiveResponse = { ...(JSON.parse(pushed.data) as LiveSnapshot), hookSnippet: SNIPPET };
+    const response: LiveResponse = { ...(JSON.parse(pushed.data) as LiveSnapshot), hookSnippet: SNIPPET, hookSnippetPowerShell: SNIPPET_POWERSHELL };
     const text = textOf(renderSeeded([[['live'], response]], createElement(Live), REPLY_AT + SEC)).replace(/\s+([,:])/g, '$1');
     expect(text).toMatch(/a tools or plugin change now would re-cache 150,000 tokens across 1 warm/);
   }, 15_000);
