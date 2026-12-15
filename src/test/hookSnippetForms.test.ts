@@ -5,7 +5,7 @@ import type { SettingsResponse } from '../server/app';
 import type { LiveResponse } from '../server/liveRoutes';
 import { Shell } from '../ui/Shell';
 import { fixtureDirs } from './jsonl';
-import { closeRigs, liveOf, snippetCommand, snippetHooks, startRig, textOf } from './liveFixtures';
+import { closeRigs, liveOf, snippetCommand, snippetHooks, startRig, textOf, type SnippetHook } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { liveResponse, NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
@@ -28,14 +28,8 @@ const CONFIGURED_PORT = 47213;
 const POSIX_LABEL = 'macos, linux, wsl, git bash';
 const POWERSHELL_LABEL = 'windows powershell';
 
-/** Raw hook entries of one Claude Code hook event, every field kept. */
-function entriesOf(snippet: string, hookEvent: string): Record<string, unknown>[] {
-  const parsed = JSON.parse(snippet) as { hooks?: Record<string, { hooks: Record<string, unknown>[] }[] | undefined> };
-  return parsed.hooks?.[hookEvent]?.flatMap((entry) => entry.hooks) ?? [];
-}
-
 /** Whether a field of the entry other than its type and command names PowerShell (ledger Ruling 1). */
-function setsShellToPowerShell(entry: Record<string, unknown>): boolean {
+function setsShellToPowerShell(entry: SnippetHook): boolean {
   return Object.entries(entry)
     .filter(([key]) => key !== 'type' && key !== 'command')
     .some(([, value]) => typeof value === 'string' && /powershell/i.test(value));
@@ -58,7 +52,7 @@ describe('PowerShell hook snippet', () => {
 
     const body = await liveOf(rig.app);
 
-    expect(entriesOf(body.hookSnippetPowerShell, hook).map(setsShellToPowerShell)).toEqual([true]);
+    expect(snippetHooks(body.hookSnippetPowerShell, hook).map(setsShellToPowerShell)).toEqual([true]);
   });
 
   it.each(hookEvents)('posts the $hook command to the hook route on 127.0.0.1 and the configured port', async ({ hook }) => {

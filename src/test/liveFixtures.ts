@@ -350,6 +350,8 @@ export async function openEvents(app: Hono): Promise<EventStream> {
 export interface SnippetHook {
   type: string;
   command: string;
+  /** The entry's other fields, kept as the snippet gives them; the PowerShell entry's shell setting is one (ledger Ruling 1: its name is not in the bundle). */
+  [field: string]: unknown;
 }
 
 /** The hook entries the snippet gives for one Claude Code hook event. */
