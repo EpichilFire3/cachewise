@@ -85,6 +85,25 @@ describe('totals table', () => {
     expect(causeRow(await screenOf(fiveCauses), 'expiry').markup).toContain('href="#/replay"');
   });
 
+  // Behaviour 13 (totals row): the compaction's own call is not in the log and so is not in the cost.
+  // Asserted by the stems "log" and "cost", as rewritesList.test.ts does (its Ruling 2), on the row text
+  // after the cause's name (Ruling T10).
+  it('says on the compaction row, and on no other cause row, that the compaction call is not in the log or the cost', async () => {
+    const markup = await screenOf(fiveCauses);
+
+    const says = (cause: RewriteCause): boolean => {
+      const text = causeRow(markup, cause).text.slice(cause.length);
+      return text.includes('log') && text.includes('cost');
+    };
+    expect(CAUSES.map((cause) => ({ cause, says: says(cause) }))).toEqual([
+      { cause: 'compaction', says: true },
+      { cause: 'expiry', says: false },
+      { cause: 'model switch', says: false },
+      { cause: 'early prefix change', says: false },
+      { cause: 'unknown', says: false },
+    ]);
+  });
+
   // threeUnpriced: the earliest request is at T0 (sess-ta's start), the latest at T0 + 1 h 1 min
   // (sess-tb's second request, a minute after that session's start). The period is looked for after the
   // last session row, so a session's Started time cannot supply it (Ruling T3).
