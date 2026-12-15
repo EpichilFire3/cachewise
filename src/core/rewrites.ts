@@ -3,7 +3,6 @@ import { prefixOf, WINDOW_MS } from './keepWarm';
 import { addMoney, NO_MONEY, type Money, type ModelPrice, type Window } from './pricing';
 import type { DecidingMissReason, PrefixPart } from './requestRecords';
 import { priceWriteOverRead } from './replayCharts';
-import type { SessionView } from './sessions';
 import type { RawRequest } from './transcript';
 
 export type RewriteCause = 'compaction' | 'expiry' | 'model switch' | 'early prefix change' | 'unknown';
@@ -103,9 +102,8 @@ export interface RewriteTotals {
   period: { from: number; to: number } | null;
 }
 
-/** The rewrites of every session and subagent run, summed per cause from the same per-request rewrites the session page lists. */
-export function totalRewrites(sessions: SessionView[]): RewriteTotals {
-  const requests = sessions.flatMap((s) => [...s.timelines, ...s.subagents.flatMap((run) => run.timelines)]).flatMap((t) => t.requests);
+/** The rewrites of the given requests (every session's and subagent run's, on the Sessions screen), summed per cause from the same per-request rewrites the session page lists. */
+export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null }[]): RewriteTotals {
   const rewrites = requests.flatMap((r) => (r.rewrite ? [r.rewrite] : []));
   const times = requests.map((r) => r.ts);
   return {
