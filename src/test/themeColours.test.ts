@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inMedia, readRepoFile, rootVars, rules, unconditional } from './theme';
+import { contrast, inMedia, readRepoFile, rootVars, rules, unconditional } from './theme';
 
 // Spec Behaviour 1, 2, 3 and Failure 37: the theme's colours as custom properties on the root rule,
 // the dark values under prefers-color-scheme: dark (the heat ramp the same in both), the page
@@ -64,23 +64,6 @@ function pick(vars: Record<string, string>): Record<string, string | undefined> 
   return Object.fromEntries(NAMES.map((name) => [name, vars[name]]));
 }
 
-/** WCAG 2 relative luminance of a #rgb or #rrggbb colour. */
-function luminance(hex: string): number {
-  const digits = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim())?.[1];
-  if (digits === undefined) throw new Error(`not a hex colour: ${hex}`);
-  const full = digits.length === 3 ? [...digits].map((d) => d + d).join('') : digits;
-  const [r, g, b] = [0, 2, 4].map((at) => {
-    const c = parseInt(full.slice(at, at + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
-}
-
-function ratio(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
-}
-
 const TEXT_TOKENS = ['fg', 'muted', 'accent', 'warm', 'cold'];
 const CANVASES = ['bg', 'panel'];
 
@@ -114,7 +97,7 @@ describe('theme colours', () => {
   ];
 
   it.each(schemes)('keeps every text token at 4.5:1 or better against bg and panel in the $scheme scheme', ({ vars }) => {
-    const pairs = TEXT_TOKENS.flatMap((text) => CANVASES.map((canvas) => ({ pair: `${text} on ${canvas}`, ratio: ratio(vars[text] ?? '', vars[canvas] ?? '') })));
+    const pairs = TEXT_TOKENS.flatMap((text) => CANVASES.map((canvas) => ({ pair: `${text} on ${canvas}`, ratio: contrast(vars[text] ?? '', vars[canvas] ?? '') })));
 
     expect(pairs.filter((p) => p.ratio < 4.5)).toEqual([]);
   });

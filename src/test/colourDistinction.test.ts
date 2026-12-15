@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { declared, inMedia, lastCompound, readRepoFile, resolve, rootVars, rules, rulesOf, unconditional, type Rule } from './theme';
+import {
+  contrast,
+  declared,
+  elementOf,
+  hexOf,
+  inMedia,
+  lastCompound,
+  readRepoFile,
+  resolve,
+  rgbOf,
+  rootVars,
+  rulesCovering,
+  rulesOf,
+  unconditional,
+  type Rule,
+} from './theme';
 
-// Ticket #20, criteria 1 and 2. The theme's colours are read from src/ui/styles.css: the light values
+// Ticket #20, criteria 1, 2 and 3. The theme's colours are read from src/ui/styles.css: the light values
 // on the root rule outside any media query, the dark values under prefers-color-scheme: dark.
 // Criterion 1: in either scheme every pair of the six series colours (--s0 to --s5) differs by a
 // CIEDE2000 difference of at least 15 under normal vision and simulated protanopia, deuteranopia and
@@ -41,31 +56,6 @@ const TRITANOPIA: Matrix = [
   [-0.078411, 0.930809, 0.147602],
   [0.004733, 0.691367, 0.3039],
 ];
-
-/** A #rgb or #rrggbb colour as six lower-case hex digits. */
-function hexOf(value: string): string {
-  const digits = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim())?.[1];
-  if (digits === undefined) throw new Error(`not a hex colour: '${value}'`);
-  return (digits.length === 3 ? [...digits].map((d) => d + d).join('') : digits).toLowerCase();
-}
-
-/** sRGB channels of a hex colour, each 0 to 1. */
-function rgbOf(value: string): Triple {
-  const full = hexOf(value);
-  const channel = (at: number): number => parseInt(full.slice(at, at + 2), 16) / 255;
-  return [channel(0), channel(2), channel(4)];
-}
-
-/** WCAG 2 relative luminance. */
-function luminance(value: string): number {
-  const [r, g, b] = rgbOf(value).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
-}
-
-function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
-}
 
 /** Linear sRGB of a hex colour as seen under the vision the matrix simulates, clamped to 0 to 1. */
 function seen(value: string, m: Matrix): Triple {
@@ -159,15 +149,7 @@ const VISIONS: { scheme: string; vars: Record<string, string>; vision: string; m
 
 /** The color the .warn rules in scope give a warning line, the last in file order winning, var() resolved. */
 function warnColour(scope: (rule: Rule) => boolean, vars: Record<string, string>): string {
-  const own = rules.filter(
-    (rule) =>
-      scope(rule) &&
-      rule.selectors.some((s) => {
-        const compound = lastCompound(s);
-        return /\.warn(?![\w-])/.test(compound) && !compound.includes(':');
-      }),
-  );
-  const values = declared(own, ['color']);
+  const values = declared(rulesCovering(elementOf('<span class="warn">'), undefined, scope), ['color']);
   return resolve(values[values.length - 1] ?? '', vars);
 }
 
