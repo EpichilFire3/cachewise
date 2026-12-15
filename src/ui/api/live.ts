@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import type { Notice } from '../../core/live';
+import type { Notice, RewriteAlert } from '../../core/live';
 import type { LiveResponse } from '../../server/liveRoutes';
 import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
 import type { WindowsStatus } from '../../server/windowsNotify';
 import { apiGet, apiSend } from '../lib/api';
-import { showNotice } from '../lib/notify';
+import { showAlert, showNotice } from '../lib/notify';
 import { useRefreshHookReplay, useRefreshSessions } from './history';
 
 const keys = { live: ['live'] as const, windows: ['live', 'windows'] as const };
@@ -20,7 +20,7 @@ export const useWindowsStatus = () => useQuery({ queryKey: keys.windows, queryFn
 
 const RECONNECT_MS = 2000;
 
-/** Keeps the live query current from the server's event stream and shows each fired notify; reconnects when the stream drops. */
+/** Keeps the live query current from the server's event stream and shows each fired notify and rewrite alert; reconnects when the stream drops. */
 export function useLiveStream(): void {
   const queryClient = useQueryClient();
   const refreshSessions = useRefreshSessions();
@@ -28,6 +28,9 @@ export function useLiveStream(): void {
   const { mutate: reportNotice } = useMutation({
     mutationFn: (report: { sessionId: string; shown: boolean }) => apiSend<{ ok: true }>('POST', '/api/live/notified', report),
     onSettled: () => refreshSessions(),
+  });
+  const { mutate: reportAlert } = useMutation({
+    mutationFn: (report: { sessionId: string; shown: boolean }) => apiSend<{ ok: true }>('POST', '/api/live/alerted', report),
   });
   useEffect(() => {
     let source: EventSource | undefined;
@@ -43,6 +46,10 @@ export function useLiveStream(): void {
         const notice = JSON.parse((e as MessageEvent<string>).data) as Notice;
         reportNotice({ sessionId: notice.sessionId, shown: showNotice(notice) });
       });
+      source.addEventListener('alert', (e) => {
+        const alert = JSON.parse((e as MessageEvent<string>).data) as RewriteAlert;
+        reportAlert({ sessionId: alert.sessionId, shown: showAlert(alert) });
+      });
       source.onerror = () => {
         if (source?.readyState === EventSource.CLOSED) retry = setTimeout(open, RECONNECT_MS);
       };
@@ -52,7 +59,7 @@ export function useLiveStream(): void {
       clearTimeout(retry);
       source?.close();
     };
-  }, [queryClient, reportNotice]);
+  }, [queryClient, reportAlert, reportNotice]);
 }
 
 export function useUpdateLiveSettings() {

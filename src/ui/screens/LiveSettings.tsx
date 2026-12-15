@@ -57,7 +57,8 @@ function MinutesField({ saved, save }: MinutesFieldProps) {
 export function LiveSettings() {
   const { data, isPending, error } = useLive();
   const update = useUpdateLiveSettings();
-  const hook = useSettings().data?.hook;
+  const settingsData = useSettings().data;
+  const hook = settingsData?.hook;
   const { data: windows, isPending: isWindowsPending, error: windowsError } = useWindowsStatus();
   const [permission, setPermission] = useState(currentPermission);
 
@@ -108,6 +109,13 @@ export function LiveSettings() {
         </label>{' '}
         A fired notify goes to this channel, and to the other one when this one cannot deliver.
       </p>
+      <p>
+        <label>
+          <input type="checkbox" checked={settings.rewriteAlerts} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify
+          when a new request rewrites 20,000 tokens or more for a model switch, an early prefix change or an unknown cause
+        </label>
+      </p>
+      {settingsData && <p>Rewrites in the loaded logs that would have sent an alert: {settingsData.alertCount === 0 ? 'none' : settingsData.alertCount}.</p>}
       {windows && !windows.available && (
         <p className="warn" role="status">
           Windows notifications are not available on this machine (Windows PowerShell cannot be reached){settings.notifyChannel === 'windows' ? ': the browser is used instead' : ''}.
