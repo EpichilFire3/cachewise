@@ -25,6 +25,10 @@ export interface RequestView {
   cost: Money | null;
   /** Set when the request rewrote a prefix the request before it had cached; null otherwise, and for a first write. */
   rewrite: Rewrite | null;
+  /** Labels from the log for the copy table; absent when the log does not carry them. */
+  messageId?: string;
+  requestId?: string;
+  version?: string;
 }
 
 export interface TimelineView {
@@ -219,6 +223,9 @@ function buildTimelines(parsed: ParsedFile, prices: PriceFile): Built {
       tokens: { input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output },
       cost,
       rewrite: prev && prevWindow ? rewriteOf(prev, r, prevWindow, window, price) : null,
+      messageId: r.messageId,
+      requestId: r.requestId,
+      version: r.version,
     };
     const group = bySegment.get(r.segment);
     if (group) group.push(view);
