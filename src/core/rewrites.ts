@@ -84,7 +84,7 @@ export function rewriteOf(prev: RawRequest, cur: RawRequest, prevWindow: Window,
     changed,
     isRecorded,
     also,
-    lacksDetail: !cur.changed,
+    lacksDetail: !cur.changed || prev.startTs === undefined,
     extra: price ? extraCost(tokens, window, price) : null,
   };
 }
