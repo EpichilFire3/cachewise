@@ -14,6 +14,7 @@ import { SessionDetail } from '../ui/screens/SessionDetail';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { ctxAt, fakeNotification, liveReq, liveSession, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
 
 // Spec Behaviour 23 ("With none, it shows "no live session""), Behaviour 30 and 31 (fired and missed
 // notifies listed in the session timeline from the hook log: "missed: server not running", "not
@@ -132,7 +133,7 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
         forkedFrom: null,
       },
     ],
-    totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS },
+    totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES },
   };
   const client = new QueryClient();
   client.setQueryData(['sessions', SESSION_ID], detail);

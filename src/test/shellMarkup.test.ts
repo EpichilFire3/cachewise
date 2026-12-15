@@ -13,6 +13,7 @@ import { Shell } from '../ui/Shell';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { cardAt, live, liveResponse, NOW, THREE, WAITING } from './shellFixtures';
 
 // Spec Behaviour 20 (the rail: the name "cachewise", the four screens as links in the order Live,
@@ -174,7 +175,7 @@ describe('Shell screen', () => {
           forkedFrom: null,
         },
       ],
-      totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS },
+      totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES },
     };
     const missing = 'no-such-session';
     const seed = async (): Promise<QueryClient> => {

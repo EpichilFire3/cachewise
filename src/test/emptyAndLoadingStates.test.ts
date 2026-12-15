@@ -12,6 +12,7 @@ import { Sessions } from '../ui/screens/Sessions';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { fakeNotification, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 
 // Spec Behaviour 7: the paragraphs that say a screen is loading carry role "status" (their text is not
@@ -52,7 +53,7 @@ describe('loading state', () => {
 /** GET /api/sessions with the log folder found and no session in it. */
 function emptyHistory(): SessionsResponse {
   const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
-  return { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS } };
+  return { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES } };
 }
 
 function zeroSessionsMarkup(): string {

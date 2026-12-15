@@ -12,6 +12,7 @@ import { Sessions } from '../ui/screens/Sessions';
 import { SEC } from './jsonl';
 import { ctxAt, NO_ADVICE, SESSION_ID } from './liveFixtures';
 import { MIN } from './replayFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
 import { buttonInCell, buttonWith, detailMarkup, NOW, sessionsMarkup, view } from './themeScreens';
@@ -29,7 +30,7 @@ afterEach(() => {
 });
 
 function zeroSessionsMarkup(): string {
-  const empty: SessionsResponse = { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS } };
+  const empty: SessionsResponse = { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES } };
   return renderSeeded([[['sessions'], empty]], createElement(Sessions, { onOpen: () => undefined }), NOW);
 }
 

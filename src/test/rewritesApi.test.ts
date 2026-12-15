@@ -2,19 +2,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Rewrite, RewriteCause } from '../core/rewrites';
 import type { RequestView } from '../core/sessions';
 import type { SessionDetailResponse } from '../server/app';
-import { assistant, compaction, detailPath, getJson, jsonl, loadFixture, oneSession, onlySessionDetail, removeTempDirs, SEC, T0, type Files, type Usage } from './jsonl';
+import { compaction, detailPath, getJson, jsonl, loadFixture, oneSession, onlySessionDetail, removeTempDirs, SEC, T0, type Files, type Usage } from './jsonl';
 import { MIN } from './replayFixtures';
 import { recordedLines, type Turn } from './requestRecords';
+import { requestLine, SWITCHED_MODEL } from './rewriteTotalsFixtures';
 
 afterEach(removeTempDirs);
 
 // Spec m4 Behaviour 1 to 8, Failure 21 to 24, through GET /api/sessions/:id: each request carries its
 // rewrite (tokens, extra cost, cause, what changed, recorded or worked out, any second change).
-
-const OTHER_MODEL = 'synthetic-model-b';
-
-const a = (id: string, at: number, usage: Usage, model?: string): string =>
-  model === undefined ? assistant({ id, at, usage }) : assistant({ id, at, usage, model });
 
 const own = (body: { timelines: { requests: RequestView[] }[] }): RequestView[] => body.timelines.flatMap((t) => t.requests);
 
@@ -35,7 +31,11 @@ async function detailOf(files: Files): Promise<SessionDetailResponse> {
 describe('rewritten tokens', () => {
   it('gives the request 79,000 rewritten tokens and marks it a rewrite', async () => {
     const body = await detailOf(
-      oneSession(a('msg_0', T0, { write5m: 100_000 }), a('msg_1', T0 + 30 * SEC, { read: 100_000, write5m: 2_000 }), a('msg_2', T0 + 60 * SEC, { read: 23_000, write5m: 82_000 })),
+      oneSession(
+        requestLine('msg_0', T0, { write5m: 100_000 }),
+        requestLine('msg_1', T0 + 30 * SEC, { read: 100_000, write5m: 2_000 }),
+        requestLine('msg_2', T0 + 60 * SEC, { read: 23_000, write5m: 82_000 }),
+      ),
     );
 
     expect(rewriteAt(own(body), T0 + 60 * SEC)?.tokens).toBe(79_000);
@@ -50,7 +50,7 @@ describe('rewrite threshold', () => {
   ];
 
   it.each(rows)('counts $name', async ({ usage, tokens }) => {
-    const body = await detailOf(oneSession(a('msg_1', T0, { write5m: 30_000 }), a('msg_2', T0 + 30 * SEC, usage)));
+    const body = await detailOf(oneSession(requestLine('msg_1', T0, { write5m: 30_000 }), requestLine('msg_2', T0 + 30 * SEC, usage)));
 
     expect(rewriteAt(own(body), T0 + 30 * SEC)?.tokens ?? null).toBe(tokens);
   });
@@ -58,15 +58,15 @@ describe('rewrite threshold', () => {
 
 describe('first writes', () => {
   it('gives the first request of a session no rewrite', async () => {
-    const body = await detailOf(oneSession(a('msg_1', T0, { write5m: 100_000 })));
+    const body = await detailOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 })));
 
     expect(rewriteAt(own(body), T0)).toBeNull();
   });
 
   it('gives the first request of a subagent run no rewrite', async () => {
     const body = await detailOf({
-      'proj-a/sess-1.jsonl': jsonl(a('msg_1', T0, { write5m: 100_000 })),
-      'proj-a/sess-1/subagents/agent-a1.jsonl': jsonl(a('msg_a1', T0 + 30 * SEC, { write5m: 100_000 })),
+      'proj-a/sess-1.jsonl': jsonl(requestLine('msg_1', T0, { write5m: 100_000 })),
+      'proj-a/sess-1/subagents/agent-a1.jsonl': jsonl(requestLine('msg_a1', T0 + 30 * SEC, { write5m: 100_000 })),
     });
 
     expect(rewriteAt(runRequests(body), T0 + 30 * SEC)).toBeNull();
@@ -89,15 +89,15 @@ describe('forks', () => {
   }
 
   it('gives the first own request of a fork no rewrite', async () => {
-    const body = await forkDetail([...copied([a('msg_c1', T0, { write5m: 100_000 })]), a('msg_f1', T0 + 60 * SEC, { write5m: 100_000 })]);
+    const body = await forkDetail([...copied([requestLine('msg_c1', T0, { write5m: 100_000 })]), requestLine('msg_f1', T0 + 60 * SEC, { write5m: 100_000 })]);
 
     expect(rewriteAt(own(body), T0 + 60 * SEC)).toBeNull();
   });
 
   it('counts no rewrite among the entries a fork copied', async () => {
     const body = await forkDetail([
-      ...copied([a('msg_c1', T0, { write5m: 100_000 }), a('msg_c2', T0 + 30 * SEC, { write5m: 100_000 })]),
-      a('msg_f1', T0 + 60 * SEC, { read: 100_000 }),
+      ...copied([requestLine('msg_c1', T0, { write5m: 100_000 }), requestLine('msg_c2', T0 + 30 * SEC, { write5m: 100_000 })]),
+      requestLine('msg_f1', T0 + 60 * SEC, { read: 100_000 }),
     ]);
 
     expect(rewritesIn(own(body))).toEqual([]);
@@ -106,8 +106,10 @@ describe('forks', () => {
 
 describe('repeated message ids', () => {
   it('counts one rewrite for a request whose entry repeats three times', async () => {
-    const repeat = a('msg_2', T0 + 60 * SEC, { read: 23_000, write5m: 82_000 });
-    const body = await detailOf(oneSession(a('msg_0', T0, { write5m: 100_000 }), a('msg_1', T0 + 30 * SEC, { read: 100_000, write5m: 2_000 }), repeat, repeat, repeat));
+    const repeat = requestLine('msg_2', T0 + 60 * SEC, { read: 23_000, write5m: 82_000 });
+    const body = await detailOf(
+      oneSession(requestLine('msg_0', T0, { write5m: 100_000 }), requestLine('msg_1', T0 + 30 * SEC, { read: 100_000, write5m: 2_000 }), repeat, repeat, repeat),
+    );
 
     expect(rewritesIn(own(body)).map((r) => r.tokens)).toEqual([79_000]);
   });
@@ -122,7 +124,7 @@ describe('never a rewrite', () => {
   ];
 
   it.each(rows)('gives no rewrite to a request $name', async ({ usage }) => {
-    const body = await detailOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + 30 * SEC, usage)));
+    const body = await detailOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + 30 * SEC, usage)));
 
     expect(rewriteAt(own(body), T0 + 30 * SEC)).toBeNull();
   });
@@ -130,7 +132,7 @@ describe('never a rewrite', () => {
 
 describe('compaction', () => {
   it('gives the first request after a compaction the cause compaction', async () => {
-    const body = await detailOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), compaction(T0 + 30 * SEC), a('msg_2', T0 + 60 * SEC, { write5m: 30_000 })));
+    const body = await detailOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), compaction(T0 + 30 * SEC), requestLine('msg_2', T0 + 60 * SEC, { write5m: 30_000 })));
 
     expect(rewriteAt(own(body), T0 + 60 * SEC)?.cause).toBe('compaction');
   });
@@ -140,10 +142,10 @@ describe('compaction', () => {
   it('compares the first request after a compaction with the last request before it', async () => {
     const body = await detailOf(
       oneSession(
-        a('msg_0', T0, { write5m: 10_000 }),
-        a('msg_1', T0 + 20 * SEC, { read: 10_000, write5m: 90_000 }),
+        requestLine('msg_0', T0, { write5m: 10_000 }),
+        requestLine('msg_1', T0 + 20 * SEC, { read: 10_000, write5m: 90_000 }),
         compaction(T0 + 30 * SEC),
-        a('msg_2', T0 + 60 * SEC, { write5m: 30_000 }),
+        requestLine('msg_2', T0 + 60 * SEC, { write5m: 30_000 }),
       ),
     );
 
@@ -154,10 +156,30 @@ describe('compaction', () => {
 describe('logs without request records', () => {
   // Failure 21: compaction, expiry on reply times and model switch are still worked out.
   const rows: { name: string; lines: string[]; at: number; cause: RewriteCause }[] = [
-    { name: 'a compaction between the requests', lines: [a('msg_1', T0, { write5m: 100_000 }), compaction(T0 + 30 * SEC), a('msg_2', T0 + MIN, { write5m: 100_000 })], at: T0 + MIN, cause: 'compaction' },
-    { name: 'replies 6 minutes apart on a 5-minute window', lines: [a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + 6 * MIN, { write5m: 100_000 })], at: T0 + 6 * MIN, cause: 'expiry' },
-    { name: 'a model change a minute later', lines: [a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { write5m: 100_000 }, OTHER_MODEL)], at: T0 + MIN, cause: 'model switch' },
-    { name: 'no visible change a minute later', lines: [a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { write5m: 100_000 })], at: T0 + MIN, cause: 'unknown' },
+    {
+      name: 'a compaction between the requests',
+      lines: [requestLine('msg_1', T0, { write5m: 100_000 }), compaction(T0 + 30 * SEC), requestLine('msg_2', T0 + MIN, { write5m: 100_000 })],
+      at: T0 + MIN,
+      cause: 'compaction',
+    },
+    {
+      name: 'replies 6 minutes apart on a 5-minute window',
+      lines: [requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + 6 * MIN, { write5m: 100_000 })],
+      at: T0 + 6 * MIN,
+      cause: 'expiry',
+    },
+    {
+      name: 'a model change a minute later',
+      lines: [requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { write5m: 100_000 }, SWITCHED_MODEL)],
+      at: T0 + MIN,
+      cause: 'model switch',
+    },
+    {
+      name: 'no visible change a minute later',
+      lines: [requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { write5m: 100_000 })],
+      at: T0 + MIN,
+      cause: 'unknown',
+    },
   ];
 
   it.each(rows)('gives the cause $cause for $name', async ({ lines, at, cause }) => {
@@ -167,7 +189,7 @@ describe('logs without request records', () => {
   });
 
   it('says an unknown cause lacks the detail when the log has no request records', async () => {
-    const body = await detailOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { write5m: 100_000 })));
+    const body = await detailOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { write5m: 100_000 })));
 
     expect(rewriteAt(own(body), T0 + MIN)?.isDetailMissing).toBe(true);
   });
@@ -192,10 +214,10 @@ describe('causes from request records', () => {
     { name: 'a thinking change', turns: [first(), second({ thinking: 'disabled' })], at: T0 + 65 * SEC, cause: 'early prefix change', changed: ['settings'] },
     { name: 'a tools and an effort change', turns: [first(), second({ shape: 'more tools', effort: 'high' })], at: T0 + 65 * SEC, cause: 'early prefix change', changed: ['settings', 'tools'] },
     { name: 'no change', turns: [first(), second()], at: T0 + 65 * SEC, cause: 'unknown', changed: [] },
-    { name: 'a model change inside the window', turns: [first(), second({ model: OTHER_MODEL })], at: T0 + 65 * SEC, cause: 'model switch', changed: [] },
+    { name: 'a model change inside the window', turns: [first(), second({ model: SWITCHED_MODEL })], at: T0 + 65 * SEC, cause: 'model switch', changed: [] },
     {
       name: 'a model change after the window',
-      turns: [first(), second({ startAt: T0 + 6 * MIN, at: T0 + 6 * MIN + 10 * SEC, model: OTHER_MODEL })],
+      turns: [first(), second({ startAt: T0 + 6 * MIN, at: T0 + 6 * MIN + 10 * SEC, model: SWITCHED_MODEL })],
       at: T0 + 6 * MIN + 10 * SEC,
       cause: 'expiry',
       changed: [],
@@ -229,7 +251,7 @@ describe('causes from request records', () => {
   });
 
   it('names the model switch as a second change on an expiry', async () => {
-    const found = await recordedRewrite([first(), second({ startAt: T0 + 6 * MIN, at: T0 + 6 * MIN + 10 * SEC, model: OTHER_MODEL })], T0 + 6 * MIN + 10 * SEC);
+    const found = await recordedRewrite([first(), second({ startAt: T0 + 6 * MIN, at: T0 + 6 * MIN + 10 * SEC, model: SWITCHED_MODEL })], T0 + 6 * MIN + 10 * SEC);
 
     expect(found?.also).toContain('model switch');
   });
@@ -258,13 +280,13 @@ describe('extra cost', () => {
   // claude-sonnet-5-5 in the shipped price file, as sessionNames.test.ts reads it: input 2 per million,
   // write 1h x2, read x0.05. 100,000 x 2e-6 x (2 - 0.05) = 0.39.
   it('prices a 100,000-token rewrite on a 1-hour write at 0.39', async () => {
-    const body = await detailOf(oneSession(a('msg_1', T0, { write1h: 100_000 }, 'claude-sonnet-5-5'), a('msg_2', T0 + MIN, { write1h: 100_000 }, 'claude-sonnet-5-5')));
+    const body = await detailOf(oneSession(requestLine('msg_1', T0, { write1h: 100_000 }, 'claude-sonnet-5-5'), requestLine('msg_2', T0 + MIN, { write1h: 100_000 }, 'claude-sonnet-5-5')));
 
     expect(rewriteAt(own(body), T0 + MIN)?.extra?.point).toBeCloseTo(0.39, 9);
   });
 
   it('gives a rewrite on a model with no price-file entry its tokens and no extra cost', async () => {
-    const body = await detailOf(oneSession(a('msg_1', T0, { write5m: 100_000 }), a('msg_2', T0 + MIN, { write5m: 100_000 })));
+    const body = await detailOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { write5m: 100_000 })));
 
     const found = rewriteAt(own(body), T0 + MIN);
     expect({ tokens: found?.tokens, extra: found?.extra }).toEqual({ tokens: 100_000, extra: null });

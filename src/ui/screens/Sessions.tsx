@@ -4,6 +4,7 @@ import type { SessionSummary } from '../../server/app';
 import { useSessions } from '../api/history';
 import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
+import { RewriteTotals } from '../components/RewriteTotals';
 import { Tip } from '../components/Tip';
 import { costTip, forkTip, formatTokens, tokensTip } from '../lib/format';
 import { formatMoney, formatTime, sessionName } from '../../core/wording';
@@ -128,6 +129,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
           </tfoot>
         </table>
       </Details>
+      <RewriteTotals totals={data.totals.rewrites} />
     </section>
   );
 }

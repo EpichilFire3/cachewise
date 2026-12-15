@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
 import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
+import { totalRewrites, type RewriteTotals } from '../core/rewrites';
 import type { HookRecord } from '../core/live';
 import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
@@ -33,7 +34,7 @@ export interface SessionsResponse {
   logDir: string;
   found: boolean;
   sessions: SessionSummary[];
-  totals: { cost: Money; unpriced: number; inputs: CostInputs };
+  totals: { cost: Money; unpriced: number; inputs: CostInputs; rewrites: RewriteTotals };
 }
 
 /** A session with the fired and missed notifies of its timeline (Behaviour 31). */
@@ -94,6 +95,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       cost: sessions.reduce((sum, s) => addMoney(sum, s.cost), NO_MONEY),
       unpriced: sessions.reduce((sum, s) => sum + s.unpriced, 0),
       inputs: sessions.reduce((sum, s) => addCostInputs(sum, s.inputs), NO_INPUTS),
+      rewrites: totalRewrites(current().sessions),
     };
     const body: SessionsResponse = { logDir: current().logDir, found: current().found, sessions, totals };
     return c.json(body);
