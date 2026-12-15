@@ -85,7 +85,7 @@ export function rewriteOf(prev: RawRequest, cur: RawRequest, prevWindow: Window,
 
 const REWRITE_CAUSES: RewriteCause[] = ['compaction', 'expiry', 'model switch', 'early prefix change', 'unknown'];
 
-interface CauseTotal {
+export interface CauseTotal {
   cause: RewriteCause;
   count: number;
   tokens: number;

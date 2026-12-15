@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import type { Hono } from 'hono';
-import type { SessionView } from '../core/sessions';
+import type { RequestView, SessionView } from '../core/sessions';
 import { createApp } from '../server/app';
 import { loadHistory, type History } from '../server/history';
 
@@ -218,3 +218,13 @@ export function detailPath(id: string): string {
 export async function onlySessionDetail(loaded: Loaded): Promise<SessionView> {
   return getJson<SessionView>(loaded.app, detailPath(loaded.history.sessions[0]!.id));
 }
+
+/** The id of the only session of a fixture, read from the loaded history. */
+export function onlyId(loaded: Loaded): string {
+  const found = loaded.history.sessions[0];
+  if (found === undefined) throw new Error('the fixture has no session');
+  return found.id;
+}
+
+/** The requests of a session detail's own timelines, or of one subagent run's. */
+export const own = (body: { timelines: { requests: RequestView[] }[] }): RequestView[] => body.timelines.flatMap((t) => t.requests);
