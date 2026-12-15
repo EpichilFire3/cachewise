@@ -1,9 +1,9 @@
 // Pure: the words and numbers both the interface and the server show, so the Windows notification and the browser one read the same (Behaviour 17).
 import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
-import type { Money } from './pricing';
+import type { Money, Window } from './pricing';
 import type { AlertRewrite, Rewrite } from './rewrites';
-import type { RunTask } from './sessions';
+import type { RunTask, TimelineView } from './sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
 export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
@@ -39,6 +39,24 @@ export const sessionName = (s: Named): string => s.title ?? (s.startTs === null 
 export function runName(task: RunTask | null, session: Named): string {
   if (!task) return `subagent of ${sessionName(session)}`;
   return task.agentType ? `${task.description} (${task.agentType})` : task.description;
+}
+
+const WINDOW_NAMES: Record<Window, string> = { '5m': '5-minute window', '1h': '1-hour window' };
+
+/**
+ * The cache window a timeline's heading names, each change with the time of the first request on the new window. Only requests whose
+ * write recorded a window count: before the first write the 1-hour window is a fallback for the arithmetic, not a fact (Failure 24).
+ */
+export function windowHeading(timeline: Pick<TimelineView, 'requests'>): string {
+  const writes = timeline.requests.filter((r) => r.tokens.write5m + r.tokens.write1h > 0).sort((a, b) => a.logIndex - b.logIndex);
+  const parts: string[] = [];
+  let current: Window | null = null;
+  for (const r of writes) {
+    if (r.window === current) continue;
+    parts.push(current === null ? WINDOW_NAMES[r.window] : `${WINDOW_NAMES[r.window]} from ${formatTime(r.ts)}`);
+    current = r.window;
+  }
+  return parts.length > 0 ? parts.join(', ') : 'no cache write';
 }
 
 /** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */

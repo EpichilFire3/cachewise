@@ -11,7 +11,7 @@ import { NoLogs } from '../components/NoLogs';
 import { Rewrites } from '../components/Rewrites';
 import { Tip } from '../components/Tip';
 import { costTip, forkTip, formatDuration, formatTokens, requestTip, runName, tokensTip, unpricedTip } from '../lib/format';
-import { formatMoney, formatTime, sessionName } from '../../core/wording';
+import { formatMoney, formatTime, sessionName, windowHeading } from '../../core/wording';
 
 const ROW_LIMIT = 200;
 
@@ -91,7 +91,7 @@ function Timelines({ timelines, prices }: { timelines: TimelineView[]; prices: R
         <div key={t.segment}>
           <Details>
             <h3>
-              Segment {t.segment + 1}{' '}
+              Segment {t.segment + 1}, {windowHeading(t)}{' '}
               <small>
                 <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
               </small>
