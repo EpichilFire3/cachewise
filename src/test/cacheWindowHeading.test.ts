@@ -96,6 +96,38 @@ const rows: { name: string; lines: string[]; segment: number; heading: string }[
     segment: 1,
     heading: 'no cache write',
   },
+  {
+    // Ruling on #42 (Round 3): a timeline whose cache writes are all unsplit says "window not in the log" (Failure 25).
+    name: 'every write was unsplit',
+    lines: [req('msg_1', T0, { unsplit: 100_000 }), req('msg_2', T0 + MIN, { read: 100_000, unsplit: 1_000 })],
+    segment: 0,
+    heading: 'window not in the log',
+  },
+  {
+    // Ruling on #42 (Round 3): unsplit writes before the first split write add nothing to the heading.
+    name: 'an unsplit write came before a 5-minute write',
+    lines: [req('msg_1', T0, { unsplit: 100_000 }), req('msg_2', T0 + 2 * MIN, { read: 100_000, write5m: 1_000 })],
+    segment: 0,
+    heading: '5-minute window',
+  },
+  {
+    // Ruling on #42 (Round 3): an unsplit write after a split one keeps the last recorded window.
+    name: 'an unsplit write came after a 5-minute write',
+    lines: [req('msg_1', T0, { write5m: 100_000 }), req('msg_2', T0 + MIN, { read: 100_000, unsplit: 1_000 })],
+    segment: 0,
+    heading: '5-minute window',
+  },
+  {
+    // Ruling on #42 (Round 3): the unsplit write keeps the 1-hour window; the change is at the 5-minute request.
+    name: 'a 1-hour write, an unsplit write, then a 5-minute write',
+    lines: [
+      req('msg_1', T0, { write1h: 100_000 }),
+      req('msg_2', T0 + 2 * MIN, { read: 100_000, unsplit: 1_000 }),
+      req('msg_3', T0 + 4 * MIN, { read: 101_000, write5m: 1_000 }),
+    ],
+    segment: 0,
+    heading: '1-hour window, 5-minute window from 10:04',
+  },
 ];
 
 describe('windowHeading', () => {
@@ -144,5 +176,16 @@ describe('session page timeline headings', () => {
       noWrite: true,
       oneHour: false,
     });
+  });
+
+  it('says window not in the log, and neither no cache write nor 1-hour window, in the headings of a session whose writes are all unsplit', async () => {
+    // Ruling on #42 (Round 3) and Failure 24: the 1-hour fallback is never shown as a fact.
+    const shown = headings(await pageOf(oneSession(requestLine('msg_1', T0, { unsplit: 100_000 }), requestLine('msg_2', T0 + MIN, { read: 100_000, unsplit: 1_000 }))));
+
+    expect({
+      notInLog: shown.some((h) => h.includes('window not in the log')),
+      noWrite: shown.some((h) => h.includes('no cache write')),
+      oneHour: shown.some((h) => h.includes('1-hour window')),
+    }).toEqual({ notInLog: true, noWrite: false, oneHour: false });
   });
 });
