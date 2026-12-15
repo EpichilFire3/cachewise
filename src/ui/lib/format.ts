@@ -109,6 +109,9 @@ const REMEDY: Record<Exclude<RewriteCause, 'unknown'>, string> = {
   'early prefix change': 'Keep the tools, the system prompt, the settings and earlier messages as they are during a session; change them between sessions.',
 };
 
+/** What both exposure figures on Live qualify themselves with: a model switch or a tools change only costs when it rewrites the cache. */
+export const EXPOSURE_NOTE = 'holds only if the change rewrites the cache; adding deferred MCP tools does not';
+
 /** What a compaction rewrite says wherever it is shown, alone or counted in a total (Behaviour 13). */
 export const COMPACTION_NOTE = "the compaction's own call is not in the log, so not in the cost; each row stands for the first request after a compaction";
 
