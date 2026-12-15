@@ -35,7 +35,7 @@ cachewise --help     # the options and the environment variables
 cachewise --version
 ```
 
-It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
+It reads the Claude Code log folder and writes only in its own home folder (see "What it touches" below). It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
 
 ### Paste the hook snippet
 
