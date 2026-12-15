@@ -7,7 +7,7 @@ import type { ReplayResponse } from '../server/app';
 import { LiveCard } from '../ui/components/LiveCard';
 import { formatTokens, tokensTip } from '../ui/lib/format';
 import { Replay } from '../ui/screens/Replay';
-import { assistant, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0, type Loaded, type Usage } from './jsonl';
+import { assistant, HOUR, humanPrompt, jsonl, loadFixture, onlyId, removeTempDirs, SEC, T0, type Usage } from './jsonl';
 import { liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, policy, PREFIX, PRICES, req, session } from './replayFixtures';
 import { detailMarkup, hovers, renderSeeded, sessionsMarkup } from './screens';
@@ -83,12 +83,6 @@ const tokensFixture = {
 };
 
 const SCREEN_NOW = T0 + HOUR;
-
-function onlyId(loaded: Loaded): string {
-  const found = loaded.history.sessions[0];
-  if (found === undefined) throw new Error('the fixture has no session');
-  return found.id;
-}
 
 describe('Session detail tokens', () => {
   // Behaviour 51 quotes the request row "100,503 tokens"; the run and session totals are matched as numbers (Ruling 3);

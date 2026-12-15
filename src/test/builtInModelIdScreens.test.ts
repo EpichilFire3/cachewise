@@ -6,7 +6,7 @@ import { LiveCard } from '../ui/components/LiveCard';
 import { Replay } from '../ui/screens/Replay';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { Sessions } from '../ui/screens/Sessions';
-import { detailPath, getJson, HOUR, humanPrompt, loadFixture, oneSession, removeTempDirs, SEC, T0, type Loaded } from './jsonl';
+import { detailPath, getJson, HOUR, humanPrompt, loadFixture, oneSession, onlyId, removeTempDirs, SEC, T0 } from './jsonl';
 import { ctxAt, liveSession, SESSION_ID, WAKE_1H } from './liveFixtures';
 import { modelLine } from './modelLines';
 import { MIN } from './replayFixtures';
@@ -41,12 +41,6 @@ function fixture(model: unknown) {
     humanPrompt(T0 + 10 * MIN),
     modelLine('msg_2', T0 + 10 * MIN + SEC, model, { read: 1_000, output: 5 }, 'end_turn'),
   );
-}
-
-function onlyId(loaded: Loaded): string {
-  const found = loaded.history.sessions[0];
-  if (found === undefined) throw new Error('the fixture has no session');
-  return found.id;
 }
 
 describe('Sessions screen', () => {

@@ -108,7 +108,7 @@ const ALSO_WORDS: Record<AlsoChanged, string> = {
 };
 
 const REMEDY: Record<Exclude<RewriteCause, 'unknown'>, string> = {
-  compaction: 'A compaction starts a fresh cache by design; compact while the cache is still warm to save the rewrite.',
+  compaction: 'A compaction always rewrites the cache, because its summary is a new prefix; the rewrite cannot be avoided, and fewer compactions mean fewer of them.',
   expiry: 'Come back inside the cache window, or use the 1-hour window where your plan allows it.',
   'model switch': 'Stay on one model within a conversation; each model keeps a cache of its own.',
   'early prefix change': 'Keep the tools, the system prompt, the settings and earlier messages as they are during a session; change them between sessions.',

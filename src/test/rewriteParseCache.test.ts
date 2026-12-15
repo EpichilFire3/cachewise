@@ -18,12 +18,12 @@ const recorded = oneSession(
   ]),
 );
 
-/** A request as the parser before this change cached it: no start time, no changed parts, no miss reason. */
+/** A request as an older parser cached it: no start time, no changed parts, no miss reason. */
 function older(r: RawRequest): RawRequest {
   return { ts: r.ts, model: r.model, input: r.input, read: r.read, write5m: r.write5m, write1h: r.write1h, writeUnsplit: r.writeUnsplit, output: r.output, stop: r.stop, segment: r.segment };
 }
 
-/** The log folder, with a parse cache as the parser before this change (version 3, Ruling 7) wrote it. */
+/** The log folder, with a parse cache as an older parser (version 3, Ruling 7) wrote it. */
 async function withOlderCache(): Promise<Dirs> {
   const dirs = await fixtureDirs(recorded);
   await loadHistory(dirs.logDir, dirs.homeDir);
