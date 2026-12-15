@@ -105,8 +105,8 @@ export interface RewriteTotals {
   period: { from: number; to: number } | null;
 }
 
-/** The rewrites of the given requests (every session's and subagent run's, on the Sessions screen), summed per cause from the same per-request rewrites the session page lists. */
-export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null; compactionCall?: CompactionCall }[]): RewriteTotals {
+/** The rewrites of the given requests (every session's and subagent run's, on the Sessions screen), summed per cause from the same per-request rewrites the session page lists, and the compaction calls, counted apart. */
+export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null }[], calls: CompactionCall[]): RewriteTotals {
   const rewrites = requests.flatMap((r) => (r.rewrite ? [r.rewrite] : []));
   const times = requests.map((r) => r.ts);
   return {
@@ -120,7 +120,7 @@ export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null; c
       };
     }),
     unpriced: rewrites.filter((r) => !r.extra).length,
-    compactionCalls: totalCompactionCalls(requests.flatMap((r) => (r.compactionCall ? [r.compactionCall] : []))),
+    compactionCalls: totalCompactionCalls(calls),
     period: times.length > 0 ? { from: times.reduce((a, b) => Math.min(a, b)), to: times.reduce((a, b) => Math.max(a, b)) } : null,
   };
 }

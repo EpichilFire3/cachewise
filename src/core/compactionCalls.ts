@@ -40,6 +40,37 @@ export function compactionCallOf(record: CompactionRecord, last: RawRequest, win
   };
 }
 
+/** One compaction's call, on the timeline of the session or subagent run it ran in. */
+export interface CompactionCallEntry {
+  /** When the compaction finished. */
+  ts: number;
+  call: CompactionCall;
+  /** The time of the request right after the compaction, whose rewrite this call shares a row with; null when no request follows, or a later compaction came before it. */
+  requestTs: number | null;
+}
+
+/**
+ * The call of every compaction of a timeline that has recorded numbers and a request before it, in log order.
+ * `windows[i]` is the window request `i` wrote on; `price` finds the price of a model.
+ */
+export function compactionCallsOf(
+  records: CompactionRecord[],
+  requests: RawRequest[],
+  windows: Window[],
+  price: (model: string) => ModelPrice | undefined,
+): CompactionCallEntry[] {
+  return records.flatMap((record, i) => {
+    const last = requests[record.before - 1];
+    const window = windows[record.before - 1];
+    const call = last && window ? compactionCallOf(record, last, window, price(last.model)) : null;
+    if (!call) return [];
+    // Back-to-back compactions leave one request after them, and the last of them is the one its rewrite is counted for.
+    const next = requests[record.before];
+    const isLast = records[i + 1]?.before !== record.before;
+    return [{ ts: record.ts, call, requestTs: next && isLast ? next.ts : null }];
+  });
+}
+
 export interface CompactionCallTotals {
   count: number;
   cold: number;

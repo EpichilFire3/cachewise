@@ -1,7 +1,7 @@
 // Pure: turns parsed files into the numbers the screens show. The server feeds it.
 import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type ModelPrice, type PriceFile, type Window } from './pricing';
 import { prefixOf } from './keepWarm';
-import { compactionCallOf, type CompactionCall } from './compactionCalls';
+import { compactionCallsOf, type CompactionCallEntry } from './compactionCalls';
 import { rewriteOf, type Rewrite } from './rewrites';
 import type { ParsedFile, RawRequest, StopReason, UserClass } from './transcript';
 
@@ -25,8 +25,6 @@ export interface RequestView {
   cost: Money | null;
   /** Set when the request rewrote a prefix the request before it had cached; null otherwise, and for a first write. */
   rewrite: Rewrite | null;
-  /** The estimated call of the compaction right before this request; absent on any other request, and when the log lacks the compaction's numbers. */
-  compactionCall?: CompactionCall;
 }
 
 export interface TimelineView {
@@ -59,6 +57,8 @@ export interface RunView {
   /** null: no metadata file, or one with no description. */
   task: RunTask | null;
   timelines: TimelineView[];
+  /** The estimated call of each compaction in the run whose numbers the log records. */
+  compactionCalls: CompactionCallEntry[];
   requestCount: number;
   cost: Money;
   unpriced: number;
@@ -81,6 +81,8 @@ export interface SessionView {
   forkedFrom: ForkSource | null;
   requestCount: number;
   timelines: TimelineView[];
+  /** The estimated call of each compaction in the session's own conversation whose numbers the log records; buildSession always sets it, and a hand-built view may leave it out. */
+  compactionCalls?: CompactionCallEntry[];
   subagents: RunView[];
   awayGaps: AwayGapView[];
   /** Own cost plus every subagent run's. */
@@ -96,6 +98,10 @@ export const tokenTotal = (t: RequestView['tokens']): number => t.input + t.read
 /** Every request of a session and of its subagent runs: the session's own timelines first, then each run's. */
 export const sessionRequests = (s: Pick<SessionView, 'timelines' | 'subagents'>): RequestView[] =>
   [...s.timelines, ...s.subagents.flatMap((run) => run.timelines)].flatMap((t) => t.requests);
+
+/** Every compaction call of a session and of its subagent runs: the session's own first, then each run's. */
+export const sessionCompactionCalls = (s: Pick<SessionView, 'compactionCalls' | 'subagents'>): CompactionCallEntry[] =>
+  [...(s.compactionCalls ?? []), ...s.subagents.flatMap((run) => run.compactionCalls)];
 
 /** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
 export interface CostInputs {
@@ -172,14 +178,16 @@ function badgeOf(r: RawRequest, prev: RawRequest | undefined): Badge {
 
 interface Built {
   timelines: TimelineView[];
+  compactionCalls: CompactionCallEntry[];
   cost: Money;
   unpriced: number;
   count: number;
   negativeGaps: number;
 }
 
-function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
-  const built: Built = { timelines: [], cost: NO_MONEY, unpriced: 0, count: requests.length, negativeGaps: 0 };
+function buildTimelines(parsed: ParsedFile, prices: PriceFile): Built {
+  const { requests } = parsed;
+  const built: Built = { timelines: [], compactionCalls: [], cost: NO_MONEY, unpriced: 0, count: requests.length, negativeGaps: 0 };
   // Gaps and the fallback window are worked out in log order: a timestamp that runs backwards gets gap 0 and is
   // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
   // A rewrite is compared with the request before it in the log even across a compaction.
@@ -216,8 +224,6 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
       cost,
       rewrite: prev && prevWindow ? rewriteOf(prev, r, prevWindow, window, price) : null,
     };
-    const call = r.compaction && prev && prevWindow && compactionCallOf(r.compaction, prev, prevWindow, priceOf(prices, prev.model));
-    if (call) view.compactionCall = call;
     const group = bySegment.get(r.segment);
     if (group) group.push(view);
     else bySegment.set(r.segment, [view]);
@@ -226,6 +232,7 @@ function buildTimelines(requests: RawRequest[], prices: PriceFile): Built {
   for (const [segment, group] of [...bySegment].sort((a, b) => a[0] - b[0])) {
     built.timelines.push({ segment, requests: group.sort((a, b) => a.ts - b.ts) });
   }
+  built.compactionCalls = compactionCallsOf(parsed.compactions ?? [], requests, windows, (model) => priceOf(prices, model));
   return built;
 }
 
@@ -285,8 +292,8 @@ function buildAwayGaps(parsed: ParsedFile): AwayGapView[] {
 }
 
 function buildRun(id: string, task: RunTask | null, parsed: ParsedFile, prices: PriceFile): RunView & { negativeGaps: number } {
-  const b = buildTimelines(parsed.requests, prices);
-  return { id, task, timelines: b.timelines, requestCount: b.count, cost: b.cost, unpriced: b.unpriced, negativeGaps: b.negativeGaps };
+  const b = buildTimelines(parsed, prices);
+  return { id, task, timelines: b.timelines, compactionCalls: b.compactionCalls, requestCount: b.count, cost: b.cost, unpriced: b.unpriced, negativeGaps: b.negativeGaps };
 }
 
 export function buildSession(
@@ -296,7 +303,7 @@ export function buildSession(
   subagents: { id: string; parsed: ParsedFile; task?: RunTask | null }[],
   prices: PriceFile,
 ): { view: SessionView; counts: DerivedCounts } {
-  const own = buildTimelines(parsed.requests, prices);
+  const own = buildTimelines(parsed, prices);
   const runs = subagents.map((s) => buildRun(s.id, s.task ?? null, s.parsed, prices));
   const awayGaps = buildAwayGaps(parsed);
   const wakeCauses: Record<WakeCause, number> = { 'task notification': 0, 'subagent hand-back': 0, 'scheduled wakeup': 0, other: 0 };
@@ -317,6 +324,7 @@ export function buildSession(
     forkedFrom: parsed.forkedFrom === null ? null : { id: parsed.forkedFrom, session: null },
     requestCount: own.count,
     timelines: own.timelines,
+    compactionCalls: own.compactionCalls,
     subagents: runs.map(({ negativeGaps: _n, ...run }) => run),
     awayGaps,
     cost: runs.reduce((sum, r) => addMoney(sum, r.cost), own.cost),
