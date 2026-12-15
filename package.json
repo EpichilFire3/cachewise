@@ -15,6 +15,8 @@
   "scripts": {
     "dev": "tsx watch src/server/dev.ts",
     "build": "tsc --noEmit && vite build",
+    "build:server": "vite build --ssr src/server/main.ts --outDir dist/server",
+    "prepare": "vite build && npm run build:server",
     "start": "vite build && tsx src/server/main.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
