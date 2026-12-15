@@ -1,9 +1,10 @@
 import { sumExposure, type LiveCard as Card } from '../../core/live';
-import { EXPOSURE_NOTE, formatMoney, formatTokens } from '../../core/wording';
+import { formatMoney, formatTokens } from '../../core/wording';
 import { useLive } from '../api/live';
 import { LiveCard } from '../components/LiveCard';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
+import { EXPOSURE_NOTE } from '../lib/format';
 import { useNow } from '../lib/useNow';
 
 /** The open sessions' exposure to a change that rewrites every cache; the cards that are cold have nothing left to rewrite. */

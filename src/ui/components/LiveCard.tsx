@@ -2,8 +2,8 @@ import { computeWarmth, inputTotal, isColdAt, type LiveCard as Card, type WakeCo
 import { tokenTotal } from '../../core/sessions';
 import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
-import { forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
-import { EXPOSURE_NOTE, formatDayTime, formatMoney, sessionName } from '../../core/wording';
+import { EXPOSURE_NOTE, forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
+import { formatDayTime, formatMoney, sessionName } from '../../core/wording';
 import { useNow } from '../lib/useNow';
 import { Details, DetailsButton } from './Details';
 import { Tip } from './Tip';
