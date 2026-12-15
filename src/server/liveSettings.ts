@@ -12,15 +12,17 @@ export interface LiveSettings {
   notifyBeforeMinutes: number;
   /** Where a fired notify goes first; the other channel takes it when this one cannot deliver (Behaviour 14, 15). */
   notifyChannel: Channel;
+  /** A new request that rewrites at least 20,000 tokens for a cause other than expiry or compaction sends a rewrite alert. */
+  rewriteAlerts: boolean;
   /** A gap whose notify, under the current M, came due before this gets none: the moment the hook was switched on or M last changed (Behaviour 5). */
   notifyOnSince: number;
 }
 
-export type SettingsPatch = Partial<Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyBeforeMinutes' | 'notifyChannel'>>;
+export type SettingsPatch = Partial<Pick<LiveSettings, 'hookRoute' | 'notifyOn' | 'notifyBeforeMinutes' | 'notifyChannel' | 'rewriteAlerts'>>;
 
 const FILE = HOME_FILES.settings;
 
-const DEFAULTS: LiveSettings = { hookRoute: false, notifyOn: false, notifyBeforeMinutes: DEFAULT_MINUTES, notifyChannel: 'browser', notifyOnSince: 0 };
+const DEFAULTS: LiveSettings = { hookRoute: false, notifyOn: false, notifyBeforeMinutes: DEFAULT_MINUTES, notifyChannel: 'browser', rewriteAlerts: true, notifyOnSince: 0 };
 
 const isChannel = (v: unknown): v is Channel => CHANNELS.some((channel) => channel === v);
 
@@ -39,6 +41,7 @@ export async function loadSettings(homeDir: string): Promise<LiveSettings> {
     notifyOn: typeof d.notifyOn === 'boolean' ? d.notifyOn : DEFAULTS.notifyOn,
     notifyBeforeMinutes: isMinutes(d.notifyBeforeMinutes) ? d.notifyBeforeMinutes : DEFAULTS.notifyBeforeMinutes,
     notifyChannel: isChannel(d.notifyChannel) ? d.notifyChannel : DEFAULTS.notifyChannel,
+    rewriteAlerts: typeof d.rewriteAlerts === 'boolean' ? d.rewriteAlerts : DEFAULTS.rewriteAlerts,
     notifyOnSince: typeof d.notifyOnSince === 'number' ? d.notifyOnSince : DEFAULTS.notifyOnSince,
   };
 }
@@ -63,6 +66,10 @@ export function parsePatch(body: unknown): SettingsPatch | null {
   if (b.notifyChannel !== undefined) {
     if (!isChannel(b.notifyChannel)) return null;
     patch.notifyChannel = b.notifyChannel;
+  }
+  if (b.rewriteAlerts !== undefined) {
+    if (typeof b.rewriteAlerts !== 'boolean') return null;
+    patch.rewriteAlerts = b.rewriteAlerts;
   }
   return patch;
 }

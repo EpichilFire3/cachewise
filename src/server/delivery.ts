@@ -1,8 +1,8 @@
 // Where a fired notify goes: the selected channel, then the other, and the removal of a Windows notification when the user comes back.
-import type { Channel, HookRecord, NewRecord, Notice } from '../core/live';
+import type { Channel, HookRecord, NewRecord, Notice, RewriteAlert } from '../core/live';
 import type { SessionView } from '../core/sessions';
 import { noticeText } from '../core/wording';
-import { clickTarget } from './clickTarget';
+import { clickTarget, detailUrl } from './clickTarget';
 import type { Attempt, WindowsChannel } from './windowsNotify';
 
 /** How long a fired notify waits for its open tabs to report whether they showed it. */
@@ -41,6 +41,7 @@ export interface DeliveryDeps {
   /** How many tabs are listening, and showing a notice to them. */
   tabs: () => number;
   show: (notice: Notice) => void;
+  showAlert: (alert: RewriteAlert) => void;
   /** Runs `make` among the other changes of live state; a record it returns is written to the hook log and broadcast. */
   commit: (make: () => NewRecord | null) => Promise<void>;
   report: (error: unknown) => void;
@@ -49,6 +50,10 @@ export interface DeliveryDeps {
 export interface Delivery {
   /** Sends a fired notify on its way; the flight is recorded when a channel delivers or both have failed. */
   start: (fire: Fire, tabOpen: boolean, notice: Notice, session: SessionView) => void;
+  /** Sends a rewrite alert through the selected channel, then the other; resolves once one delivered or both could not. Nothing is recorded. */
+  alert: (alert: RewriteAlert) => Promise<void>;
+  /** A tab's report of whether it showed the rewrite alert just sent for the session. */
+  reportAlert: (sessionId: string, shown: boolean) => void;
   /** A tab's report of whether it showed the notification; resolves once the fire is recorded. A late report changes nothing (Failure 33). */
   reportNotice: (sessionId: string, shown: boolean) => Promise<void>;
   /** Learns from the hook log which sessions have a Windows notification standing for an away gap still open, so a restart does not forget them (Failure 34). */
@@ -59,14 +64,14 @@ export interface Delivery {
   stop: (write: (flight: Flight) => void) => void;
 }
 
-export function createDelivery({ windows, logDir, port, channel, tabs, show, commit, report }: DeliveryDeps): Delivery {
+export function createDelivery({ windows, logDir, port, channel, tabs, show, showAlert, commit, report }: DeliveryDeps): Delivery {
   const awaiting = new Map<string, Awaiting>();
   const flights = new Map<Flight, Promise<void>>();
   /** The away gap start of the Windows notification each session has standing, so closing the gap can remove it. */
   const standing = new Map<string, number>();
 
-  /** The notification goes to open tabs; the first to show it settles the attempt, as do all of them failing or the wait running out. */
-  function tryBrowser(notice: Notice): Promise<Attempt> {
+  /** The notification goes to open tabs; the first to show it settles the attempt, as do all of them failing or the wait running out. `key` names it among the reports. */
+  function tryBrowser(key: string, send: () => void): Promise<Attempt> {
     const open = tabs();
     if (open === 0) return Promise.resolve(NO_TAB);
     return new Promise((resolve) => {
@@ -74,12 +79,12 @@ export function createDelivery({ windows, logDir, port, channel, tabs, show, com
       timer.unref();
       const settle = (attempt: Attempt): void => {
         clearTimeout(timer);
-        if (awaiting.get(notice.sessionId) === a) awaiting.delete(notice.sessionId);
+        if (awaiting.get(key) === a) awaiting.delete(key);
         resolve(attempt);
       };
       const a: Awaiting = { tabs: open, reports: 0, settle };
-      awaiting.set(notice.sessionId, a);
-      show(notice);
+      awaiting.set(key, a);
+      send();
     });
   }
 
@@ -99,19 +104,42 @@ export function createDelivery({ windows, logDir, port, channel, tabs, show, com
     });
   }
 
+  const channelOrder = (): Channel[] => (channel() === 'windows' ? ['windows', 'browser'] : ['browser', 'windows']);
+
   /** The selected channel tries, then the other, once each (Behaviour 15). */
   async function deliver(flight: Flight, notice: Notice, session: SessionView): Promise<void> {
-    const order: Channel[] = channel() === 'windows' ? ['windows', 'browser'] : ['browser', 'windows'];
-    for (const by of order) {
+    for (const by of channelOrder()) {
       if (flight.done) return;
-      const attempt = await (by === 'browser' ? tryBrowser(notice) : tryWindows(notice, session));
+      const attempt = await (by === 'browser' ? tryBrowser(notice.sessionId, () => show(notice)) : tryWindows(notice, session));
       if (attempt.ok) return land(flight, by);
       flight.reasons[by] = attempt.reason;
     }
     await land(flight, null);
   }
 
+  /** A rewrite alert's reports are kept apart from the notify's, so one never settles the other. */
+  const alertKey = (sessionId: string): string => `rewrite-alert:${sessionId}`;
+
+  /** Counts a tab's report; true when it settled the attempt. */
+  function settleReport(key: string, shown: boolean): boolean {
+    const a = awaiting.get(key);
+    if (!a) return false;
+    a.reports += 1;
+    if (!shown && a.reports < a.tabs) return false;
+    a.settle(shown ? { ok: true } : NOT_SHOWN);
+    return true;
+  }
+
   return {
+    alert: async (alert) => {
+      for (const by of channelOrder()) {
+        const attempt = await (by === 'browser'
+          ? tryBrowser(alertKey(alert.sessionId), () => showAlert(alert))
+          : windows.send({ sessionId: alert.sessionId, title: alert.title, body: alert.body, launch: detailUrl(alert.sessionId, port()), isAlert: true }));
+        if (attempt.ok) return;
+      }
+    },
+    reportAlert: (sessionId, shown) => void settleReport(alertKey(sessionId), shown),
     start: (fire, tabOpen, notice, session) => {
       const flight: Flight = { fire, tabOpen, reasons: {}, done: false };
       const run = deliver(flight, notice, session).catch(report);
@@ -119,11 +147,7 @@ export function createDelivery({ windows, logDir, port, channel, tabs, show, com
       void run.finally(() => flights.delete(flight));
     },
     reportNotice: async (sessionId, shown) => {
-      const a = awaiting.get(sessionId);
-      if (!a) return;
-      a.reports += 1;
-      if (!shown && a.reports < a.tabs) return;
-      a.settle(shown ? { ok: true } : NOT_SHOWN);
+      if (!settleReport(sessionId, shown)) return;
       await Promise.all([...flights].filter(([f]) => f.fire.sessionId === sessionId).map(([, run]) => run));
     },
     restore: (records, isOpen) => {
