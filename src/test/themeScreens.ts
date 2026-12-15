@@ -6,6 +6,7 @@ import { Sessions } from '../ui/screens/Sessions';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { liveReq, liveSession, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
+import { NO_REWRITES } from './rewriteFixtures';
 import { renderSeeded } from './screens';
 import { buttonsIn, elementOf, type El } from './theme';
 
@@ -40,7 +41,7 @@ export function sessionsResponse(): SessionsResponse {
         inputs: NO_INPUTS,
       },
     ],
-    totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS },
+    totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES },
   };
 }
 

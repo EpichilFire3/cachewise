@@ -7,6 +7,7 @@ import { SessionDetail } from '../ui/screens/SessionDetail';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { liveReq, liveSession, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
+import { NO_REWRITES } from './rewriteFixtures';
 import { renderSeeded } from './screens';
 
 // Ticket #28, Behaviour 16: the session's timeline names the channel that delivered a fired notify, or
@@ -51,7 +52,7 @@ function timeline(record: HookRecord): string {
         forkedFrom: null,
       },
     ],
-    totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS },
+    totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES },
   };
   return textOf(
     renderSeeded(

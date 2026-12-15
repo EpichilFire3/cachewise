@@ -19,9 +19,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   parts of its prefix changed and any recorded miss reason; `requestRecords.ts`
   reads and compares those records for it. `rewrites.ts` is the
   one pure function that says whether a request rewrote what the request before
-  it had cached and why (its rewrite cause), shared by the session view and,
-  later, the totals. `pricing.ts` prices a request from
-  a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
+  it had cached and why (its rewrite cause), shared by the session view and the
+  totals, which it also sums per cause for the Sessions screen. `pricing.ts`
+  prices a request from a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
   builds a session's view (title, timelines, away gaps, wakeups, costs, token
   totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all
   5-minute, all 1-hour, fixed pings, smart keep-warm) and `replayCharts.ts`

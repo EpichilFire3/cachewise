@@ -1,8 +1,9 @@
-// Pure: works out whether a request rewrote a prefix the cache already held, and why. The one place a request's cause is worked out.
+// Pure: works out whether a request rewrote a prefix the cache already held, and why, and totals those rewrites. The one place a request's cause is worked out.
 import { prefixOf, WINDOW_MS } from './keepWarm';
-import type { Money, ModelPrice, Window } from './pricing';
+import { addMoney, NO_MONEY, type Money, type ModelPrice, type Window } from './pricing';
 import type { DecidingMissReason, PrefixPart } from './requestRecords';
 import { priceWriteOverRead } from './replayCharts';
+import type { SessionView } from './sessions';
 import type { RawRequest } from './transcript';
 
 export type RewriteCause = 'compaction' | 'expiry' | 'model switch' | 'early prefix change' | 'unknown';
@@ -80,5 +81,44 @@ export function rewriteOf(prev: RawRequest, cur: RawRequest, prevWindow: Window,
     also,
     isDetailMissing: !cur.changed || prev.startTs === undefined,
     extra: price ? priceWriteOverRead(tokens, window, price).extra : null,
+  };
+}
+
+const REWRITE_CAUSES: RewriteCause[] = ['compaction', 'expiry', 'model switch', 'early prefix change', 'unknown'];
+
+interface CauseTotal {
+  cause: RewriteCause;
+  count: number;
+  tokens: number;
+  /** The extra cost of the priced rewrites; the unpriced ones add nothing. */
+  extra: Money;
+}
+
+export interface RewriteTotals {
+  /** One row for each cause, in REWRITE_CAUSES order, zeros included. */
+  causes: CauseTotal[];
+  /** Rewrites whose model has no price-file entry: counted, with no extra cost. */
+  unpriced: number;
+  /** The earliest and the latest request of the loaded logs; null when there is none. */
+  period: { from: number; to: number } | null;
+}
+
+/** The rewrites of every session and subagent run, summed per cause from the same per-request rewrites the session page lists. */
+export function totalRewrites(sessions: SessionView[]): RewriteTotals {
+  const requests = sessions.flatMap((s) => [...s.timelines, ...s.subagents.flatMap((run) => run.timelines)]).flatMap((t) => t.requests);
+  const rewrites = requests.flatMap((r) => (r.rewrite ? [r.rewrite] : []));
+  const times = requests.map((r) => r.ts);
+  return {
+    causes: REWRITE_CAUSES.map((cause) => {
+      const own = rewrites.filter((r) => r.cause === cause);
+      return {
+        cause,
+        count: own.length,
+        tokens: own.reduce((sum, r) => sum + r.tokens, 0),
+        extra: own.reduce((sum, r) => (r.extra ? addMoney(sum, r.extra) : sum), NO_MONEY),
+      };
+    }),
+    unpriced: rewrites.filter((r) => !r.extra).length,
+    period: times.length > 0 ? { from: times.reduce((a, b) => Math.min(a, b)), to: times.reduce((a, b) => Math.max(a, b)) } : null,
   };
 }
