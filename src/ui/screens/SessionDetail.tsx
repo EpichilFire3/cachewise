@@ -29,8 +29,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
   const shown = showAll ? timeline.requests : timeline.requests.slice(0, ROW_LIMIT);
 
   return (
-    <Details>
-      <DetailsButton of="the requests table" />
+    <>
       <table>
         <thead>
           <tr>
@@ -70,7 +69,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
           Show all {timeline.requests.length} requests
         </button>
       )}
-    </Details>
+    </>
   );
 }
 
@@ -79,13 +78,16 @@ function Timelines({ timelines, prices }: { timelines: TimelineView[]; prices: R
     <>
       {timelines.map((t) => (
         <div key={t.segment}>
-          <h3>
-            Segment {t.segment + 1}{' '}
-            <small>
-              <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
-            </small>
-          </h3>
-          <Timeline timeline={t} prices={prices} />
+          <Details>
+            <h3>
+              Segment {t.segment + 1}{' '}
+              <small>
+                <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
+              </small>
+            </h3>
+            <DetailsButton of="the requests table of this segment" />
+            <Timeline timeline={t} prices={prices} />
+          </Details>
         </div>
       ))}
     </>
@@ -164,20 +166,21 @@ function Run({ run, session, prices }: { run: RunView; session: SessionView; pri
   );
 }
 
-function SessionPage({ id, onBack }: { id: string; onBack: () => void }) {
+export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
 
-  if (isPending) return <p role="status">Loading session...</p>;
+  if (isPending) return <><h1>Session</h1><p role="status">Loading session...</p></>;
   const missing = isNotFound(error);
   // The list decides between "no session" and "no logs", so a not-found answer waits for it rather than showing the alert.
-  if (missing && listing.isPending) return <p role="status">Loading session...</p>;
+  if (missing && listing.isPending) return <><h1>Session</h1><p role="status">Loading session...</p></>;
   if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
     return (
       <section>
         <button type="button" onClick={onBack}>
           Back to Sessions
         </button>
+        <h1>Session</h1>
         {listing.data.found ? (
           <p className="empty" role="status">
             No session with this id.
@@ -188,7 +191,7 @@ function SessionPage({ id, onBack }: { id: string; onBack: () => void }) {
       </section>
     );
   }
-  if (error) return <p role="alert">Could not load session: {error.message}</p>;
+  if (error) return <><h1>Session</h1><p role="alert">Could not load session: {error.message}</p></>;
 
   const allRequests = [...data.timelines, ...data.subagents.flatMap((r) => r.timelines)].flatMap((t) => t.requests);
   const inputs = costInputs(allRequests, data.prices);
@@ -198,37 +201,54 @@ function SessionPage({ id, onBack }: { id: string; onBack: () => void }) {
       <button type="button" className="back" onClick={onBack}>
         Back to Sessions
       </button>
-      <h1>
-        <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>
-      </h1>
-      <DetailsButton of="the rest of this session" />
-      <p>
-        project {data.project}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
-        <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{formatMoney(data.cost)}</Tip>,{' '}
-        <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
-        {data.unpriced > 0 && (
-          <span className="warn">
-            {' '}
-            - <Tip tip={unpricedTip(allRequests)}>{data.unpriced}</Tip> requests have no price and are left out
-          </span>
-        )}
-      </p>
+      <Details>
+        <h1>
+          <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>
+        </h1>
+        <DetailsButton of="the session summary" />
+        <p>
+          project {data.project}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
+          <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{formatMoney(data.cost)}</Tip>,{' '}
+          <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
+          {data.unpriced > 0 && (
+            <span className="warn">
+              {' '}
+              - <Tip tip={unpricedTip(allRequests)}>{data.unpriced}</Tip> requests have no price and are left out
+            </span>
+          )}
+        </p>
+      </Details>
       <h2>Requests</h2>
       <Timelines timelines={data.timelines} prices={data.prices} />
       <h2>Away gaps</h2>
-      {data.awayGaps.length === 0 ? <p>No away gaps.</p> : <ul>{data.awayGaps.map((g) => <Gap key={g.start} gap={g} />)}</ul>}
+      {data.awayGaps.length === 0 ? (
+        <p>No away gaps.</p>
+      ) : (
+        <Details>
+          <DetailsButton of="the away gaps" />
+          <ul>{data.awayGaps.map((g) => <Gap key={g.start} gap={g} />)}</ul>
+        </Details>
+      )}
       <h2>Notifications</h2>
-      {data.notifies.length === 0 ? <p>No notifications.</p> : <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} />)}</ul>}
+      {data.notifies.length === 0 ? (
+        <p>No notifications.</p>
+      ) : (
+        <Details>
+          <DetailsButton of="the notifications" />
+          <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} />)}</ul>
+        </Details>
+      )}
       <h2>Subagent runs</h2>
-      {data.subagents.length === 0 ? <p>No subagent runs.</p> : data.subagents.map((run) => <Run key={run.id} run={run} session={data} prices={data.prices} />)}
+      {data.subagents.length === 0 ? (
+        <p>No subagent runs.</p>
+      ) : (
+        <Details>
+          <DetailsButton of="the subagent run summaries" />
+          {data.subagents.map((run) => (
+            <Run key={run.id} run={run} session={data} prices={data.prices} />
+          ))}
+        </Details>
+      )}
     </section>
-  );
-}
-
-export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }) {
-  return (
-    <Details>
-      <SessionPage id={id} onBack={onBack} />
-    </Details>
   );
 }
