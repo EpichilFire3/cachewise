@@ -19,7 +19,7 @@ export function Settings() {
       <LiveSettings />
       <h2>Home folder</h2>
       <p>
-        cachewise writes only in <code>{data.homeDir}</code>: the parse cache, the settings file and the hook log.{' '}
+        cachewise keeps its own files in <code>{data.homeDir}</code>: the parse cache, the settings file and the hook log. The Windows notification channel also writes the registry entry and the icon file named in the Windows channel section above.{' '}
         {data.isWindows
           ? "On native Windows the folder is private through your user profile's own permissions, not through file modes."
           : 'The folder is private to you: mode 0700, files 0600.'}

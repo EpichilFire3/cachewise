@@ -35,7 +35,7 @@ cachewise --help     # the options and the environment variables
 cachewise --version
 ```
 
-It reads the Claude Code log folder and writes only in its own home folder (see "What it touches" below). It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
+It reads the Claude Code log folder and keeps its own files in its own home folder; the Windows notification channel also writes a registry entry and an icon file (see "What it touches" below). It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
 
 ### Paste the hook snippet
 
@@ -56,7 +56,7 @@ The tool serves on 127.0.0.1, port 4178 by default (`CACHEWISE_PORT` or `--port`
 
 ## What it touches
 
-It only reads the Claude Code log folder (`~/.claude/projects` by default) and writes only in its own home folder (`~/.cachewise` by default): the parse cache, the settings file and the hook log. It never writes under the Claude Code configuration folder. The home folder is private to you: folder mode 0700 and files 0600, except on native Windows, where file modes are not enforced and the folder is private through your user profile's own permissions.
+It only reads the Claude Code log folder (`~/.claude/projects` by default) and keeps its own files in its own home folder (`~/.cachewise` by default): the parse cache, the settings file and the hook log. The Windows notification channel also writes a registry entry under HKCU and an icon file in your local app data folder (Settings shows both and the command that removes them). It never writes under the Claude Code configuration folder. The home folder is private to you: folder mode 0700 and files 0600, except on native Windows, where file modes are not enforced and the folder is private through your user profile's own permissions.
 
 ## Design
 
