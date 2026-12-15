@@ -55,8 +55,26 @@ describe('README Install section', () => {
     expect(install).toContain('npm i -g github:EpichilFire3/cachewise');
   });
 
-  it('says the git command works once the repository is public', () => {
-    expect(sentences(install)).toContainEqual(expect.stringMatching(/\bpublic\b/i));
+  it('marks the global git install as not verified until the repository is public', () => {
+    const unverifiedOnNpm11 = sentences(install).filter(
+      (s) => /\bnpm 11\b/i.test(s) && /\b(unverified|not verified)\b/i.test(s) && /\bpublic\b/i.test(s),
+    );
+    expect(unverifiedOnNpm11).not.toHaveLength(0);
+  });
+
+  it('offers npx from git before the global git install', () => {
+    const lower = install.toLowerCase();
+    const npx = lower.indexOf('npx github:epichilfire3/cachewise');
+    const global = lower.indexOf('npm i -g github:epichilfire3/cachewise');
+    expect({ npxFound: npx >= 0, globalFound: global >= 0, npxFirst: npx < global }).toEqual({
+      npxFound: true,
+      globalFound: true,
+      npxFirst: true,
+    });
+  });
+
+  it('gives the install from a clone as npm i -g .', () => {
+    expect(install.toLowerCase()).toContain('npm i -g .');
   });
 
   it('says how to install from a clone', () => {
