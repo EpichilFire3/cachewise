@@ -1,8 +1,8 @@
-import { computeWarmth, type LiveCard as Card, type WakeCosts } from '../../core/live';
+import { computeWarmth, inputTotal, isColdAt, type LiveCard as Card, type WakeCosts } from '../../core/live';
 import { tokenTotal } from '../../core/sessions';
 import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
-import { forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
+import { EXPOSURE_NOTE, forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
 import { formatDayTime, formatMoney, sessionName } from '../../core/wording';
 import { useNow } from '../lib/useNow';
 import { Details, DetailsButton } from './Details';
@@ -68,7 +68,7 @@ export function LiveCard({ card }: LiveCardProps) {
   const now = useNow();
   const cancel = useCancelNotify();
   const left = card.expiresAt - now;
-  const state = card.state === 'cold' || left < 0 ? 'cold' : card.state;
+  const state = isColdAt(card, now) ? 'cold' : card.state;
   const label = state === 'working' ? 'agent working' : state === 'waiting' ? 'waiting for you' : `cold since ${formatDayTime(card.expiresAt)}`;
   const { wake } = card;
   const name = sessionName(card);
@@ -109,6 +109,13 @@ export function LiveCard({ card }: LiveCardProps) {
         ) : (
           <p className="warn">
             no price for this model, last request {lastTokens}
+          </p>
+        )}
+        {state !== 'cold' && (
+          <p>
+            switching model here now: {formatTokens(inputTotal(card.lastTokens))},{' '}
+            {wake ? <>about <Tip tip={wakeTip('write price for the window less the read price', wake)}>{formatMoney(wake.penalty, 2)}</Tip></> : <span className="warn">no price</span>}{' '}
+            <small>This {EXPOSURE_NOTE}.</small>
           </p>
         )}
         {state === 'waiting' && wake && <Recommendation card={card} wake={wake} />}
