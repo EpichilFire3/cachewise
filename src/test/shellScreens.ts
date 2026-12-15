@@ -1,3 +1,4 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { createElement } from 'react';
 import type { HookReplay, HookRow } from '../core/hook';
 import type { Money } from '../core/pricing';
@@ -54,8 +55,8 @@ export const SCREENS: { name: string; route: Route }[] = [
   { name: 'Not found', route: { name: 'notFound' } },
 ];
 
-/** The Shell's markup on the route, every screen's data seeded and the clock pinned at NOW. */
-export async function shellScreen(route: Route): Promise<string> {
+/** Every query the screens read, keyed as they read them; the browser's Notification is faked granted. */
+export async function screenData(): Promise<[QueryKey, unknown][]> {
   fakeNotification('granted');
   const loaded = await loadFixture({});
   const settings: SettingsResponse = { ...(await getJson<SettingsResponse>(loaded.app, '/api/settings')), hook: HOOK };
@@ -66,18 +67,19 @@ export async function shellScreen(route: Route): Promise<string> {
     hook: HOOK,
   };
   const detail: SessionDetailResponse = { ...view, notifies: [] };
-  return renderSeeded(
-    [
-      [['live'], liveResponse(THREE)],
-      [['live', 'windows'], WINDOWS],
-      [['sessions'], sessionsResponse()],
-      [['sessions', SESSION_ID], detail],
-      [['replay'], replay],
-      [['settings'], settings],
-    ],
-    createElement(Shell, { route }),
-    NOW,
-  );
+  return [
+    [['live'], liveResponse(THREE)],
+    [['live', 'windows'], WINDOWS],
+    [['sessions'], sessionsResponse()],
+    [['sessions', SESSION_ID], detail],
+    [['replay'], replay],
+    [['settings'], settings],
+  ];
+}
+
+/** The Shell's markup on the route, every screen's data seeded and the clock pinned at NOW. */
+export async function shellScreen(route: Route): Promise<string> {
+  return renderSeeded(await screenData(), createElement(Shell, { route }), NOW);
 }
 
 /** Whether a keyboard's Tab stops on the element this opening tag starts. */

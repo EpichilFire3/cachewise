@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { removeTempDirs } from './jsonl';
 import { textOf } from './liveFixtures';
 import { shellScreen } from './shellScreens';
-import { attrOf, declared, elementAt, elementOf, lastCompound, readRepoFile, resolve, rootVars, rules, rulesOf, splitTop, unconditional, type Rule } from './theme';
+import { attrOf, declared, elementAt, elementWithValues, resolve, rootVars, rules, rulesCovering, sheetRules, splitTop, unconditional, type Rule } from './theme';
 
 // Ticket #25, criterion 4 (WCAG 2.5.8): every input on the Settings screen is at least 24 by 24 pixels,
 // or sits inside a label of that size; the ticket names the two checkboxes and the minutes field, and
@@ -18,56 +18,15 @@ afterEach(async () => {
   await removeTempDirs();
 });
 
-const sheets: Rule[] = [...rules, ...rulesOf(readRepoFile('../ui/shell.css').replace(/\/\*[\s\S]*?\*\//g, ''))].filter(unconditional);
+const sheets: Rule[] = [...rules, ...sheetRules('../ui/shell.css')];
 const vars = rootVars(unconditional);
 
 const HEIGHTS = ['height', 'min-height', 'block-size', 'min-block-size'];
 const WIDTHS = ['width', 'min-width', 'inline-size', 'min-inline-size'];
 
-const GROUP = /:(?:is|where)\(((?:[^()]|\([^()]*\))*)\)/g;
-const NOT = /:not\(((?:[^()]|\([^()]*\))*)\)/g;
-const PSEUDO = /::?[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?/g;
-const ATTR = /\[\s*([\w:-]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]*)))?\s*\]/g;
-
-/** A compound with no state or pseudo-element left once :is, :where and :not are set aside. */
-function stateless(compound: string): boolean {
-  return !compound.replace(GROUP, '').replace(NOT, '').includes(':');
-}
-
-function attrHolds(openTag: string, match: RegExpMatchArray): boolean {
-  const actual = attrOf(openTag, match[1] ?? '');
-  const wanted = match[3] ?? match[4] ?? match[5];
-  if (match[2] === '=') return actual === wanted;
-  return actual !== undefined;
-}
-
-/** Whether a compound selector matches the element this opening tag starts, attribute values honoured. */
-function matches(compound: string, openTag: string): boolean {
-  const el = elementOf(openTag);
-  const groups = [...compound.matchAll(GROUP)].map((m) => splitTop(m[1] ?? '', ','));
-  const negated = [...compound.matchAll(NOT)].map((m) => splitTop(m[1] ?? '', ','));
-  const rest = compound.replace(GROUP, '').replace(NOT, '').replace(PSEUDO, '');
-  const bare = rest.replace(/\[[^\]]*\]/g, '');
-  const tag = /^([a-zA-Z][\w-]*|\*)/.exec(bare)?.[1]?.toLowerCase();
-  const classes = [...bare.matchAll(/\.([\w-]+)/g)].map((m) => m[1] ?? '');
-  const ids = [...bare.matchAll(/#([\w-]+)/g)].map((m) => m[1] ?? '');
-  return (
-    (tag === undefined || tag === '*' || tag === el.tag) &&
-    classes.every((c) => el.classes.includes(c)) &&
-    ids.every((id) => attrOf(openTag, 'id') === id) &&
-    [...rest.matchAll(ATTR)].every((m) => attrHolds(openTag, m)) &&
-    groups.every((g) => g.some((s) => matches(lastCompound(s), openTag))) &&
-    negated.every((g) => !g.some((s) => matches(lastCompound(s), openTag)))
-  );
-}
-
+/** The unconditional rules of both sheets whose stateless last compound covers the element this opening tag starts, attribute values honoured. */
 function covering(openTag: string): Rule[] {
-  return sheets.filter((rule) =>
-    rule.selectors.some((s) => {
-      const compound = lastCompound(s);
-      return stateless(compound) && matches(compound, openTag);
-    }),
-  );
+  return rulesCovering(elementWithValues(openTag), undefined, unconditional, sheets);
 }
 
 /** A length in pixels; 0 for a value that is not a length. */

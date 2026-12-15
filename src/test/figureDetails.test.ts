@@ -9,12 +9,13 @@ import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW, WAITING } from './shellFixtures';
 import { keyboardStops, SCREENS, shellScreen } from './shellScreens';
-import { attrOf, buttonsIn, elementOf } from './theme';
+import { attrOf, buttonsIn, elementAt, elementOf } from './theme';
 
-// Ticket #25, criterion 5 (WCAG 4.1.2, 1.3.1, 2.1.1) under the owner's ruling A: a figure is no longer its
-// own keyboard stop; each card or table gets one "show details" control. Read from rendered markup: the
-// keyboard stops, and the buttons whose text says show details. What pressing the control shows is in
-// figureDetailsPress.test.ts.
+// Ticket #25, criterion 5 (WCAG 4.1.2, 1.3.1, 2.1.1) under the owner's rulings: a figure is no longer its
+// own keyboard stop; there is one "show details" control per table, and one per section for the figures
+// outside any table, and no control's name claims chart values. Read from rendered markup: the keyboard
+// stops, and the buttons whose text says show details. What pressing a control shows, and which table's
+// figures it shows, is in figureDetailsPress.test.ts.
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -29,6 +30,32 @@ function showDetails(markup: string): string[] {
   return buttonsIn(markup)
     .map((b) => textOf(b.inner).trim())
     .filter((text) => text.includes('show details'));
+}
+
+/** The name a screen reader gives each Show details button: its text and its aria-label, lower case. */
+function showDetailsNames(markup: string): string[] {
+  return buttonsIn(markup)
+    .filter((b) => textOf(b.inner).includes('show details'))
+    .map((b) => `${textOf(b.inner)} ${(attrOf(b.tag, 'aria-label') ?? '').toLowerCase()}`.trim());
+}
+
+/** Where each figure's hover target starts: an opening tag with a title attribute, the warmth meter's left out. */
+function figureHovers(markup: string): number[] {
+  return [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)]
+    .filter((m) => attrOf(m[0], 'title') !== undefined && attrOf(m[0], 'role') !== 'meter')
+    .map((m) => m.index ?? 0);
+}
+
+/** The controls the owner's ruling asks of the markup: one per table holding a figure, and one for the figures outside any table. */
+function controlsRuled(markup: string): number {
+  const tables = [...markup.matchAll(/<table\b/g)].map((m) => {
+    const start = m.index ?? 0;
+    return { start, end: start + elementAt(markup, start).length };
+  });
+  const inTable = (at: number) => tables.some((t) => at > t.start && at < t.end);
+  const hovers = figureHovers(markup);
+  const figuredTables = tables.filter((t) => hovers.some((at) => at > t.start && at < t.end)).length;
+  return figuredTables + (hovers.some((at) => !inTable(at)) ? 1 : 0);
 }
 
 /**
@@ -73,10 +100,14 @@ describe('keyboard stops', () => {
     });
   });
 
-  it('draws one Show details button on a live card', () => {
+  // A live card on its own is one section (Ruling in the ledger).
+  it('draws one Show details button per table of a live card and one for its figures outside a table', () => {
     const markup = renderSeeded([], createElement(LiveCard, { card: WAITING }), NOW);
 
-    expect(showDetails(markup)).toHaveLength(1);
+    expect({ figures: figureHovers(markup).length > 0, controls: showDetails(markup).length }).toEqual({
+      figures: true,
+      controls: controlsRuled(markup),
+    });
   });
 
   const figured = SCREENS.filter((s) => ['Live', 'Sessions', 'Session detail', 'Replay', 'Settings'].includes(s.name));
@@ -87,11 +118,18 @@ describe('keyboard stops', () => {
     expect(focusableHovers(markup)).toEqual([]);
   });
 
-  // Partial: how many cards and tables each screen draws is not in the bundle, so one control per screen
-  // at least is asserted; the one-per-card count is proved on the live card above.
+  // Partial: where a section starts on a screen is not in the bundle, so at least one control per screen is
+  // asserted here; each table's own control is proved by pressing it, in figureDetailsPress.test.ts.
   it.each(figured)('draws a Show details button on $name', async ({ route }) => {
     const markup = await shellScreen(route);
 
     expect({ shown: showDetails(markup).length >= 1 }).toEqual({ shown: true });
+  });
+
+  it.each(figured)('gives no Show details button on $name a name that claims chart values', async ({ route }) => {
+    const markup = await shellScreen(route);
+
+    const names = showDetailsNames(markup);
+    expect({ named: names.length > 0, chart: names.filter((name) => name.includes('chart')) }).toEqual({ named: true, chart: [] });
   });
 });

@@ -100,10 +100,19 @@ export function rulesOf(text: string): Rule[] {
   return rules;
 }
 
+function withoutComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
 /** The theme's stylesheet without comments. */
-export const css = readRepoFile('../ui/styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
+export const css = withoutComments(readRepoFile('../ui/styles.css'));
 
 export const rules = rulesOf(css);
+
+/** The rules of another stylesheet, relative to src/test, read as styles.css is: shell.css, say. */
+export function sheetRules(relative: string): Rule[] {
+  return rulesOf(withoutComments(readRepoFile(relative)));
+}
 
 export const unconditional = (rule: Rule): boolean => rule.media === null;
 
@@ -153,30 +162,70 @@ export interface El {
   tag: string;
   classes: string[];
   attrs: string[];
+  /** Attribute values, lower-case names, when the reader asked for them; compoundCovers then honours them. */
+  values?: Record<string, string>;
 }
+
+const ATTRIBUTE = /\s([\w:-]+)(?:="([^"]*)")?/g;
 
 export function elementOf(openTag: string): El {
   const tag = (/^<([a-zA-Z][\w-]*)/.exec(openTag)?.[1] ?? '').toLowerCase();
-  const attrs = [...openTag.matchAll(/\s([\w:-]+)(?:="[^"]*")?/g)].map((m) => (m[1] ?? '').toLowerCase());
+  const attrs = [...openTag.matchAll(ATTRIBUTE)].map((m) => (m[1] ?? '').toLowerCase());
   const classes = (/\sclass="([^"]*)"/.exec(openTag)?.[1] ?? '').split(/\s+/).filter((c) => c !== '');
   return { tag, classes, attrs };
 }
 
-const GROUP = /:(?:is|where)\(((?:[^()]|\([^()]*\))*)\)/g;
-const PSEUDO = /::?[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?/g;
+/** The element an opening tag starts, its attribute values read as well. */
+export function elementWithValues(openTag: string): El {
+  const values: Record<string, string> = {};
+  for (const m of openTag.matchAll(ATTRIBUTE)) if (m[2] !== undefined) values[(m[1] ?? '').toLowerCase()] = m[2];
+  return { ...elementOf(openTag), values };
+}
 
-/** Whether a compound selector matches the element, pseudo-classes other than :is and :where ignored. */
+const GROUP = /:(?:is|where)\(((?:[^()]|\([^()]*\))*)\)/g;
+const NOT = /:not\(((?:[^()]|\([^()]*\))*)\)/g;
+const PSEUDO = /::?[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?/g;
+const ATTR = /\[\s*([\w:-]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]*)))?\s*\]/g;
+
+/** An attribute selector against known values: [a="v"] wants that value, any other form the attribute present. */
+function attrHolds(values: Record<string, string>, match: RegExpMatchArray): boolean {
+  const actual = values[(match[1] ?? '').toLowerCase()];
+  if (match[2] === '=') return actual === (match[3] ?? match[4] ?? match[5]);
+  return actual !== undefined;
+}
+
+/**
+ * Whether a compound selector matches the element, pseudo-classes other than :is and :where ignored.
+ * For an element read with its values, ids, attribute values and :not are honoured too.
+ */
 export function compoundCovers(compound: string, el: El): boolean {
   const groups = [...compound.matchAll(GROUP)].map((m) => splitTop(m[1] ?? '', ','));
-  const rest = compound.replace(GROUP, '').replace(PSEUDO, '');
-  const tag = /^([a-zA-Z][\w-]*|\*)/.exec(rest)?.[1]?.toLowerCase();
-  const classes = [...rest.matchAll(/\.([\w-]+)/g)].map((m) => m[1] ?? '');
-  const attrs = [...rest.matchAll(/\[\s*([\w:-]+)/g)].map((m) => (m[1] ?? '').toLowerCase());
+  if (el.values === undefined) {
+    const rest = compound.replace(GROUP, '').replace(PSEUDO, '');
+    const tag = /^([a-zA-Z][\w-]*|\*)/.exec(rest)?.[1]?.toLowerCase();
+    const classes = [...rest.matchAll(/\.([\w-]+)/g)].map((m) => m[1] ?? '');
+    const attrs = [...rest.matchAll(/\[\s*([\w:-]+)/g)].map((m) => (m[1] ?? '').toLowerCase());
+    return (
+      (tag === undefined || tag === '*' || tag === el.tag) &&
+      classes.every((c) => el.classes.includes(c)) &&
+      attrs.every((a) => el.attrs.includes(a)) &&
+      groups.every((g) => g.some((s) => compoundCovers(lastCompound(s), el)))
+    );
+  }
+  const values = el.values;
+  const negated = [...compound.matchAll(NOT)].map((m) => splitTop(m[1] ?? '', ','));
+  const rest = compound.replace(GROUP, '').replace(NOT, '').replace(PSEUDO, '');
+  const bare = rest.replace(/\[[^\]]*\]/g, '');
+  const tag = /^([a-zA-Z][\w-]*|\*)/.exec(bare)?.[1]?.toLowerCase();
+  const classes = [...bare.matchAll(/\.([\w-]+)/g)].map((m) => m[1] ?? '');
+  const ids = [...bare.matchAll(/#([\w-]+)/g)].map((m) => m[1] ?? '');
   return (
     (tag === undefined || tag === '*' || tag === el.tag) &&
     classes.every((c) => el.classes.includes(c)) &&
-    attrs.every((a) => el.attrs.includes(a)) &&
-    groups.every((g) => g.some((s) => compoundCovers(lastCompound(s), el)))
+    ids.every((id) => values.id === id) &&
+    [...rest.matchAll(ATTR)].every((m) => attrHolds(values, m)) &&
+    groups.every((g) => g.some((s) => compoundCovers(lastCompound(s), el))) &&
+    negated.every((g) => !g.some((s) => compoundCovers(lastCompound(s), el)))
   );
 }
 
@@ -188,15 +237,17 @@ function stateless(compound: string): boolean {
 /**
  * Rules in `scope`, by default the unconditional ones, whose last compound covers the element and
  * passes `allowed`, by default a stateless compound; a caller that accepts some pseudo-classes
- * passes its own test, one that reads rules inside an @media as well passes its own scope.
+ * passes its own test, one that reads rules inside an @media as well passes its own scope. The rules
+ * read are styles.css's unless `from` gives others.
  */
 export function rulesCovering(
   el: El,
   allowed: (compound: string) => boolean = stateless,
   scope: (rule: Rule) => boolean = unconditional,
+  from: Rule[] = rules,
 ): Rule[] {
   if (el.tag === '') return [];
-  return rules.filter(
+  return from.filter(
     (rule) =>
       scope(rule) &&
       rule.selectors.some((s) => {
