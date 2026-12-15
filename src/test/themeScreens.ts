@@ -6,7 +6,7 @@ import { Sessions } from '../ui/screens/Sessions';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { liveReq, liveSession, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { NO_REWRITES } from './rewriteFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { buttonsIn, elementOf, type El } from './theme';
 

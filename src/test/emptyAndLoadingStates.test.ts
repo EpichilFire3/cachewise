@@ -12,7 +12,7 @@ import { Sessions } from '../ui/screens/Sessions';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { fakeNotification, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { NO_REWRITES } from './rewriteFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 
 // Spec Behaviour 7: the paragraphs that say a screen is loading carry role "status" (their text is not

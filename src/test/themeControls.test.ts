@@ -12,7 +12,7 @@ import { Sessions } from '../ui/screens/Sessions';
 import { SEC } from './jsonl';
 import { ctxAt, NO_ADVICE, SESSION_ID } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { NO_REWRITES } from './rewriteFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
 import { buttonInCell, buttonWith, detailMarkup, NOW, sessionsMarkup, view } from './themeScreens';

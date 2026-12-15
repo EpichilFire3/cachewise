@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RewriteCause } from '../core/rewrites';
+import { formatTime } from '../core/wording';
 import { HOUR, loadFixture, removeTempDirs, T0, type Files } from './jsonl';
 import { textOf } from './liveFixtures';
+import { MIN } from './replayFixtures';
 import { fiveCauses, noRewrites, oneRewrite, threeUnpriced } from './rewriteTotalsFixtures';
 import { sessionsMarkup } from './screens';
 
@@ -46,8 +48,6 @@ function causeRow(markup: string, cause: RewriteCause): Row {
 }
 
 describe('totals table', () => {
-  // fiveCauses: compaction 1 / 30,000; expiry 1 / 30,000; model switch 1 / 50,000; early prefix change
-  // 1 / 100,000; unknown 2 / 179,000.
   const rows: { cause: RewriteCause; count: RegExp; tokens: string }[] = [
     { cause: 'compaction', count: /\b1\b/, tokens: '30,000' },
     { cause: 'expiry', count: /\b1\b/, tokens: '30,000' },
@@ -83,6 +83,21 @@ describe('totals table', () => {
 
   it('links the expiry row to the Replay screen', async () => {
     expect(causeRow(await screenOf(fiveCauses), 'expiry').markup).toContain('href="#/replay"');
+  });
+
+  // threeUnpriced: the earliest request is at T0 (sess-ta's start), the latest at T0 + 1 h 1 min
+  // (sess-tb's second request, a minute after that session's start). The period is looked for after the
+  // last session row, so a session's Started time cannot supply it (Ruling T3).
+  it('names the period from the earliest to the latest request', async () => {
+    const markup = await screenOf(threeUnpriced);
+
+    const sessionRows = rowsOf(markup).filter((r) => r.text.includes('proj-'));
+    const last = sessionRows[sessionRows.length - 1];
+    if (last === undefined) throw new Error('the screen has no session row');
+    const text = textOf(markup.slice(last.index + last.markup.length));
+    const from = text.indexOf(textOf(formatTime(T0)).trim());
+    const to = text.indexOf(textOf(formatTime(T0 + HOUR + MIN)).trim());
+    expect({ from: from >= 0, to: to >= 0, fromFirst: from < to }).toEqual({ from: true, to: true, fromFirst: true });
   });
 
   it('says Claude Code deletes old transcripts', async () => {

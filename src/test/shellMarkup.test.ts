@@ -13,7 +13,7 @@ import { Shell } from '../ui/Shell';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
-import { NO_REWRITES } from './rewriteFixtures';
+import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { cardAt, live, liveResponse, NOW, THREE, WAITING } from './shellFixtures';
 
 // Spec Behaviour 20 (the rail: the name "cachewise", the four screens as links in the order Live,

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { NO_MONEY } from '../core/pricing';
 import type { RewriteCause, RewriteTotals } from '../core/rewrites';
 import type { SessionsResponse } from '../server/app';
 import { getJson, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN } from './replayFixtures';
-import { a, DAY, fiveCauses, OTHER_MODEL, oneRewrite, threeUnpriced } from './rewriteTotalsFixtures';
+import { DAY, fiveCauses, oneRewrite, requestLine, SWITCHED_MODEL, threeUnpriced } from './rewriteTotalsFixtures';
 import { runPaths } from './titles';
 
 // Spec m4 Behaviour 15 and 16, Failure 20 (totals), through GET /api/sessions: totals.rewrites carries
@@ -28,8 +29,6 @@ function rowOf(totals: RewriteTotals, cause: RewriteCause): CauseTotal {
   return found;
 }
 
-const ZERO = { point: 0, low: 0, high: 0 };
-
 describe('rewrite totals per cause', () => {
   it('totals the rewrites of every session and subagent run per cause', async () => {
     const totals = await totalsOf(fiveCauses);
@@ -46,8 +45,8 @@ describe('rewrite totals per cause', () => {
   it('counts a rewrite in a subagent run in its cause', async () => {
     const paths = runPaths('proj-a', 'sess-run', 'agent-r1');
     const totals = await totalsOf({
-      [paths.session]: jsonl(a('msg_s0', T0, { write5m: 100_000 })),
-      [paths.run]: jsonl(a('msg_r0', T0 + MIN, { write5m: 50_000 }), a('msg_r1', T0 + 2 * MIN, { write5m: 50_000 }, OTHER_MODEL)),
+      [paths.session]: jsonl(requestLine('msg_s0', T0, { write5m: 100_000 })),
+      [paths.run]: jsonl(requestLine('msg_r0', T0 + MIN, { write5m: 50_000 }), requestLine('msg_r1', T0 + 2 * MIN, { write5m: 50_000 }, SWITCHED_MODEL)),
     });
 
     const row = rowOf(totals, 'model switch');
@@ -58,18 +57,18 @@ describe('rewrite totals per cause', () => {
     const totals = await totalsOf(oneRewrite);
 
     expect(totals.causes.filter((c) => c.cause !== 'unknown').sort(byCause)).toEqual([
-      { cause: 'compaction', count: 0, tokens: 0, extra: ZERO },
-      { cause: 'early prefix change', count: 0, tokens: 0, extra: ZERO },
-      { cause: 'expiry', count: 0, tokens: 0, extra: ZERO },
-      { cause: 'model switch', count: 0, tokens: 0, extra: ZERO },
+      { cause: 'compaction', count: 0, tokens: 0, extra: NO_MONEY },
+      { cause: 'early prefix change', count: 0, tokens: 0, extra: NO_MONEY },
+      { cause: 'expiry', count: 0, tokens: 0, extra: NO_MONEY },
+      { cause: 'model switch', count: 0, tokens: 0, extra: NO_MONEY },
     ]);
   });
 
   it('counts no first write of a session or a subagent run', async () => {
     const paths = runPaths('proj-a', 'sess-first', 'agent-f1');
     const totals = await totalsOf({
-      [paths.session]: jsonl(a('msg_s0', T0, { write5m: 100_000 }), a('msg_s1', T0 + MIN, { read: 100_000 })),
-      [paths.run]: jsonl(a('msg_r0', T0 + 2 * MIN, { write5m: 100_000 })),
+      [paths.session]: jsonl(requestLine('msg_s0', T0, { write5m: 100_000 }), requestLine('msg_s1', T0 + MIN, { read: 100_000 })),
+      [paths.run]: jsonl(requestLine('msg_r0', T0 + 2 * MIN, { write5m: 100_000 })),
     });
 
     expect(totals.causes.map((c) => ({ cause: c.cause, count: c.count, tokens: c.tokens })).sort(byCause)).toEqual([
@@ -82,9 +81,15 @@ describe('rewrite totals per cause', () => {
   });
 
   it('counts a request whose entry repeats three times once', async () => {
-    const repeat = a('msg_2', T0 + 60 * SEC, { read: 23_000, write5m: 82_000 });
+    const repeat = requestLine('msg_2', T0 + 60 * SEC, { read: 23_000, write5m: 82_000 });
     const totals = await totalsOf({
-      'proj-a/sess-rep.jsonl': jsonl(a('msg_0', T0, { write5m: 100_000 }), a('msg_1', T0 + 30 * SEC, { read: 100_000, write5m: 2_000 }), repeat, repeat, repeat),
+      'proj-a/sess-rep.jsonl': jsonl(
+        requestLine('msg_0', T0, { write5m: 100_000 }),
+        requestLine('msg_1', T0 + 30 * SEC, { read: 100_000, write5m: 2_000 }),
+        repeat,
+        repeat,
+        repeat,
+      ),
     });
 
     const row = rowOf(totals, 'unknown');
@@ -117,9 +122,9 @@ describe('period', () => {
   it('runs from the earliest to the latest request of the sessions and subagent runs', async () => {
     const paths = runPaths('proj-a', 'sess-pa', 'agent-p1');
     const totals = await totalsOf({
-      [paths.session]: jsonl(a('msg_s0', T0, { input: 10 }), a('msg_s1', T0 + MIN, { input: 10 })),
-      [paths.run]: jsonl(a('msg_r0', T0 + 3 * DAY + HOUR, { input: 10 })),
-      'proj-b/sess-pb.jsonl': jsonl(a('msg_b0', T0 + 3 * DAY, { input: 10 })),
+      [paths.session]: jsonl(requestLine('msg_s0', T0, { input: 10 }), requestLine('msg_s1', T0 + MIN, { input: 10 })),
+      [paths.run]: jsonl(requestLine('msg_r0', T0 + 3 * DAY + HOUR, { input: 10 })),
+      'proj-b/sess-pb.jsonl': jsonl(requestLine('msg_b0', T0 + 3 * DAY, { input: 10 })),
     });
 
     expect(totals.period).toEqual({ from: T0, to: T0 + 3 * DAY + HOUR });
@@ -127,14 +132,19 @@ describe('period', () => {
 
   it('leaves human prompts before and after the requests out of the period', async () => {
     const totals = await totalsOf({
-      'proj-a/sess-pp.jsonl': jsonl(humanPrompt(T0 - HOUR), a('msg_1', T0, { input: 10 }), a('msg_2', T0 + MIN, { input: 10 }), humanPrompt(T0 + DAY)),
+      'proj-a/sess-pp.jsonl': jsonl(
+        humanPrompt(T0 - HOUR),
+        requestLine('msg_1', T0, { input: 10 }),
+        requestLine('msg_2', T0 + MIN, { input: 10 }),
+        humanPrompt(T0 + DAY),
+      ),
     });
 
     expect(totals.period).toEqual({ from: T0, to: T0 + MIN });
   });
 
   it('starts and ends the period at the only request', async () => {
-    const totals = await totalsOf({ 'proj-a/sess-p1.jsonl': jsonl(a('msg_1', T0, { input: 10 })) });
+    const totals = await totalsOf({ 'proj-a/sess-p1.jsonl': jsonl(requestLine('msg_1', T0, { input: 10 })) });
 
     expect(totals.period).toEqual({ from: T0, to: T0 });
   });
