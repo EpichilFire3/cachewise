@@ -38,7 +38,7 @@ export interface Region {
   start: number;
   /** Position of its last element. */
   end: number;
-  /** Its figures' hovers: title attributes inside it, a meter's left out, normalised. */
+  /** Its figures' hovers: title attributes on Tip's span inside it, normalised; a meter's, a button's (a session's name) and any other element's title is not a figure's. */
   hovers: string[];
   /** The text a screen reader reads inside it, normalised. */
   text: string;
@@ -101,7 +101,7 @@ export async function mount(tree: ReactElement, now: number, data?: [QueryKey, u
             start,
             end: start + inside.length - 1,
             hovers: inside
-              .filter((element) => element.hasAttribute('title') && element.getAttribute('role') !== 'meter')
+              .filter((element) => element.nodeName === 'SPAN' && element.hasAttribute('title') && element.getAttribute('role') !== 'meter')
               .map((element) => norm(element.getAttribute('title') ?? '')),
             text: norm(shownTextNodes(table).map((node) => node.nodeValue ?? '').join(' ')),
           };
