@@ -75,6 +75,7 @@ button.back { margin-bottom: var(--space); }
 .tip { border-bottom: 1px dotted var(--muted); cursor: help; }
 .tip-text { display: block; white-space: pre-line; }
 .details-toggle { margin: 0.25rem 0; }
+.chart-values td:last-child { white-space: pre-line; }
 input[type='checkbox'] { width: 1.5rem; height: 1.5rem; vertical-align: middle; }
 input[type='number'], select { box-sizing: border-box; min-height: 1.5rem; }
 .warn { color: var(--warn); }

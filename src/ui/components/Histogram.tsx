@@ -1,3 +1,5 @@
+import { ChartValues } from './ChartValues';
+
 const [W, H] = [720, 280];
 // Bin labels at body size are wider than a bin, so alternate ones drop to a second row.
 const PAD = { left: 44, right: 16, top: 12, bottom: 58 };
@@ -19,6 +21,11 @@ export function Histogram({ title, bars }: HistogramProps) {
   const top = Math.max(1, ...bars.flatMap((b) => [b.nonBusy.value, b.busy.value]));
   const slot = (W - PAD.left - PAD.right) / bars.length;
   const height = (v: number) => (v / top) * (H - PAD.top - PAD.bottom);
+
+  const rows = bars.flatMap((b) => [
+    { key: `${b.label}-nonBusy`, cells: [b.label, 'Non-busy', String(b.nonBusy.value), b.nonBusy.tip] },
+    { key: `${b.label}-busy`, cells: [b.label, 'Busy', String(b.busy.value), b.busy.tip] },
+  ]);
 
   return (
     <figure>
@@ -57,6 +64,7 @@ export function Histogram({ title, bars }: HistogramProps) {
           </li>
         </ul>
       </figcaption>
+      <ChartValues title={title} columns={['Minutes', 'Away gaps', 'Count', 'Inputs']} rows={rows} />
     </figure>
   );
 }

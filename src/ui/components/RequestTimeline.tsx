@@ -4,10 +4,12 @@ import type { TimelineRequest } from '../../core/howItWorks';
 import { formatDuration } from '../lib/format';
 import { formatTime } from '../../core/wording';
 import { heatColour } from '../lib/heat';
+import { ChartValues } from './ChartValues';
 
 const [W, H, PAD, PITCH, BAR] = [720, 130, 16, 64, 46];
 const MOST = Math.floor((W - 2 * PAD) / PITCH);
 const [NODE_Y, BAR_Y] = [30, 24];
+const TITLE = 'The requests of this cache timeline in order, and the time away after the last';
 
 interface Span {
   key: string;
@@ -50,9 +52,11 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
     };
   });
 
+  const rows = spans.map((s) => ({ key: s.key, cells: [formatTime(s.ts), s.isCold ? 'cold' : `${Math.round(s.share * 100)}%`, s.title] }));
+
   return (
     <figure>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The requests of this cache timeline in order, and the time away after the last" className="chart timeline">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={TITLE} className="chart timeline">
         {spans.map((s, i) => (
           <g key={s.key}>
             <circle className={i === spans.length - 1 ? 'node median' : 'node'} cx={s.x} cy={NODE_Y} r={6}>
@@ -86,6 +90,7 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
         Each bar is one window. Its filled part is how much of it had run out when the next request came; a gap longer than the window is cold.
         {skipped > 0 && ` ${skipped} earlier requests do not fit and are left out.`}
       </figcaption>
+      <ChartValues title={TITLE} columns={['Request at', 'Window used', 'Inputs']} rows={rows} />
     </figure>
   );
 }
