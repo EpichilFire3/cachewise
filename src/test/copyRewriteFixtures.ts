@@ -1,6 +1,7 @@
 import type { Rewrite } from '../core/rewrites';
 import type { RequestView } from '../core/sessions';
 import { loadFixture, oneSession, onlySessionDetail, own, T0, type Files } from './jsonl';
+import { FakeDocument } from './fakePage';
 import { MIN } from './replayFixtures';
 import { requestLine } from './rewriteTotalsFixtures';
 
@@ -8,6 +9,13 @@ import { requestLine } from './rewriteTotalsFixtures';
 // come from GET /api/sessions/:id over a synthetic transcript; the table is read as GitHub Markdown:
 // leading and trailing pipes optional, the first line the header, the second the delimiter row
 // (ledger Ruling C5).
+
+/** The page a rig has installed as the global document, typed as the fake page; it throws when the global is not that page. */
+export function installedPage(): FakeDocument {
+  const page = document;
+  if (!(page instanceof FakeDocument)) throw new Error('the global document is not the fake page; mount a tree first');
+  return page;
+}
 
 /** Column positions, in the order Behaviour 17 gives. */
 export const COL = {

@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import { CopyRewrite } from '../ui/components/CopyRewrite';
 import { SessionDetail } from '../ui/screens/SessionDetail';
-import { BEFORE_TS, COL, copyFixture, inputsOf, REWRITE_TS, tableOf } from './copyRewriteFixtures';
+import { BEFORE_TS, COL, copyFixture, inputsOf, installedPage, REWRITE_TS, tableOf } from './copyRewriteFixtures';
 import { mount, type Page } from './detailsRig';
-import { elementsIn, type FakeDocument } from './fakePage';
+import { elementsIn } from './fakePage';
 import { compaction, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, oneSession, onlyId, PRIVATE, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
@@ -87,8 +87,7 @@ function rewritesMarkup(markup: string): string {
 
 /** What the text boxes on the page hold: their value, default value, value attribute and text. */
 function boxTexts(): string[] {
-  const page = document as unknown as FakeDocument;
-  return elementsIn(page.body)
+  return elementsIn(installedPage().body)
     .filter((element) => ['TEXTAREA', 'INPUT', 'PRE', 'CODE', 'OUTPUT'].includes(element.nodeName))
     .flatMap((element) => [element.value, element.defaultValue, element.getAttribute('value') ?? '', element.textContent]);
 }
