@@ -39,6 +39,21 @@ export interface PolicyResult {
   inputs: CostInputs;
 }
 
+export type SettingId = 'subagentsOn1h' | 'mainOn1h';
+
+/** A Claude Code setting that moves part of the history to the 1-hour window, priced as a policy row but kept out of `policies`: it is no line of the cumulative chart. */
+export interface SettingResult {
+  id: SettingId;
+  label: string;
+  total: Money;
+  inputs: CostInputs;
+  /** The text a person could put in their own Claude Code settings; cachewise never reads or writes that file. */
+  setting: string;
+  /** What else the setting covers besides the timelines re-priced here; null when it covers nothing more. */
+  covers: string | null;
+  minVersion: string;
+}
+
 export interface CumulativePoint {
   ts: number;
   /** Point figures, money only. */
@@ -49,6 +64,8 @@ export interface CumulativePoint {
 
 export interface ReplayResult {
   policies: PolicyResult[];
+  /** The two settings rows, shown beside the policies. */
+  settings: SettingResult[];
   /** Every prompt token priced as uncached input: a reference line, not a policy. */
   noCaching: { label: string; total: Money; inputs: CostInputs };
   cumulative: CumulativePoint[];
@@ -83,6 +100,8 @@ interface Gap {
 }
 
 interface Line {
+  /** A session's own timeline, a fork's excluded: what the main conversation setting covers. */
+  isMain: boolean;
   /** In log order, the order buildSession measures request gaps in. */
   requests: RequestView[];
   /** gaps[i] lies between requests[i] and requests[i + 1]. */
@@ -101,12 +120,25 @@ const SPECS: Record<Exclude<PolicyId, 'actual'>, Spec> = {
   smartKeepWarm: { window: '5m', plan: (gap) => gap.smart },
 };
 
+const SETTING_MIN_VERSION = '2.1.242';
+
+const SETTINGS: { id: SettingId; label: string; setting: string; covers: string | null; isRepriced: (line: Line) => boolean }[] = [
+  {
+    id: 'subagentsOn1h',
+    label: 'Everything but the main conversation on the 1-hour window',
+    setting: '"subagentPromptCacheTtl": "1h"',
+    covers: 'subagents, forks, compaction, workflows and session titles',
+    isRepriced: (line) => !line.isMain,
+  },
+  { id: 'mainOn1h', label: 'Main conversation on the 1-hour window', setting: '"promptCacheTtl": "1h"', covers: null, isRepriced: (line) => line.isMain },
+];
+
 const COLD: GapPlan = { pings: 0, warm: false };
 
 /** Each timeline with the request gaps the Session detail shows; away gaps exist only on a session's own timelines. */
 function buildLines(sessions: SessionView[]): Line[] {
   const lines: Line[] = [];
-  const add = (byTime: RequestView[], awayGaps: SessionView['awayGaps']) => {
+  const add = (byTime: RequestView[], awayGaps: SessionView['awayGaps'], isMain: boolean) => {
     const requests = [...byTime].sort((a, b) => a.logIndex - b.logIndex);
     const gaps = requests.flatMap((to, i): Gap[] => {
       const from = requests[i - 1];
@@ -115,11 +147,11 @@ function buildLines(sessions: SessionView[]): Line[] {
       const away = awayGaps.find((g) => !g.busy && g.start <= from.ts && (g.end === null || from.ts < g.end));
       return [{ from, durationMs: to.gapMs, end: from.ts + to.gapMs, awayStart: away ? away.start : null, smart: COLD }];
     });
-    lines.push({ requests, gaps });
+    lines.push({ isMain, requests, gaps });
   };
   for (const s of sessions) {
-    for (const t of s.timelines) add(t.requests, s.awayGaps);
-    for (const run of s.subagents) for (const t of run.timelines) add(t.requests, []);
+    for (const t of s.timelines) add(t.requests, s.awayGaps, s.forkedFrom === null);
+    for (const run of s.subagents) for (const t of run.timelines) add(t.requests, [], false);
   }
   return lines;
 }
@@ -160,6 +192,9 @@ function planSmartKeepWarm(lines: Line[], closed: ClosedAway[], prices: PriceFil
     gap.smart = { pings, warm: gap.durationMs <= pings * PING_EVERY_MS + WINDOW_MS['5m'] };
   }
 }
+
+/** What the log priced: the figure every Actual line and every timeline a setting leaves alone shares. */
+const actualCharges = (requests: RequestView[]): Charge[] => requests.map((r) => ({ ts: r.ts, model: r.model, tokens: r.tokens, cost: r.cost }));
 
 function charge(ts: number, model: string, tokens: Tokens, window: Window, prices: PriceFile): Charge {
   const price = priceOf(prices, model);
@@ -253,7 +288,7 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
   const bills = {} as Record<LineId, Charge[]>;
   const pings = {} as Record<PolicyId, number>;
   // Actual sums the costs the pricing already attached to the logged tokens; it is never re-derived.
-  bills.actual = requests.map((r) => ({ ts: r.ts, model: r.model, tokens: r.tokens, cost: r.cost }));
+  bills.actual = actualCharges(requests);
   pings.actual = 0;
   for (const [id, spec] of Object.entries(SPECS) as [Exclude<PolicyId, 'actual'>, Spec][]) {
     bills[id] = [];
@@ -267,7 +302,17 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
   const priced = lines.flatMap((line) => line.requests.filter((r) => r.cost).map((request) => ({ prefix: prefixOf(request.tokens), model: request.model, request, line })));
   const charts = buildCharts(closed, priced, prices);
   const middle = pickMedian(priced);
+  const settings = SETTINGS.map(({ isRepriced, ...row }): SettingResult => {
+    const charges = lines.flatMap((line): Charge[] => {
+      if (!isRepriced(line)) return actualCharges(line.requests);
+      const repriced: Charge[] = [];
+      replayLine(line, SPECS.all1h, prices, repriced);
+      return repriced;
+    });
+    return { ...row, minVersion: SETTING_MIN_VERSION, total: sumCost(charges), inputs: costInputs(charges, prices) };
+  });
   return {
+    settings,
     policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
     noCaching: { label: NO_CACHING_LABEL, total: sumCost(bills.noCaching), inputs: costInputs(bills.noCaching, prices) },
     cumulative: sampleCumulative(bills, prices),
