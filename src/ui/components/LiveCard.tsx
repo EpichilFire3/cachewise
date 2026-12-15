@@ -46,6 +46,7 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
   const share = cold ? 0 : computeWarmth(card.lastTs, card.expiresAt, now);
   const percent = Math.round(share * 100);
   const windowName = card.window === '5m' ? '5-minute' : '1-hour';
+  const reading = `${percent}% of the ${windowName} window left; expires at ${formatClock(card.expiresAt)}`;
   return (
     <div
       className="meter"
@@ -54,7 +55,8 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      title={`${percent}% of the ${windowName} window left; expires at ${formatClock(card.expiresAt)}`}
+      aria-valuetext={reading}
+      title={reading}
       tabIndex={0}
       style={{ '--warmth': share } as CSSProperties}
     />
