@@ -64,8 +64,8 @@ export interface ParseCounts {
 export interface ParsedFile {
   parserVersion: number;
   requests: RawRequest[];
-  /** Every compaction boundary in log order, whether or not a request follows it; always set by the parser, optional so a hand-built file need not carry it. */
-  compactions?: CompactionRecord[];
+  /** Every compaction boundary in log order, whether or not a request follows it; always set by the parser. */
+  compactions: CompactionRecord[];
   /** User entries that are prompts or wake causes; tool results and meta entries are left out. */
   prompts: { ts: number; cls: UserClass }[];
   scheduleCalls: number[];

@@ -81,8 +81,8 @@ export interface SessionView {
   forkedFrom: ForkSource | null;
   requestCount: number;
   timelines: TimelineView[];
-  /** The estimated call of each compaction in the session's own conversation whose numbers the log records; buildSession always sets it, and a hand-built view may leave it out. */
-  compactionCalls?: CompactionCallEntry[];
+  /** The estimated call of each compaction in the session's own conversation whose numbers the log records; buildSession always sets it. */
+  compactionCalls: CompactionCallEntry[];
   subagents: RunView[];
   awayGaps: AwayGapView[];
   /** Own cost plus every subagent run's. */
@@ -101,7 +101,7 @@ export const sessionRequests = (s: Pick<SessionView, 'timelines' | 'subagents'>)
 
 /** Every compaction call of a session and of its subagent runs: the session's own first, then each run's. */
 export const sessionCompactionCalls = (s: Pick<SessionView, 'compactionCalls' | 'subagents'>): CompactionCallEntry[] =>
-  [...(s.compactionCalls ?? []), ...s.subagents.flatMap((run) => run.compactionCalls)];
+  [...(s.compactionCalls), ...s.subagents.flatMap((run) => run.compactionCalls)];
 
 /** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
 export interface CostInputs {
@@ -232,7 +232,7 @@ function buildTimelines(parsed: ParsedFile, prices: PriceFile): Built {
   for (const [segment, group] of [...bySegment].sort((a, b) => a[0] - b[0])) {
     built.timelines.push({ segment, requests: group.sort((a, b) => a.ts - b.ts) });
   }
-  built.compactionCalls = compactionCallsOf(parsed.compactions ?? [], requests, windows, (model) => priceOf(prices, model));
+  built.compactionCalls = compactionCallsOf(parsed.compactions, requests, windows, (model) => priceOf(prices, model));
   return built;
 }
 

@@ -17,11 +17,12 @@ const twoSessions = {
   'proj-b/sess-2.jsonl': jsonl(...coldLines()),
 };
 
-/** A parse as the parser before this change cached it: version 4, no compactions. */
-function older(parsed: ParsedFile): ParsedFile {
-  const copy: ParsedFile = { ...parsed, parserVersion: 4 };
-  delete copy.compactions;
-  return copy;
+/** A parse as the parser before this change cached it: version 4, no compactions field. */
+type OlderParse = Omit<ParsedFile, 'compactions'>;
+
+function older(parsed: ParsedFile): OlderParse {
+  const { compactions: _dropped, ...rest } = parsed;
+  return { ...rest, parserVersion: 4 };
 }
 
 /** The log folder, with a parse cache as the parser before this change wrote it. */
@@ -29,8 +30,11 @@ async function withOlderCache(): Promise<Dirs> {
   const dirs = await fixtureDirs(twoSessions);
   await loadHistory(dirs.logDir, dirs.homeDir);
   const cache = await loadParseCache(dirs.homeDir);
-  const old: ParseCache = Object.fromEntries(Object.entries(cache).map(([path, entry]) => [path, { ...entry, parsed: older(entry.parsed) }]));
-  await saveParseCache(dirs.homeDir, old);
+  const old: Record<string, { mtimeMs: number; parsed: OlderParse }> = Object.fromEntries(
+    Object.entries(cache).map(([path, entry]) => [path, { ...entry, parsed: older(entry.parsed) }]),
+  );
+  // The old format is not a ParseCache under the current type (compactions is required); it is written as-is.
+  await saveParseCache(dirs.homeDir, old as ParseCache);
   return dirs;
 }
 
