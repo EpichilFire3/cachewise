@@ -52,6 +52,7 @@ describe('parseTranscript requests', () => {
         output: 50,
         stop: 'end_turn',
         segment: 0,
+        messageId: 'msg_1',
       },
     ]);
   });

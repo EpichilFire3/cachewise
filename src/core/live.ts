@@ -1,6 +1,6 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
 import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
-import { priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
+import { addMoney, NO_MONEY, priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import type { PolicyId, ReplayResult } from './replay';
 import { priceWriteOverRead, type ClosedAway } from './replayCharts';
 import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
@@ -144,6 +144,30 @@ const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
 
 /** Uncached input plus reads plus writes: what waking the cache has to carry. */
 export const inputTotal = (t: Tokens): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
+
+/** Whether the card is cold at `now`: the server's state can be older than the clock a tab ticks from. */
+export const isColdAt = (card: LiveCard, now: number): boolean => card.state === 'cold' || card.expiresAt < now;
+
+/** What a change that rewrites the cache would re-cache across the open sessions that are not cold. */
+export interface Exposure {
+  warm: number;
+  /** Every warm card's last request, priced or not. */
+  tokens: number;
+  /** The extra cost of the warm cards that have a price. */
+  extra: Money;
+  /** Warm cards whose model has no price-file entry; their tokens are in `tokens` and their cost is not in `extra`. */
+  unpriced: number;
+}
+
+export function sumExposure(cards: LiveCard[], now: number): Exposure {
+  const warm = cards.filter((c) => !isColdAt(c, now));
+  return {
+    warm: warm.length,
+    tokens: warm.reduce((sum, c) => sum + inputTotal(c.lastTokens), 0),
+    extra: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.penalty) : sum), NO_MONEY),
+    unpriced: warm.filter((c) => !c.wake).length,
+  };
+}
 
 /** Wake costs of one request: C x base input price x the read multiplier now, x the window's write multiplier after expiry. */
 export function wakeCostsOfRequest(last: RequestView, prices: PriceFile): WakeCosts | null {
