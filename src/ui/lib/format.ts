@@ -4,7 +4,7 @@ import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
 import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
 import { formatMoney, formatTokens, sessionName } from '../../core/wording';
 
-// Moved to core/wording for the rewrite alert, which the server words too; the screens and their tests still read them here.
+// These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
 export { causeLabel, formatTokens, runName } from '../../core/wording';
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
