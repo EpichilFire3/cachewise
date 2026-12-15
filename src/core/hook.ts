@@ -3,7 +3,7 @@
 import { MINUTE, WINDOW_MS } from './keepWarm';
 import { inputTotal, wakeCostsOfRequest } from './live';
 import { addMoney, NO_MONEY, priceOf, type Money, type PriceFile } from './pricing';
-import type { RequestView, SessionView } from './sessions';
+import { sessionRequests, type RequestView, type SessionView } from './sessions';
 
 /** The hook's M is whole minutes before cold, one to 30; the server rejects anything else and the tab offers nothing else. */
 export const MAX_MINUTES = 30;
@@ -129,9 +129,7 @@ export function replayHook(sessions: SessionView[], current: number, now: number
   );
   let [first, last] = [Infinity, -Infinity];
   for (const s of sessions) {
-    for (const t of [...s.timelines, ...s.subagents.flatMap((r) => r.timelines)]) {
-      for (const r of t.requests) [first, last] = [Math.min(first, r.ts), Math.max(last, r.ts)];
-    }
+    for (const r of sessionRequests(s)) [first, last] = [Math.min(first, r.ts), Math.max(last, r.ts)];
   }
   const days = Math.max(1, (last - first) / DAY);
   const inputs: HookInputs = { prices, days };

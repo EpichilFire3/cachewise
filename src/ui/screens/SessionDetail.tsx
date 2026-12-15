@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
-import { costInputs, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
+import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
 import { CauseCell } from '../components/CauseCell';
@@ -204,7 +204,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
   }
   if (error) return <><h1>Session</h1><p role="alert">Could not load session: {error.message}</p></>;
 
-  const allRequests = [...data.timelines, ...data.subagents.flatMap((r) => r.timelines)].flatMap((t) => t.requests);
+  const allRequests = sessionRequests(data);
   const inputs = costInputs(allRequests, data.prices);
 
   return (

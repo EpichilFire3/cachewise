@@ -90,6 +90,10 @@ export interface SessionView {
 /** Uncached input, reads, writes and output: every token a request, a run or a policy spent. */
 export const tokenTotal = (t: RequestView['tokens']): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit + t.output;
 
+/** Every request of a session and of its subagent runs: the session's own timelines first, then each run's. */
+export const sessionRequests = (s: Pick<SessionView, 'timelines' | 'subagents'>): RequestView[] =>
+  [...s.timelines, ...s.subagents.flatMap((run) => run.timelines)].flatMap((t) => t.requests);
+
 /** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
 export interface CostInputs {
   priced: number;

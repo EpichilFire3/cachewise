@@ -17,3 +17,6 @@ temp/
 *~
 nohup.out
 # <<< epf3 ignore list
+
+# dependencies; no trailing slash, so a worktree's node_modules link is ignored too
+node_modules
