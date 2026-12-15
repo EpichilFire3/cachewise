@@ -58,6 +58,24 @@ async function pressAll(page: Page): Promise<void> {
   for (const nth of [...page.places('show details').keys()].toReversed()) await page.press('show details', nth);
 }
 
+/**
+ * A matchMedia stand-in on the fake page, which has none, for a screen that asks whether motion should be
+ * reduced: no reduced motion, as playbackRig.ts answers with `reduced` false. Removed by the
+ * afterEach's unstubAllGlobals, once the page has unmounted.
+ */
+function stubMatchMedia(): void {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    media,
+    matches: /prefers-reduced-motion\s*:\s*no-preference/.test(media),
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => true,
+  }));
+}
+
 /** Lower case with no whitespace: text split over cells or text nodes compares the same. */
 const squash = (text: string): string => norm(text).replace(/\s/g, '');
 
@@ -316,6 +334,7 @@ describe('on a screen', () => {
     };
     const data: [QueryKey, unknown][] = [[['replay'], response]];
     const hovers = svgHovers(renderSeeded(data, createElement(HowItWorks), NOW));
+    stubMatchMedia();
     const page = await open(createElement(HowItWorks), data);
 
     await pressAll(page);
