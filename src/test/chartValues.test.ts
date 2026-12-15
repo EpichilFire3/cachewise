@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TimelineRequest } from '../core/howItWorks';
 import type { Money } from '../core/pricing';
 import { replayHistory } from '../core/replay';
-import { buildCharts, type Charts, type ClosedAway, type MedianPrefix } from '../core/replayCharts';
+import { buildCharts } from '../core/replayCharts';
 import type { ReplayResponse } from '../server/app';
 import { ChartValues } from '../ui/components/ChartValues';
 import { CostGraph } from '../ui/components/CostGraph';
@@ -18,11 +18,11 @@ import { Replay } from '../ui/screens/Replay';
 import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from '../ui/screens/ReplayCharts';
 import { mount, norm, type Page } from './detailsRig';
 import { removeTempDirs, T0 } from './jsonl';
-import { MIN, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
+import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, REPLAY_MODEL, req, session } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
-import { declared, rulesCovering, type El } from './theme';
+import { hides } from './theme';
 
 // Ticket #32 (origin discovered; the ticket body and the owner's ruling are the authority). Ruling A: each
 // chart gets a table of every value its hover shows, per bar, point or marker with its inputs, behind the
@@ -104,18 +104,6 @@ function svgHovers(markup: string): string[] {
     .filter((text) => text.trim() !== '');
 }
 
-/** Whether the element is kept from a reader: hidden, aria-hidden, or hidden by a rule of the theme. */
-function hides(el: El): boolean {
-  const covering = rulesCovering(el);
-  return (
-    el.attrs.includes('hidden') ||
-    el.attrs.includes('aria-hidden') ||
-    declared(covering, ['display']).includes('none') ||
-    declared(covering, ['visibility']).includes('hidden') ||
-    declared(covering, ['clip', 'clip-path']).some((v) => !['auto', 'none'].includes(v))
-  );
-}
-
 // The chart primitives, with inputs no other text on the page holds.
 
 const formatX = (x: number): string => `${x} qxmin`;
@@ -178,22 +166,7 @@ function timeline(count: number): ReactElement {
   return createElement(RequestTimeline, { requests: timelineRequests(count), awayMinutes: 10 });
 }
 
-// The Replay charts, over the fixtures replayScreen.test.ts uses.
-
-function replay() {
-  return replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 10 * MIN, { read: PREFIX })])], PRICES);
-}
-
-/** Forty closed non-busy away gaps of 1 to 40 minutes: past the 30-gap floor, so the next-ping curve is drawn. */
-function nonBusyGaps(): ClosedAway[] {
-  return Array.from({ length: 40 }, (_, k) => ({ end: T0 + (k + 1) * 60 * MIN, durationMs: (k + 1) * MIN, busy: false }));
-}
-
-function chartsOf(closed: ClosedAway[]): { charts: Charts; median: MedianPrefix } {
-  const charts = buildCharts(closed, [{ prefix: PREFIX, model: REPLAY_MODEL }], PRICES);
-  if (charts.median === null) throw new Error('the charts carry no median prefix');
-  return { charts, median: charts.median };
-}
+// The Replay charts, over the fixtures replayScreen.test.ts uses (replay, nonBusyGaps and chartsOf in replayFixtures.ts).
 
 function histogramChart(): ReactElement {
   const closed = [
