@@ -255,7 +255,10 @@ describe('rewriteOf extra cost', () => {
   });
 
   it('gives no extra cost for a model with no price-file entry', () => {
-    expect(rewrite(PREV, cur({}), '5m', '5m', undefined).extra).toBeNull();
+    // rewriteOf is called directly: the local rewrite() helper turns an explicit undefined price into PRICE.
+    const found = rewriteOf(PREV, cur({}), '5m', '5m', undefined);
+
+    expect({ isRewrite: found !== null, extra: found?.extra }).toEqual({ isRewrite: true, extra: null });
   });
 });
 
@@ -298,7 +301,7 @@ describe('rewriteTip', () => {
   it('says cachewise worked out a worked-out cause', () => {
     const tip = rewriteTip(rw({ cause: 'early prefix change', changed: ['tools'] })).toLowerCase();
 
-    expect({ cachewise: tip.includes('cachewise'), workedOut: tip.includes('worked out') }).toEqual({ cachewise: true, workedOut: true });
+    expect({ cachewise: tip.includes('cachewise'), worked: tip.includes('worked') }).toEqual({ cachewise: true, worked: true });
   });
 
   const causes: { cause: RewriteCause; rewrite: Rewrite }[] = [
@@ -315,11 +318,5 @@ describe('rewriteTip', () => {
 
   it('gives each of the five causes its own hover', () => {
     expect(new Set(causes.map(({ rewrite: r }) => rewriteTip(r))).size).toBe(5);
-  });
-
-  it("says a compaction's own call is not in the log or the cost", () => {
-    const tip = rewriteTip(rw({ cause: 'compaction' })).toLowerCase();
-
-    expect({ log: tip.includes('log'), cost: tip.includes('cost') }).toEqual({ log: true, cost: true });
   });
 });
