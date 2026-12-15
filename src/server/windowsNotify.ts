@@ -22,6 +22,8 @@ interface Toast {
   body: string;
   /** Where a click goes: a vscode:// or an http:// address. */
   launch: string;
+  /** A rewrite alert: it has a tag of its own, so it never replaces the session's notify notification. */
+  isAlert?: boolean;
 }
 
 export interface WindowsStatus {
@@ -123,8 +125,9 @@ function rampIcon(): Buffer {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
 }
 
-/** One toast per session: a newer one with the same tag and group replaces it. */
-const tagOf = (sessionId: string): string => createHash('sha256').update(sessionId).digest('hex').slice(0, 32);
+/** One toast per session and kind: a newer one with the same tag and group replaces it. */
+const tagOf = (sessionId: string, isAlert = false): string =>
+  createHash('sha256').update(isAlert ? `rewrite-alert:${sessionId}` : sessionId).digest('hex').slice(0, 32);
 
 const asInput = (data: object): string => Buffer.from(JSON.stringify(data), 'utf8').toString('base64');
 
@@ -143,7 +146,7 @@ export function createWindowsChannel(run: RunPowerShell = unreachable): WindowsC
         }, SEND_LIMIT_MS);
         timer.unref();
       });
-      const input = asInput({ title: toast.title, body: toast.body, launch: toast.launch, tag: tagOf(toast.sessionId), icon: rampIcon().toString('base64') });
+      const input = asInput({ title: toast.title, body: toast.body, launch: toast.launch, tag: tagOf(toast.sessionId, toast.isAlert), icon: rampIcon().toString('base64') });
       const sent = run(SEND_SCRIPT, input, controller.signal).then(
         ({ code }): Attempt => {
           if (code === 0) return { ok: true };

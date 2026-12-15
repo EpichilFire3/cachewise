@@ -184,6 +184,7 @@ export async function seedSettings(homeDir: string, patch: Partial<LiveSettings>
     notifyOn: false,
     notifyBeforeMinutes: 10,
     notifyChannel: 'browser',
+    rewriteAlerts: true,
     notifyOnSince: LIVE_NOW - HOUR,
     ...patch,
   });

@@ -2,12 +2,17 @@
 import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
 import type { Money } from './pricing';
+import type { AlertRewrite, Rewrite } from './rewrites';
+import type { RunTask } from './sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
 export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
 
 export const formatMoney = (m: Money, decimals?: number): string =>
   m.low === m.high ? usd(m.point, decimals) : `${usd(m.low, decimals)} to ${usd(m.high, decimals)}`;
+
+/** A token count to read at a glance, with the unit: 100,503 tokens. */
+export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
 export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
 
@@ -30,10 +35,29 @@ export interface Named {
 /** A session by its title, else its project and start time, else its project alone (Behaviour 52); the id belongs in a hover. */
 export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatTime(s.startTs)}`);
 
+/** A subagent run by its task and agent type, else by its session's name. */
+export function runName(task: RunTask | null, session: Named): string {
+  if (!task) return `subagent of ${sessionName(session)}`;
+  return task.agentType ? `${task.description} (${task.agentType})` : task.description;
+}
+
+/** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
+export function causeLabel(r: Rewrite): string {
+  if (r.cause === 'unknown') return r.isDetailMissing ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
+  return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
+}
+
 /** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs (Behaviour 17). */
 export function noticeText(notice: Notice): { title: string; body: string } {
   const left = notice.expiresAt - notice.at;
   const warmth = left > 0 ? `${Math.ceil(left / MINUTE)} min left before cold` : `cold since ${formatDayTime(notice.expiresAt)}`;
   const wake = notice.wake ? `wake now ${formatMoney(notice.wake.now, 2)}, after expiry ${formatMoney(notice.wake.cold, 2)}` : 'no price for this model';
   return { title: sessionName(notice), body: `${warmth}\n${wake}` };
+}
+
+/** The words of a rewrite alert, the same on both channels: the session, the conversation, the cause and what changed, the rewritten tokens and the extra cost. */
+export function alertText({ session, run, rewrite }: AlertRewrite): { title: string; body: string } {
+  const conversation = run ? `subagent run ${runName(run.task, session)}` : 'the session';
+  const cost = rewrite.extra ? formatMoney(rewrite.extra) : 'no price';
+  return { title: `Rewrite alert: ${sessionName(session)}`, body: `${conversation}: ${causeLabel(rewrite)}\n${formatTokens(rewrite.tokens)} rewritten, extra cost ${cost}` };
 }

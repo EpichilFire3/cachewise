@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
 import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
-import { totalRewrites, type RewriteTotals } from '../core/rewrites';
+import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
 import type { HookRecord } from '../core/live';
 import { addCostInputs, costInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
@@ -58,6 +58,8 @@ export interface SettingsResponse {
   filesRead: number;
   /** The hook replay, of which Settings shows the current M's row. */
   hook: HookReplay;
+  /** How many rewrites in the loaded logs would have sent a rewrite alert. */
+  alertCount: number;
 }
 
 function summarise(s: SessionView): SessionSummary {
@@ -126,6 +128,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       filesTotal: history.filesTotal,
       filesRead: history.filesRead,
       hook: hookReplay(history),
+      alertCount: findAlertRewrites(history.sessions).length,
     };
     return c.json(body);
   });

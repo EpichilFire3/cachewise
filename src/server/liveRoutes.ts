@@ -21,7 +21,7 @@ export function liveRoutes(live: Live): Hono {
     streamSSE(c, async (stream) => {
       const closed = new Promise<void>((resolve) => stream.onAbort(resolve));
       const unsubscribe = live.subscribe((event) => {
-        const data = JSON.stringify(event.type === 'live' ? event.snapshot : event.notice);
+        const data = JSON.stringify(event.type === 'live' ? event.snapshot : event.type === 'notify' ? event.notice : event.alert);
         void stream.writeSSE({ event: event.type, data }).catch(() => undefined);
       });
       await stream.writeSSE({ event: 'live', data: JSON.stringify(live.snapshot()) });
@@ -49,6 +49,14 @@ export function liveRoutes(live: Live): Hono {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
     if (typeof body?.sessionId !== 'string' || typeof body.shown !== 'boolean') return c.json({ error: 'not a notice report' }, 400);
     await live.reportNotice(body.sessionId, body.shown);
+    return c.json({ ok: true });
+  });
+
+  // The same report for a rewrite alert.
+  app.post('/live/alerted', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (typeof body?.sessionId !== 'string' || typeof body.shown !== 'boolean') return c.json({ error: 'not an alert report' }, 400);
+    live.reportAlert(body.sessionId, body.shown);
     return c.json({ ok: true });
   });
 
