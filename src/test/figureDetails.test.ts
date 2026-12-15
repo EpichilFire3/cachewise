@@ -31,11 +31,18 @@ function showDetails(markup: string): string[] {
     .filter((text) => text.includes('show details'));
 }
 
-/** Hover targets (elements carrying a title attribute, not a native control) that are keyboard stops. */
+/**
+ * Figure hover targets (elements carrying a title attribute, not a native control) that are keyboard stops.
+ * The warmth meter (role meter) is not a figure's hover target: it is part two of the ticket, its reading in
+ * its value text, so it is left out.
+ */
 function focusableHovers(markup: string): string[] {
   return keyboardStops(markup)
     .map((stop) => stop.tag)
-    .filter((tag) => attrOf(tag, 'title') !== undefined && !NATIVE.includes(elementOf(tag).tag));
+    .filter(
+      (tag) =>
+        attrOf(tag, 'title') !== undefined && attrOf(tag, 'role') !== 'meter' && !NATIVE.includes(elementOf(tag).tag),
+    );
 }
 
 function threeFigures(): string {

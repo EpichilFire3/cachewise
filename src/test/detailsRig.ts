@@ -205,7 +205,8 @@ export interface Page {
   around: (token: string) => El[];
   /** Clicks the `nth` button (0 first) whose text holds the phrase, as Enter on a focused button does, and lets React draw. */
   press: (phrase: string, nth?: number) => Promise<void>;
-  unmount: () => void;
+  /** Unmounts the tree and lets React's queued work (passive effect cleanups) drain while the page is still in place. */
+  unmount: () => Promise<void>;
 }
 
 async function settle(): Promise<void> {
@@ -225,6 +226,7 @@ export async function mount(tree: ReactElement, now: number): Promise<Page> {
 
   // React looks for a page once, when it loads, so it loads after the page is in place.
   const { createRoot } = await import('react-dom/client');
+  const { flushSync } = await import('react-dom');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 
   const client = new QueryClient();
@@ -257,9 +259,12 @@ export async function mount(tree: ReactElement, now: number): Promise<Page> {
       button.fire('click');
       await settle();
     },
-    unmount: () => {
-      root.unmount();
+    unmount: async () => {
+      // React flushes passive effects after unmount on a later tick; the stubbed window and page must
+      // still be there when it does, so the caller unstubs the globals only once this settles.
+      flushSync(() => root.unmount());
       client.clear();
+      await settle();
     },
   };
 }

@@ -21,8 +21,9 @@ async function open(tree: Parameters<typeof mount>[0]): Promise<Page> {
   return page;
 }
 
-afterEach(() => {
-  pages.splice(0).forEach((page) => page.unmount());
+afterEach(async () => {
+  // Each page unmounts and settles before the globals it stubbed are removed.
+  for (const page of pages.splice(0)) await page.unmount();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
