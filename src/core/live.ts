@@ -1,8 +1,8 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
 import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
-import { priceOf, priceRequest, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
+import { priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import type { PolicyId, ReplayResult } from './replay';
-import { prefixTokens, type ClosedAway } from './replayCharts';
+import { priceWriteOverRead, type ClosedAway } from './replayCharts';
 import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
 
 type LiveState = 'working' | 'waiting' | 'cold';
@@ -143,9 +143,7 @@ export function wakeCostsOfRequest(last: RequestView, prices: PriceFile): WakeCo
   const price = priceOf(prices, last.model);
   if (!price) return null;
   const tokens = inputTotal(last.tokens);
-  const now = priceRequest(prefixTokens('read', tokens), last.window, price);
-  const cold = priceRequest(prefixTokens(last.window === '5m' ? 'write5m' : 'write1h', tokens), last.window, price);
-  const penalty = { point: cold.point - now.point, low: cold.low - now.low, high: cold.high - now.high };
+  const { read: now, write: cold, extra: penalty } = priceWriteOverRead(tokens, last.window, price);
   return { tokens, model: last.model, price, now, cold, penalty };
 }
 

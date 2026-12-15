@@ -1,5 +1,6 @@
 import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
+import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
 import type { CostInputs, ForkSource, RequestView, RunTask } from '../../core/sessions';
 import { formatMoney, sessionName, type Named } from '../../core/wording';
 
@@ -95,4 +96,42 @@ export function costTip(what: string, inputs: CostInputs): string {
 export function unpricedTip(requests: RequestView[]): string {
   const models = [...new Set(requests.filter((r) => !r.cost).map((r) => r.model))];
   return `requests whose model has no price-file entry, left out of the cost: ${models.join(', ')}`;
+}
+
+const ALSO_WORDS: Record<AlsoChanged, string> = {
+  expiry: 'the cache had also expired',
+  'model switch': 'the model also changed',
+  tools: 'the tools also changed',
+  'system prompt': 'the system prompt also changed',
+  'earlier messages': 'an earlier message also changed',
+  settings: 'a setting also changed',
+};
+
+const REMEDY: Record<Exclude<RewriteCause, 'unknown'>, string> = {
+  compaction: 'A compaction starts a fresh cache by design; compact while the cache is still warm to save the rewrite.',
+  expiry: 'Come back inside the cache window, or use the 1-hour window where your plan allows it.',
+  'model switch': 'Stay on one model within a conversation; each model keeps a cache of its own.',
+  'early prefix change': 'Keep the tools, the system prompt, the settings and earlier messages as they are during a session; change them between sessions.',
+};
+
+/** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
+export function causeLabel(r: Rewrite): string {
+  if (r.cause === 'unknown') return r.isDetailMissing ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
+  return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
+}
+
+/** What a rewrite cause's hover says: who found it, what else changed, and what can be done about it (Behaviour 9). */
+export function rewriteTip(r: Rewrite): string {
+  const lines = [r.isRecorded ? 'Claude Code recorded this cause.' : 'cachewise worked this cause out.'];
+  if (r.also.length > 0) lines.push(`Also: ${r.also.map((a) => ALSO_WORDS[a]).join('; ')}.`);
+  if (r.cause !== 'unknown') lines.push(REMEDY[r.cause]);
+  else if (r.isDetailMissing) lines.push('A request record is missing, so a change could not be seen. Newer Claude Code versions write them.');
+  else lines.push('Both request records show no change, so there is nothing to change on your side.');
+  return lines.join('\n');
+}
+
+/** The inputs of a rewrite's extra cost, for its hover. */
+export function rewriteCostTip(r: Rewrite, price: ModelPrice | undefined): string {
+  if (!price) return "this request's model has no price-file entry, so there is no extra cost to show";
+  return `${formatTokens(r.tokens)} rewritten, priced at the cache write price less the cache read price (reads x${price.readMult} of $${price.inputPerM}/M)\n${checkedLine(price)}`;
 }

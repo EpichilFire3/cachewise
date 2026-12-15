@@ -1,6 +1,6 @@
 // The replay's three charts: the away-gap histogram, the break-even curve and the value of the next ping.
 import { fixedPingCount, MIN_HISTORY, MINUTE, penalty, pingCost, returnProbability, staysWarm } from './keepWarm';
-import { priceOf, priceRequest, type ModelPrice, type PriceFile, type Tokens } from './pricing';
+import { priceOf, priceRequest, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 
 /** An away gap that ended in a human prompt; an open one is used nowhere. */
 export interface ClosedAway {
@@ -71,6 +71,13 @@ export const prefixTokens = (field: 'read' | 'write5m' | 'write1h', prefix: numb
   output: 0,
   [field]: prefix,
 });
+
+/** What a prefix costs read, written on `window`, and the write less the read: the extra a cold cache costs over a warm one. */
+export function priceWriteOverRead(prefix: number, window: Window, price: ModelPrice): { read: Money; write: Money; extra: Money } {
+  const read = priceRequest(prefixTokens('read', prefix), window, price);
+  const write = priceRequest(prefixTokens(window === '5m' ? 'write5m' : 'write1h', prefix), window, price);
+  return { read, write, extra: { point: write.point - read.point, low: write.low - read.low, high: write.high - read.high } };
+}
 
 function buildHistogram(closed: ClosedAway[]): HistogramBin[] {
   const bins: HistogramBin[] = BIN_EDGES_MIN.map((fromMin, i) => ({ fromMin, toMin: BIN_EDGES_MIN[i + 1] ?? null, nonBusy: 0, busy: 0 }));

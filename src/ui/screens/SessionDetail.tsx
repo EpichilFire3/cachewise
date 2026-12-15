@@ -4,8 +4,11 @@ import { priceOf, type ModelPrice } from '../../core/pricing';
 import { costInputs, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
+import { CauseCell } from '../components/CauseCell';
 import { Details, DetailsButton } from '../components/Details';
+import { ExtraCostCell } from '../components/ExtraCostCell';
 import { NoLogs } from '../components/NoLogs';
+import { Rewrites } from '../components/Rewrites';
 import { Tip } from '../components/Tip';
 import { costTip, forkTip, formatDuration, formatTokens, requestTip, runName, tokensTip, unpricedTip } from '../lib/format';
 import { formatMoney, formatTime, sessionName } from '../../core/wording';
@@ -38,6 +41,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
             <th>Badge</th>
             <th>Gap</th>
             <th>Stop</th>
+            <th>Rewrite</th>
             <th className="num">Cost</th>
             <th className="num">Tokens</th>
           </tr>
@@ -54,6 +58,13 @@ function Timeline({ timeline, prices }: TimelineProps) {
               </td>
               <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
               <td>{r.stop}</td>
+              <td>
+                {r.rewrite && (
+                  <>
+                    <CauseCell rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} />
+                  </>
+                )}
+              </td>
               <td className="num">
                 <Tip tip={requestTip(r, priceOf(prices, r.model))}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
               </td>
@@ -218,6 +229,8 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
           )}
         </p>
       </Details>
+      <h2>Rewrites</h2>
+      <Rewrites session={data} />
       <h2>Requests</h2>
       <Timelines timelines={data.timelines} prices={data.prices} />
       <h2>Away gaps</h2>
