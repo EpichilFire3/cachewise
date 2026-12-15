@@ -336,10 +336,12 @@ describe('on a screen', () => {
     const hovers = svgHovers(renderSeeded(data, createElement(HowItWorks), NOW));
     stubMatchMedia();
     const page = await open(createElement(HowItWorks), data);
+    // Counted before the press: a pressed control no longer reads Show details.
+    const controls = page.places('show details').length;
 
     await pressAll(page);
 
-    expect({ controls: page.places('show details').length > 0, hovers: hovers.length > 0, unread: unread(page, hovers) }).toEqual({
+    expect({ controls: controls > 0, hovers: hovers.length > 0, unread: unread(page, hovers) }).toEqual({
       controls: true,
       hovers: true,
       unread: [],
