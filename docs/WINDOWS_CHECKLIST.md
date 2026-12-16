@@ -49,6 +49,12 @@ The suite runs on POSIX only. This list is how cachewise is checked on native Wi
 - [ ] The listener window prints a `POST /api/hook` request whose body is exactly `{"session_id":"abc-1"}`: the id is there and `secret words` is not anywhere in the request. A form that posted the whole payload fails here.
 - [ ] With the listener stopped (it ends after one request), run the same `'{"session_id":"abc-1"}' | powershell -NoProfile -File $env:TEMP\cw-hook.ps1` again: it prints nothing, returns within about a second, and `$LASTEXITCODE` prints `0`.
 
+## Plan usage
+
+- [ ] With Claude Code installed natively (`Get-Command claude` names a `claude.exe`) and cachewise running, open Live and press Check plan usage. The button reads "Checking plan usage..." and is disabled for a few seconds, then Live shows "Plan usage as of" a time, a "session: <n>% used, resets <date and time>" line and one line for each week, and no line naming a skill or a subagent.
+- [ ] Where Claude Code is also installed through npm (`Get-Command claude -All` lists a `claude.cmd`), take the native `claude.exe` off the PATH for this item, restart cachewise and press Check plan usage again: the same lines show. This is the `claude.cmd` run through cmd.exe.
+- [ ] Start cachewise from a PowerShell window whose PATH has no `claude` (`$env:Path = 'C:\Windows\System32'`, then `cachewise`) and press Check plan usage: Live says "Claude Code's `claude` command is not on the PATH cachewise runs with".
+
 ## Windows notification and click
 
 - [ ] Start clean. Open Settings and check that it says nothing has been written for Windows notifications. If it names the registry entry (`HKCU:\Software\Classes\AppUserModelId\cachewise`) and the icon (`%LOCALAPPDATA%\cachewise-icon.png`), run the removal command Settings shows, then reload Settings and check it says nothing has been written. WSL and native Windows share the same Windows user registry and `%LOCALAPPDATA%`, so a notification sent earlier from a WSL install leaves both behind.
