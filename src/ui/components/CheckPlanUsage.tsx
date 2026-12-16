@@ -1,4 +1,4 @@
-import { formatClock } from '../../core/wording';
+import { formatClockSeconds } from '../../core/wording';
 import { useCheckPlanUsage } from '../api/live';
 
 /** The button that reads the subscription's plan usage on a press, and the answer to that press until the page is left. */
@@ -13,7 +13,7 @@ export function CheckPlanUsage() {
       {data && !data.ok && <p role="status">{data.message}</p>}
       {data?.ok && (
         <section aria-label="Plan usage">
-          <p>Plan usage as of {formatClock(data.at)}</p>
+          <p>Plan usage as of {formatClockSeconds(data.at)}</p>
           <ul>
             {data.lines.map((line) => (
               <li key={line.label}>
