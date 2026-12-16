@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
 import { watch, type FSWatcher } from 'node:fs';
 import { appendFile, utimes } from 'node:fs/promises';
+import { createServer as createHttpServer, request, type Server as HttpServer } from 'node:http';
+import { createServer as createNetServer, type Server as NetServer, type Socket } from 'node:net';
 import { join } from 'node:path';
 import type { Hono } from 'hono';
 import { vi } from 'vitest';
@@ -216,7 +218,28 @@ export function stopRig(rig: LiveRig): void {
   rig.live.close();
 }
 
+const listeners: HttpServer[] = [];
+const hangers: { server: NetServer; sockets: Socket[] }[] = [];
+
 export async function closeRigs(): Promise<void> {
+  await Promise.all(
+    listeners.splice(0).map(
+      (server) =>
+        new Promise<void>((resolve) => {
+          server.closeAllConnections();
+          server.close(() => resolve());
+        }),
+    ),
+  );
+  await Promise.all(
+    hangers.splice(0).map(
+      ({ server, sockets }) =>
+        new Promise<void>((resolve) => {
+          sockets.forEach((s) => s.destroy());
+          server.close(() => resolve());
+        }),
+    ),
+  );
   watchers.splice(0).forEach((watcher) => watcher.close());
   await Promise.all(readers.splice(0).map((reader) => reader.cancel()));
   lives.splice(0).forEach((live) => live.close());
@@ -229,7 +252,158 @@ export async function appendLines(dirs: Dirs, at: number, ...lines: string[]): P
   await touchSession(dirs, at);
 }
 
-export async function sendJson(app: Hono, method: string, path: string, body: string): Promise<Response> {
+export interface Received {
+  method: string;
+  path: string;
+  body: string;
+}
+
+export interface Listener {
+  port: number;
+  /** The real app each request is handed to; null: the listener answers 200 {"ok":true} itself. */
+  target: { app: Hono | null };
+  /** The next request not yet taken, in arrival order. */
+  next: () => Promise<Received>;
+}
+
+async function answerFor(target: { app: Hono | null }, got: Received): Promise<{ status: number; body: string }> {
+  if (target.app === null) return { status: 200, body: '{"ok":true}' };
+  const response = await target.app.request(got.path, { method: got.method, headers: { 'content-type': 'application/json' }, body: got.body });
+  return { status: response.status, body: await response.text() };
+}
+
+/** An HTTP listener on 127.0.0.1 that records every request it receives; closed by closeRigs. */
+export function openListener(): Promise<Listener> {
+  const target: { app: Hono | null } = { app: null };
+  const arrived: Received[] = [];
+  const waiting: ((got: Received) => void)[] = [];
+  const server = createHttpServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const got: Received = { method: req.method ?? '', path: req.url ?? '', body: Buffer.concat(chunks).toString('utf8') };
+      const waiter = waiting.shift();
+      if (waiter === undefined) arrived.push(got);
+      else waiter(got);
+      answerFor(target, got).then(
+        (out) => {
+          res.writeHead(out.status, { 'content-type': 'application/json' });
+          res.end(out.body);
+        },
+        () => {
+          res.writeHead(500);
+          res.end();
+        },
+      );
+    });
+  });
+  listeners.push(server);
+  const next = (): Promise<Received> =>
+    new Promise((resolve) => {
+      const got = arrived.shift();
+      if (got === undefined) waiting.push(resolve);
+      else resolve(got);
+    });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        reject(new Error('no port'));
+        return;
+      }
+      resolve({ port: address.port, target, next });
+    });
+  });
+}
+
+/** A server on 127.0.0.1 that accepts connections and never answers; closed by closeRigs. */
+export function neverAnswers(): Promise<number> {
+  const sockets: Socket[] = [];
+  const server = createNetServer((socket) => {
+    sockets.push(socket);
+  });
+  hangers.push({ server, sockets });
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        reject(new Error('no port'));
+        return;
+      }
+      resolve(address.port);
+    });
+  });
+}
+
+/** A port on 127.0.0.1 that was free a moment ago. */
+export async function freePort(): Promise<number> {
+  const server = createNetServer();
+  const port = await new Promise<number>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') reject(new Error('no port'));
+      else resolve(address.port);
+    });
+  });
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
+
+export interface Call {
+  method: string;
+  path: string;
+  host: string;
+  origin?: string;
+  body?: string;
+}
+
+export interface Answer {
+  status: number;
+  mediaType: string;
+  /** The body parsed as JSON, or its raw text when it is not JSON; empty for an event stream. */
+  body: unknown;
+}
+
+export function parsedBody(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError) return text;
+    throw error;
+  }
+}
+
+/**
+ * Sends one request to a running server over node:http, which sends the Host header named here (fetch would
+ * derive it from the URL). An event stream is cut at its headers so a stream that opens cannot hang.
+ */
+export function send(port: number, call: Call): Promise<Answer> {
+  const headers: Record<string, string> = { Host: call.host, Connection: 'close' };
+  if (call.origin !== undefined) headers['Origin'] = call.origin;
+  if (call.body !== undefined) headers['Content-Type'] = 'application/json';
+  return new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port, method: call.method, path: call.path, headers, agent: false }, (res) => {
+      const status = res.statusCode ?? 0;
+      const mediaType = (res.headers['content-type'] ?? '').split(';')[0]!.trim();
+      if (mediaType === 'text/event-stream') {
+        resolve({ status, mediaType, body: '' });
+        res.destroy();
+        return;
+      }
+      const chunks: Buffer[] = [];
+      res.on('data', (chunk: Buffer) => chunks.push(chunk));
+      res.on('end', () => resolve({ status, mediaType, body: parsedBody(Buffer.concat(chunks).toString('utf8')) }));
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end(call.body);
+  });
+}
+
+export async function sendJson(app: Hono,method: string, path: string, body: string): Promise<Response> {
   return await app.request(path, { method, headers: { 'content-type': 'application/json' }, body });
 }
 

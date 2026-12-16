@@ -1,5 +1,6 @@
 import { computeWarmth, inputTotal, isColdAt, type LiveCard as Card, type WakeCosts } from '../../core/live';
 import { tokenTotal } from '../../core/sessions';
+import { differs, missesLine, saysLine } from '../../core/statusLine';
 import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
 import { EXPOSURE_NOTE, forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
@@ -40,6 +41,20 @@ function Recommendation({ card, wake }: { card: Card; wake: WakeCosts }) {
           : `fine to let it cool (waking costs about ${formatMoney(wake.cold, 2)})`}
       </Tip>
     </p>
+  );
+}
+
+/** Claude Code's own reading of the cache, from the status line report, beside cachewise's countdown; it is marked when the two disagree. */
+function ClaudeCodeSays({ card, now, isCold }: { card: Card; now: number; isCold: boolean }) {
+  const report = card.statusLine;
+  if (!report) return null;
+  const misses = missesLine(report);
+  return (
+    <>
+      <p>{saysLine(report, now)}</p>
+      {misses && <p>{misses}</p>}
+      {differs(report, { window: card.window, expiresAt: card.expiresAt, isCold }, now) && <p className="warn">differs from cachewise&apos;s reading</p>}
+    </>
   );
 }
 
@@ -92,6 +107,7 @@ export function LiveCard({ card }: LiveCardProps) {
             </Tip>
           </p>
         )}
+        <ClaudeCodeSays card={card} now={now} isCold={state === 'cold'} />
         {card.notifyDue !== null && card.notifyDue > now && (
           <p>
             <Tip tip={`the notify hook fires at ${formatClock(card.notifyDue)} unless you prompt or cancel`}>notify in {formatCountdown(card.notifyDue - now)}</Tip>{' '}

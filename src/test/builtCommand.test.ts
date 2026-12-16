@@ -7,7 +7,7 @@ import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureDirs, removeTempDirs, tempDir, type Dirs } from './jsonl';
-import { deadline } from './liveFixtures';
+import { deadline, freePort } from './liveFixtures';
 
 // Ticket #41, spec Behaviour 2, Behaviour 3 and Failure 31, observed on the cachewise command itself. The command
 // is built once with the package's own build:server script into a temporary package folder laid out as an
@@ -171,14 +171,6 @@ function listenOn(server: Server, port: number): Promise<number> {
       else resolve(address.port);
     });
   });
-}
-
-/** A port on 127.0.0.1 that was free a moment ago. */
-async function freePort(): Promise<number> {
-  const server = createServer();
-  const port = await listenOn(server, 0);
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
 }
 
 /** A port on 127.0.0.1 held by a test server until the test ends. */

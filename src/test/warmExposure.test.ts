@@ -46,6 +46,8 @@ const WIDE_5M: Usage = { input: 2_000, read: 180_000, write5m: 18_000, output: 5
 const SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } });
 const SNIPPET_POWERSHELL = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true', shell: 'powershell' }] }] } });
 
+const STATUS_LINE_SNIPPET = JSON.stringify({ statusLine: { type: 'command', command: 'true' } });
+
 const SETTINGS: Settings = {
   hookRoute: false,
   notifyOn: false,
@@ -78,7 +80,17 @@ function cardOf(view: SessionView, now: number): Card {
 }
 
 function liveResponse(cards: Card[], now: number): LiveResponse {
-  return { logDir: '/logs', found: true, now, cards, settings: SETTINGS, hookSnippet: SNIPPET, hookSnippetPowerShell: SNIPPET_POWERSHELL };
+  return {
+    logDir: '/logs',
+    found: true,
+    now,
+    cards,
+    settings: SETTINGS,
+    receipts: { startedAt: T0, hook: null, statusLine: null },
+    hookSnippet: SNIPPET,
+    hookSnippetPowerShell: SNIPPET_POWERSHELL,
+    statusLineSnippet: STATUS_LINE_SNIPPET,
+  };
 }
 
 /** The text a reader sees, with whitespace before "," and ":" dropped (Ruling 1). */

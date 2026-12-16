@@ -1,11 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { request } from 'node:http';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SessionsResponse } from '../server/app';
 import { loadSettings, type LiveSettings } from '../server/liveSettings';
 import { refuse, startServer, type Running } from '../server/start';
 import { assistant, fixtureDirs, oneSession, removeTempDirs, T0, tempDir } from './jsonl';
+import { parsedBody, send, type Answer } from './liveFixtures';
 
 // Ticket #16 (DNS rebinding): a request whose Host header is not 127.0.0.1, localhost or [::1] on the
 // server's own port is refused with 403 and an empty JSON error body, on every route; a request with a
@@ -41,57 +41,6 @@ async function start(): Promise<Started> {
   await writeFile(join(uiDir, 'index.html'), '<!doctype html><title>cachewise</title>');
   running = await startServer({ port: 0, ...dirs }, uiDir);
   return { port: running.port, homeDir: dirs.homeDir };
-}
-
-interface Call {
-  method: string;
-  path: string;
-  host: string;
-  origin?: string;
-  body?: string;
-}
-
-interface Answer {
-  status: number;
-  mediaType: string;
-  /** The body parsed as JSON, or its raw text when it is not JSON; empty for an event stream. */
-  body: unknown;
-}
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch (error) {
-    if (error instanceof SyntaxError) return text;
-    throw error;
-  }
-}
-
-/**
- * Sends one request to the server over node:http, which sends the Host header named here (fetch would
- * derive it from the URL). An event stream is cut at its headers so a stream that opens cannot hang.
- */
-function send(port: number, call: Call): Promise<Answer> {
-  const headers: Record<string, string> = { Host: call.host, Connection: 'close' };
-  if (call.origin !== undefined) headers['Origin'] = call.origin;
-  if (call.body !== undefined) headers['Content-Type'] = 'application/json';
-  return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', port, method: call.method, path: call.path, headers, agent: false }, (res) => {
-      const status = res.statusCode ?? 0;
-      const mediaType = (res.headers['content-type'] ?? '').split(';')[0]!.trim();
-      if (mediaType === 'text/event-stream') {
-        resolve({ status, mediaType, body: '' });
-        res.destroy();
-        return;
-      }
-      const chunks: Buffer[] = [];
-      res.on('data', (chunk: Buffer) => chunks.push(chunk));
-      res.on('end', () => resolve({ status, mediaType, body: parsed(Buffer.concat(chunks).toString('utf8')) }));
-      res.on('error', reject);
-    });
-    req.on('error', reject);
-    req.end(call.body);
-  });
 }
 
 /** Names that only the tool's own data carries: the seeded request id and the session, settings and live fields. */
@@ -144,7 +93,7 @@ function built(call: Built): Request {
 /** What refuse decided: 'let through' for undefined, else the refusal's status, body kind and leaked data markers. */
 async function verdict(response: Response | undefined): Promise<'let through' | ReturnType<typeof refusal>> {
   if (response === undefined) return 'let through';
-  return refusal({ status: response.status, mediaType: '', body: parsed(await response.text()) });
+  return refusal({ status: response.status, mediaType: '', body: parsedBody(await response.text()) });
 }
 
 const REFUSED = { status: 403, jsonErrorBody: true, leaks: [] };

@@ -43,6 +43,10 @@ It reads the Claude Code log folder and keeps its own files in its own home fold
 
 Settings shows two hook snippets: "macOS, Linux, WSL, Git Bash" and "Windows PowerShell". Copy the one for where Claude Code runs and paste its `hooks` entries into Claude Code's settings file (`~/.claude/settings.json`, or `%USERPROFILE%\.claude\settings.json` on Windows), merging them with any `hooks` you already have. cachewise never writes that file. Each snippet sends the session id and nothing else of the hook payload to 127.0.0.1 and your port. The Windows PowerShell snippet's hook entry sets its shell to PowerShell, so it needs no Git Bash. Settings offers the Windows notification channel only where `powershell.exe` can be found: on native Windows, and under WSL.
 
+#### Paste the status line snippet
+
+Settings also shows a status line snippet: a `statusLine` entry for the same settings file. Paste it in to see Claude Code's own reading of the cache beside cachewise's on each live card ("Claude Code says ...", with a mark when the two differ). The command is one `node -e` line, the same for sh, Git Bash, PowerShell and cmd. It prints a short line in the status line (for example "cache warm, 4 min left") and sends the session id and Claude Code's `prompt_cache` to 127.0.0.1 and your port, and nothing else of the status line input. There is no switch in Settings: pasting the snippet is what turns it on, and a stopped cachewise costs the status line no noticeable time. The report is kept in memory only. It needs Claude Code 2.1.251 or later (miss causes 2.1.260 or later), reports the main conversation only, and was checked in the terminal CLI; the VS Code extension's panel has not been checked. Claude Code takes one status line per settings file, so pasting this replaces one you already have. Settings shows the last hook and the last status line report cachewise received, so you can tell the routes work apart from the log watcher.
+
 The steps to check an install on native Windows are in `docs/WINDOWS_CHECKLIST.md`.
 
 ## Run it from a clone

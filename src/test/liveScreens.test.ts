@@ -50,10 +50,22 @@ const SNIPPET_POWERSHELL = JSON.stringify({
   },
 });
 
+const STATUS_LINE_SNIPPET = JSON.stringify({ statusLine: { type: 'command', command: 'true' } });
+
 const HOOK_ON: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', rewriteAlerts: true, notifyOnSince: T0 - MIN };
 
 function liveResponse(cards: LiveCard[], settings: Settings = HOOK_ON): LiveResponse {
-  return { logDir: '/logs', found: true, now: NOW, cards, settings, hookSnippet: SNIPPET, hookSnippetPowerShell: SNIPPET_POWERSHELL };
+  return {
+    logDir: '/logs',
+    found: true,
+    now: NOW,
+    cards,
+    settings,
+    receipts: { startedAt: T0, hook: null, statusLine: null },
+    hookSnippet: SNIPPET,
+    hookSnippetPowerShell: SNIPPET_POWERSHELL,
+    statusLineSnippet: STATUS_LINE_SNIPPET,
+  };
 }
 
 function seededLive(response: LiveResponse): QueryClient {

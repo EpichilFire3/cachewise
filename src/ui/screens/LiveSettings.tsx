@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { isMinutes, MAX_MINUTES } from '../../core/hook';
 import { CHANNELS } from '../../core/live';
+import { receiptLine } from '../../core/statusLine';
 import { useSettings } from '../api/history';
 import { useLive, useUpdateLiveSettings, useWindowsStatus } from '../api/live';
 import { askPermission, currentPermission } from '../lib/notify';
@@ -64,7 +65,7 @@ export function LiveSettings() {
 
   if (isPending) return <p role="status">Loading live settings...</p>;
   if (error) return <p role="alert">Could not load live settings: {error.message}</p>;
-  const { settings } = data;
+  const { settings, receipts } = data;
   const isRefused = permission === 'denied' || permission === 'unsupported';
   // Windows takes over from a refused browser, so the hook is unable to notify only once Windows is known not to be available (Failure 32).
   const isUnable = isRefused && windows !== undefined && !windows.available;
@@ -85,6 +86,7 @@ export function LiveSettings() {
           hook event makes the watcher read early
         </label>
       </p>
+      <p>{receiptLine('hook', receipts.hook, receipts.startedAt)}</p>
       <p>
         <label>
           <input type="checkbox" checked={settings.notifyOn} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
@@ -150,6 +152,21 @@ export function LiveSettings() {
       <pre>{data.hookSnippet}</pre>
       <h4>Windows PowerShell</h4>
       <pre>{data.hookSnippetPowerShell}</pre>
+      <h3>Status line snippet</h3>
+      <p>
+        Paste this into Claude Code's settings to show Claude Code's own reading of the cache on each live card, beside cachewise's. It prints a short cache
+        line in the status line and sends the session id and Claude Code's cache reading to 127.0.0.1 and your port, and nothing else of the status line
+        input. It is the same text for sh, Git Bash, PowerShell and cmd, and it gives up on a stopped server within a fraction of a second. cachewise does
+        not write the settings file, and there is no switch here: pasting the snippet is what turns the report on.
+      </p>
+      <ul>
+        <li>Needs Claude Code 2.1.251 or later; the miss causes need 2.1.260 or later.</li>
+        <li>Reports the main conversation only.</li>
+        <li>Checked in the terminal CLI. The VS Code extension's panel has not been checked.</li>
+        <li>Claude Code takes one status line per settings file, so pasting this replaces a status line already there.</li>
+      </ul>
+      <pre>{data.statusLineSnippet}</pre>
+      <p>{receiptLine('statusLine', receipts.statusLine, receipts.startedAt)}</p>
     </>
   );
 }
