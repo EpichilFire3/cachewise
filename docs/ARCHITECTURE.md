@@ -51,7 +51,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
   timers, sends a rewrite alert for each new request that rewrites enough of the cache
   and pushes state to open tabs by server-sent events; `liveRoutes.ts`
-  is its API and the hook and status line endpoints; `liveSettings.ts` and `hookLog.ts` are the
+  is its API and the hook and status line endpoints; `receipts.ts` holds the hook and status line
+  receipts and the status line reports in memory; `liveSettings.ts` and `hookLog.ts` are the
   settings file and the hook log in the home folder. `windowsNotify.ts` sends and
   removes the Windows notifications and reports what has been registered for them,
   through the PowerShell step `powershell.ts` wires in (the first of the two places a process
@@ -106,7 +107,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `claude.exe` is run directly and a `claude.cmd` shim through cmd.exe, with no other shell
   anywhere. Plan usage is never stored and is not in the live state.
 - Some state is held in memory only and is lost when the server stops or, for a report, when the
-  session's card leaves Live: the status line reports (`statusLineEvent` in `server/live.ts`, kept
+  session's card leaves Live: the status line reports (held by `server/receipts.ts`, kept
   per known live session from the `/api/statusline` post, and carried on each live card), the hook
   receipt and the status line receipt (the last post of each route that carried a usable session id,
   carried in the live state for Settings). None is written to the home folder, the hook log or the
