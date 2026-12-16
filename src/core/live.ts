@@ -280,18 +280,18 @@ export const hookSnippetPowerShell = (port: number): string => snippetOf([{ hook
 /**
  * The status line command: a one-line `node -e` program, the same text for sh, Git Bash, PowerShell and cmd, because it holds no `$`, backtick,
  * double quote, `%` or backslash for any of them to rewrite inside the double quotes. It prints its line from the input alone, so the line is the
- * same with cachewise stopped, then posts the session id and `prompt_cache` and nothing else of the input (the working folder and transcript path
- * stay home). The connect has its own quarter-second limit and the whole request a second, and every failure ends in exit 0: a refused connect to
- * 127.0.0.1 takes about 2 s on Windows and the status line runs on every update (docs/MISTAKES.md, windows-loopback-refused-connect-slow).
+ * same with cachewise stopped, then posts the session id and `prompt_cache` as it came, whatever it holds, since the server reads what it can
+ * (Behaviour 35), and nothing else of the input (the working folder and transcript path stay home). The connect has its own quarter-second
+ * limit and the whole request a second, and every failure ends in exit 0: a refused connect to 127.0.0.1 takes about 2 s on Windows and the
+ * status line runs on every update (docs/MISTAKES.md, windows-loopback-refused-connect-slow).
  */
 const statusLineProgram = (port: number): string =>
   [
     "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{",
     "let i={};try{i=JSON.parse(d)||{}}catch(e){}",
-    "const p=i.prompt_cache,e=p&&p.expires_at,t=typeof e=='number'?e*1000-Date.now():0;",
-    "if(typeof p!='object'||p===null||Array.isArray(p)){console.log('cache: no data yet');return}",
-    "console.log(p.warm===false?'cache cold':p.warm===true&&typeof e=='number'?t<=0?'cache cold':t<60000?'cache warm, under 1 min left':'cache warm, '+Math.floor(t/60000)+' min left':'cache: no data yet');",
-    "if(typeof i.session_id!='string')return;",
+    "const p=i.prompt_cache,o=typeof p=='object'&&p!==null&&!Array.isArray(p)?p:{},e=o.expires_at,t=typeof e=='number'?e*1000-Date.now():0;",
+    "console.log(o.warm===false?'cache cold':o.warm===true&&typeof e=='number'?t<=0?'cache cold':t<60000?'cache warm, under 1 min left':'cache warm, '+Math.floor(t/60000)+' min left':'cache: no data yet');",
+    "if(p===undefined||typeof i.session_id!='string')return;",
     `const q=require('http').request({host:'127.0.0.1',port:${port},path:'/api/statusline',method:'POST',agent:false,headers:{'content-type':'application/json'}},r=>r.resume());`,
     "const c=setTimeout(()=>q.destroy(),250);q.on('error',()=>clearTimeout(c));",
     "q.on('socket',s=>s.connecting?s.once('connect',()=>clearTimeout(c)):clearTimeout(c));",
