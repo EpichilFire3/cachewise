@@ -51,6 +51,9 @@ The suite runs on POSIX only. This list is how cachewise is checked on native Wi
 
 ## Windows notification and click
 
+- [ ] Start clean. Open Settings and check that it says nothing has been written for Windows notifications. If it names the registry entry (`HKCU:\Software\Classes\AppUserModelId\cachewise`) and the icon (`%LOCALAPPDATA%\cachewise-icon.png`), run the removal command Settings shows, then reload Settings and check it says nothing has been written. WSL and native Windows share the same Windows user registry and `%LOCALAPPDATA%`, so a notification sent earlier from a WSL install leaves both behind.
+
+  Note: with the Windows channel and "Rewrite alerts" on (the default), a rewrite alert registers the entry and icon even while the notify hook is off. This is expected: the name and icon are registered the first time a notification is sent.
 - [ ] Settings, "Notify channel", lists Browser and Windows.
 - [ ] Choose Windows, switch on the notify hook, and set 1 minute before cold. Claude Code caches for an hour by default, so the notification would come about 59 minutes after a turn. To test in minutes, start the test Claude Code session from a PowerShell window with `$env:FORCE_PROMPT_CACHING_5M = '1'` set first: the cache then expires in about 5 minutes. It affects only that session and writes nothing under the `.claude` folder. After a turn in that session, about 4 minutes later a Windows notification appears with the session name and the wake cost.
 - [ ] Click it. With the session-focus helper installed in `%USERPROFILE%\.vscode\extensions` and the session started from VS Code, VS Code focuses that session. With the helper in neither that folder nor `%USERPROFILE%\.vscode-server\extensions`, your browser opens the session's page in cachewise.
