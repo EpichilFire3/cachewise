@@ -5,7 +5,7 @@ import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type Ho
 import { awayGapRequests, dueTime } from '../core/hook';
 import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
-import { parseReport, type HookOutcome, type Receipt, type Receipts, type StatusLineOutcome, type StatusLineReport } from '../core/statusLine';
+import type { HookOutcome, Receipts, StatusLineReport } from '../core/statusLine';
 import { findAlertRewrites } from '../core/rewrites';
 import { alertText } from '../core/wording';
 import type { Config } from './config';
@@ -14,6 +14,7 @@ import { loadHistory, scanSignature, type History } from './history';
 import { narrowHomeFolder } from './homeFolder';
 import { appendHookRecord, appendHookRecordSync, loadHookLog } from './hookLog';
 import { loadSettings, saveSettings, type LiveSettings, type SettingsPatch } from './liveSettings';
+import { createReceipts } from './receipts';
 import { createWindowsChannel, type RunPowerShell, type WindowsStatus } from './windowsNotify';
 
 const SCAN_MS = 5000;
@@ -42,8 +43,8 @@ export interface Live {
   records: (sessionId: string) => HookRecord[];
   /** A Claude Code hook event: records the receipt, and reads the named session early when the hook route is on and the session is known. */
   hookEvent: (sessionId: string) => Promise<void>;
-  /** A status line post: records the receipt, and keeps the report when the session is known. `promptCache` is the posted value as it came. */
-  statusLineEvent: (sessionId: string, promptCache: unknown) => void;
+  /** A status line post: records the receipt, and keeps the report when the session is known. */
+  statusLineEvent: (sessionId: string, report: StatusLineReport) => void;
   updateSettings: (patch: SettingsPatch) => Promise<LiveSettings>;
   /** A tab's report of whether it showed the notification just fired for the session; resolves once the fire is recorded. */
   reportNotice: (sessionId: string, shown: boolean) => Promise<void>;
@@ -88,11 +89,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   // One alert at a time: a session's newer alert replaces its older, and a tab's report is matched to the alert it answers.
   let alerting: Promise<unknown> = Promise.resolve();
   let isClosed = false;
-  const startedAt = Date.now();
-  let hookReceipt: Receipt<HookOutcome> | null = null;
-  let statusLineReceipt: Receipt<StatusLineOutcome> | null = null;
-  // One report per session, until its card leaves Live or the server stops.
-  const reports = new Map<string, StatusLineReport>();
+  const receipts = createReceipts();
 
   /** Runs one change of live state at a time: reloads, settings, cancels and fires all touch the same timers. */
   const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
@@ -143,16 +140,14 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   /** The live cards with their status line reports; a report whose card is no longer live is dropped here. */
   function liveCards(): LiveCard[] {
     const notifyDue = Object.fromEntries([...pending.values()].map((p) => [p.sessionId, p.dueAt]));
-    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue, reports });
-    for (const id of reports.keys()) {
-      if (!cards.some((c) => c.sessionId === id)) reports.delete(id);
-    }
+    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue, reports: receipts.reports });
+    receipts.prune(cards);
     return cards;
   }
 
   function snapshot(): LiveSnapshot {
     const cards = liveCards();
-    return { logDir, found: history.found, now: Date.now(), cards, settings, receipts: { startedAt, hook: hookReceipt, statusLine: statusLineReceipt } };
+    return { logDir, found: history.found, now: Date.now(), cards, settings, receipts: receipts.current() };
   }
 
   function emit(event: LiveEvent): void {
@@ -277,7 +272,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   function refresh(): Promise<void> {
     return exclusive(reload).then(() => {
       // A card can leave Live with no file changing, so a report is dropped on the scan, not only when a tab asks.
-      if (reports.size > 0) liveCards();
+      if (receipts.reports.size > 0) liveCards();
       broadcast();
     });
   }
@@ -307,15 +302,12 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     hookEvent: async (sessionId) => {
       const isKnown = history.sessions.some((s) => s.id === sessionId);
       const outcome: HookOutcome = !isKnown ? 'no such session' : settings.hookRoute ? 'read early' : 'ignored, route off';
-      hookReceipt = { at: Date.now(), sessionId, outcome };
+      receipts.hookReceived(sessionId, outcome);
       if (outcome === 'read early') await refresh();
       else broadcast();
     },
-    statusLineEvent: (sessionId, promptCache) => {
-      const at = Date.now();
-      const isKnown = history.sessions.some((s) => s.id === sessionId);
-      if (isKnown) reports.set(sessionId, parseReport(promptCache, at));
-      statusLineReceipt = { at, sessionId, outcome: isKnown ? 'kept' : 'no such session' };
+    statusLineEvent: (sessionId, report) => {
+      receipts.statusLineReceived(sessionId, report, history.sessions.some((s) => s.id === sessionId));
       broadcast();
     },
     updateSettings: (patch) =>
@@ -363,7 +355,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
         }
       });
       listeners.clear();
-      reports.clear();
+      receipts.reports.clear();
     },
   };
   return live;

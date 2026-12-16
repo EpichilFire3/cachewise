@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
 import { hookSnippet, hookSnippetPowerShell, statusLineSnippet } from '../core/live';
+import { isRecord, parseReport } from '../core/statusLine';
 import type { Live, LiveSnapshot } from './live';
 import { parsePatch } from './liveSettings';
 import { createPlanUsage } from './planUsage';
@@ -22,12 +23,7 @@ const limitBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ 
 const SESSION_ID = /^[A-Za-z0-9_-]+$/;
 
 /** The usable session id of a snippet's post, or null: missing, not a string, or outside the alphabet. */
-function sessionIdOf(body: Record<string, unknown> | null): string | null {
-  const id = body?.session_id;
-  return typeof id === 'string' && SESSION_ID.test(id) ? id : null;
-}
-
-const asRecord = (body: unknown): Record<string, unknown> | null => (typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : null);
+const sessionIdOf = (id: unknown): string | null => (typeof id === 'string' && SESSION_ID.test(id) ? id : null);
 
 export function liveRoutes(live: Live): Hono {
   const app = new Hono();
@@ -86,16 +82,19 @@ export function liveRoutes(live: Live): Hono {
 
   // Claude Code waits on this command: every outcome, a malformed body and an unknown session included, is a success.
   app.post('/hook', limitBody, async (c) => {
-    const sessionId = sessionIdOf(asRecord(await c.req.json().catch(() => null)));
+    const body: unknown = await c.req.json().catch(() => null);
+    const sessionId = isRecord(body) ? sessionIdOf(body.session_id) : null;
     if (sessionId !== null) await live.hookEvent(sessionId).catch((error: unknown) => console.error('cachewise hook:', error));
     return c.json({ ok: true });
   });
 
   // The status line snippet's post, answered the same way for the same reason; pasting the snippet is the opt-in, so no setting guards it.
   app.post('/statusline', limitBody, async (c) => {
-    const body = asRecord(await c.req.json().catch(() => null));
-    const sessionId = sessionIdOf(body);
-    if (sessionId !== null) live.statusLineEvent(sessionId, body?.prompt_cache);
+    const body: unknown = await c.req.json().catch(() => null);
+    if (isRecord(body)) {
+      const sessionId = sessionIdOf(body.session_id);
+      if (sessionId !== null) live.statusLineEvent(sessionId, parseReport(body.prompt_cache, Date.now()));
+    }
     return c.json({ ok: true });
   });
 

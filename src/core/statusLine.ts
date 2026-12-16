@@ -1,7 +1,7 @@
 // Pure: what the server keeps of Claude Code's `prompt_cache`, and the words the live card and Settings use for it
 // and for the two receipts (spec Behaviour 32 to 39, 43 and 44).
 import type { Window } from './pricing';
-import { formatClockSeconds, formatHourMinute } from './wording';
+import { WINDOW_NAMES, formatClockSeconds, formatHourMinute } from './wording';
 
 interface MissCause {
   cause: string;
@@ -26,7 +26,7 @@ export interface StatusLineReport {
 const MAX_MISS_CAUSES = 20;
 const LABEL = /^[A-Za-z0-9_ -]{1,40}$/;
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const label = (value: unknown): string | null => (typeof value === 'string' && LABEL.test(value) ? value : null);
 const count = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
 /** Claude Code gives epoch seconds; everything here is in ms. */
@@ -56,8 +56,6 @@ function isReportCold(report: StatusLineReport, now: number): boolean | null {
   if (report.warm === false || (report.expiresAt !== null && report.expiresAt <= now)) return true;
   return report.warm === true || report.expiresAt !== null ? false : null;
 }
-
-const WINDOW_NAMES: Record<Window, string> = { '5m': '5-minute window', '1h': '1-hour window' };
 
 /** The card's "Claude Code says" line (Behaviour 38 and 44). */
 export function saysLine(report: StatusLineReport, now: number): string {
