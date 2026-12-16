@@ -69,6 +69,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 - `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
   the interface sketch, prior art and open questions.
 - `docs/CONTEXT.md`: the glossary of the terms the build uses.
+- `docs/MISTAKES.md`: the recurring classes of bug in this repo and what prevents each.
 
 ## Boundaries and entry points
 
