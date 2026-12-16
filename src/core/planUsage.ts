@@ -10,7 +10,8 @@ export interface UsageLine {
 /** What one press of Check plan usage answers; it goes back to that page only and is never kept. */
 export type PlanUsage = { ok: true; at: number; lines: UsageLine[] } | { ok: false; at: number; message: string };
 
-const LINE = /^(?:Current (session)|Current week \(([^)]+)\)): *(\d+)% used\b(?:.*?\bresets +(.*))?$/;
+const LINE = /^(?:Current (session)|Current week \(([^)]+)\)): *(\d+)% used\b(.*)$/;
+const RESETS = /\bresets +(.*)$/;
 
 // The reset text reaches the page as printed, so anything beyond this alphabet or length is not shown (Behaviour 41).
 const SAFE_RESET = /^[A-Za-z0-9 ,:()/_-]{1,60}$/;
@@ -20,7 +21,7 @@ export function parsePlanUsage(output: string): UsageLine[] | null {
   const lines = output.split(/\r?\n/).flatMap((text): UsageLine[] => {
     const match = LINE.exec(text.trim());
     if (!match) return [];
-    const reset = match[4]?.trim() ?? '';
+    const reset = RESETS.exec(match[4] ?? '')?.[1]?.trim() ?? '';
     return [{ label: match[1] ?? match[2] ?? '', percent: Number(match[3]), reset: SAFE_RESET.test(reset) ? reset : null }];
   });
   return lines.some((line) => line.label === 'session') ? lines : null;
