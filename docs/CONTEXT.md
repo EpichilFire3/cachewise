@@ -28,6 +28,8 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Near miss.** An away gap that ended after its cache went cold, but within one more window of going cold.
 
+**Cache window.** How long a cache entry lives after the start of the request that wrote or read it: 5 minutes or 1 hour. Claude Code chooses it per request, and each request's cache write records which one it got. Not the model's context window.
+
 **Warmth.** The share of a cache timeline's window that is still left at a given moment: 1 at its last request, 0 at expiry and after.
 
 **First write.** The first request of a session, subagent run or fork. It has nothing to read yet, so what it writes is not a rewrite. The first request after a compaction is not a first write: it is compared with the last request before the compaction.
@@ -39,6 +41,8 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 **Compaction call.** The request Claude Code sends to summarise a conversation when it compacts. The log records its context and summary sizes but not its usage, so cachewise can only estimate its cost: warm when it started inside the window of the last request before it, cold otherwise. Started by the person (manual) or by Claude Code (auto).
 
 **Rewrite alert.** A notification cachewise sends while a session runs, when a new request rewrites at least 20,000 tokens for a rewrite cause other than expiry or compaction.
+
+**Exposure.** What a change that rewrites the cache would cost if made now: for a model switch, the session it is made in; for a tools or plugin change, every warm session at once. An upper bound, since some changes (deferred MCP tools) rewrite nothing.
 
 **Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 

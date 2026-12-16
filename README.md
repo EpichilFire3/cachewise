@@ -35,6 +35,8 @@ cachewise --help     # the options and the environment variables
 cachewise --version
 ```
 
+On native Windows, PowerShell's default execution policy (`Restricted`) can block the `cachewise` command with "running scripts is disabled on this system". Run `cachewise.cmd` instead, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
 It reads the Claude Code log folder and keeps its own files in its own home folder; the Windows notification channel also writes a registry entry and an icon file (see "What it touches" below). It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
 
 ### Paste the hook snippet

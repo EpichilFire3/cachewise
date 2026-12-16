@@ -8,11 +8,12 @@ The suite runs on POSIX only. This list is how cachewise is checked on native Wi
 - [ ] `git --version` prints a version.
 - [ ] `cd <clone>`
 - [ ] `npm ci` finishes with no error and creates `dist\ui\index.html` and `dist\server\main.js` (`Test-Path dist\ui\index.html, dist\server\main.js` prints `True` twice).
-- [ ] `npm i -g .` finishes with no error.
+- [ ] `npm i -g .` finishes with no error. npm 11.21 may print `allowScripts` warnings here and during `npm ci` (for example, that cachewise's `prepare` script or esbuild's `postinstall` is not allowed). Cachewise needs its `prepare` build to have run, because that build makes the `dist` folder the `cachewise` command starts from. Check it: `Test-Path "$(npm root -g)\cachewise\dist\server\main.js"` prints `True`. That is the file `bin` in `package.json` names, and `prepare` is `vite build && npm run build:server`. A global install of a local folder links to the clone, so the file found there is the clone's own `dist`; an install from git has no such `dist` unless `prepare` ran.
 - [ ] `Get-Command cachewise` names a `cachewise.cmd` or `cachewise.ps1` in the npm folder.
 
 ## Run from another folder and drive
 
+- [ ] Check the script execution policy: `Get-ExecutionPolicy -List`. On a stock Windows machine every scope is `Undefined`, so the effective policy is `Restricted`. PowerShell then runs npm's `cachewise.ps1` in place of `cachewise.cmd` and refuses it with "running scripts is disabled on this system". Either type `cachewise.cmd` wherever this list says `cachewise`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once. The `powershell -NoProfile -File` hook items below need the policy changed too: `cachewise.cmd` does not help them.
 - [ ] `cd $env:TEMP` (or `D:\`, when the machine has a second drive).
 - [ ] `cachewise --version` prints `0.1.0` and `$LASTEXITCODE` prints `0`.
 - [ ] `cachewise --help` lists `--port`, `--help`, `--version` and `CACHEWISE_PORT`, `CACHEWISE_LOG_DIR`, `CACHEWISE_HOME`.
@@ -33,10 +34,10 @@ The suite runs on POSIX only. This list is how cachewise is checked on native Wi
 
 - [ ] Settings shows two snippets, labelled "macOS, Linux, WSL, Git Bash" and "Windows PowerShell".
 - [ ] Paste the "Windows PowerShell" snippet's `hooks` entries into `%USERPROFILE%\.claude\settings.json` (merge with any `hooks` already there), turn on "Claude Code hook route" in Settings, and restart Claude Code.
-- [ ] Run a short turn in Claude Code. The Live card for that session updates when the turn ends.
-- [ ] `Get-Content $env:USERPROFILE\.cachewise\hook-log.jsonl -Tail 3` holds the session id and none of your prompt text.
+- [ ] Run a short turn in Claude Code. The Live card for that session updates when the turn ends. This does not by itself prove the hook reached the server: the card also refreshes when the log watcher sees the log folder change, with no hook configured. (A later ticket adds a last-hook check to read here.)
+- [ ] With the execution policy still `Restricted` (undo `RemoteSigned` first, with `Set-ExecutionPolicy -Scope CurrentUser Undefined`), run a turn that uses the real `"shell": "powershell"` hook and watch for a hook error in Claude Code. Whether Claude Code's runner is blocked by `Restricted` is not known: report what you see, either way. Put `RemoteSigned` back afterwards if the hook was blocked.
 - [ ] Stop cachewise, run another turn: Claude Code shows no hook error and no delay of more than a second.
-- [ ] To check the hook command by hand, with cachewise stopped, first save the snippet's command as a script. In `%USERPROFILE%\.claude\settings.json` it is stored with JSON escapes, so read it back through the JSON parser: `(Get-Content $env:USERPROFILE\.claude\settings.json -Raw | ConvertFrom-Json).hooks.Stop.hooks | Where-Object shell -eq powershell | Select-Object -First 1 -ExpandProperty command | Set-Content $env:TEMP\cw-hook.ps1`. Then `Get-Content $env:TEMP\cw-hook.ps1` prints one line starting `try { $id =` with plain quotes and no backslash before them.
+- [ ] The items from here to the end of this section run `powershell -NoProfile -File`, so they need the execution policy step above (`RemoteSigned`, not `Restricted`). To check the hook command by hand, with cachewise stopped, first save the snippet's command as a script. In `%USERPROFILE%\.claude\settings.json` it is stored with JSON escapes, so read it back through the JSON parser: `(Get-Content $env:USERPROFILE\.claude\settings.json -Raw | ConvertFrom-Json).hooks.Stop.hooks | Where-Object shell -eq powershell | Select-Object -First 1 -ExpandProperty command | Set-Content $env:TEMP\cw-hook.ps1`. Then `Get-Content $env:TEMP\cw-hook.ps1` prints one line starting `try { $id =` with plain quotes and no backslash before them.
 - [ ] Start a throwaway listener on the snippet's port (4178 by default), which prints what it receives and answers 204:
 
   ```powershell
@@ -51,6 +52,7 @@ The suite runs on POSIX only. This list is how cachewise is checked on native Wi
 ## Windows notification and click
 
 - [ ] Settings, "Notify channel", lists Browser and Windows.
-- [ ] Choose Windows, switch on the notify hook, and set 1 minute before cold. After a turn in Claude Code, a Windows notification appears with the session name and the wake cost.
+- [ ] Choose Windows, switch on the notify hook, and set 1 minute before cold. Claude Code caches for an hour by default, so the notification would come about 59 minutes after a turn. To test in minutes, start the test Claude Code session from a PowerShell window with `$env:FORCE_PROMPT_CACHING_5M = '1'` set first: the cache then expires in about 5 minutes. It affects only that session and writes nothing under the `.claude` folder. After a turn in that session, about 4 minutes later a Windows notification appears with the session name and the wake cost.
 - [ ] Click it. With the session-focus helper installed in `%USERPROFILE%\.vscode\extensions` and the session started from VS Code, VS Code focuses that session. With the helper in neither that folder nor `%USERPROFILE%\.vscode-server\extensions`, your browser opens the session's page in cachewise.
+- [ ] `Get-Content $env:USERPROFILE\.cachewise\hook-log.jsonl -Tail 3` holds the session id and none of your prompt text. This item sits here, after the notify hook is on, because `hook-log.jsonl` only receives notify records (`fired`, `cancelled`, `missed`). The hook route itself writes nothing to it: with notifications off the file does not exist, however many turns have run.
 - [ ] Remove what the notification wrote: run the command Settings shows under the Windows channel, then reload Settings; it says nothing has been written.
