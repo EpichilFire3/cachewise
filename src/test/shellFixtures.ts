@@ -12,10 +12,21 @@ export const NOW = T0 + 2 * MIN;
 
 const SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } });
 const SNIPPET_POWERSHELL = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'exit 0' }] }] } });
+const STATUS_LINE_SNIPPET = JSON.stringify({ statusLine: { type: 'command', command: 'true' } });
 const SETTINGS: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', rewriteAlerts: true, notifyOnSince: T0 - MIN };
 
 export function liveResponse(cards: LiveCard[]): LiveResponse {
-  return { logDir: '/logs', found: true, now: NOW, cards, settings: SETTINGS, hookSnippet: SNIPPET, hookSnippetPowerShell: SNIPPET_POWERSHELL };
+  return {
+    logDir: '/logs',
+    found: true,
+    now: NOW,
+    cards,
+    settings: SETTINGS,
+    receipts: { startedAt: T0, hook: null, statusLine: null },
+    hookSnippet: SNIPPET,
+    hookSnippetPowerShell: SNIPPET_POWERSHELL,
+    statusLineSnippet: STATUS_LINE_SNIPPET,
+  };
 }
 
 /** A live card built from one transcript; `stop` and `now` give it the working, waiting or cold state. */

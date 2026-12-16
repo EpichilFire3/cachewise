@@ -4,6 +4,7 @@ import { addMoney, NO_MONEY, priceOf, type ModelPrice, type Money, type PriceFil
 import type { PolicyId, ReplayResult } from './replay';
 import { priceWriteOverRead, type ClosedAway } from './replayCharts';
 import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
+import type { StatusLineReport } from './statusLine';
 
 type LiveState = 'working' | 'waiting' | 'cold';
 
@@ -54,6 +55,8 @@ export interface LiveCard {
   recommendation: Recommendation | null;
   /** When the pending notify is due; null: none pending. */
   notifyDue: number | null;
+  /** What Claude Code's status line last reported for this session; null: none kept. */
+  statusLine: StatusLineReport | null;
   runs: LiveRun[];
 }
 
@@ -135,6 +138,8 @@ interface LiveContext {
   gate: () => Gate;
   /** Due time of each session's pending notify, by session id. */
   notifyDue: Record<string, number>;
+  /** The status line report kept for each session, by session id; none when left out. */
+  reports?: Map<string, StatusLineReport>;
 }
 
 const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
@@ -216,6 +221,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     wake,
     recommendation: state === 'waiting' && wake && openGap ? recommend(last, wake, openGap.start, ctx) : null,
     notifyDue: openGap ? (ctx.notifyDue[session.id] ?? null) : null,
+    statusLine: ctx.reports?.get(session.id) ?? null,
     runs: session.subagents.flatMap((run) => {
       const r = lastOf(run.timelines);
       return r ? [{ id: run.id, task: run.task, lastTs: r.ts, expiresAt: windowEnd(r) }] : [];
@@ -270,3 +276,30 @@ export const hookSnippet = (port: number): string => snippetOf([{ hooks: [{ type
 
 /** The snippet for Claude Code on native Windows, whose hook entry sets its shell to PowerShell. */
 export const hookSnippetPowerShell = (port: number): string => snippetOf([{ hooks: [{ type: 'command', shell: 'powershell', command: powerShellHookCommand(port) }] }]);
+
+/**
+ * The status line command: a one-line `node -e` program, the same text for sh, Git Bash, PowerShell and cmd, because it holds no `$`, backtick,
+ * double quote, `%` or backslash for any of them to rewrite inside the double quotes. It prints its line from the input alone, so the line is the
+ * same with cachewise stopped, then posts the session id and `prompt_cache` and nothing else of the input (the working folder and transcript path
+ * stay home). The connect has its own quarter-second limit and the whole request a second, and every failure ends in exit 0: a refused connect to
+ * 127.0.0.1 takes about 2 s on Windows and the status line runs on every update (docs/MISTAKES.md, windows-loopback-refused-connect-slow).
+ */
+const statusLineProgram = (port: number): string =>
+  [
+    "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{",
+    "let i={};try{i=JSON.parse(d)||{}}catch(e){}",
+    "const p=i.prompt_cache,e=p&&p.expires_at,t=typeof e=='number'?e*1000-Date.now():0;",
+    "if(typeof p!='object'||p===null||Array.isArray(p)){console.log('cache: no data yet');return}",
+    "console.log(p.warm===false?'cache cold':p.warm===true&&typeof e=='number'?t<=0?'cache cold':t<60000?'cache warm, under 1 min left':'cache warm, '+Math.floor(t/60000)+' min left':'cache: no data yet');",
+    "if(typeof i.session_id!='string')return;",
+    `const q=require('http').request({host:'127.0.0.1',port:${port},path:'/api/statusline',method:'POST',agent:false,headers:{'content-type':'application/json'}},r=>r.resume());`,
+    "const c=setTimeout(()=>q.destroy(),250);q.on('error',()=>clearTimeout(c));",
+    "q.on('socket',s=>s.connecting?s.once('connect',()=>clearTimeout(c)):clearTimeout(c));",
+    "setTimeout(()=>q.destroy(),1000).unref();",
+    "q.end(JSON.stringify({session_id:i.session_id,prompt_cache:p}))",
+    "}catch(e){}})",
+  ].join('');
+
+/** The `statusLine` entry to paste into Claude Code's settings; the tool never writes it there. */
+export const statusLineSnippet = (port: number): string =>
+  JSON.stringify({ statusLine: { type: 'command', command: `node -e "${statusLineProgram(port)}"` } }, null, 2);
