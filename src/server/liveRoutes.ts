@@ -3,6 +3,7 @@ import { streamSSE } from 'hono/streaming';
 import { hookSnippet, hookSnippetPowerShell } from '../core/live';
 import type { Live, LiveSnapshot } from './live';
 import { parsePatch } from './liveSettings';
+import { createPlanUsage } from './planUsage';
 
 export interface LiveResponse extends LiveSnapshot {
   /** The hook entries to paste into Claude Code's settings, pointing at the server's own address. */
@@ -13,6 +14,7 @@ export interface LiveResponse extends LiveSnapshot {
 
 export function liveRoutes(live: Live): Hono {
   const app = new Hono();
+  const checkPlanUsage = createPlanUsage();
 
   app.get('/live', (c) => {
     const body: LiveResponse = { ...live.snapshot(), hookSnippet: hookSnippet(live.port), hookSnippetPowerShell: hookSnippetPowerShell(live.port) };
@@ -36,6 +38,9 @@ export function liveRoutes(live: Live): Hono {
     const patch = parsePatch(await c.req.json().catch(() => null));
     return patch ? c.json(await live.updateSettings(patch)) : c.json({ error: 'not a settings change' }, 400);
   });
+
+  // A press runs `claude` and the answer goes back to it alone: not in the live state, not to other tabs, not to disk.
+  app.post('/live/plan-usage', async (c) => c.json(await checkPlanUsage()));
 
   app.get('/live/windows', async (c) => c.json(await live.windowsStatus()));
 
