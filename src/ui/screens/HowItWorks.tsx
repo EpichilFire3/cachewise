@@ -10,10 +10,9 @@ import { PrefixBlocks } from '../components/PrefixBlocks';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
 import { formatDuration, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
-import { formatMoney } from '../../core/wording';
+import { formatMoney, WINDOW_NAMES } from '../../core/wording';
 import { usePlayback } from '../lib/usePlayback';
 
-const WINDOW_NAMES = { '5m': '5-minute', '1h': '1-hour' };
 const CHANGED_AT = 3;
 
 function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
@@ -22,7 +21,7 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
   // New numbers can shorten the range (another window, or the example replaced); the slider stays on it.
   const minutes = Math.min(chosen, max);
   const playback = usePlayback(minutes, max, setMinutes);
-  const windowName = `${WINDOW_NAMES[how.window]} window`;
+  const windowName = WINDOW_NAMES[how.window];
   const isRead = staysWarm(minutes * MINUTE, how.window);
   const cost = prefixCost(how, minutes);
   const away = formatDuration(minutes * MINUTE);

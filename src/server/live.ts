@@ -140,7 +140,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   /** The live cards with their status line reports; a report whose card is no longer live is dropped here. */
   function liveCards(): LiveCard[] {
     const notifyDue = Object.fromEntries([...pending.values()].map((p) => [p.sessionId, p.dueAt]));
-    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue, reports: receipts.reports });
+    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue, reports: receipts.reports() });
     receipts.prune(cards);
     return cards;
   }
@@ -272,7 +272,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   function refresh(): Promise<void> {
     return exclusive(reload).then(() => {
       // A card can leave Live with no file changing, so a report is dropped on the scan, not only when a tab asks.
-      if (receipts.reports.size > 0) liveCards();
+      if (receipts.holdsReports()) liveCards();
       broadcast();
     });
   }
@@ -355,7 +355,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
         }
       });
       listeners.clear();
-      receipts.reports.clear();
+      receipts.clear();
     },
   };
   return live;

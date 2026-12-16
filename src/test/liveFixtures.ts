@@ -403,7 +403,7 @@ export function send(port: number, call: Call): Promise<Answer> {
   });
 }
 
-export async function sendJson(app: Hono,method: string, path: string, body: string): Promise<Response> {
+export async function sendJson(app: Hono, method: string, path: string, body: string): Promise<Response> {
   return await app.request(path, { method, headers: { 'content-type': 'application/json' }, body });
 }
 

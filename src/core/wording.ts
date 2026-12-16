@@ -53,7 +53,10 @@ export function runName(task: RunTask | null, session: Named): string {
 /** What a value the log lacks reads as, in the heading and the copy table alike (Failure 25). */
 export const NOT_IN_LOG = 'not in the log';
 
-export const WINDOW_NAMES: Record<Window, string> = { '5m': '5-minute window', '1h': '1-hour window' };
+/** A cache window's length as the interface words it; WINDOW_NAMES is the same with "window" after it. */
+export const WINDOW_LENGTHS: Record<Window, string> = { '5m': '5-minute', '1h': '1-hour' };
+
+export const WINDOW_NAMES: Record<Window, string> = { '5m': `${WINDOW_LENGTHS['5m']} window`, '1h': `${WINDOW_LENGTHS['1h']} window` };
 
 /**
  * The cache window a timeline's heading names, each change with the time of the first request on the new window. Only requests whose

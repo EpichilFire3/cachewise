@@ -139,7 +139,7 @@ interface LiveContext {
   /** Due time of each session's pending notify, by session id. */
   notifyDue: Record<string, number>;
   /** The status line report kept for each session, by session id; none when left out. */
-  reports?: Map<string, StatusLineReport>;
+  reports?: ReadonlyMap<string, StatusLineReport>;
 }
 
 const lastOf = (timelines: TimelineView[]): RequestView | undefined =>

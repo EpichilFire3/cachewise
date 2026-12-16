@@ -4,7 +4,7 @@ import { differs, missesLine, saysLine } from '../../core/statusLine';
 import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
 import { EXPOSURE_NOTE, forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
-import { formatDayTime, formatMoney, sessionName } from '../../core/wording';
+import { formatDayTime, formatMoney, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
 import { useNow } from '../lib/useNow';
 import { Details, DetailsButton } from './Details';
 import { Tip } from './Tip';
@@ -61,8 +61,7 @@ function ClaudeCodeSays({ card, now, isCold }: { card: Card; now: number; isCold
 function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boolean }) {
   const share = cold ? 0 : computeWarmth(card.lastTs, card.expiresAt, now);
   const percent = Math.round(share * 100);
-  const windowName = card.window === '5m' ? '5-minute' : '1-hour';
-  const reading = `${percent}% of the ${windowName} window left; expires at ${formatClock(card.expiresAt)}`;
+  const reading = `${percent}% of the ${WINDOW_NAMES[card.window]} left; expires at ${formatClock(card.expiresAt)}`;
   return (
     <div
       className="meter"
@@ -102,7 +101,7 @@ export function LiveCard({ card }: LiveCardProps) {
         <DetailsButton of={name} />
         {state !== 'cold' && (
           <p>
-            <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${card.window === '5m' ? '5-minute' : '1-hour'} window at ${formatClock(card.expiresAt)}`}>
+            <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${WINDOW_NAMES[card.window]} at ${formatClock(card.expiresAt)}`}>
               {formatCountdown(left)} left
             </Tip>
           </p>
@@ -119,7 +118,7 @@ export function LiveCard({ card }: LiveCardProps) {
         {wake ? (
           <p>
             wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatMoney(wake.now, 2)}</Tip>, after expiry{' '}
-            <Tip tip={wakeTip(`${card.window === '5m' ? '5-minute' : '1-hour'} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
+            <Tip tip={wakeTip(`${WINDOW_LENGTHS[card.window]} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
             <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>, last request {lastTokens}
           </p>
         ) : (

@@ -10,7 +10,10 @@ export function createReceipts() {
   const reports = new Map<string, StatusLineReport>();
 
   return {
-    reports,
+    reports: (): ReadonlyMap<string, StatusLineReport> => reports,
+    holdsReports: (): boolean => reports.size > 0,
+    /** Forgets every report, as the server stopping does. */
+    clear: (): void => reports.clear(),
     current: (): Receipts => ({ startedAt, hook, statusLine }),
     hookReceived: (sessionId: string, outcome: HookOutcome): void => {
       hook = { at: Date.now(), sessionId, outcome };

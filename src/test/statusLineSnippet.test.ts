@@ -173,6 +173,10 @@ describe('status line snippet run by sh', () => {
     { given: 'warm neither true nor false', cache: () => ({ ttl: '5m', warm: 'yes', expires_at: nowSeconds() + 290 }), line: 'cache: no data yet' },
     { given: 'warm true and expires_at a string', cache: () => ({ ttl: '5m', warm: true, expires_at: 'soon' }), line: 'cache: no data yet' },
     { given: 'warm true and no expires_at', cache: () => ({ ttl: '5m', warm: true }), line: 'cache: no data yet' },
+    { given: 'prompt_cache a string', cache: () => 'warm', line: 'cache: no data yet' },
+    { given: 'prompt_cache a number', cache: () => 300, line: 'cache: no data yet' },
+    { given: 'prompt_cache null', cache: () => null, line: 'cache: no data yet' },
+    { given: 'prompt_cache an array', cache: () => [true], line: 'cache: no data yet' },
   ];
 
   it.each(lines)('prints $line for $given', async ({ cache, line }) => {
@@ -202,6 +206,25 @@ describe('status line snippet run by sh', () => {
     const listener = await openListener();
     const command = await snippetFor(listener.port);
     const cache = { ttl: '5m', warm: 'yes', expires_at: nowSeconds() + 290 };
+
+    await runStatusLine(command, statusInput(cache));
+
+    const got = await deadline(2_000, listener.next(), 'the snippet request');
+    expect(JSON.parse(got.body) as unknown).toEqual({ session_id: FULL_ID, prompt_cache: cache });
+  }, 10_000);
+
+  // Behaviour 35: a prompt_cache that is there but not an object has no warm true or false either, so "the post
+  // still goes"; only an absent prompt_cache posts nothing.
+  const notObjects: { given: string; cache: unknown }[] = [
+    { given: 'a string', cache: 'warm' },
+    { given: 'a number', cache: 300 },
+    { given: 'null', cache: null },
+    { given: 'an array', cache: [true] },
+  ];
+
+  it.each(notObjects)('still posts a prompt_cache that is $given', async ({ cache }) => {
+    const listener = await openListener();
+    const command = await snippetFor(listener.port);
 
     await runStatusLine(command, statusInput(cache));
 
