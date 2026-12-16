@@ -1,9 +1,7 @@
 import { spawn } from 'node:child_process';
-import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
-import { createServer as createNetServer, type Server as NetServer, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fixtureDirs } from './jsonl';
-import { closeRigs, deadline, liveOf, startRig } from './liveFixtures';
+import { closeRigs, deadline, freePort, liveOf, neverAnswers, openListener, startRig } from './liveFixtures';
 
 // Spec cachewise-others Addendum 1, Behaviour 34 (a statusLine entry whose command is one line, `node -e`
 // and a program, the same for sh, Git Bash, PowerShell and cmd), Behaviour 35 (the printed line: "cache warm,
@@ -18,114 +16,9 @@ import { closeRigs, deadline, liveOf, startRig } from './liveFixtures';
 
 const FULL_ID = '3f2b1c9e-8d4a-4e6f-9b1a-2c3d4e5f6a7b';
 
-interface Received {
-  method: string;
-  path: string;
-  body: string;
-}
-
-interface Listener {
-  port: number;
-  /** The next request not yet taken, in arrival order. */
-  next: () => Promise<Received>;
-}
-
-const httpServers: HttpServer[] = [];
-const hanging: { server: NetServer; sockets: Socket[] }[] = [];
-
 afterEach(async () => {
-  await Promise.all(
-    httpServers.splice(0).map(
-      (server) =>
-        new Promise<void>((resolve) => {
-          server.closeAllConnections();
-          server.close(() => resolve());
-        }),
-    ),
-  );
-  await Promise.all(
-    hanging.splice(0).map(
-      ({ server, sockets }) =>
-        new Promise<void>((resolve) => {
-          sockets.forEach((s) => s.destroy());
-          server.close(() => resolve());
-        }),
-    ),
-  );
   await closeRigs();
 });
-
-/** An HTTP listener on 127.0.0.1 that records every request and answers 200 {"ok":true}. */
-function openListener(): Promise<Listener> {
-  const arrived: Received[] = [];
-  const waiting: ((got: Received) => void)[] = [];
-  const server = createHttpServer((req, res) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => {
-      const got: Received = { method: req.method ?? '', path: req.url ?? '', body: Buffer.concat(chunks).toString('utf8') };
-      const waiter = waiting.shift();
-      if (waiter === undefined) arrived.push(got);
-      else waiter(got);
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end('{"ok":true}');
-    });
-  });
-  httpServers.push(server);
-  const next = (): Promise<Received> =>
-    new Promise((resolve) => {
-      const got = arrived.shift();
-      if (got === undefined) waiting.push(resolve);
-      else resolve(got);
-    });
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (address === null || typeof address === 'string') {
-        reject(new Error('no port'));
-        return;
-      }
-      resolve({ port: address.port, next });
-    });
-  });
-}
-
-/** A server on 127.0.0.1 that accepts connections and never answers. */
-function neverAnswers(): Promise<number> {
-  const sockets: Socket[] = [];
-  const server = createNetServer((socket) => {
-    sockets.push(socket);
-  });
-  hanging.push({ server, sockets });
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (address === null || typeof address === 'string') {
-        reject(new Error('no port'));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
-
-/** A port on 127.0.0.1 that was just free and has nothing listening on it. */
-function stoppedPort(): Promise<number> {
-  const server = createNetServer();
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (address === null || typeof address === 'string') {
-        reject(new Error('no port'));
-        return;
-      }
-      server.close(() => resolve(address.port));
-    });
-  });
-}
 
 interface Run {
   code: number | null;
@@ -321,7 +214,7 @@ describe('status line snippet with cachewise not answering', () => {
   // Failure 47: "With cachewise stopped, the status line snippet prints its line, gives up the post, and exits 0
   // within 300 ms more than `node -e 0` takes on the same machine".
   it('prints its line and exits 0 within 300 ms of a bare node -e 0 with nothing listening', async () => {
-    const command = await snippetFor(await stoppedPort());
+    const command = await snippetFor(await freePort());
     const bare = await runStatusLine('node -e 0', '');
 
     const run = await runStatusLine(command, statusInput(warmCache()));

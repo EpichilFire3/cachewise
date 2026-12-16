@@ -1,5 +1,4 @@
-import './utcClock';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Window } from '../core/pricing';
 import { differs, missesLine, receiptLine, saysLine, type Receipt, type StatusLineReport } from '../core/statusLine';
 
@@ -7,7 +6,15 @@ import { differs, missesLine, receiptLine, saysLine, type Receipt, type StatusLi
 // card's "Claude Code says" line, its miss line and the "differs" mark), Failure 43 (misses with no cause
 // or time) and Failure 44 (absent fields: "window not named", "expiry not named", "warmth not named"; the
 // mark compares only what both sides name). Every quoted text is the spec's. The local time zone is UTC
-// (utcClock.ts, ledger Ruling S1), so each HH:MM and HH:MM:SS below is read off the ISO instant.
+// (pinned with vi.stubEnv, ledger Ruling S1), so each HH:MM and HH:MM:SS below is read off the ISO instant.
+
+beforeEach(() => {
+  vi.stubEnv('TZ', 'UTC');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const MIN = 60_000;
 

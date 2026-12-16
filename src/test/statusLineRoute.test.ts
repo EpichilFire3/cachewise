@@ -1,5 +1,4 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { request } from 'node:http';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveCard } from '../core/live';
@@ -14,6 +13,7 @@ import {
   liveOf,
   nextLive,
   openEvents,
+  send,
   sendJson,
   sessionDirs,
   SESSION_ID,
@@ -298,21 +298,6 @@ describe('POST /api/statusline body size', () => {
   });
 });
 
-/** Sends one request to the running server over node:http, which sends the Host header named here. */
-function send(port: number, host: string, origin: string | undefined, body: string): Promise<number> {
-  const headers: Record<string, string> = { Host: host, Connection: 'close', 'Content-Type': 'application/json' };
-  if (origin !== undefined) headers['Origin'] = origin;
-  return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', port, method: 'POST', path: '/api/statusline', headers, agent: false }, (res) => {
-      res.resume();
-      res.on('end', () => resolve(res.statusCode ?? 0));
-      res.on('error', reject);
-    });
-    req.on('error', reject);
-    req.end(body);
-  });
-}
-
 describe('POST /api/statusline from a foreign page', () => {
   // Behaviour 37: "The route sits behind the same Host and Origin refusal as every other route", which
   // refuses with 403 (foreignRequests.test.ts).
@@ -328,8 +313,10 @@ describe('POST /api/statusline from a foreign page', () => {
     await writeFile(join(uiDir, 'index.html'), '<!doctype html><title>cachewise</title>');
     running = await startServer({ port: 0, ...dirs }, uiDir);
 
-    const status = await send(running.port, host(running.port), origin, statusLineBody(SESSION_ID));
+    const call = { method: 'POST', path: '/api/statusline', host: host(running.port), body: statusLineBody(SESSION_ID) };
 
-    expect(status).toBe(403);
+    const answer = await send(running.port, origin === undefined ? call : { ...call, origin });
+
+    expect(answer.status).toBe(403);
   });
 });

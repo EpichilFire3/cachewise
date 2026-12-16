@@ -1,6 +1,5 @@
-import './utcClock';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveCard as Card } from '../core/live';
 import { parseReport, type Receipts, type StatusLineReport } from '../core/statusLine';
 import type { LiveResponse } from '../server/liveRoutes';
@@ -18,10 +17,15 @@ import { cardAt, NOW } from './shellFixtures';
 // holding a report shows "Claude Code says ..." beside its own countdown, the miss line and the "differs" mark),
 // Failure 43 and 44 (the not-named texts). Settings and the card are rendered from a LiveResponse and a LiveCard
 // as liveScreens.test.ts and warmExposure.test.ts render them; the browser's Notification is faked for Settings,
-// as liveScreens.test.ts does. The local time zone is UTC (utcClock.ts, ledger Ruling S1): T0 is 10:00:00.
+// as liveScreens.test.ts does. The local time zone is UTC (pinned with vi.stubEnv, ledger Ruling S1): T0 is 10:00:00.
 // Text is read with whitespace before "," ":" and ";" dropped (ledger Ruling S5).
 
+beforeEach(() => {
+  vi.stubEnv('TZ', 'UTC');
+});
+
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -32,8 +36,6 @@ const FULL_ID = '3f2b1c9e-8d4a-4e6f-9b1a-2c3d4e5f6a7b';
 function said(markup: string): string {
   return textOf(markup).replace(/\s+([,:;])/g, '$1');
 }
-
-// ---- Settings ----
 
 const SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'true' }] }] } });
 const SNIPPET_POWERSHELL = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'exit 0' }] }] } });
@@ -120,8 +122,6 @@ describe('Settings status line snippet', () => {
     expect(said(settingsMarkup(NO_RECEIPTS))).toContain(caveat);
   });
 });
-
-// ---- Live card ----
 
 // A card whose last request, a tool use at T0 (10:00), wrote 1-hour cache tokens, read at NOW = T0 + 2 min:
 // its own window ends at 11:00 and its own countdown reads 58:00 (liveCardMarkup.test.ts).

@@ -1,8 +1,6 @@
 import { constants } from 'node:fs';
 import { access, mkdir, symlink } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
 import { delimiter, join } from 'node:path';
-import type { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveResponse } from '../server/liveRoutes';
 import { fixtureDirs, tempDir, type Dirs } from './jsonl';
@@ -14,6 +12,7 @@ import {
   LIVE_NOW,
   liveOf,
   nextLive,
+  openListener,
   runHookCommand,
   seedSettings,
   sendJson,
@@ -22,6 +21,7 @@ import {
   snippetCommand,
   startRig,
   workingLines,
+  type Listener,
   type LiveRig,
 } from './liveFixtures';
 import { MIN } from './replayFixtures';
@@ -63,22 +63,6 @@ function stopPayload(sessionId: string): string {
   });
 }
 
-interface Received {
-  method: string;
-  path: string;
-  body: string;
-}
-
-interface Listener {
-  port: number;
-  /** The real app each request is handed to; null: the listener answers 200 {"ok":true} itself. */
-  target: { app: Hono | null };
-  /** The next request not yet taken, in arrival order. */
-  next: () => Promise<Received>;
-}
-
-const servers: Server[] = [];
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
   vi.setSystemTime(LIVE_NOW);
@@ -86,68 +70,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((resolve) => {
-          server.closeAllConnections();
-          server.close(() => resolve());
-        }),
-    ),
-  );
   await closeRigs();
 });
-
-async function answer(target: { app: Hono | null }, got: Received): Promise<{ status: number; body: string }> {
-  if (target.app === null) return { status: 200, body: '{"ok":true}' };
-  const response = await target.app.request(got.path, { method: got.method, headers: { 'content-type': 'application/json' }, body: got.body });
-  return { status: response.status, body: await response.text() };
-}
-
-/** An HTTP listener on 127.0.0.1 that records every request it receives. */
-function openListener(): Promise<Listener> {
-  const target: { app: Hono | null } = { app: null };
-  const arrived: Received[] = [];
-  const waiting: ((got: Received) => void)[] = [];
-  const server = createServer((req, res) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => {
-      const got: Received = { method: req.method ?? '', path: req.url ?? '', body: Buffer.concat(chunks).toString('utf8') };
-      const waiter = waiting.shift();
-      if (waiter === undefined) arrived.push(got);
-      else waiter(got);
-      answer(target, got).then(
-        (out) => {
-          res.writeHead(out.status, { 'content-type': 'application/json' });
-          res.end(out.body);
-        },
-        () => {
-          res.writeHead(500);
-          res.end();
-        },
-      );
-    });
-  });
-  servers.push(server);
-  const next = (): Promise<Received> =>
-    new Promise((resolve) => {
-      const got = arrived.shift();
-      if (got === undefined) waiting.push(resolve);
-      else resolve(got);
-    });
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (address === null || typeof address === 'string') {
-        reject(new Error('no port'));
-        return;
-      }
-      resolve({ port: address.port, target, next });
-    });
-  });
-}
 
 interface BridgedRig extends LiveRig {
   listener: Listener;
