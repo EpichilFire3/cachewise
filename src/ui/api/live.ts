@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { Notice, RewriteAlert } from '../../core/live';
+import type { PlanUsage } from '../../core/planUsage';
 import type { LiveResponse } from '../../server/liveRoutes';
 import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
 import type { WindowsStatus } from '../../server/windowsNotify';
@@ -78,3 +79,6 @@ export function useCancelNotify() {
     onSuccess: () => invalidateLive(queryClient),
   });
 }
+
+/** Runs the check on the server; the answer stays with the component that pressed, never in the query cache's live state. */
+export const useCheckPlanUsage = () => useMutation({ mutationFn: () => apiSend<PlanUsage>('POST', '/api/live/plan-usage', {}) });

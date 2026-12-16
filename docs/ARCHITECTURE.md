@@ -33,7 +33,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   of the history to the 1-hour window (shown as text, never read or written), and `replayCharts.ts`
   builds the histogram and the two curves; `howItWorks.ts` holds the numbers of the
   How it works screen (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
-  ping arithmetic. `live.ts` builds a live session's card (state, countdown,
+  ping arithmetic. `planUsage.ts` reads the session and week lines of Claude Code's `/usage` output and drops the rest. `live.ts` builds a live session's card (state, countdown,
   wake costs, recommendation), the exposure summed over the cards that are not cold, the replay gate behind the advice and the hook
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
@@ -54,8 +54,12 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   is its API and the hook endpoint; `liveSettings.ts` and `hookLog.ts` are the
   settings file and the hook log in the home folder. `windowsNotify.ts` sends and
   removes the Windows notifications and reports what has been registered for them,
-  through the PowerShell step `powershell.ts` wires in (the only place a process is
-  started); `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
+  through the PowerShell step `powershell.ts` wires in (the first of the two places a process
+  is started); `planUsage.ts` is the second: on a press of Check plan usage it runs Claude Code's
+  `claude` from the PATH as `claude -p --no-session-persistence /usage` in the system temporary
+  folder, one run at a time with a 20-second limit, and keeps only the session and week lines
+  (`core/planUsage.ts` parses them); the answer goes back to that page and is held nowhere;
+  `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
   fired notify or a rewrite alert to the chosen channel, then the other, and removes the Windows
   notification when the away gap closes. `homeFolder.ts` holds the
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
@@ -96,6 +100,11 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   writes under the Claude Code configuration folder; the hook snippet is shown,
   not installed, and its command sends the session id and nothing else of Claude
   Code's hook payload, to 127.0.0.1 and the configured port.
+- The server starts a process in two places only: the PowerShell step for Windows
+  notifications, and the plan usage run, which happens only on a press of Check plan usage
+  (never at start or on a timer). The plan usage command line is fixed text; on Windows
+  `claude.exe` is run directly and a `claude.cmd` shim through cmd.exe, with no other shell
+  anywhere. Plan usage is never stored and is not in the live state.
 - Only numbers and labels leave the parser, with two exceptions the spec allows:
   a session's custom and generated titles, and a subagent run's task
   description and agent type (read at the server edge from the metadata file

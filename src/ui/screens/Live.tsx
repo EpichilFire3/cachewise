@@ -1,6 +1,7 @@
 import { sumExposure, type LiveCard as Card } from '../../core/live';
 import { formatMoney, formatTokens } from '../../core/wording';
 import { useLive } from '../api/live';
+import { CheckPlanUsage } from '../components/CheckPlanUsage';
 import { LiveCard } from '../components/LiveCard';
 import { NoLogs } from '../components/NoLogs';
 import { Tip } from '../components/Tip';
@@ -32,6 +33,7 @@ export function Live() {
   return (
     <section>
       <h1>Live</h1>
+      <CheckPlanUsage />
       <ExposureLine cards={data.cards} />
       {data.cards.length === 0 ? (
         <p className="empty" role="status">
