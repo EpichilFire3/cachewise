@@ -44,6 +44,12 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Exposure.** What a change that rewrites the cache would cost if made now: for a model switch, the session it is made in; for a tools or plugin change, every warm session at once. An upper bound, since some changes (deferred MCP tools) rewrite nothing.
 
+**Hook receipt.** The server's in-memory note of the last hook post it received: when, from which session, and what it did with it (read early, ignored because the hook route is off, or no such session). Only the hook route produces one, so it shows the hook works where the log watcher would refresh the page anyway. Lost when cachewise stops.
+
+**Status line report.** The cache state Claude Code hands its status line command, as the status line snippet forwards it: the session id and Claude Code's `prompt_cache` reading (window, warm, expiry, its count of misses and their causes). Held in memory for a live session only. Claude Code's miss is its own count by its own rules; it is not a rewrite, and its causes are not rewrite causes.
+
+**Plan usage.** How much of the subscription's session and weekly limits is used, and when each resets, as Claude Code's `/usage` command prints it. Read only when the person asks, never stored.
+
 **Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 
 **Replay.** Re-pricing a set of past cache timelines as if a given policy had been in force.
