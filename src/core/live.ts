@@ -244,19 +244,24 @@ export function buildNotice(session: SessionView, at: number): Notice | null {
 /**
  * The hook command: posts the session id alone to the local server, never the rest of Claude Code's hook payload (prompt text, folders),
  * gives up after a second and always exits 0 so a stopped server never blocks Claude Code. The id is held to a safe alphabet because it is
- * spliced into a JSON body and a shell word; a payload without one makes no request.
+ * spliced into a JSON body and a shell word; a payload without one makes no request. The connect has its own quarter-second limit: on
+ * Windows (Git Bash) a refused connect to 127.0.0.1 takes about 2 s, because the stack resends the SYN after the reset, and older curl
+ * waits that out, so a stopped server would otherwise cost the whole second on every hook.
  */
 const hookCommand = (port: number): string =>
   `id=$(sed -n 's/.*"session_id" *: *"\\([A-Za-z0-9_-][A-Za-z0-9_-]*\\)".*/\\1/p'); ` +
-  `case "$id" in ?*) curl -s -m 1 -X POST -H 'content-type: application/json' -d '{"session_id":"'"$id"'"}' http://127.0.0.1:${port}/api/hook >/dev/null 2>&1;; esac; exit 0`;
+  `case "$id" in ?*) curl -s --connect-timeout 0.25 -m 1 -X POST -H 'content-type: application/json' -d '{"session_id":"'"$id"'"}' http://127.0.0.1:${port}/api/hook >/dev/null 2>&1;; esac; exit 0`;
 
 /**
  * The same command for Windows PowerShell: the id is read from the parsed payload and held to the same alphabet (`\z`, because `$` also
- * matches before a trailing newline), and every failure, a stopped server included, ends in exit 0 with nothing printed.
+ * matches before a trailing newline), and every failure, a stopped server included, ends in exit 0 with nothing printed. The request is sent
+ * only after a connect to the port succeeds within a quarter second: a refused connect to 127.0.0.1 on Windows takes about 2 s (the SYN is
+ * resent after the reset), and `-TimeoutSec` counts whole seconds, so without it a stopped server costs the whole second on every hook.
  */
 const powerShellHookCommand = (port: number): string =>
   `try { $id = [string]([Console]::In.ReadToEnd() | ConvertFrom-Json).session_id; ` +
-  `if ($id -match '^[A-Za-z0-9_-]+\\z') { Invoke-RestMethod -Method Post -Uri http://127.0.0.1:${port}/api/hook -ContentType application/json -Body ('{"session_id":"' + $id + '"}') -TimeoutSec 1 -ErrorAction Stop | Out-Null } } catch {}; exit 0`;
+  `if ($id -match '^[A-Za-z0-9_-]+\\z') { $t = [Net.Sockets.TcpClient]::new(); if ($t.ConnectAsync('127.0.0.1', ${port}).Wait(250)) { $t.Dispose(); ` +
+  `Invoke-RestMethod -Method Post -Uri http://127.0.0.1:${port}/api/hook -ContentType application/json -Body ('{"session_id":"' + $id + '"}') -TimeoutSec 1 -ErrorAction Stop | Out-Null } } } catch {}; exit 0`;
 
 const snippetOf = (entry: object): string => JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
 
