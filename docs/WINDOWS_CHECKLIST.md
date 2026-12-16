@@ -41,10 +41,10 @@ The suite runs on POSIX only. This list is how cachewise is checked on native Wi
 - [ ] Start a throwaway listener on the snippet's port (4178 by default), which prints what it receives and answers 204:
 
   ```powershell
-  $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 4178); $l.Start(); $c = $l.AcceptTcpClient(); $s = $c.GetStream(); Start-Sleep -Milliseconds 500; $b = New-Object byte[] 8192; $n = $s.Read($b, 0, 8192); [Text.Encoding]::UTF8.GetString($b, 0, $n); $r = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 204 No Content`r`nConnection: close`r`n`r`n"); $s.Write($r, 0, $r.Length); $c.Close(); $l.Stop()
+  $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 4178); $l.Start(); $b = New-Object byte[] 8192; do { $c = $l.AcceptTcpClient(); $s = $c.GetStream(); $n = $s.Read($b, 0, 8192); if ($n -eq 0) { $c.Close() } } while ($n -eq 0); Start-Sleep -Milliseconds 500; if ($s.DataAvailable) { $n += $s.Read($b, $n, 8192 - $n) }; [Text.Encoding]::UTF8.GetString($b, 0, $n); $r = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 204 No Content`r`nConnection: close`r`n`r`n"); $s.Write($r, 0, $r.Length); $c.Close(); $l.Stop()
   ```
 
-  It waits for one request.
+  It waits for one request. The hook first opens a connection that sends nothing, to check that the port answers, so the listener skips any connection that closes without sending and prints the first one that carries a request.
 - [ ] In a second PowerShell window, send a payload that carries more than the id: `'{"session_id":"abc-1","prompt":"secret words"}' | powershell -NoProfile -File $env:TEMP\cw-hook.ps1`. It prints nothing and `$LASTEXITCODE` prints `0`.
 - [ ] The listener window prints a `POST /api/hook` request whose body is exactly `{"session_id":"abc-1"}`: the id is there and `secret words` is not anywhere in the request. A form that posted the whole payload fails here.
 - [ ] With the listener stopped (it ends after one request), run the same `'{"session_id":"abc-1"}' | powershell -NoProfile -File $env:TEMP\cw-hook.ps1` again: it prints nothing, returns within about a second, and `$LASTEXITCODE` prints `0`.

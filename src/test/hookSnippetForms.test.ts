@@ -35,6 +35,18 @@ function setsShellToPowerShell(entry: SnippetHook): boolean {
     .some(([, value]) => typeof value === 'string' && /powershell/i.test(value));
 }
 
+/**
+ * The wait in milliseconds of the connect to 127.0.0.1 and the port whose success is the condition of the `if`
+ * holding the request, or null when no such connect guards it.
+ */
+function connectWaitBeforeRequest(command: string, port: number): number | null {
+  const guard = new RegExp(
+    `if \\([^{]*?Connect\\w*\\(\\s*'127\\.0\\.0\\.1'\\s*,\\s*${port}\\s*[,)][^{]*?\\.Wait(?:One)?\\(\\s*(\\d+)\\s*\\)[^{]*\\)\\s*\\{[^}]*Invoke-RestMethod`,
+  );
+  const match = guard.exec(command);
+  return match ? Number(match[1]) : null;
+}
+
 describe('PowerShell hook snippet', () => {
   // Ledger Ruling 7: both ends of the away gap, as the POSIX form.
   const hookEvents: { hook: string }[] = [{ hook: 'Stop' }, { hook: 'UserPromptSubmit' }];
@@ -61,6 +73,23 @@ describe('PowerShell hook snippet', () => {
     const body = await liveOf(rig.app);
 
     expect(snippetCommand(body.hookSnippetPowerShell, hook)).toContain(`http://127.0.0.1:${CONFIGURED_PORT}/api/hook`);
+  });
+
+  // Spec cachewise-others Behaviour 7 (behaves as the POSIX form does) and cachewise-weekend Behaviour 27 (a
+  // stopped server never blocks Claude Code). On Windows a refused connect to 127.0.0.1 takes about 2 s, because
+  // the stack resends the SYN after the reset, so a request whose only limit is the 1-second timeout waits that
+  // second out on every hook while cachewise is stopped. The POSIX form's stopped-server run cannot reach this
+  // form (no PowerShell in the suite), so the command's text is checked: the request is sent only once a connect
+  // to 127.0.0.1 and the port has succeeded within a wait of at most half a second.
+  it.each(hookEvents)('sends the $hook request only after a connect to the port succeeds within half a second', async ({ hook }) => {
+    const rig = await startRig(await fixtureDirs({}), CONFIGURED_PORT);
+
+    const wait = connectWaitBeforeRequest(snippetCommand((await liveOf(rig.app)).hookSnippetPowerShell, hook), CONFIGURED_PORT);
+
+    expect({ guardedByConnect: wait !== null, waitAtMostHalfSecond: wait !== null && wait <= 500 }).toEqual({
+      guardedByConnect: true,
+      waitAtMostHalfSecond: true,
+    });
   });
 
   it('builds its address from 127.0.0.1 and the configured port whatever the Host header', async () => {
