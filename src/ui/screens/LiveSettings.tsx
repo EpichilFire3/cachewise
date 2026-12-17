@@ -55,6 +55,9 @@ function MinutesField({ saved, save }: MinutesFieldProps) {
   );
 }
 
+/** The reason a switch cannot be changed in the demo, which holds the hook route and every notification off. */
+const OffInDemo = () => <> Off in demo mode</>;
+
 export function LiveSettings() {
   const { data, isPending, error } = useLive();
   const update = useUpdateLiveSettings();
@@ -65,7 +68,7 @@ export function LiveSettings() {
 
   if (isPending) return <section className="panel"><p role="status">Loading live settings...</p></section>;
   if (error) return <section className="panel"><p role="alert">Could not load live settings: {error.message}</p></section>;
-  const { settings, receipts } = data;
+  const { settings, receipts, demo } = data;
   const isRefused = permission === 'denied' || permission === 'unsupported';
   // Windows takes over from a refused browser, so the hook is unable to notify only once Windows is known not to be available (Failure 32).
   const isUnable = isRefused && windows !== undefined && !windows.available;
@@ -82,17 +85,19 @@ export function LiveSettings() {
       <p>File watching is always on. The settings below are kept by the server and apply to every open tab.</p>
       <p>
         <label>
-          <input type="checkbox" checked={settings.hookRoute} onChange={(e) => update.mutate({ hookRoute: e.target.checked })} /> Claude Code hook route: a
+          <input type="checkbox" checked={settings.hookRoute} disabled={demo} onChange={(e) => update.mutate({ hookRoute: e.target.checked })} /> Claude Code hook route: a
           hook event makes the watcher read early
         </label>
+        {demo && <OffInDemo />}
       </p>
       <p>{receiptLine('hook', receipts.hook, receipts.startedAt)}</p>
       <p>
         <label>
-          <input type="checkbox" checked={settings.notifyOn} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
+          <input type="checkbox" checked={settings.notifyOn} disabled={demo} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
         </label>{' '}
         <MinutesField saved={settings.notifyBeforeMinutes} save={(minutes) => update.mutateAsync({ notifyBeforeMinutes: minutes })} />{' '}
         minutes before the cache goes cold, notify with the wake cost
+        {demo && <OffInDemo />}
       </p>
       {hook && <HookLine hook={hook} />}
       <p>
@@ -113,9 +118,10 @@ export function LiveSettings() {
       </p>
       <p>
         <label>
-          <input type="checkbox" checked={settings.rewriteAlerts} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify
+          <input type="checkbox" checked={settings.rewriteAlerts} disabled={demo} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify
           when a new request rewrites 20,000 tokens or more for a model switch, an early prefix change or an unknown cause
         </label>
+        {demo && <OffInDemo />}
       </p>
       {serverSettings && <p>Rewrites in the loaded logs that would have sent an alert: {serverSettings.alertCount === 0 ? 'none' : serverSettings.alertCount}.</p>}
       {windows && !windows.available && (
