@@ -82,7 +82,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   button kinds and the matching controls, and loads the Archivo variable font
   from `fonts/`, served by cachewise itself.
 - `src/test/`: the black-box suite.
-- `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
+- `docs/PROJECT_IDEA.md`: the design written before the build: the idea, its principles, the planned utilities,
   the interface sketch, prior art and open questions.
 - `docs/CONTEXT.md`: the glossary of the terms the build uses.
 - `docs/MISTAKES.md`: the recurring classes of bug in this repo and what prevents each.
@@ -127,7 +127,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   receipt and the status line receipt (the last post of each route that carried a usable session id,
   carried in the live state for Settings). None is written to the home folder, the hook log or the
   parse cache. Both routes refuse a body over 16 KB with 413.
-- Only numbers and labels leave the parser, with three exceptions the spec allows:
+- Only numbers and labels leave the parser, with three exceptions:
   a session's custom and generated titles, the working folders (`cwd`) its entries
   record (kept in the parse cache; they name the project, and the project's full path
   is served to the UI), and a subagent run's task description and agent type (read at
