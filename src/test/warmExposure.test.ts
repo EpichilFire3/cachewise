@@ -11,7 +11,7 @@ import { Live } from '../ui/screens/Live';
 import { humanPrompt, jsonl, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { renderSeeded } from './screens';
+import { renderSeeded, withoutPopovers } from './screens';
 
 // Spec Behaviour 19 to 22, Failure 27 and 28: the exposure of warm sessions on Live. The top line reads
 // "a tools or plugin change now would re-cache N tokens across K warm sessions, about $X" over the cards
@@ -93,9 +93,12 @@ function liveResponse(cards: Card[], now: number): LiveResponse {
   };
 }
 
-/** The text a reader sees, with whitespace before "," and ":" dropped (Ruling 1). */
+/**
+ * The text a reader sees before any popover opens (Behaviour 16, ticket #49: in Regular a figure's working
+ * is in a popover, which is not part of the line), with whitespace before "," and ":" dropped (Ruling 1).
+ */
 function said(markup: string): string {
-  return textOf(markup).replace(/\s+([,:])/g, '$1');
+  return textOf(withoutPopovers(markup)).replace(/\s+([,:])/g, '$1');
 }
 
 function liveMarkup(cards: Card[], serverNow: number, tabNow: number = serverNow): string {

@@ -9,11 +9,11 @@ import { Replay } from '../ui/screens/Replay';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN, PRICES, req, session } from './replayFixtures';
-import { hovers, renderSeeded } from './screens';
+import { popovers, renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 
 // Ticket #31 (a browser pass; no spec, the ticket body is the authority): the hook line over a range and
-// at one minute, the hook table's hovers at one minute, and the token count in the break-even text.
+// at one minute, the hook table's popovers at one minute (Behaviour 16: a hover is a popover since ticket #49), and the token count in the break-even text.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -70,7 +70,7 @@ describe('minutes before cold', () => {
   });
 
   it.each(minuteRows)("are written in the right number in the hook table's hovers at $minutes", ({ minutes, words, wrong }) => {
-    const texts = hovers(render(createElement(HookReplay, { hook: hookOf({ minutes }) })));
+    const texts = popovers(render(createElement(HookReplay, { hook: hookOf({ minutes }) })));
 
     expect({ said: texts.some((text) => words.test(text)), wrong: texts.filter((text) => wrong.test(text)) }).toEqual({ said: true, wrong: [] });
   });
@@ -89,9 +89,12 @@ function replayMarkup(): string {
   return renderSeeded([[['replay'], response]], createElement(Replay), NOW);
 }
 
-/** What a reader sees from the Break-even heading to the next heading, hovers left out. */
+/** What a reader sees from the Break-even heading to the next heading, popovers, SVG titles and the folded chart values left out. */
 function breakEvenText(markup: string): string {
-  const sections = markup.replace(/<title[^>]*>[\s\S]*?<\/title>/g, '').split(/(?=<h[1-6]\b)/);
+  const shown = withoutPopovers(markup)
+    .replace(/<title[^>]*>[\s\S]*?<\/title>/g, '')
+    .replace(/<details\b[\s\S]*?<\/details>/g, '');
+  const sections = shown.split(/(?=<h[1-6]\b)/);
   const section = sections.find((part) => /^<h[1-6]\b[^>]*>[^<]*break-even/i.test(part));
   if (section === undefined) throw new Error('the Replay screen has no Break-even heading');
   return textOf(section);

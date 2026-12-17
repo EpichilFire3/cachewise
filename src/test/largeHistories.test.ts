@@ -159,8 +159,9 @@ describe('GET /api/replay on a large log folder', () => {
   );
 });
 
-function titles(markup: string): string[] {
-  return [...markup.matchAll(/<title[^>]*>([\s\S]*?)<\/title>/g)].map((m) => m[1] ?? '');
+/** The text of the markup outside any SVG <title>, a native tooltip that Behaviour 16 (ticket #49) does not use: where the chart's inputs are shown now. */
+function shownText(markup: string): string {
+  return markup.replace(/<title[^>]*>[\s\S]*?<\/title>/g, '').replace(/<[^>]*>/g, ' ');
 }
 
 // Ruling 6: 300,000 closed away gaps of 1 to 480 minutes, every other one busy, so 150,000
@@ -211,7 +212,7 @@ describe('Replay charts on a large history', () => {
 
       const markup = renderToStaticMarkup(createElement(BreakEvenChart, { charts, median }));
 
-      expect(titles(markup).some((t) => t.includes('2026-11-30'))).toBe(true);
+      expect(shownText(markup)).toContain('2026-11-30');
     },
     SCALE_MS,
   );
@@ -223,7 +224,7 @@ describe('Replay charts on a large history', () => {
 
       const markup = renderToStaticMarkup(createElement(NextPingChart, { charts, median }));
 
-      expect(titles(markup).some((t) => t.includes('2026-11-30'))).toBe(true);
+      expect(shownText(markup)).toContain('2026-11-30');
     },
     SCALE_MS,
   );

@@ -8,7 +8,7 @@ import { closeRigs, ctxAt, LIVE_NOW, liveReq, textOf, WAKE_1H, waitingLines5m, t
 import { dueRig, END, firedRecord } from './notifyRig';
 import { HELPER, installExtension, withOrigin } from './origins';
 import { MIN } from './replayFixtures';
-import { detailMarkup, hovers, renderSeeded, sessionsMarkup } from './screens';
+import { detailMarkup, popovers, renderSeeded, sessionsMarkup } from './screens';
 
 // Ticket #50, Behaviour 11 and Failure 32: a project is named from the working folder (`cwd`) its log records;
 // the encoded log folder name is shown nowhere, and still appears nowhere when no session records a `cwd`.
@@ -97,11 +97,11 @@ describe('encoded log folder name', () => {
     expect({ project: textOf(drawn).includes('folder not recorded'), folder: drawn.includes(UNRECORDED) }).toEqual({ project: true, folder: false });
   });
 
-  // Failure 32: the popover says the log records no working folder; today's popover is the hover (UIR-02 replaces it).
+  // Failure 32: the popover says the log records no working folder (Behaviour 16: in Regular a full path and an explanation open in a popover).
   it('says in the project hover on Sessions that the log records no working folder', async () => {
     const loaded = await loadFixture({ [`${UNRECORDED}/sess-priv.jsonl`]: sessionLines(null) });
 
-    const tips = hovers(await sessionsMarkup(loaded, NOW));
+    const tips = popovers(await sessionsMarkup(loaded, NOW));
 
     expect(tips.some((tip) => tip.includes('the log records no working folder'))).toBe(true);
   });
@@ -110,7 +110,7 @@ describe('encoded log folder name', () => {
   it('shows the full working folder in a hover on Sessions', async () => {
     const loaded = await loadFixture({ [`${ENCODED}/sess-priv.jsonl`]: sessionLines(WORKING_FOLDER) });
 
-    const tips = hovers(await sessionsMarkup(loaded, NOW));
+    const tips = popovers(await sessionsMarkup(loaded, NOW));
 
     expect(tips.some((tip) => tip.includes(WORKING_FOLDER))).toBe(true);
   });

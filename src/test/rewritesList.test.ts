@@ -3,7 +3,7 @@ import { compaction, HOUR, humanPrompt, jsonl, loadFixture, oneSession, onlyId, 
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { requestLine } from './rewriteTotalsFixtures';
-import { detailMarkup, hovers } from './screens';
+import { detailMarkup, hovers, popovers } from './screens';
 import { customTitle, metaJson, runPaths } from './titles';
 
 // Spec m4 Behaviour 11 to 13 and Failure 18 and 20 on the session page, through the static-markup
@@ -113,7 +113,8 @@ describe('requests table', () => {
   });
 
   it('carries the cause hover on the page', async () => {
-    const tips = hovers(await pageOf(oneRewrite)).map((h) => h.toLowerCase());
+    // Behaviour 16 (ticket #49): in Regular the cause hover is a popover.
+    const tips = popovers(await pageOf(oneRewrite)).map((h) => h.toLowerCase());
 
     expect(tips.some((h) => h.includes('cachewise'))).toBe(true);
   });

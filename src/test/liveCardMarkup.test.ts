@@ -7,6 +7,7 @@ import { LiveCard } from '../ui/components/LiveCard';
 import { humanPrompt, HOUR, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
+import { popovers } from './screens';
 
 // Spec Behaviour 24, 25, 30, 33, 34: the card's state words, warmth countdown, pending notify with
 // a cancel button, wake costs and recommendation. The clock the card ticks from is pinned to the
@@ -28,13 +29,6 @@ function render(card: Card, now: number): string {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
   return renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(LiveCard, { card })));
-}
-
-/** Hover texts: SVG <title> elements and title attributes. */
-function hovers(markup: string): string[] {
-  const elements = [...markup.matchAll(/<title[^>]*>([\s\S]*?)<\/title>/g)].map((m) => m[1] ?? '');
-  const attributes = [...markup.matchAll(/\stitle="([^"]*)"/g)].map((m) => m[1] ?? '');
-  return [...elements, ...attributes];
 }
 
 const WORKING_NOW = T0 + 2 * MIN;
@@ -89,11 +83,12 @@ describe('LiveCard markup', () => {
     expect(['$0.03', '$0.60', '$0.57'].filter((v) => !text.includes(v))).toEqual([]);
   });
 
-  // Behaviour 25: output tokens are left out because they are unknown before the reply; the hover says so.
+  // Behaviour 25: output tokens are left out because they are unknown before the reply; the hover says so
+  // (Behaviour 16 of ticket #49: in Regular the hover is a popover).
   it('says in a hover that output tokens are left out of the wake costs', () => {
     const card = cardAt('end_turn', WORKING_NOW);
 
-    expect(hovers(render(card, WORKING_NOW)).some((h) => h.toLowerCase().includes('output'))).toBe(true);
+    expect(popovers(render(card, WORKING_NOW)).some((h) => h.toLowerCase().includes('output'))).toBe(true);
   });
 
   // Behaviour 33 quotes "worth returning before <expiry time> (saves about $X)", X = the penalty.

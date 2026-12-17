@@ -6,7 +6,7 @@ import { formatClock } from '../ui/lib/format';
 import { HOUR, humanPrompt, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, textOf, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { hovers, renderSeeded } from './screens';
+import { popovers, renderSeeded } from './screens';
 import { attrOf, classesIn, declared, elementAt, inMedia, rules, unconditional, type Rule } from './theme';
 
 // Spec Behaviour 12 to 16, Failure 32 and the inline-style constraint: each live card shows one meter
@@ -125,7 +125,9 @@ describe('warmth meter markup', () => {
   it.each(windows)('states the percent, the $window window and the expiry clock time in the meter hover', ({ window, usage, now, expiry }) => {
     const markup = render(cardOf('end_turn', usage, now), now);
 
-    expect(hovers(markup)).toContain(`50% of the ${window} window left; expires at ${formatClock(expiry)}`);
+    // Behaviour 16 (ticket #49): in Regular the meter's hover is a popover.
+    const reading = `50% of the ${window} window left; expires at ${formatClock(expiry)}`;
+    expect(popovers(markup).filter((text) => text.includes(reading))).toHaveLength(1);
   });
 
   // Failure 32: a cold card, and a card whose expiry passed after it was built (the clock ticked on).

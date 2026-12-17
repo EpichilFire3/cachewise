@@ -1,5 +1,5 @@
 import type { QueryKey } from '@tanstack/react-query';
-import { createElement, Fragment, type ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TimelineRequest } from '../core/howItWorks';
@@ -9,7 +9,6 @@ import { buildCharts } from '../core/replayCharts';
 import type { ReplayResponse } from '../server/app';
 import { ChartValues } from '../ui/components/ChartValues';
 import { CostGraph } from '../ui/components/CostGraph';
-import { Details, DetailsButton } from '../ui/components/Details';
 import { Histogram } from '../ui/components/Histogram';
 import { LineChart } from '../ui/components/LineChart';
 import { RequestTimeline } from '../ui/components/RequestTimeline';
@@ -19,18 +18,18 @@ import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from '
 import { mount, norm, type Page } from './detailsRig';
 import { removeTempDirs, T0 } from './jsonl';
 import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, REPLAY_MODEL, req, session } from './replayFixtures';
-import { renderSeeded } from './screens';
+import { renderSeeded, textIn } from './screens';
 import { NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
 import { hides } from './theme';
 
-// Ticket #32 (origin discovered; the ticket body and the owner's ruling are the authority). Ruling A: each
-// chart gets a table of every value its hover shows, per bar, point or marker with its inputs, behind the
-// existing Show details control, under the chart; the table is reached by keyboard and read by a screen
-// reader, and the SVG hovers stay as they are for the mouse. The tree is mounted on the fake page of
-// detailsRig.ts and each Show details control is clicked, as Enter on a focused button does. A chart's
-// hovers are the SVG <title> texts of its markup; read in a table means held in the shown text of the
-// page's tables.
+// Ticket #32 (origin discovered; the ticket body and the owner's ruling are the authority), repaired for
+// ticket #49. Ruling A: each chart gets a table of every value its hover showed, per bar, point or marker
+// with its inputs, under the chart; the table is reached by keyboard and read by a screen reader. Since
+// ticket #49 (Behaviour 16) no "Show details" button exists and the native tooltip, an SVG <title> text
+// included, is not used for a figure's working, so the table is on the page without any press and a chart
+// carries no SVG hover. The tree is mounted on the fake page of detailsRig.ts; read in a table means held
+// in the shown text of the page's tables.
 
 const pages: Page[] = [];
 
@@ -47,16 +46,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await removeTempDirs();
 });
-
-/** The chart in a Details of its own with a Show details control, as a card on a screen holds it. */
-function carded(chart: ReactElement): ReactElement {
-  return createElement(Details, { children: createElement(Fragment, null, createElement(DetailsButton, { of: 'Card qx' }), chart) });
-}
-
-/** Presses every Show details control on the page, last first, so a control that changes its own words leaves the others where they were. */
-async function pressAll(page: Page): Promise<void> {
-  for (const nth of [...page.places('show details').keys()].toReversed()) await page.press('show details', nth);
-}
 
 /**
  * A matchMedia stand-in on the fake page, which has none, for a screen that asks whether motion should be
@@ -88,21 +77,18 @@ function unread(page: Page, texts: string[]): string[] {
   return texts.filter((text) => !read.includes(squash(text)));
 }
 
-/** The texts the page's tables already read out. */
-function readOut(page: Page, texts: string[]): string[] {
-  const read = tableText(page);
-  return texts.filter((text) => read.includes(squash(text)));
-}
-
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'", '&#39;': "'" };
 
-/** The text of every SVG <title> in the markup, the svg's own leading title (its name) left out: what the chart's hovers show a mouse. */
+/** The text of every SVG <title> in the markup, the svg's own leading title (its name) left out: the native tooltip a chart would show a mouse. */
 function svgHovers(markup: string): string[] {
   const named = markup.replace(/(<svg\b[^>]*>)\s*<title\b[^>]*>[\s\S]*?<\/title>/g, '$1');
   return [...named.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/g)]
     .map((m) => (m[1] ?? '').replace(/&(amp|lt|gt|quot|#x27|#39);/g, (entity) => ENTITIES[entity] ?? entity))
     .filter((text) => text.trim() !== '');
 }
+
+/** The text of the markup outside any SVG <title> element. */
+const shownText = (markup: string): string => textIn(markup.replace(/<title\b[^>]*>[\s\S]*?<\/title>/g, ''));
 
 // The chart primitives, with inputs no other text on the page holds.
 
@@ -193,57 +179,45 @@ describe('line chart', () => {
     { what: "the marker's inputs", tips: [MARKER_TIP] },
   ];
 
-  it.each(rows)('reads $what in a table once Show details is pressed', async ({ tips }) => {
-    const page = await open(carded(line()));
-
-    await pressAll(page);
+  it.each(rows)('reads $what in a table with no button pressed', async ({ tips }) => {
+    const page = await open(line());
 
     expect(unread(page, tips)).toEqual([]);
   });
 
   // Demo: "hear each point's value and its inputs" (Ruling in the ledger: the value is formatY(y)).
-  it("reads each point's value as the chart formats it in a table once Show details is pressed", async () => {
-    const page = await open(carded(line()));
-
-    await pressAll(page);
+  it("reads each point's value as the chart formats it in a table", async () => {
+    const page = await open(line());
 
     expect(unread(page, ['-1 qyusd', '2 qyusd', '7 qyusd'])).toEqual([]);
   });
 
-  it('reads a hover holding markup characters as text', async () => {
+  it('reads a point tip holding markup characters as text', async () => {
     const tip = `a < b & "c" 'd' <i>qf1</i>`;
     const chart = createElement(LineChart, { title: 'Line qx', series: [{ id: 's1', label: 'Series one', points: [{ x: 0, y: 1, tip }] }], formatX, formatY });
-    const page = await open(carded(chart));
-
-    await pressAll(page);
+    const page = await open(chart);
 
     expect(unread(page, [tip])).toEqual([]);
   });
 });
 
 describe('histogram', () => {
-  it('reads the busy and the non-busy inputs of every bar in a table once Show details is pressed', async () => {
-    const page = await open(carded(histogram()));
-
-    await pressAll(page);
+  it('reads the busy and the non-busy inputs of every bar in a table', async () => {
+    const page = await open(histogram());
 
     expect(unread(page, BAR_TIPS)).toEqual([]);
   });
 });
 
 describe('cost graph', () => {
-  it('reads its inputs in a table once Show details is pressed', async () => {
-    const page = await open(carded(costGraph()));
-
-    await pressAll(page);
+  it('reads its inputs in a table', async () => {
+    const page = await open(costGraph());
 
     expect(unread(page, [COST_INPUTS])).toEqual([]);
   });
 
-  it('reads the read and the write cost in a table once Show details is pressed', async () => {
-    const page = await open(carded(costGraph()));
-
-    await pressAll(page);
+  it('reads the read and the write cost in a table', async () => {
+    const page = await open(costGraph());
 
     expect(unread(page, ['$0.05', '$1.00'])).toEqual([]);
   });
@@ -263,42 +237,24 @@ describe('every chart', () => {
     { name: 'next-ping chart', chart: nextPingChart },
   ];
 
-  it.each(charts)('reads every hover of the $name in a table once Show details is pressed', async ({ chart }) => {
+  it.each(charts)('gives the $name no SVG hover and a table of values', async ({ chart }) => {
     const hovers = svgHovers(renderToStaticMarkup(chart()));
-    const page = await open(carded(chart()));
+    const page = await open(chart());
 
-    await pressAll(page);
-
-    expect({ hovers: hovers.length > 0, unread: unread(page, hovers) }).toEqual({ hovers: true, unread: [] });
-  });
-});
-
-describe('before Show details', () => {
-  const charts: { name: string; chart: () => ReactElement; tips: string[] }[] = [
-    { name: 'line chart', chart: line, tips: [...POINT_TIPS, ...MARK_TIPS, MARKER_TIP] },
-    { name: 'histogram', chart: histogram, tips: BAR_TIPS },
-    { name: 'cost graph', chart: costGraph, tips: [COST_INPUTS] },
-  ];
-
-  it.each(charts)("keeps the $name's inputs out of every table until Show details is pressed", async ({ chart, tips }) => {
-    const page = await open(carded(chart()));
-
-    expect(readOut(page, tips)).toEqual([]);
+    expect({ hovers, tabled: tableText(page).length > 0 }).toEqual({ hovers: [], tabled: true });
   });
 });
 
 describe('on a screen', () => {
-  it('reads every chart hover on the Replay screen in a table once each Show details control is pressed', async () => {
+  it('gives the Replay screen no SVG hover and a table of values', async () => {
     const data = await screenData();
     const hovers = svgHovers(renderSeeded(data, createElement(Replay), NOW));
     const page = await open(createElement(Replay), data);
 
-    await pressAll(page);
-
-    expect({ hovers: hovers.length > 0, unread: unread(page, hovers) }).toEqual({ hovers: true, unread: [] });
+    expect({ hovers, tabled: tableText(page).length > 0 }).toEqual({ hovers: [], tabled: true });
   });
 
-  it('reads every chart hover on the How it works screen in a table once each Show details control is pressed', async () => {
+  it('gives the How it works screen no SVG hover and a table of values', async () => {
     const response: ReplayResponse = {
       logDir: '/logs/checked-here',
       found: true,
@@ -309,16 +265,8 @@ describe('on a screen', () => {
     const hovers = svgHovers(renderSeeded(data, createElement(HowItWorks), NOW));
     stubMatchMedia();
     const page = await open(createElement(HowItWorks), data);
-    // Counted before the press: a pressed control no longer reads Show details.
-    const controls = page.places('show details').length;
 
-    await pressAll(page);
-
-    expect({ controls: controls > 0, hovers: hovers.length > 0, unread: unread(page, hovers) }).toEqual({
-      controls: true,
-      hovers: true,
-      unread: [],
-    });
+    expect({ hovers, tabled: tableText(page).length > 0 }).toEqual({ hovers: [], tabled: true });
   });
 });
 
@@ -338,48 +286,36 @@ describe('ChartValues', () => {
 
   const CELLS = ['5 qgmin', '$0.11 qg', 'row one inputs qg1', '10 qgmin', '$0.22 qg', 'row two inputs qg2'];
 
-  it('reads every cell of its rows in a table once Show details is pressed', async () => {
-    const page = await open(carded(values()));
-
-    await pressAll(page);
+  it('reads every cell of its rows in a table', async () => {
+    const page = await open(values());
 
     expect(unread(page, CELLS)).toEqual([]);
   });
 
   it('reads its column names in the table', async () => {
-    const page = await open(carded(values()));
-
-    await pressAll(page);
+    const page = await open(values());
 
     expect(unread(page, COLUMNS)).toEqual([]);
   });
 
-  it('keeps its rows out of every table until Show details is pressed', async () => {
-    const page = await open(carded(values()));
-
-    expect(readOut(page, CELLS)).toEqual([]);
-  });
-
   it('keeps its shown values out of hidden or visually hidden elements', async () => {
-    const page = await open(carded(values()));
-
-    await pressAll(page);
+    const page = await open(values());
 
     const around = page.around('row one inputs qg1');
     expect({ found: around.length > 0, hiding: around.filter(hides) }).toEqual({ found: true, hiding: [] });
   });
 });
 
-describe('mouse hovers', () => {
-  it("keeps the marker's inputs in an SVG hover", () => {
-    const hovers = svgHovers(renderToStaticMarkup(line()));
+describe('no native hover', () => {
+  it("keeps the marker's inputs out of an SVG hover and in the page's text", () => {
+    const markup = renderToStaticMarkup(line());
 
-    expect(hovers.some((hover) => hover.includes(MARKER_TIP))).toBe(true);
+    expect({ hovers: svgHovers(markup), text: shownText(markup).includes(MARKER_TIP) }).toEqual({ hovers: [], text: true });
   });
 
-  it("keeps the cost graph's inputs in an SVG hover", () => {
-    const hovers = svgHovers(renderToStaticMarkup(costGraph()));
+  it("keeps the cost graph's inputs out of an SVG hover and in the page's text", () => {
+    const markup = renderToStaticMarkup(costGraph());
 
-    expect(hovers.some((hover) => hover.includes(COST_INPUTS))).toBe(true);
+    expect({ hovers: svgHovers(markup), text: shownText(markup).includes(COST_INPUTS) }).toEqual({ hovers: [], text: true });
   });
 });
