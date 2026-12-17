@@ -2,6 +2,7 @@ import { MIN_HISTORY } from '../../core/keepWarm';
 import { useReplay } from '../api/history';
 import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
+import { Column } from '../components/Column';
 import { Tip } from '../components/Tip';
 import { tokenTotal } from '../../core/sessions';
 import { costTip, formatTokens, tokensTip } from '../lib/format';
@@ -12,9 +13,9 @@ import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from '
 export function Replay() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <section className="panel"><h1>Replay</h1><p role="status">Loading replay...</p></section>;
-  if (error) return <section className="panel"><h1>Replay</h1><p role="alert">Could not load the replay: {error.message}</p></section>;
-  if (!data.found) return <section className="panel"><h1>Replay</h1><NoLogs logDir={data.logDir} /></section>;
+  if (isPending) return <Column title="Replay"><section className="panel"><p role="status">Loading replay...</p></section></Column>;
+  if (error) return <Column title="Replay"><section className="panel"><p role="alert">Could not load the replay: {error.message}</p></section></Column>;
+  if (!data.found) return <Column title="Replay"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   const { replay } = data;
   const { charts } = replay;
@@ -22,9 +23,8 @@ export function Replay() {
   const unpriced = replay.noCaching.inputs.unpriced;
 
   return (
-    <section>
+    <Column title="Replay">
       <section className="panel">
-        <h1>Replay</h1>
         <p>Every cache timeline in the loaded history, priced as if each policy had been in force.</p>
       </section>
       <section className="panel">
@@ -164,6 +164,6 @@ export function Replay() {
         </section>
       )}
       <HookReplay hook={data.hook} />
-    </section>
+    </Column>
   );
 }

@@ -10,6 +10,7 @@ import { Details, DetailsButton } from '../components/Details';
 import { ExtraCostCell } from '../components/ExtraCostCell';
 import { NoLogs } from '../components/NoLogs';
 import { Rewrites } from '../components/Rewrites';
+import { Column } from '../components/Column';
 import { Tip } from '../components/Tip';
 import { costTip, forkTip, formatDuration, formatTokens, requestTip, runName, tokensTip, unpricedTip } from '../lib/format';
 import { formatMoney, formatTime, sessionName, windowHeading } from '../../core/wording';
@@ -189,38 +190,40 @@ export function SessionDetail({ id }: { id: string }) {
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
 
-  if (isPending) return <section className="panel"><h1>Session</h1><p role="status">Loading session...</p></section>;
+  if (isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
   const missing = isNotFound(error);
   // The list decides between "no session" and "no logs", so a not-found answer waits for it rather than showing the alert.
-  if (missing && listing.isPending) return <section className="panel"><h1>Session</h1><p role="status">Loading session...</p></section>;
+  if (missing && listing.isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
   if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
     return (
-      <section className="panel">
-        <BackLink />
-        <h1>Session</h1>
-        {listing.data.found ? (
-          <p className="empty" role="status">
-            No session with this id.
-          </p>
-        ) : (
-          <NoLogs logDir={listing.data.logDir} />
-        )}
-      </section>
+      <Column title="Session">
+        <section className="panel">
+          <BackLink />
+          {listing.data.found ? (
+            <p className="empty" role="status">
+              No session with this id.
+            </p>
+          ) : (
+            <NoLogs logDir={listing.data.logDir} />
+          )}
+        </section>
+      </Column>
     );
   }
-  if (error) return <section className="panel"><h1>Session</h1><p role="alert">Could not load session: {error.message}</p></section>;
+  if (error) return <Column title="Session"><section className="panel"><p role="alert">Could not load session: {error.message}</p></section></Column>;
 
   const allRequests = sessionRequests(data);
   const inputs = costInputs(allRequests, data.prices);
 
   return (
     <section>
-      <section className="panel">
-        <BackLink />
-        <Details>
-          <h1>
-            <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>
-          </h1>
+      {/* The title is inside this Details so that its Tip shows the session id with the summary's details. */}
+      <Details>
+        <h1>
+          <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>
+        </h1>
+        <section className="panel">
+          <BackLink />
           <DetailsButton of="the session summary" />
           <p>
             project {data.project}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
@@ -233,8 +236,8 @@ export function SessionDetail({ id }: { id: string }) {
               </span>
             )}
           </p>
-        </Details>
-      </section>
+        </section>
+      </Details>
       <section className="panel">
         <h2>Rewrites</h2>
         <Rewrites session={data} />

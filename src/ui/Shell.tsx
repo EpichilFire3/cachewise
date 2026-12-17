@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useLive } from './api/live';
+import { Column } from './components/Column';
 import { HowItWorks } from './screens/HowItWorks';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
@@ -60,12 +61,13 @@ function Screen({ route }: { route: Route }) {
       return <HowItWorks />;
     case 'notFound':
       return (
-        <section className="panel">
-          <h1>Not found</h1>
-          <p className="empty">
-            No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
-          </p>
-        </section>
+        <Column title="Not found">
+          <section className="panel">
+            <p className="empty">
+              No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
+            </p>
+          </section>
+        </Column>
       );
   }
 }

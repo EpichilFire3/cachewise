@@ -2,22 +2,24 @@ import { WAKE_CAUSES } from '../../core/sessions';
 import { useSettings } from '../api/history';
 import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
+import { Column } from '../components/Column';
 import { Tip } from '../components/Tip';
 import { LiveSettings } from './LiveSettings';
 
 export function Settings() {
   const { data, isPending, error } = useSettings();
 
-  if (isPending) return <section className="panel"><h1>Settings</h1><p role="status">Loading settings...</p></section>;
-  if (error) return <section className="panel"><h1>Settings</h1><p role="alert">Could not load settings: {error.message}</p></section>;
+  if (isPending) return <Column title="Settings"><section className="panel"><p role="status">Loading settings...</p></section></Column>;
+  if (error) return <Column title="Settings"><section className="panel"><p role="alert">Could not load settings: {error.message}</p></section></Column>;
   const r = data.report;
 
   return (
-    <section>
-      <section className="panel">
-        <h1>Settings</h1>
-        {!data.found && <NoLogs logDir={data.logDir} />}
-      </section>
+    <Column title="Settings">
+      {!data.found && (
+        <section className="panel">
+          <NoLogs logDir={data.logDir} />
+        </section>
+      )}
       <LiveSettings />
       <section className="panel">
         <h2>Home folder</h2>
@@ -109,6 +111,6 @@ export function Settings() {
           </dl>
         </Details>
       </section>
-    </section>
+    </Column>
   );
 }

@@ -5,6 +5,7 @@ import { useSessions } from '../api/history';
 import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
 import { RewriteTotalsTable } from '../components/RewriteTotalsTable';
+import { Column } from '../components/Column';
 import { Tip } from '../components/Tip';
 import { costTip, forkTip, formatTokens, tokensTip } from '../lib/format';
 import { formatMoney, formatTime, sessionName } from '../../core/wording';
@@ -32,18 +33,19 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
-  if (isPending) return <section className="panel"><h1>Sessions</h1><p role="status">Loading sessions...</p></section>;
-  if (error) return <section className="panel"><h1>Sessions</h1><p role="alert">Could not load sessions: {error.message}</p></section>;
-  if (!data.found) return <section className="panel"><h1>Sessions</h1><NoLogs logDir={data.logDir} /></section>;
+  if (isPending) return <Column title="Sessions"><section className="panel"><p role="status">Loading sessions...</p></section></Column>;
+  if (error) return <Column title="Sessions"><section className="panel"><p role="alert">Could not load sessions: {error.message}</p></section></Column>;
+  if (!data.found) return <Column title="Sessions"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   if (data.sessions.length === 0) {
     return (
-      <section className="panel">
-        <h1>Sessions</h1>
-        <p className="empty" role="status">
-          No sessions in the log folder yet.
-        </p>
-      </section>
+      <Column title="Sessions">
+        <section className="panel">
+          <p className="empty" role="status">
+            No sessions in the log folder yet.
+          </p>
+        </section>
+      </Column>
     );
   }
 
@@ -56,9 +58,8 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   });
 
   return (
-    <section>
+    <Column title="Sessions">
       <section className="panel">
-        <h1>Sessions</h1>
         <Details>
           <DetailsButton of="the sessions table" />
           <div className="scroll">
@@ -135,6 +136,6 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
         </Details>
       </section>
       <RewriteTotalsTable totals={data.totals.rewrites} />
-    </section>
+    </Column>
   );
 }

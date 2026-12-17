@@ -7,6 +7,7 @@ import { Details, DetailsButton } from '../components/Details';
 import { EarlyChange } from '../components/EarlyChange';
 import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
+import { Column } from '../components/Column';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
 import { formatDuration, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
@@ -94,19 +95,18 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
 export function HowItWorks() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <section className="panel"><h1>How it works</h1><p role="status">Loading...</p></section>;
-  if (error) return <section className="panel"><h1>How it works</h1><p role="alert">Could not load the replay numbers: {error.message}</p></section>;
+  if (isPending) return <Column title="How it works"><section className="panel"><p role="status">Loading...</p></section></Column>;
+  if (error) return <Column title="How it works"><section className="panel"><p role="alert">Could not load the replay numbers: {error.message}</p></section></Column>;
   const mine = data.found ? data.replay.howItWorks : null;
 
   return (
-    <section>
+    <Column title="How it works">
       <section className="panel">
-        <h1>How it works</h1>
         <p>A cache that goes cold makes the next message cost more: the whole prefix is written again instead of read. Drag the time away and watch it happen.</p>
         {!data.found && <NoLogs logDir={data.logDir} />}
         {!mine && <p className="empty">These are examples: there is no priced request in the history, so the screen uses made-up numbers.</p>}
       </section>
       <Explainer how={mine ?? EXAMPLE} isExample={!mine} />
-    </section>
+    </Column>
   );
 }
