@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { vi } from 'vitest';
@@ -64,7 +64,14 @@ export const CONTRIBUTION_NAMES = [
 export const USAGE_ARGS = '[-p][--no-session-persistence][/usage]';
 export const VERSION_ARGS = '[--version]';
 
-export type StandInKind = 'answers' | 'exits 2' | 'no session line' | 'exits 2, no version' | 'never finishes';
+export type StandInKind =
+  | 'answers'
+  | 'exits 2'
+  | 'no session line'
+  | 'exits 2, no version'
+  | 'never finishes'
+  | 'ignores SIGTERM'
+  | 'exits 0 when stopped';
 
 export interface Start {
   pid: number;
@@ -79,6 +86,11 @@ export interface StandIn {
   starts: () => Promise<Start[]>;
   /** The starts other than `claude --version`. */
   runs: () => Promise<Start[]>;
+  /**
+   * The same starts read without giving the event loop a turn, so a check made at once after an answer sees the processes as they were
+   * when the answer was given: an awaited read lets Node reap a child that was stopped only after the answer.
+   */
+  runsNow: () => Start[];
 }
 
 function quoted(path: string): string {
@@ -93,6 +105,16 @@ function usagePart(kind: StandInKind, capture: string, noSession: string): strin
     'exits 2, no version': `cat ${quoted(capture)}; exit 2`,
     // Waits on a stream that never ends; exec keeps the logged pid, so stopping it stops the stand-in.
     'never finishes': 'exec tail -f /dev/null',
+    // Never finishes and ignores SIGTERM, the signal the 20 s stop sends first (an ignored signal stays ignored across exec).
+    'ignores SIGTERM': ["trap '' TERM", 'exec tail -f /dev/null'].join('\n'),
+    // Prints the capture and closes its output, then never finishes until SIGTERM, on which it exits 0: Node then emits 'close'
+    // in the same step as 'exit', with code 0 and the capture read.
+    'exits 0 when stopped': [
+      `cat ${quoted(capture)}`,
+      'exec >/dev/null',
+      `trap 'kill "$s" 2>/dev/null; exit 0' TERM`,
+      'while :; do sleep 1 & s=$!; wait "$s"; done',
+    ].join('\n'),
   };
   return parts[kind];
 }
@@ -121,18 +143,21 @@ export async function putStandIn(kind: StandInKind): Promise<StandIn> {
   await writeFile(join(dir, 'claude'), script, { mode: 0o755 });
   vi.stubEnv('PATH', `${dir}${delimiter}${process.env.PATH ?? ''}`);
 
-  const starts = async (): Promise<Start[]> => {
-    if (!existsSync(log)) return [];
-    const text = await readFile(log, 'utf8');
-    return text
+  const parse = (text: string): Start[] =>
+    text
       .split('\n')
       .filter((line) => line !== '')
       .map((line) => {
         const [pid, ppid, cwd, args] = line.split('\t');
         return { pid: Number(pid), ppid: Number(ppid), cwd: cwd ?? '', args: args ?? '' };
       });
+  const starts = async (): Promise<Start[]> => (existsSync(log) ? parse(await readFile(log, 'utf8')) : []);
+  const notVersion = (start: Start): boolean => start.args !== VERSION_ARGS;
+  return {
+    starts,
+    runs: async () => (await starts()).filter(notVersion),
+    runsNow: () => (existsSync(log) ? parse(readFileSync(log, 'utf8')) : []).filter(notVersion),
   };
-  return { starts, runs: async () => (await starts()).filter((start) => start.args !== VERSION_ARGS) };
 }
 
 /** A PATH holding one empty folder: no `claude` on it. */

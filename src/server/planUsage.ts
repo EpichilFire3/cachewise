@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { constants } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,6 +6,8 @@ import { delimiter, join } from 'node:path';
 import { parsePlanUsage, type PlanUsage } from '../core/planUsage';
 
 const LIMIT_MS = 20_000;
+/** How long a stopped run waits for its process to exit after SIGTERM, and again after SIGKILL, before it answers anyway. */
+const STOP_GRACE_MS = 500;
 
 /** Fixed text: nothing from a request reaches the command line (Behaviour 40). */
 const USAGE_ARGS = ['-p', '--no-session-persistence', '/usage'];
@@ -44,6 +46,22 @@ interface Run {
   closed: Promise<void>;
 }
 
+/** Whether the child has exited within `ms`. */
+function exitWithin(child: ChildProcess, ms: number): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return new Promise((done) => {
+    const exited = (): void => {
+      clearTimeout(timer);
+      done(true);
+    };
+    const timer = setTimeout(() => {
+      child.off('exit', exited);
+      done(false);
+    }, ms);
+    child.once('exit', exited);
+  });
+}
+
 /** What a run left; a process that could not start or was stopped leaves a failed one, and the caller reads the signal for why. */
 function run(claude: string, args: string[], signal: AbortSignal): Promise<Run> {
   // Node will not start a .cmd without a shell. cmd.exe gets the absolute path found above, since it looks in the working folder first
@@ -58,8 +76,29 @@ function run(claude: string, args: string[], signal: AbortSignal): Promise<Run> 
   return new Promise((resolve) => {
     let stdout = '';
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
-    child.once('error', () => resolve({ code: 1, stdout: '', closed }));
-    child.once('close', (code) => resolve({ code: code ?? 1, stdout, closed }));
+    const failed = (): void => resolve({ code: 1, stdout: '', closed });
+    // Node reports a stop by the signal as 'error' in the same tick as the kill, while the child still runs; Failure 48 says the process is
+    // stopped when the answer is given, so a stopped run is answered on 'exit' (cmd.exe's on the claude.cmd path), not on 'close'. SIGTERM
+    // can be ignored and a kill can fail, so the wait is bounded: the answer comes within about 21 s whatever the child does, and a child
+    // that outlives it is still held by `closed`. 'error' stays listened to, since a failed SIGKILL is reported there too. Once the stop has
+    // begun it owns the answer: a child that exits 0 on SIGTERM after printing its figures still did not finish within the limit.
+    const stopped = async (): Promise<void> => {
+      if (!(await exitWithin(child, STOP_GRACE_MS))) {
+        child.kill('SIGKILL');
+        await exitWithin(child, STOP_GRACE_MS);
+      }
+      failed();
+    };
+    let stopping = false;
+    child.on('error', () => {
+      if (stopping) return;
+      if (!signal.aborted || child.pid === undefined) return failed();
+      stopping = true;
+      void stopped();
+    });
+    child.once('close', (code) => {
+      if (!stopping) resolve({ code: code ?? 1, stdout, closed });
+    });
   });
 }
 

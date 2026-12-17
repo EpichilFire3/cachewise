@@ -52,16 +52,18 @@ describe('the 20-second limit', () => {
     LIMIT_TEST_MS,
   );
 
-  // Ruling 13: stopped means no process with the stand-in's pid is left running once the answer is given.
+  // Ruling 13: stopped means no process with the stand-in's pid is left running once the answer is given. The pid is read and checked
+  // in the same turn as the answer (runsNow): an awaited read gives Node time to reap a child that was only signalled when the answer
+  // left, which made this check pass or fail on how fast the machine ended the stand-in.
   it(
-    'stops the stand-in that did not finish',
+    'stops the stand-in that did not finish before it answers',
     async () => {
       const claude = await putStandIn('never finishes');
       const rig = await startRig(await fixtureDirs(oneSession(assistant({ id: 'msg_1', at: T0 }))));
 
       await rig.app.request('/api/live/plan-usage', { method: 'POST' });
 
-      expect((await claude.runs()).map((start) => running(start.pid))).toEqual([false]);
+      expect(claude.runsNow().map((start) => running(start.pid))).toEqual([false]);
     },
     LIMIT_TEST_MS,
   );

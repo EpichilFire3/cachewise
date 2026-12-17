@@ -62,7 +62,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   through the PowerShell step `powershell.ts` wires in (the first of the two places a process
   is started); `planUsage.ts` is the second: on a press of Check plan usage it runs Claude Code's
   `claude` from the PATH as `claude -p --no-session-persistence /usage` in the system temporary
-  folder, one run at a time with a 20-second limit, and keeps only the session and week lines
+  folder, one run at a time with a 20-second limit (a run stopped there has ended, SIGKILL after a
+  500 ms grace, before the limit's answer is given), and keeps only the session and week lines
   (`core/planUsage.ts` parses them); the answer goes back to that page and is held nowhere;
   `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
   fired notify or a rewrite alert to the chosen channel, then the other, and removes the Windows
