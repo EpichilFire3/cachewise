@@ -48,7 +48,10 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `prices.json` is the shipped price file. `app.ts` is the Hono app with the
   read-only API. `start.ts` serves the API and the built UI; `main.ts` is the
   start command and `dev.ts` the development command with reload.
-  `config.ts` reads the port, log folder and home folder, and the command line. `live.ts` re-reads
+  `config.ts` reads the port, log folder and home folder, and the command line (`--port`, `--demo`).
+  `demo.ts` serves `--demo`: it copies the shipped sample (`demoLogs.json`, a map of log-folder paths to text,
+  rebuilt by `buildDemoLogs.ts` from the test suite's log builders, which the ticker also uses) into new temp
+  folders, moves every timestamp by one offset, and runs the ticker that appends a request to one of two demo sessions every 4 minutes. `live.ts` re-reads
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
   timers, sends a rewrite alert for each new request that rewrites enough of the cache
   and pushes state to open tabs by server-sent events; `liveRoutes.ts`
@@ -83,7 +86,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 ## Boundaries and entry points
 
 - Entry points: the `cachewise` command (`src/server/main.ts`, built to
-  `dist/server/main.js` as the package's `bin`; `--port`, `--help`, `--version`);
+  `dist/server/main.js` as the package's `bin`; `--port`, `--demo`, `--help`, `--version`);
   `npm start` builds the UI and runs the same file from source, serving everything
   on one port (4178 by default); `npm run dev` runs the same server with reload;
   `npm test` runs the suite. The installed package holds only `dist/`: the built
@@ -110,6 +113,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   (never at start or on a timer). The plan usage command line is fixed text; on Windows
   `claude.exe` is run directly and a `claude.cmd` shim through cmd.exe, with no other shell
   anywhere. Plan usage is never stored and is not in the live state.
+- `--demo` writes only inside its own two new temp folders (the copied sample and a home folder), ignores
+  `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`, holds the hook route, notify and rewrite alerts off, answers Check plan
+  usage with made-up figures and starts no process.
 - Some state is held in memory only and is lost when the server stops or, for a report, when the
   session's card leaves Live: the status line reports (held by `server/receipts.ts`, kept
   per known live session from the `/api/statusline` post, and carried on each live card), the hook
