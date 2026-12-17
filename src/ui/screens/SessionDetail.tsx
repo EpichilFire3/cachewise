@@ -180,22 +180,12 @@ function Run({ run, session, prices }: { run: RunView; session: SessionView; pri
   );
 }
 
-/** A link to the list; a click goes through the router's own function so the screen changes with no reload. */
-function BackLink({ onBack }: { onBack: () => void }) {
-  return (
-    <a
-      href={routeFragment({ name: 'sessions' })}
-      onClick={(e) => {
-        e.preventDefault();
-        onBack();
-      }}
-    >
-      Back to Sessions
-    </a>
-  );
+/** A plain link to the list: the route hook's hashchange listener changes the screen, as it does for every other link. */
+function BackLink() {
+  return <a href={routeFragment({ name: 'sessions' })}>Back to Sessions</a>;
 }
 
-export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }) {
+export function SessionDetail({ id }: { id: string }) {
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
 
@@ -206,7 +196,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
   if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
     return (
       <section className="panel">
-        <BackLink onBack={onBack} />
+        <BackLink />
         <h1>Session</h1>
         {listing.data.found ? (
           <p className="empty" role="status">
@@ -226,7 +216,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
   return (
     <section>
       <section className="panel">
-        <BackLink onBack={onBack} />
+        <BackLink />
         <Details>
           <h1>
             <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>

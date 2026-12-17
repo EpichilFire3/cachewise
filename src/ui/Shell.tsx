@@ -51,7 +51,7 @@ function Screen({ route }: { route: Route }) {
     case 'sessions':
       return <Sessions onOpen={(id) => navigate({ name: 'session', id })} />;
     case 'session':
-      return <SessionDetail key={route.id} id={route.id} onBack={() => navigate({ name: 'sessions' })} />;
+      return <SessionDetail key={route.id} id={route.id} />;
     case 'replay':
       return <Replay />;
     case 'settings':
