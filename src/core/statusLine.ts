@@ -119,9 +119,11 @@ const RECEIPT_WORDS = {
   statusLine: { none: 'No status line report', last: 'Last status line report' },
 };
 
-/** Settings' line for one receipt (Behaviour 33 and 39). */
+/** Settings' line for one receipt (Behaviour 33, 39 and Addendum 1, Behaviour 38): a session the log folder lacks gets no outcome text. */
 export function receiptLine(kind: keyof typeof RECEIPT_WORDS, receipt: Receipt<string> | null, startedAt: number): string {
   const words = RECEIPT_WORDS[kind];
   if (!receipt) return `${words.none} since cachewise started at ${formatHourMinute(startedAt)}`;
-  return `${words.last} at ${formatClockSeconds(receipt.at)} from ${receipt.sessionName ?? 'a session not in the log folder'}: ${receipt.outcome}`;
+  const at = `${words.last} at ${formatClockSeconds(receipt.at)}`;
+  if (receipt.sessionName === null) return `${at} from a session not in the log folder`;
+  return `${at} from session ${receipt.sessionName}: ${receipt.outcome}`;
 }
