@@ -7,6 +7,7 @@ import { EXPOSURE_NOTE, formatClock, formatCountdown, formatTokens, nameTip, pri
 import { formatDayTime, formatMoney, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
 import { useDisplayMode } from '../lib/displayMode';
 import { useNow } from '../lib/useNow';
+import { Capped } from './Capped';
 import { Cue, CUE_OF_STATE } from './Cue';
 import { RunName } from './RunName';
 import { Tip } from './Tip';
@@ -93,6 +94,41 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
   return <TipOn tip={reading} trigger={({ id, onClick }) => meter(id, onClick)} />;
 }
 
+/** Working and warm runs one per line; the cold ones fold into one line that opens to them (Behaviour 20). */
+function Runs({ runs, now }: { runs: Card['runs']; now: number }) {
+  const cold = runs.filter((run) => run.expiresAt <= now);
+  const coldSince = cold.reduce((latest, run) => Math.max(latest, run.expiresAt), 0);
+  return (
+    <ul>
+      {runs
+        .filter((run) => run.expiresAt > now)
+        .map((run) => (
+          <li key={run.id}>
+            <RunName task={run.task} />: {formatCountdown(run.expiresAt - now)} left
+          </li>
+        ))}
+      {cold.length > 0 && (
+        <li>
+          {cold.length} subagent {cold.length === 1 ? 'run' : 'runs'} cold, cold since {formatDayTime(coldSince)}
+          <Capped items={cold} cap={0}>
+            {(shown) =>
+              shown.length > 0 && (
+                <ul>
+                  {shown.map((run) => (
+                    <li key={run.id}>
+                      <RunName task={run.task} />: cold since {formatDayTime(run.expiresAt)}
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+          </Capped>
+        </li>
+      )}
+    </ul>
+  );
+}
+
 export function LiveCard({ card }: LiveCardProps) {
   const now = useNow();
   const cancel = useCancelNotify();
@@ -149,16 +185,7 @@ export function LiveCard({ card }: LiveCardProps) {
         </p>
       )}
       {state === 'waiting' && wake && <Recommendation card={card} wake={wake} />}
-      {card.runs.length > 0 && (
-        <ul>
-          {card.runs.map((run) => (
-            <li key={run.id}>
-              <RunName task={run.task} />:{' '}
-              {run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : `cold since ${formatDayTime(run.expiresAt)}`}
-            </li>
-          ))}
-        </ul>
-      )}
+      {card.runs.length > 0 && <Runs runs={card.runs} now={now} />}
     </article>
   );
 }

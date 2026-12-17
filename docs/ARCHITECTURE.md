@@ -74,7 +74,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
   the figure in Accessible mode), the display mode kept in browser storage under one key
   (`lib/displayMode.ts`, switched by `DisplayModeSwitch.tsx`) and the Copy button that
-  turns a rewrite into a Markdown table (`lib/rewriteTable.ts`). The screen is
+  turns a rewrite into a Markdown table (`lib/rewriteTable.ts`), and the one
+  capped-list control that every long list ends with (`Capped.tsx`: the first items,
+  then a quiet "Show all N" that opens the rest in place). The screen is
   chosen by the URL fragment, and the shell has its own stylesheet. The theme
   stylesheet `styles.css` holds the one spacing scale, the panel, the three
   button kinds and the matching controls, and loads the Archivo variable font

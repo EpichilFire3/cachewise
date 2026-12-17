@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { tokenTotal } from '../../core/sessions';
 import type { SessionSummary } from '../../server/app';
 import { useSessions } from '../api/history';
+import { Capped } from '../components/Capped';
 import { NoLogs } from '../components/NoLogs';
 import { RewriteTotalsTable } from '../components/RewriteTotalsTable';
 import { Column } from '../components/Column';
@@ -10,6 +11,8 @@ import { Icon } from '../components/Icon';
 import { TipRow } from '../components/TipRow';
 import { costTip, formatTokens, nameTip, projectTip, tokensTip } from '../lib/format';
 import { formatMoney, formatTime, sessionName } from '../../core/wording';
+
+const ROW_LIMIT = 50;
 
 type SortKey = 'name' | 'project' | 'startTs' | 'requestCount' | 'cost' | 'tokens' | 'subagentCount';
 
@@ -61,87 +64,91 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <Column title="Sessions">
       <section className="panel">
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                {COLUMNS.map((c) => (
-                  <th key={c.key} className={c.numeric ? 'num' : undefined} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-                    <button type="button" className="quiet" onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
-                      {c.label}
-                      {sort.key === c.key && <span aria-hidden="true"> {sort.desc ? '↓' : '↑'}</span>}
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => (
-                <TipRow cols={COLUMNS.length} key={s.id}>
-                  <td>
-                    <button type="button" className="quiet link" onClick={() => onOpen(s.id)}>
-                      {sessionName(s)}
-                    </button>
-                    {nameTip(s) && (
-                      <>
-                        {' '}
-                        <Tip tip={nameTip(s)} of={sessionName(s)}>
-                          <Icon name="info" label="about this session's name" />
-                        </Tip>
-                      </>
-                    )}
-                  </td>
-                  <td>
-                    <Tip tip={projectTip(s)}>{s.project}</Tip>
-                  </td>
-                  <td className="num">
-                    {s.startTs === null ? (
-                      <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
-                    ) : (
-                      <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
-                    )}
-                  </td>
-                  <td className="num">
-                    <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
-                  </td>
-                  <td className="num">
-                    <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
-                    {s.unpriced > 0 && (
-                      <span className="warn">
-                        {' '}
-                        - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
-                      </span>
-                    )}
-                  </td>
-                  <td className="num">
-                    <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
-                  </td>
-                  <td className="num">
-                    <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
-                  </td>
-                </TipRow>
-              ))}
-            </tbody>
-            <tfoot>
-              <TipRow cols={COLUMNS.length}>
-                <td colSpan={4}>Total</td>
-                <td className="num">
-                  <Tip tip={costTip('sum of the session costs above', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
-                  {data.totals.unpriced > 0 && (
-                    <span className="warn">
-                      {' '}
-                      - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
-                    </span>
-                  )}
-                </td>
-                <td className="num">
-                  <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
-                </td>
-                <td />
-              </TipRow>
-            </tfoot>
-          </table>
-        </div>
+        <Capped items={rows} cap={ROW_LIMIT}>
+          {(shown) => (
+            <div className="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    {COLUMNS.map((c) => (
+                      <th key={c.key} className={c.numeric ? 'num' : undefined} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+                        <button type="button" className="quiet" onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
+                          {c.label}
+                          {sort.key === c.key && <span aria-hidden="true"> {sort.desc ? '↓' : '↑'}</span>}
+                        </button>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((s) => (
+                    <TipRow cols={COLUMNS.length} key={s.id}>
+                      <td>
+                        <button type="button" className="quiet link" onClick={() => onOpen(s.id)}>
+                          {sessionName(s)}
+                        </button>
+                        {nameTip(s) && (
+                          <>
+                            {' '}
+                            <Tip tip={nameTip(s)} of={sessionName(s)}>
+                              <Icon name="info" label="about this session's name" />
+                            </Tip>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <Tip tip={projectTip(s)}>{s.project}</Tip>
+                      </td>
+                      <td className="num">
+                        {s.startTs === null ? (
+                          <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
+                        ) : (
+                          <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
+                        )}
+                      </td>
+                      <td className="num">
+                        <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
+                      </td>
+                      <td className="num">
+                        <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
+                        {s.unpriced > 0 && (
+                          <span className="warn">
+                            {' '}
+                            - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
+                          </span>
+                        )}
+                      </td>
+                      <td className="num">
+                        <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
+                      </td>
+                      <td className="num">
+                        <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
+                      </td>
+                    </TipRow>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <TipRow cols={COLUMNS.length}>
+                    <td colSpan={4}>Total</td>
+                    <td className="num">
+                      <Tip tip={costTip('sum of all the session costs', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
+                      {data.totals.unpriced > 0 && (
+                        <span className="warn">
+                          {' '}
+                          - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
+                        </span>
+                      )}
+                    </td>
+                    <td className="num">
+                      <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
+                    </td>
+                    <td />
+                  </TipRow>
+                </tfoot>
+              </table>
+            </div>
+          )}
+        </Capped>
       </section>
       <RewriteTotalsTable totals={data.totals.rewrites} />
     </Column>
