@@ -3,6 +3,7 @@ import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
 import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
+import { NO_FOLDER_TIP } from '../../core/projects';
 import { formatMoney, formatTokens, sessionName } from '../../core/wording';
 
 // These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
@@ -29,9 +30,16 @@ export function tokensTip(t: Tokens): string {
   return `uncached input ${count(t.input)}, cache reads ${count(t.read)}, cache writes ${count(t.write5m + t.write1h + t.writeUnsplit)}, output ${count(t.output)}`;
 }
 
-/** What a fork's name hover adds to the session's id: where it was copied from, named as every session is (Behaviour 13, Failure 36). */
+/** What a fork's name hover says: where it was copied from, named as every session is (Behaviour 13, Failure 36). */
 export const forkTip = (fork: ForkSource | null): string =>
-  fork ? `, forked from ${fork.session ? sessionName(fork.session) : 'a session no longer in the log folder'}` : '';
+  fork ? `forked from ${fork.session ? sessionName(fork.session) : 'a session no longer in the log folder'}` : '';
+
+/** A project name's hover: the full working folder, or that the log records none (Behaviour 11, Failure 32). */
+export const projectTip = (project: { projectPath: string | null }): string => project.projectPath ?? NO_FOLDER_TIP;
+
+/** A session name's hover: the project's folder when the name carries the project (no title), then where a fork came from; empty when neither applies. */
+export const nameTip = (s: { title: string | null; projectPath: string | null; forkedFrom: ForkSource | null }): string =>
+  [s.title === null ? projectTip(s) : '', forkTip(s.forkedFrom)].filter(Boolean).join(', ');
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {

@@ -10,8 +10,8 @@ import { customTitle } from './titles';
 
 // Ticket #39: a request that is a rewrite with the cause model switch, early prefix change or unknown and
 // at least 20,000 rewritten tokens sends a rewrite alert; expiry, compaction and a first write do not. The
-// alert names the session, the conversation (the session, or the subagent run by the name the session page
-// gives it), the cause and what changed, the rewritten tokens and the extra cost, or "no price".
+// alert names the session, the conversation (the session, or the subagent run by its name away from its parent,
+// ticket #50 Behaviour 13), the cause and what changed, the rewritten tokens and the extra cost, or "no price".
 // liveSession prices model-w (liveFixtures.ts): $3 per million input, write 5m x1.25, 1h x2, read x0.1,
 // verified. A rewrite's tokens are what the request before it cached less what this one read, at most
 // what this one wrote; every first request below caches 100,000.
@@ -165,13 +165,14 @@ describe('alertText', () => {
     expect({ tokens: text.includes('30,000'), noPrice: text.includes('no price') }).toEqual({ tokens: true, noPrice: true });
   });
 
-  it('names a run with no task subagent of its session', () => {
+  // Ticket #50, Behaviour 13: with no task metadata, "subagent (<parent session name>)" away from the parent.
+  it('names a run with no task subagent (compaction study)', () => {
     const run = recordedLines([
       first({ id: 'msg_a1', at: T0 + 2 * MIN + 5 * SEC, startAt: T0 + 2 * MIN }),
       second({ id: 'msg_a2', at: T0 + 3 * MIN + 5 * SEC, startAt: T0 + 3 * MIN, shape: 'more tools' }),
     ]);
     const session = liveSession([customTitle('Compaction study', 'sess-1'), ...recordedLines([first()])], 'sess-1', [run]);
 
-    expect(textOf(onlyAlert(findAlertRewrites([session])))).toContain('subagent of compaction study');
+    expect(textOf(onlyAlert(findAlertRewrites([session])))).toContain('subagent (compaction study)');
   });
 });

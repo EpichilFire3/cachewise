@@ -102,6 +102,8 @@ export type StatusLineOutcome = 'kept' | 'no such session';
 export interface Receipt<Outcome extends string> {
   at: number;
   sessionId: string;
+  /** What names the session where Settings shows it; null: the post named a session the log folder does not hold. */
+  sessionName: string | null;
   outcome: Outcome;
 }
 
@@ -121,5 +123,5 @@ const RECEIPT_WORDS = {
 export function receiptLine(kind: keyof typeof RECEIPT_WORDS, receipt: Receipt<string> | null, startedAt: number): string {
   const words = RECEIPT_WORDS[kind];
   if (!receipt) return `${words.none} since cachewise started at ${formatHourMinute(startedAt)}`;
-  return `${words.last} at ${formatClockSeconds(receipt.at)} from session ${receipt.sessionId.slice(0, 8)}: ${receipt.outcome}`;
+  return `${words.last} at ${formatClockSeconds(receipt.at)} from ${receipt.sessionName ?? 'a session not in the log folder'}: ${receipt.outcome}`;
 }

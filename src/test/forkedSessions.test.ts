@@ -100,6 +100,21 @@ const sourceAndFork: Files = {
   [SOURCE_FILE]: jsonl(customTitle(TITLE, SOURCE_ID), ...written(SOURCE_ENTRIES)),
 };
 
+/** The same files with every entry recording the working folder /home/a/work/app. */
+function inWorkingFolder(files: Files): Files {
+  return Object.fromEntries(
+    Object.entries(files).map(([path, text]) => [
+      path,
+      jsonl(
+        ...text
+          .split('\n')
+          .filter((line) => line !== '')
+          .map((line) => withFields(line, { cwd: '/home/a/work/app' })),
+      ),
+    ]),
+  );
+}
+
 function summaryOf(body: SessionsResponse, id: string): SessionSummary {
   const found = body.sessions.find((s) => s.id === id);
   if (found === undefined) throw new Error(`the list has no session ${id}`);
@@ -141,10 +156,11 @@ describe('a fork in GET /api/sessions', () => {
     expect({ cost: fork.cost.point, tokens: tokenTotal(fork.inputs.tokens) }).toEqual({ cost: expect.closeTo(0.06, 6), tokens: 404_400 });
   });
 
+  // Behaviour 11: the project is named by the last folder of the working folder the logs record, here "app".
   it('names the source of the fork by the title, project and start of that session', async () => {
-    const body = await sessionsOf(sourceAndFork);
+    const body = await sessionsOf(inWorkingFolder(sourceAndFork));
 
-    expect(summaryOf(body, FORK_ID).forkedFrom).toEqual({ id: SOURCE_ID, session: { title: TITLE, project: 'proj-a', startTs: T0 } });
+    expect(summaryOf(body, FORK_ID).forkedFrom).toEqual({ id: SOURCE_ID, session: { title: TITLE, project: 'app', startTs: T0 } });
   });
 
   it('gives the source session no fork source', async () => {

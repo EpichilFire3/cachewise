@@ -12,6 +12,8 @@ import { liveRoutes } from './liveRoutes';
 export interface SessionSummary {
   id: string;
   project: string;
+  /** The project's working folder, for the project name's popover; null: the log records none. */
+  projectPath: string | null;
   /** The session's title, null when its log has none; the screens name it from this (Behaviour 52). */
   title: string | null;
   /** null: no timestamped entry in the log. */
@@ -69,6 +71,7 @@ function summarise(s: SessionView): SessionSummary {
   return {
     id: s.id,
     project: s.project,
+    projectPath: s.projectPath,
     title: s.title,
     startTs: s.startTs,
     forkedFrom: s.forkedFrom,

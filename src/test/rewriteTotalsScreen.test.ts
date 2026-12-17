@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RewriteCause } from '../core/rewrites';
 import { formatTime } from '../core/wording';
-import { HOUR, loadFixture, removeTempDirs, T0, type Files } from './jsonl';
+import { HOUR, jsonl, loadFixture, removeTempDirs, T0, type Files } from './jsonl';
 import { textOf } from './liveFixtures';
+import { withOrigin } from './origins';
 import { MIN } from './replayFixtures';
 import { fiveCauses, noRewrites, oneRewrite, threeUnpriced } from './rewriteTotalsFixtures';
-import { sessionsMarkup } from './screens';
+import { hovers, sessionsMarkup } from './screens';
 
 // Spec m4 Behaviour 15 to 17, Failure 19 and 20 (totals) on the Sessions screen, through the
 // static-markup harness. A totals row is a <tr> whose text begins with its cause (ledger Ruling T1);
@@ -27,9 +28,29 @@ const SCREEN_NOW = T0 + 6 * HOUR;
 
 const CAUSES: RewriteCause[] = ['compaction', 'expiry', 'model switch', 'early prefix change', 'unknown'];
 
-async function screenOf(files: Files): Promise<string> {
-  return sessionsMarkup(await loadFixture(files), SCREEN_NOW);
+// Ticket #50, Behaviour 11: each project is named from the working folder its logs record. The fixtures' two
+// log folders record /home/a/work/app and /home/a/oss/app, so their project names read "work/app" and "oss/app".
+const WORKING_FOLDERS: Record<string, string> = { 'proj-a': '/home/a/work/app', 'proj-b': '/home/a/oss/app' };
+const PROJECT_NAMES = ['work/app', 'oss/app'];
+
+/** The same files with every entry recording the working folder of its log folder. */
+function inWorkingFolders(files: Files): Files {
+  return Object.fromEntries(
+    Object.entries(files).map(([path, text]) => {
+      const cwd = WORKING_FOLDERS[path.split('/')[0] ?? ''];
+      if (cwd === undefined) throw new Error(`no working folder for ${path}`);
+      const lines = text.split('\n').filter((line) => line !== '');
+      return [path, jsonl(...lines.map((line) => withOrigin(line, { cwd })))];
+    }),
+  );
 }
+
+async function screenOf(files: Files): Promise<string> {
+  return sessionsMarkup(await loadFixture(inWorkingFolders(files)), SCREEN_NOW);
+}
+
+/** A session row: its text carries one of the projects' names. */
+const isSessionRow = (r: Row): boolean => PROJECT_NAMES.some((name) => r.text.includes(name));
 
 interface Row {
   markup: string;
@@ -46,6 +67,21 @@ function causeRow(markup: string, cause: RewriteCause): Row {
   if (found === undefined) throw new Error(`the screen has no ${cause} row`);
   return found;
 }
+
+describe('project names', () => {
+  // Behaviour 11: two last folders "app" each carry the folder above; the full path is in the hover until UIR-02.
+  it('names the session rows work/app and oss/app, with the full working folders in hovers', async () => {
+    const markup = await screenOf(fiveCauses);
+
+    const rows = rowsOf(markup);
+    const tips = hovers(markup);
+    expect({
+      names: PROJECT_NAMES.map((name) => rows.some((r) => r.text.includes(name))),
+      paths: ['/home/a/work/app', '/home/a/oss/app'].map((path) => tips.some((tip) => tip.includes(path))),
+      folders: ['proj-a', 'proj-b'].map((folder) => markup.includes(folder)),
+    }).toEqual({ names: [true, true], paths: [true, true], folders: [false, false] });
+  });
+});
 
 describe('totals table', () => {
   const rows: { cause: RewriteCause; count: RegExp; tokens: string }[] = [
@@ -65,7 +101,7 @@ describe('totals table', () => {
   it('places the totals table under the session list', async () => {
     const markup = await screenOf(fiveCauses);
 
-    const sessionRows = rowsOf(markup).filter((r) => r.text.includes('proj-'));
+    const sessionRows = rowsOf(markup).filter(isSessionRow);
     if (sessionRows.length === 0) throw new Error('the screen has no session row');
     const lastSession = Math.max(...sessionRows.map((r) => r.index));
     const firstCause = Math.min(...CAUSES.map((cause) => causeRow(markup, cause).index));
@@ -110,8 +146,8 @@ describe('totals table', () => {
   it('names the period from the earliest to the latest request', async () => {
     const markup = await screenOf(threeUnpriced);
 
-    const sessionRows = rowsOf(markup).filter((r) => r.text.includes('proj-'));
-    const last = sessionRows[sessionRows.length - 1];
+    const sessionRows = rowsOf(markup).filter(isSessionRow);
+    const last =sessionRows[sessionRows.length - 1];
     if (last === undefined) throw new Error('the screen has no session row');
     const text = textOf(markup.slice(last.index + last.markup.length));
     const from = text.indexOf(textOf(formatTime(T0)).trim());

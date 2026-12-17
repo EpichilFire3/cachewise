@@ -1,10 +1,10 @@
 // Pure: takes a transcript's text, returns numbers and labels only. The only text that
-// leaves this function is the session titles (spec Addendum 2, 52), because ParsedFile is what the parse cache stores.
+// leaves this function is the session titles and the working folders (spec Addendum 2, 52; ui-revision 11), because ParsedFile is what the parse cache stores.
 // The request records' fingerprints are compared in requestRecords.ts and dropped: only which part differs is kept.
 import { addRecord, addShape, newRecords, readRequest, toMissReason, type MissReason, type PrefixPart, type Records, type RecordEntry } from './requestRecords';
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
-export const PARSER_VERSION = 7;
+export const PARSER_VERSION = 8;
 
 export type StopReason = 'tool_use' | 'end_turn' | 'other';
 export type UserClass = 'human' | 'task' | 'handback' | 'other';
@@ -82,6 +82,8 @@ export interface ParsedFile {
   generatedTitle: string | null;
   /** The session this one was forked from, named by the entries it copied; null for a session that is no fork. */
   forkedFrom: string | null;
+  /** The working folders (`cwd`) the entries record, each once, in the order first seen; they name the session's project. */
+  cwds: string[];
   counts: ParseCounts;
 }
 
@@ -103,6 +105,7 @@ interface Entry extends RecordEntry {
   version?: unknown;
   timestamp?: string;
   forkedFrom?: { sessionId?: unknown };
+  cwd?: unknown;
   compactMetadata?: { trigger?: unknown; preTokens?: unknown; postTokens?: unknown; durationMs?: unknown };
   isMeta?: boolean;
   origin?: { kind?: string };
@@ -183,6 +186,7 @@ export function parseTranscript(text: string): ParsedFile {
     customTitle: null,
     generatedTitle: null,
     forkedFrom: null,
+    cwds: [],
     counts: { linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
   const byMessage = new Map<string, RawRequest>();
@@ -214,6 +218,8 @@ export function parseTranscript(text: string): ParsedFile {
       out.forkedFrom ??= source;
       return;
     }
+    const cwd = labelOf(entry.cwd);
+    if (cwd && !out.cwds.includes(cwd)) out.cwds.push(cwd);
     const ts = Date.parse(entry.timestamp ?? '');
     if (Number.isFinite(ts)) {
       out.lastTs = Math.max(out.lastTs, ts);

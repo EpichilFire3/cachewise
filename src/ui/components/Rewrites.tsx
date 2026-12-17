@@ -41,7 +41,7 @@ function rowsOf(conversation: string, timelines: TimelineView[], calls: Compacti
 function rewriteRows(session: SessionView): RewriteRow[] {
   return [
     ...rowsOf('this session', session.timelines, session.compactionCalls),
-    ...session.subagents.flatMap((run) => rowsOf(runName(run.task, session), run.timelines, run.compactionCalls)),
+    ...session.subagents.flatMap((run) => rowsOf(runName(run.task, session, true), run.timelines, run.compactionCalls)),
   ].sort((a, b) => a.ts - b.ts);
 }
 

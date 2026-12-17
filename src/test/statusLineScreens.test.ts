@@ -70,12 +70,23 @@ function settingsMarkup(receipts: Receipts): string {
 
 const NO_RECEIPTS: Receipts = { startedAt: STARTED, hook: null, statusLine: null };
 
-describe('Settings receipts', () => {
-  // Behaviour 33 quotes "Last hook received at <HH:MM:SS> from session <first 8 characters of the id>: <outcome>".
-  it('shows the hook receipt line in Settings', () => {
-    const text = said(settingsMarkup({ ...NO_RECEIPTS, hook: { at: POSTED, sessionId: FULL_ID, outcome: 'read early' } }));
+/** The name of the session the receipts' posts named. */
+const SESSION_NAME = 'Compaction study';
 
-    expect(text).toContain('last hook received at 10:00:05 from session 3f2b1c9e: read early');
+/** What a receipt line must say: its time, the session by its name, the outcome, and no characters of the id. */
+function receiptParts(text: string, prefix: string, outcome: string) {
+  return { prefix: text.includes(prefix), name: text.includes('compaction study'), outcome: text.includes(`: ${outcome}`), id: text.includes('3f2b1c9e') };
+}
+
+const SAID = { prefix: true, name: true, outcome: true, id: false };
+
+describe('Settings receipts', () => {
+  // Behaviour 33 quotes "Last hook received at <HH:MM:SS> from session <...>: <outcome>"; ticket #50 Behaviour 12:
+  // the session id appears in no visible text, so the session is named by its session name.
+  it('shows the hook receipt line in Settings', () => {
+    const text = said(settingsMarkup({ ...NO_RECEIPTS, hook: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'read early' } }));
+
+    expect(receiptParts(text, 'last hook received at 10:00:05', 'read early')).toEqual(SAID);
   });
 
   // Behaviour 33 quotes "No hook received since cachewise started at <HH:MM>".
@@ -85,11 +96,12 @@ describe('Settings receipts', () => {
     expect(text).toContain('no hook received since cachewise started at 09:58');
   });
 
-  // Behaviour 39 quotes "Last status line report at <HH:MM:SS> from session <first 8 characters>: <outcome>".
+  // Behaviour 39 quotes "Last status line report at <HH:MM:SS> from session <...>: <outcome>"; ticket #50 Behaviour 14:
+  // the line names the session by its session name, not by characters of its id.
   it('shows the status line receipt line in Settings', () => {
-    const text = said(settingsMarkup({ ...NO_RECEIPTS, statusLine: { at: POSTED, sessionId: FULL_ID, outcome: 'kept' } }));
+    const text = said(settingsMarkup({ ...NO_RECEIPTS, statusLine: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'kept' } }));
 
-    expect(text).toContain('last status line report at 10:00:05 from session 3f2b1c9e: kept');
+    expect(receiptParts(text, 'last status line report at 10:00:05', 'kept')).toEqual(SAID);
   });
 
   // Behaviour 39 quotes "No status line report since cachewise started at <HH:MM>".

@@ -41,13 +41,16 @@ export interface Named {
   startTs: number | null;
 }
 
-/** A session by its title, else its project and start time, else its project alone (Behaviour 52); the id belongs in a hover. */
+/** A session by its title, else its project's name and start time, else its project's name alone (Behaviour 12); its id is shown nowhere. */
 export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatTime(s.startTs)}`);
 
-/** A subagent run by its task and agent type, else by its session's name. */
-export function runName(task: RunTask | null, session: Named): string {
-  if (!task) return `subagent of ${sessionName(session)}`;
-  return task.agentType ? `${task.description} (${task.agentType})` : task.description;
+/**
+ * A subagent run as plain text: "<agent type>: <description>", the description alone with no agent type, "subagent" with no task.
+ * Away from its parent's card or page the parent's name follows in brackets (Behaviour 13); the interface shows the agent type as a badge instead.
+ */
+export function runName(task: RunTask | null, parent: Named, isUnderParent = false): string {
+  const own = task ? (task.agentType ? `${task.agentType}: ${task.description}` : task.description) : 'subagent';
+  return isUnderParent ? own : `${own} (${sessionName(parent)})`;
 }
 
 /** What a value the log lacks reads as, in the heading and the copy table alike (Failure 25). */
@@ -92,7 +95,7 @@ export function noticeText(notice: Notice): { title: string; body: string } {
 
 /** The words of a rewrite alert, the same on both channels: the session, the conversation, the cause and what changed, the rewritten tokens and the extra cost. */
 export function alertText({ session, run, rewrite }: AlertRewrite): { title: string; body: string } {
-  const conversation = run ? `subagent run ${runName(run.task, session)}` : 'the session';
+  const conversation = run ? runName(run.task, session) : 'the session';
   const cost = rewrite.extra ? formatMoney(rewrite.extra) : 'no price';
   return { title: `Rewrite alert: ${sessionName(session)}`, body: `${conversation}: ${causeLabel(rewrite)}\n${formatTokens(rewrite.tokens)} rewritten, extra cost ${cost}` };
 }
