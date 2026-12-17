@@ -1,13 +1,70 @@
 # cachewise
 
-A local tool that makes the memory of your LLM sessions visible: what it is worth, how long it lasts, and what it costs in money and waiting to rebuild. It reads your Claude Code transcripts, prices every request from a dated price file, and shows the result in a browser dashboard.
+[![Tests](https://github.com/EpichilFire3/cachewise/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/EpichilFire3/cachewise/actions/workflows/tests.yml)
 
-Built:
+A local dashboard for Claude Code's prompt cache. It reads your Claude Code transcripts, prices every request from a dated price file, and shows what each session's cache is worth, when it expires and what a cold resume would cost.
 
-- the history dashboard: sessions, their requests, cache timelines and away gaps;
-- the replay: every session re-priced under each keep-warm policy;
-- the live view: one card per live session with its cache countdown and a recommendation;
-- the notify hook: a hook snippet and a notification when a session's cache is about to expire.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/live-dark.png">
+  <img src="docs/images/live-light.png" alt="The Live screen on demo data: a card for each running session with a bar for how much of its cache window is left, the time left, and what the next prompt costs warm and cold.">
+</picture>
+
+*The Live screen, on the demo data that ships with cachewise.*
+
+## Why
+
+Claude Code keeps what it has already read in a prompt cache, so each new request only pays a small fraction of the normal input price for the conversation so far. The cache does not last. It expires 5 minutes or 1 hour after the last request that read or wrote it, and Claude Code picks the window for each request. Leave a session idle past that and the next prompt has to write the whole conversation into the cache again, at a price above the normal input price, and you wait while it does.
+
+None of that shows where you work. You find out from a bill or a slow reply. cachewise shows it:
+
+- which of your sessions are warm right now, and how long each has left;
+- what your next prompt costs if you send it now, and what it costs if the cache has gone cold;
+- what you have spent so far, and how much of it went on writing a conversation into the cache again after it expired, was compacted or was changed;
+- what a different policy would have cost on your own history, such as always using the 1-hour window or sending a keep-warm ping.
+
+If you paste in the status line snippet, each live card also shows Claude Code's own reading of the cache beside cachewise's, and marks it when the two differ.
+
+## Try it on demo data
+
+You do not need any Claude Code logs of your own:
+
+```
+npx github:EpichilFire3/cachewise --demo
+```
+
+Then open <http://127.0.0.1:4178>. Demo mode serves a made-up sample, never reads your own logs and never touches your Claude Code folder.
+
+## What you get
+
+The interface has five screens.
+
+- **Live** (the live view): one card for each session running now, with its cache countdown, what the next prompt costs warm and cold, and, once there is enough history for it, whether it is worth returning before the cache goes cold.
+- **Sessions** (the history dashboard): every past session with its cost, and for each one its requests, cache timelines, away gaps and rewrites.
+- **Replay**: every session priced again under each keep-warm policy, against what you actually paid.
+- **Settings**: the price file, the hook and status line snippets, notifications and the home folder.
+- **Guide**: how to read a Live card, a glossary, and a screen that shows what a cold cache does to the next message.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/replay-dark.png">
+  <img src="docs/images/replay-light.png" alt="The Replay screen on demo data: a chart of cumulative cost under each policy, and a table of what each policy would have cost against what was paid.">
+</picture>
+
+*Replay, on demo data: the same sessions priced under each policy.*
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cold-cache-dark.png">
+  <img src="docs/images/cold-cache-light.png" alt="The Guide's explainer on demo data: after 8 minutes away on a 5-minute window, the next message finds the cache cold and writes the prefix again.">
+</picture>
+
+*The Guide's explainer, on demo data: 8 minutes away on a 5-minute window, so the next message writes the prefix again.*
+
+The notify hook is the part that works while you are away. When a session's turn ends, a hook tells cachewise at once, and cachewise can send a notification a few minutes before that session's cache goes cold, with what waking it would cost. See [Paste the hook snippet](#paste-the-hook-snippet).
+
+## What it reads and writes
+
+It reads the Claude Code log folder (`~/.claude/projects` by default) and nothing else of yours. It writes only in its own home folder (`~/.cachewise` by default): a parse cache, its settings and a hook log. It never writes under Claude Code's configuration folder, so pasting a hook snippet into `settings.json` is always your step. It serves on 127.0.0.1 and does not open a browser.
+
+cachewise itself makes no requests to the internet. The one thing it runs is Claude Code, and only when you press Check plan usage on Live: `claude -p --no-session-persistence /usage`, to show your plan's usage limits. [What it touches](#what-it-touches) lists the rest, including the Windows notification channel.
 
 ## Install
 
@@ -38,9 +95,9 @@ cachewise --version
 
 On native Windows, PowerShell's default execution policy (`Restricted`) can block the `cachewise` command with "running scripts is disabled on this system". Run `cachewise.cmd` instead, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
-It reads the Claude Code log folder and keeps its own files in its own home folder; the Windows notification channel also writes a registry entry and an icon file (see "What it touches" below). It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
+cachewise reads the Claude Code log folder and writes its own files in its own home folder; the Windows notification channel also writes a registry entry and an icon file (see [What it touches](#what-it-touches)). It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
 
-### Try it on demo data
+### Demo data in detail
 
 `cachewise --demo` serves a made-up sample log folder that ships with cachewise (made-up projects, titles and prompts), and combines with `--port`. At startup it copies the sample into a new folder in your system's temp folder, moves every timestamp by one offset so the newest entry falls 3 minutes before startup, and reads the copy with a second new temp folder as its home folder. It ignores `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`, so it never reads your own logs. A ticker adds a made-up request to one of two demo sessions at startup and every 4 minutes, so Live always has a warm card. The rail says "Demo data"; the hook route and notifications are off, Check plan usage shows made-up figures, and nothing starts a process or leaves 127.0.0.1, so it spends no tokens. To rebuild the sample when Claude Code's log format changes, run `npx tsx src/server/buildDemoLogs.ts`: it uses the test suite's log builders.
 
@@ -52,7 +109,7 @@ Settings shows two hook snippets: "macOS, Linux, WSL, Git Bash" and "Windows Pow
 
 Settings also shows a status line snippet: a `statusLine` entry for the same settings file. Paste it in to see Claude Code's own reading of the cache beside cachewise's on each live card ("Claude Code says ...", with a mark when the two differ). The command is one `node -e` line, the same for sh, Git Bash, PowerShell and cmd. It prints a short line in the status line (for example "cache warm, 4 min left") and sends the session id and Claude Code's `prompt_cache` to 127.0.0.1 and your port, and nothing else of the status line input. There is no switch in Settings: pasting the snippet is what turns it on, and a stopped cachewise costs the status line no noticeable time. The report is kept in memory only. It needs Claude Code 2.1.251 or later (miss causes 2.1.260 or later), reports the main conversation only, and was checked in the terminal CLI; the VS Code extension's panel has not been checked. Claude Code takes one status line per settings file, so pasting this replaces one you already have. Settings shows the last hook and the last status line report cachewise received, so you can tell the routes work apart from the log watcher.
 
-The steps to check an install on native Windows are in `docs/WINDOWS_CHECKLIST.md`.
+The steps to check an install on native Windows are in [docs/WINDOWS_CHECKLIST.md](docs/WINDOWS_CHECKLIST.md).
 
 ## Run it from a clone
 
@@ -71,4 +128,8 @@ With `--demo` it reads and writes only inside its own two new temp folders. Othe
 
 ## Design
 
-Start with `docs/PROJECT_IDEA.md`, and `docs/ARCHITECTURE.md` for the layout of the code. Note that the name also matches a 2026 research paper called CacheWise, which is a different thing (see section 10 of `docs/PROJECT_IDEA.md`).
+Start with [docs/PROJECT_IDEA.md](docs/PROJECT_IDEA.md) for the idea and the reasoning, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the layout of the code. Note that the name also matches a 2026 research paper called CacheWise, which is a different thing (see section 10 of `docs/PROJECT_IDEA.md`).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE). Not affiliated with or endorsed by Anthropic.
