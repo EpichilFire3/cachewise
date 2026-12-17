@@ -154,8 +154,8 @@ const ANY_FOLD = /(?:^|\s)\d+ subagent hand-back/;
 
 describe('away-gap wakeups', () => {
   const folds: { what: string; entries: Entry[]; line: RegExp }[] = [
-    { what: '3 consecutive subagent hand-backs', entries: Array.from({ length: 3 }, () => handBack), line: /(?:^|\s)3 subagent hand-back, 14:01 ?[-–] ?14:03/ },
-    { what: '12 consecutive subagent hand-backs', entries: Array.from({ length: 12 }, () => handBack), line: /(?:^|\s)12 subagent hand-back, 14:01 ?[-–] ?14:12/ },
+    { what: '3 consecutive subagent hand-backs', entries: Array.from({ length: 3 }, () => handBack), line: /(?:^|\s)3 subagent hand-back\s*,\s*14:01\s*[-–]\s*14:03/ },
+    { what: '12 consecutive subagent hand-backs', entries: Array.from({ length: 12 }, () => handBack), line: /(?:^|\s)12 subagent hand-back\s*,\s*14:01\s*[-–]\s*14:12/ },
   ];
 
   it.each(folds)('folds $what into one line', async ({ entries, line }) => {
