@@ -3,6 +3,7 @@ import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ModelPrice, PriceFile } from '../core/pricing';
 import { buildSession, WAKE_CAUSES, type RunTask, type SessionView, type WakeCause } from '../core/sessions';
+import { projectNames, type ProjectName, type ProjectSessions } from '../core/projects';
 import { parseTranscript, type ParsedFile } from '../core/transcript';
 import shipped from './prices.json';
 import { loadParseCache, lookup, saveParseCache, type ParseCache } from './parseCache';
@@ -159,6 +160,15 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
     report.unsplitWrites += parsed.counts.unsplitWrites;
   }
 
+  // A project is one log folder; every name is derived here, once, so a shared last folder is resolved across all of them.
+  const projects = new Map<string, ProjectSessions>();
+  for (const [source, parsed] of parsedBy) {
+    if (source.parentId) continue;
+    const project = projects.get(source.project) ?? { folder: source.project, sessions: [] };
+    project.sessions.push({ cwds: parsed.cwds, lastTs: parsed.lastTs });
+    projects.set(source.project, project);
+  }
+  const names = projectNames([...projects.values()]);
   const sessions: SessionView[] = [];
   const activity: Record<string, number> = {};
   for (const [source, parsed] of parsedBy) {
@@ -166,6 +176,9 @@ export async function loadHistory(logDir: string, homeDir: string): Promise<Hist
     const runs = sources.filter((s) => s.parentId === source.id && s.project === source.project && parsedBy.has(s));
     const children = await Promise.all(runs.map(async (s) => ({ id: s.id, parsed: parsedBy.get(s) as ParsedFile, task: await loadTask(s.path) })));
     const { view, counts } = buildSession(source.id, source.project, parsed, children, prices);
+    const { name, path } = names.get(source.project) as ProjectName;
+    view.project = name;
+    view.projectPath = path;
     sessions.push(view);
     activity[source.id] = Math.max(...[source, ...runs].map((s) => mtimeOf.get(s) ?? 0));
     report.negativeGaps += counts.negativeGaps;

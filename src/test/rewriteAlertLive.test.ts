@@ -47,12 +47,13 @@ describe('an alert for a new rewriting request', () => {
     expect(['compaction study', 'early prefix change', 'tools', '30,000'].filter((part) => !text.includes(part))).toEqual([]);
   }, 20_000);
 
-  it('names the subagent run as the session page names it', async () => {
+  // Ticket #50, Behaviour 13 quotes the alert of this run: "ship-reviewer: Ship re-review #23 Standards (Compaction study)".
+  it('names the subagent run by its agent type, its description and its parent session in brackets', async () => {
     const paths = runPaths('proj-a', 'sess-1', 'agent-r1');
     const dirs = await fixtureDirs({
       [paths.session]: jsonl(customTitle(TITLE, 'sess-1'), requestLine('msg_s0', LIVE_NOW - 2 * MIN, { write5m: 100_000 })),
       [paths.run]: jsonl(requestLine('msg_r0', BEFORE, { write5m: 100_000 })),
-      [paths.meta]: metaJson({ description: 'Index the repo', agentType: 'Explore' }),
+      [paths.meta]: metaJson({ description: 'Ship re-review #23 Standards', agentType: 'ship-reviewer' }),
     });
     const runFile = join(dirs.logDir, paths.run);
     await touchSession(dirs, LIVE_NOW - 2 * MIN);
@@ -65,7 +66,7 @@ describe('an alert for a new rewriting request', () => {
     await utimes(runFile, new Date(LIVE_NOW), new Date(LIVE_NOW));
     const sent = await deadline(10_000, shell.nth(1), 'the alert');
 
-    expect(sentText(sent)).toContain('index the repo (explore)');
+    expect(sentText(sent)).toContain('ship-reviewer: ship re-review #23 standards (compaction study)');
   }, 20_000);
 
   // After baseLines (100,000 cached). 19,000: reads 81,000 and writes 19,000. Compaction: 50,000 written.

@@ -2,6 +2,7 @@ import { utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Notice } from '../core/live';
+import { noticeText } from '../core/wording';
 import type { SessionDetailResponse } from '../server/app';
 import { loadHookLog } from '../server/hookLog';
 import {
@@ -35,6 +36,7 @@ import {
   waitingLines5m,
   type LiveRig,
 } from './liveFixtures';
+import { withOrigin } from './origins';
 import { MIN } from './replayFixtures';
 
 // Spec Behaviour 29, 30 and 31 on the running app, timed by ticket #27, Behaviour 2 to 5. A pending
@@ -260,9 +262,10 @@ describe('notify fire', () => {
   // The 5-minute window and M = 1 are due 4 minutes after the end of turn: 2.5 s after the clock is set.
   const firedEnd = LIVE_NOW - 4 * MIN + 2_500;
 
-  /** A session whose notify has just fired with a tab open. */
+  /** A session whose notify has just fired with a tab open; its log records the working folder /home/a/jsonrag. */
   async function firedRig(): Promise<{ rig: LiveRig; notice: Notice }> {
-    const rig = await waitingRig(firedEnd, 1, waitingLines5m);
+    const inFolder = (endTs: number): string[] => waitingLines5m(endTs).map((line) => withOrigin(line, { cwd: '/home/a/jsonrag' }));
+    const rig = await waitingRig(firedEnd, 1, inFolder);
     const events = await openEvents(rig.app);
     const fired = await deadline(8_000, events.next((e) => e.event === 'notify'), 'the notify event');
     return { rig, notice: JSON.parse(fired.data) as Notice };
@@ -272,10 +275,17 @@ describe('notify fire', () => {
   const report = (rig: LiveRig, shown: boolean) =>
     sendJson(rig.app, 'POST', '/api/live/notified', JSON.stringify({ sessionId: 'sess-1', shown }));
 
+  // Ticket #50, Behaviour 11 and its data flow step 4: the notification carries the project name from the
+  // working folder's last folder, "jsonrag", and its text names the session by it.
   it('pushes the fired notify to the open tab', async () => {
     const { notice } = await firedRig();
 
-    expect({ sessionId: notice.sessionId, project: notice.project }).toEqual({ sessionId: 'sess-1', project: 'proj-a' });
+    const { title, body } = noticeText(notice);
+    expect({ sessionId: notice.sessionId, project: notice.project, named: `${title} ${body}`.includes('jsonrag') }).toEqual({
+      sessionId: 'sess-1',
+      project: 'jsonrag',
+      named: true,
+    });
   }, 15_000);
 
   // Behaviour 31: every fired notify is listed in that session's timeline, from the hook log. Data flow

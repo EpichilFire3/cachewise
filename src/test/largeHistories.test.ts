@@ -53,7 +53,9 @@ function requestView(k: number): RequestView {
 function manyRequests(): SessionView {
   return {
     id: 'sess-large',
+    folder: '-home-u-proj-a',
     project: 'proj-a',
+    projectPath: '/home/u/proj-a',
     title: null,
     startTs: T0,
     forkedFrom: null,
@@ -250,6 +252,7 @@ function parsedFile(requests: RawRequest[], lastTs: number): ParsedFile {
     customTitle: null,
     generatedTitle: null,
     forkedFrom: null,
+    cwds: [],
     counts: { linesRead: requests.length, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
     compactions: [],
   };

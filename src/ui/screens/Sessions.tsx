@@ -7,7 +7,7 @@ import { NoLogs } from '../components/NoLogs';
 import { RewriteTotalsTable } from '../components/RewriteTotalsTable';
 import { Column } from '../components/Column';
 import { Tip } from '../components/Tip';
-import { costTip, forkTip, formatTokens, tokensTip } from '../lib/format';
+import { costTip, formatTokens, nameTip, projectTip, tokensTip } from '../lib/format';
 import { formatMoney, formatTime, sessionName } from '../../core/wording';
 
 type SortKey = 'name' | 'project' | 'startTs' | 'requestCount' | 'cost' | 'tokens' | 'subagentCount';
@@ -80,11 +80,13 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 {rows.map((s) => (
                   <tr key={s.id}>
                     <td>
-                      <button type="button" className="quiet link" title={`session ${s.id}${forkTip(s.forkedFrom)}`} onClick={() => onOpen(s.id)}>
+                      <button type="button" className="quiet link" title={nameTip(s) || undefined} onClick={() => onOpen(s.id)}>
                         {sessionName(s)}
                       </button>
                     </td>
-                    <td>{s.project}</td>
+                    <td>
+                      <Tip tip={projectTip(s)}>{s.project}</Tip>
+                    </td>
                     <td className="num">
                       {s.startTs === null ? (
                         <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>

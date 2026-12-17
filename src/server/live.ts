@@ -7,7 +7,7 @@ import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
 import type { HookOutcome, Receipts, StatusLineReport } from '../core/statusLine';
 import { findAlertRewrites } from '../core/rewrites';
-import { alertText } from '../core/wording';
+import { alertText, sessionName } from '../core/wording';
 import type { Config } from './config';
 import { createDelivery } from './delivery';
 import { loadHistory, scanSignature, type History } from './history';
@@ -96,6 +96,12 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     const run = chain.then(fn);
     chain = run.catch(() => undefined);
     return run;
+  };
+
+  /** What names a session on Settings; null when the log folder holds no such session. */
+  const nameOf = (sessionId: string): string | null => {
+    const session = history.sessions.find((s) => s.id === sessionId);
+    return session ? sessionName(session) : null;
   };
 
   const findGap = (sessionId: string, awayStart: number) => history.sessions.find((s) => s.id === sessionId)?.awayGaps.find((g) => g.start === awayStart);
@@ -300,14 +306,14 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     settings: () => settings,
     records: (sessionId) => records.filter((r) => r.sessionId === sessionId && r.kind !== 'cancelled'),
     hookEvent: async (sessionId) => {
-      const isKnown = history.sessions.some((s) => s.id === sessionId);
-      const outcome: HookOutcome = !isKnown ? 'no such session' : settings.hookRoute ? 'read early' : 'ignored, route off';
-      receipts.hookReceived(sessionId, outcome);
+      const name = nameOf(sessionId);
+      const outcome: HookOutcome = name === null ? 'no such session' : settings.hookRoute ? 'read early' : 'ignored, route off';
+      receipts.hookReceived(sessionId, name, outcome);
       if (outcome === 'read early') await refresh();
       else broadcast();
     },
     statusLineEvent: (sessionId, report) => {
-      receipts.statusLineReceived(sessionId, report, history.sessions.some((s) => s.id === sessionId));
+      receipts.statusLineReceived(sessionId, nameOf(sessionId), report);
       broadcast();
     },
     updateSettings: (patch) =>

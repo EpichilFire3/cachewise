@@ -47,14 +47,41 @@ function report(patch: Partial<StatusLineReport> = {}): StatusLineReport {
   };
 }
 
+/** The name of a session the log folder holds. */
+const SESSION_NAME = 'Compaction study';
+
+/**
+ * What a receipt line must say (Behaviour 33 and 39, as ticket #50 Behaviour 12, 14 and Addendum 1 Behaviour 38 revise
+ * them): it opens with its time and shows no characters of the id. A known session ends "from session <session name>:
+ * <outcome>"; a post whose session the log folder lacks ends "from a session not in the log folder", with no outcome text.
+ */
+function lineParts(line: string, prefix: string, name: string | null, outcome: string) {
+  return {
+    prefix: line.startsWith(prefix),
+    tail: name === null ? line.endsWith('from a session not in the log folder') : line.endsWith(`from session ${name}: ${outcome}`),
+    outcomeShown: line.includes(outcome),
+    id: line.includes('3f2b1c9e'),
+  };
+}
+
+/** The parts of a line said as Behaviour 38 words it, given whether the session is one the log folder holds. */
+const said = (sessionName: string | null) => ({ prefix: true, tail: true, outcomeShown: sessionName !== null, id: false });
+
 describe('receiptLine', () => {
-  const hookRows: { outcome: string }[] = [{ outcome: 'read early' }, { outcome: 'ignored, route off' }, { outcome: 'no such session' }];
+  // A post that named a session the log folder does not hold carries no session name (the Receipt type).
+  const hookRows: { outcome: string; sessionName: string | null }[] = [
+    { outcome: 'read early', sessionName: SESSION_NAME },
+    { outcome: 'ignored, route off', sessionName: SESSION_NAME },
+    { outcome: 'no such session', sessionName: null },
+  ];
 
-  // Behaviour 33 quotes "Last hook received at <HH:MM:SS> from session <first 8 characters of the id>: <outcome>".
-  it.each(hookRows)('says Last hook received at 12:00:05 from session 3f2b1c9e for outcome $outcome', ({ outcome }) => {
-    const receipt: Receipt<string> = { at: AT, sessionId: FULL_ID, outcome };
+  // Behaviour 33 quotes "Last hook received at <HH:MM:SS> from session <...>: <outcome>"; Behaviour 12: no id in visible text;
+  // Behaviour 38: "from session <session name>: <outcome>", and for a session the log folder lacks "from a session not in
+  // the log folder", with no outcome text after it.
+  it.each(hookRows)('says Last hook received at 12:00:05 from the session, with outcome $outcome as Behaviour 38 words it, and no id', ({ outcome, sessionName }) => {
+    const receipt: Receipt<string> = { at: AT, sessionId: FULL_ID, sessionName, outcome };
 
-    expect(receiptLine('hook', receipt, STARTED)).toBe(`Last hook received at 12:00:05 from session 3f2b1c9e: ${outcome}`);
+    expect(lineParts(receiptLine('hook', receipt, STARTED), 'Last hook received at 12:00:05', sessionName, outcome)).toEqual(said(sessionName));
   });
 
   // Behaviour 33 quotes "No hook received since cachewise started at <HH:MM>".
@@ -62,31 +89,23 @@ describe('receiptLine', () => {
     expect(receiptLine('hook', null, STARTED)).toBe('No hook received since cachewise started at 11:58');
   });
 
-  const statusLineRows: { outcome: string }[] = [{ outcome: 'kept' }, { outcome: 'no such session' }];
+  const statusLineRows: { outcome: string; sessionName: string | null }[] = [
+    { outcome: 'kept', sessionName: SESSION_NAME },
+    { outcome: 'no such session', sessionName: null },
+  ];
 
-  // Behaviour 39 quotes "Last status line report at <HH:MM:SS> from session <first 8 characters>: <outcome>".
-  it.each(statusLineRows)('says Last status line report at 12:00:05 from session 3f2b1c9e for outcome $outcome', ({ outcome }) => {
-    const receipt: Receipt<string> = { at: AT, sessionId: FULL_ID, outcome };
+  // Behaviour 39 quotes "Last status line report at <HH:MM:SS> from session <...>: <outcome>"; ticket #50 Behaviour 14:
+  // the session is named by its session name, not by characters of its id; Behaviour 38: a session the log folder lacks
+  // reads "from a session not in the log folder", with no outcome text after it.
+  it.each(statusLineRows)('says Last status line report at 12:00:05 from the session, with outcome $outcome as Behaviour 38 words it, and no id', ({ outcome, sessionName }) => {
+    const receipt: Receipt<string> = { at: AT, sessionId: FULL_ID, sessionName, outcome };
 
-    expect(receiptLine('statusLine', receipt, STARTED)).toBe(`Last status line report at 12:00:05 from session 3f2b1c9e: ${outcome}`);
+    expect(lineParts(receiptLine('statusLine', receipt, STARTED), 'Last status line report at 12:00:05', sessionName, outcome)).toEqual(said(sessionName));
   });
 
   // Behaviour 39 quotes "No status line report since cachewise started at <HH:MM>".
   it('says No status line report since cachewise started at 11:58 before any post', () => {
     expect(receiptLine('statusLine', null, STARTED)).toBe('No status line report since cachewise started at 11:58');
-  });
-
-  // Behaviour 33: the first 8 characters of the id; an id of 8 or fewer is its whole self.
-  const idRows: { len: number; id: string; shown: string }[] = [
-    { len: 3, id: 'abc', shown: 'abc' },
-    { len: 8, id: 'abcdefgh', shown: 'abcdefgh' },
-    { len: 9, id: 'abcdefghi', shown: 'abcdefgh' },
-  ];
-
-  it.each(idRows)('shows session $shown for an id of $len characters', ({ id, shown }) => {
-    const receipt: Receipt<string> = { at: AT, sessionId: id, outcome: 'read early' };
-
-    expect(receiptLine('hook', receipt, STARTED)).toBe(`Last hook received at 12:00:05 from session ${shown}: read early`);
   });
 });
 

@@ -45,6 +45,7 @@ function manyTurns(): ParsedFile {
     customTitle: null,
     generatedTitle: null,
     forkedFrom: null,
+    cwds: [],
     counts: { linesRead: 3 * TURNS, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
     compactions: [],
   };

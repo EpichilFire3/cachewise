@@ -38,7 +38,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
-  session-focus helper's address. `wording.ts` holds the money and time formatting, a timeline's
+  session-focus helper's address. `projects.ts` derives every project's name and full path from the
+  working folders its sessions record, resolving projects that share a last folder. `wording.ts` holds the money and time formatting, a timeline's
   cache window heading and the session name, notify text and rewrite alert text the screens and the server's Windows
   notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
@@ -115,11 +116,12 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   receipt and the status line receipt (the last post of each route that carried a usable session id,
   carried in the live state for Settings). None is written to the home folder, the hook log or the
   parse cache. Both routes refuse a body over 16 KB with 413.
-- Only numbers and labels leave the parser, with two exceptions the spec allows:
-  a session's custom and generated titles, and a subagent run's task
-  description and agent type (read at the server edge from the metadata file
-  beside its transcript, never stored in the parse cache). No other transcript
-  text reaches the parse cache, the API or the UI.
+- Only numbers and labels leave the parser, with three exceptions the spec allows:
+  a session's custom and generated titles, the working folders (`cwd`) its entries
+  record (kept in the parse cache; they name the project, and the project's full path
+  is served to the UI), and a subagent run's task description and agent type (read at
+  the server edge from the metadata file beside its transcript, never stored in the
+  parse cache). No other transcript text reaches the parse cache, the API or the UI.
 
 ## Invariants
 

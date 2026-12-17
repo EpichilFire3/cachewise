@@ -7,7 +7,7 @@ import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
 import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
-import { forkTip } from './lib/format';
+import { nameTip } from './lib/format';
 import { sessionName } from '../core/wording';
 import { routeFragment, type Route } from './lib/route';
 import { navigate } from './lib/useRoute';
@@ -35,7 +35,7 @@ function LiveNow() {
       <ul>
         {cards.map((card) => (
           <li key={card.sessionId}>
-            <a href={routeFragment({ name: 'session', id: card.sessionId })} title={`session ${card.sessionId}${forkTip(card.forkedFrom)}`}>
+            <a href={routeFragment({ name: 'session', id: card.sessionId })} title={nameTip(card) || undefined}>
               <span className={`shell-dot shell-dot-${card.state}`} role="img" aria-label={card.state} /> {sessionName(card)}
             </a>
           </li>

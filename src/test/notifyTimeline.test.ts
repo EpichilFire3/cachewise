@@ -40,6 +40,7 @@ function timeline(record: HookRecord): string {
       {
         id: view.id,
         project: view.project,
+        projectPath: view.projectPath,
         title: null,
         startTs: view.startTs,
         requestCount: view.requestCount,

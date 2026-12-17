@@ -38,6 +38,8 @@ interface LiveRun {
 export interface LiveCard {
   sessionId: string;
   project: string;
+  /** The project's working folder, for the project name's popover; null: the log records none. */
+  projectPath: string | null;
   /** The session's title and start, which name it on the card (Behaviour 52). */
   title: string | null;
   startTs: number | null;
@@ -210,6 +212,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
   return {
     sessionId: session.id,
     project: session.project,
+    projectPath: session.projectPath,
     title: session.title,
     startTs: session.startTs,
     forkedFrom: session.forkedFrom,
