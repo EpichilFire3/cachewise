@@ -8,7 +8,7 @@ import { PARSER_VERSION, type ParsedFile, type RawRequest } from '../core/transc
 import type { ReplayResponse } from '../server/app';
 import { LineChart } from '../ui/components/LineChart';
 import { CumulativeChart, HistogramChart } from '../ui/screens/ReplayCharts';
-import { inMode, someWorkingHolds } from './chartTipsRig';
+import { hoverWorking, inMode, someWorkingHolds, triggersIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 import { assistant, HOUR, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN, policy, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
@@ -175,6 +175,22 @@ function hoverHolds(build: () => Promise<ReactElement>, text: string): Promise<b
   return inMode('regular', build, (page) => someWorkingHolds(page.root, text));
 }
 
+/**
+ * As hoverHolds, but hovering only the chart's curve points (a trigger whose data-tip is not of the
+ * `mark-` form, the away marks'), stopping at the first working that holds the text: with 150,000 away
+ * marks, a hover of every trigger in document order would not finish, and only the curve points carry the
+ * checked date (Round 5 ruling 1).
+ */
+function curveHoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
+  return inMode('regular', build, async (page) => {
+    const curve = triggersIn(page.root).filter((trigger) => !String(trigger.element.getAttribute('data-tip') ?? '').startsWith('mark-'));
+    for (const trigger of curve) {
+      if ((await hoverWorking(trigger))?.includes(text) === true) return true;
+    }
+    return false;
+  });
+}
+
 // Ruling 6: 300,000 closed away gaps of 1 to 480 minutes, every other one busy, so 150,000
 // non-busy gaps all inside the break-even curve's 8-hour range; 300,000 priced prefixes of PREFIX.
 const AWAY_GAPS = 300_000;
@@ -223,7 +239,7 @@ describe('Replay charts on a large history', () => {
 
       const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).BreakEvenChart, { charts, median });
 
-      expect(await hoverHolds(chart, '2026-11-30')).toBe(true);
+      expect(await curveHoverHolds(chart, '2026-11-30')).toBe(true);
     },
     SCALE_MS,
   );
