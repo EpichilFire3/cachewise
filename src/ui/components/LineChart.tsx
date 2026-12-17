@@ -3,8 +3,9 @@ import { ChartTips } from './ChartTips';
 import { ChartValues } from './ChartValues';
 
 const [W, H] = [1000, 340];
-// Room for the widest axis label at body size: a y label on the left, half an x label on the right.
-const PAD = { left: 100, right: 52, top: 12, bottom: 44 };
+// Room for the widest axis label at body size: a y label on the left, half an x label on the right (Replay's day
+// and time, Thu 17 Dec 23:28, is the widest).
+const PAD = { left: 100, right: 68, top: 12, bottom: 44 };
 const TICKS = 5;
 
 interface ChartPoint {
