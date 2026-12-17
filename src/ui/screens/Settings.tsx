@@ -6,11 +6,24 @@ import { DisplayModeSwitch } from '../components/DisplayModeSwitch';
 import { Tip } from '../components/Tip';
 import { LiveSettings } from './LiveSettings';
 
+/** Drawn whatever the settings' load state, so a narrow screen always has the switch (Behaviour 15). */
+function DisplayPanel() {
+  return (
+    <section className="panel">
+      <h2>Display</h2>
+      <DisplayModeSwitch />
+      <p>
+        <small>Accessible mode prints every working, icon label and colour word as text, shows every action all the time and turns animation off. It applies to every screen and is kept in this browser.</small>
+      </p>
+    </section>
+  );
+}
+
 export function Settings() {
   const { data, isPending, error } = useSettings();
 
-  if (isPending) return <Column title="Settings"><section className="panel"><p role="status">Loading settings...</p></section></Column>;
-  if (error) return <Column title="Settings"><section className="panel"><p role="alert">Could not load settings: {error.message}</p></section></Column>;
+  if (isPending) return <Column title="Settings"><DisplayPanel /><section className="panel"><p role="status">Loading settings...</p></section></Column>;
+  if (error) return <Column title="Settings"><DisplayPanel /><section className="panel"><p role="alert">Could not load settings: {error.message}</p></section></Column>;
   const r = data.report;
 
   return (
@@ -20,13 +33,7 @@ export function Settings() {
           <NoLogs logDir={data.logDir} />
         </section>
       )}
-      <section className="panel">
-        <h2>Display</h2>
-        <DisplayModeSwitch />
-        <p>
-          <small>Accessible mode prints every working, icon label and colour word as text, shows every action all the time and turns animation off. It applies to every screen and is kept in this browser.</small>
-        </p>
-      </section>
+      <DisplayPanel />
       <LiveSettings />
       <section className="panel">
         <h2>Home folder</h2>

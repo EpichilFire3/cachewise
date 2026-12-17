@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useDisplayMode } from './displayMode';
 import { useReducedMotion } from './useReducedMotion';
 
 const PLAY_MS = 8000;
@@ -22,11 +23,13 @@ interface Playback {
 }
 
 /**
- * Moves a value from where it is to `max` in about eight seconds, once. With reduced motion it steps through three to six
+ * Moves a value from where it is to `max` in about eight seconds, once. With reduced motion, or in Accessible, it steps through three to six
  * still positions instead. Nothing starts until `toggle` is called.
  */
 export function usePlayback(value: number, max: number, setValue: (value: number) => void): Playback {
-  const reduced = useReducedMotion();
+  // Accessible turns animation off whatever the operating system asks (Behaviour 18), so it plays as reduced motion does.
+  const asksReduced = useReducedMotion();
+  const reduced = useDisplayMode() === 'accessible' || asksReduced;
   const [from, setFrom] = useState<number | null>(null);
 
   useEffect(() => {

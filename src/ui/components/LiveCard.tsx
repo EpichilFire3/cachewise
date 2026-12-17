@@ -11,6 +11,7 @@ import { Cue, CUE_OF_STATE } from './Cue';
 import { RunName } from './RunName';
 import { Tip } from './Tip';
 import { TipOn } from './TipOn';
+import { WorkingList } from './WorkingList';
 
 interface LiveCardProps {
   card: Card;
@@ -85,7 +86,7 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
     return (
       <>
         {meter()}
-        <small>{reading}</small>
+        <WorkingList items={[{ figure: 'cache warmth', tip: reading }]} />
       </>
     );
   }

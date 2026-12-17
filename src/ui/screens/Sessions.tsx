@@ -85,7 +85,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                     {nameTip(s) && (
                       <>
                         {' '}
-                        <Tip tip={nameTip(s)}>
+                        <Tip tip={nameTip(s)} of={sessionName(s)}>
                           <Icon name="info" label="about this session's name" />
                         </Tip>
                       </>

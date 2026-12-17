@@ -44,7 +44,7 @@ function LiveNow() {
               <Cue kind={CUE_OF_STATE[card.state]} /> {sessionName(card)}
             </a>
             {nameTip(card) && (
-              <Tip tip={nameTip(card)}>
+              <Tip tip={nameTip(card)} of={sessionName(card)}>
                 <Icon name="info" label="about this session's name" />
               </Tip>
             )}
