@@ -8,7 +8,7 @@ const CUES = {
   less: { icon: 'arrow-down', word: 'less' },
 } as const satisfies Record<string, { icon: IconName; word: string }>;
 
-export type CueKind = keyof typeof CUES;
+type CueKind = keyof typeof CUES;
 
 /** A colour cue paired with its shape, and in Accessible with its word too (Behaviours 17, 18); "more" is warn red, "less" the foreground colour. */
 export function Cue({ kind }: { kind: CueKind }) {

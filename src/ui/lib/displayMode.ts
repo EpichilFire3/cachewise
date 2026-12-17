@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type DisplayMode = 'regular' | 'accessible';
+type DisplayMode = 'regular' | 'accessible';
 
 const KEY = 'cachewise.displayMode';
 const listeners = new Set<() => void>();
