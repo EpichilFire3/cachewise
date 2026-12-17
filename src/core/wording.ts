@@ -14,8 +14,6 @@ export const formatMoney = (m: Money, decimals?: number): string =>
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
-export const formatTime = (ts: number): string => new Date(ts).toLocaleString();
-
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -29,11 +27,17 @@ export function formatHourMinute(ts: number): string {
 /** The 24-hour clock time with seconds in the local time zone: 14:05:09. */
 export const formatClockSeconds = (ts: number): string => `${formatHourMinute(ts)}:${String(new Date(ts).getSeconds()).padStart(2, '0')}`;
 
-/** Weekday, day, month and 24-hour time in the local time zone, as "cold since" reads: Thu 11 Dec 14:05. */
-export function formatDayTime(ts: number): string {
+/** Weekday, day and month in the local time zone: Thu 11 Dec. */
+function formatDate(ts: number): string {
   const d = new Date(ts);
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} ${formatHourMinute(ts)}`;
+  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
+
+/** Weekday, day, month and 24-hour time in the local time zone, as "cold since" reads: Thu 11 Dec 14:05. */
+export const formatDayTime = (ts: number): string => `${formatDate(ts)} ${formatHourMinute(ts)}`;
+
+/** Every full timestamp: weekday, day, month and 24-hour time with seconds, in the local time zone: Thu 11 Dec 14:05:09. */
+export const formatTime = (ts: number): string => `${formatDate(ts)} ${formatClockSeconds(ts)}`;
 
 export interface Named {
   title: string | null;

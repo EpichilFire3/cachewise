@@ -100,7 +100,8 @@ export function rulesOf(text: string): Rule[] {
   return rules;
 }
 
-function withoutComments(text: string): string {
+/** A stylesheet's text with its comments removed. */
+export function withoutComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
@@ -113,6 +114,9 @@ export const rules = rulesOf(css);
 export function sheetRules(relative: string): Rule[] {
   return rulesOf(withoutComments(readRepoFile(relative)));
 }
+
+/** The rules of the theme's stylesheet followed by the shell's, in file order. */
+export const bothSheets: Rule[] = [...rules, ...sheetRules('../ui/shell.css')];
 
 export const unconditional = (rule: Rule): boolean => rule.media === null;
 
@@ -257,6 +261,20 @@ export function rulesCovering(
   );
 }
 
+/**
+ * Rules in scope covering the element through a selector whose last compound names the class itself, so
+ * a reset on `*` or a bare tag rule is not read as the class's own declaration.
+ */
+export function ownRules(el: El, cls: string, scope: (rule: Rule) => boolean = unconditional, from: Rule[] = rules): Rule[] {
+  const own = new RegExp(`\\.${cls}(?![\\w-])`);
+  return rulesCovering(el, undefined, scope, from).filter((rule) =>
+    rule.selectors.some((s) => {
+      const compound = lastCompound(s);
+      return own.test(compound) && compoundCovers(compound, el);
+    }),
+  );
+}
+
 /** Values of the given properties across the rules, lower case. */
 export function declared(from: Rule[], props: string[]): string[] {
   return from.flatMap((rule) => rule.decls.filter(([p]) => props.includes(p)).map(([, v]) => v.toLowerCase()));
@@ -317,6 +335,32 @@ export function elementAt(markup: string, start: number): string {
     if (depth === 0) return markup.slice(start, re.lastIndex);
   }
   return markup.slice(start);
+}
+
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
+/**
+ * The elements still open where `index` falls in the markup, outermost first. Each is read by `read`,
+ * by default elementOf; a caller that matches selectors with ids or attribute values passes elementWithValues.
+ */
+export function openAncestors(markup: string, index: number, read: (openTag: string) => El = elementOf): El[] {
+  const stack: { name: string; el: El }[] = [];
+  for (const m of markup.slice(0, index).matchAll(/<(\/?)([a-zA-Z][\w-]*)\b[^>]*?(\/?)>/g)) {
+    const name = (m[2] ?? '').toLowerCase();
+    if (m[1] === '/') {
+      const at = stack.map((e) => e.name).lastIndexOf(name);
+      if (at >= 0) stack.splice(at);
+    } else if (m[3] !== '/' && !VOID.has(name)) {
+      stack.push({ name, el: read(m[0]) });
+    }
+  }
+  return stack.map((e) => e.el);
+}
+
+/** The first element in the markup carrying the class token chart, the drawing itself and not its wrapper. */
+export function chartElement(markup: string): El {
+  const tags = markup.match(/<[a-zA-Z][\w-]*\b[^>]*>/g) ?? [];
+  return tags.map(elementOf).find((e) => e.classes.includes('chart')) ?? elementOf('');
 }
 
 /** Every class named in the markup. */

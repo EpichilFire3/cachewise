@@ -6,7 +6,7 @@ import { formatTime } from '../../core/wording';
 import { heatColour } from '../lib/heat';
 import { ChartValues } from './ChartValues';
 
-const [W, H, PAD, PITCH, BAR] = [720, 130, 16, 64, 46];
+const [W, H, PAD, PITCH, BAR] = [1000, 130, 16, 64, 46];
 const MOST = Math.floor((W - 2 * PAD) / PITCH);
 const [NODE_Y, BAR_Y] = [30, 24];
 const TITLE = 'The requests of this cache timeline in order, and the time away after the last';

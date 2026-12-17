@@ -185,7 +185,7 @@ describe('Shell screen', () => {
       await client.prefetchQuery({ queryKey: ['sessions', missing], queryFn: () => Promise.reject(new Error('404')) });
       return client;
     };
-    const own = textOf(render(await seed(), createElement(SessionDetail, { id: missing, onBack: () => undefined }))).trim();
+    const own = textOf(render(await seed(), createElement(SessionDetail, { id: missing }))).trim();
 
     const text = textOf(shell(await seed(), { name: 'session', id: missing }));
 

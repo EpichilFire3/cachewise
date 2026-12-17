@@ -111,7 +111,7 @@ export function LiveCard({ card }: LiveCardProps) {
         {card.notifyDue !== null && card.notifyDue > now && (
           <p>
             <Tip tip={`the notify hook fires at ${formatClock(card.notifyDue)} unless you prompt or cancel`}>notify in {formatCountdown(card.notifyDue - now)}</Tip>{' '}
-            <button type="button" onClick={() => cancel.mutate(card.sessionId)} disabled={cancel.isPending}>
+            <button type="button" className="primary" onClick={() => cancel.mutate(card.sessionId)} disabled={cancel.isPending}>
               Cancel notify
             </button>
           </p>

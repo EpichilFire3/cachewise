@@ -40,7 +40,7 @@ export async function detailMarkup(loaded: Loaded, id: string, now: number): Pro
       [['sessions'], sessions],
       [['sessions', id], detail],
     ],
-    createElement(SessionDetail, { id, onBack: () => undefined }),
+    createElement(SessionDetail, { id }),
     now,
   );
 }

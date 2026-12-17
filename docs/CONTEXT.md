@@ -4,6 +4,8 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Session.** One top-level Claude Code transcript, `~/.claude/projects/<project>/<sessionId>.jsonl`. Its file name is its session id.
 
+**Project.** The folder a session ran in, as its log's working folder (`cwd`) records it. Not the log folder's encoded name, which cannot be decoded reliably because a dash in a folder name reads the same as a path separator. Its **project name** is the last folder of that path; when two projects share a last folder, each name also carries the folder above it (`work/app`, `oss/app`).
+
 **Subagent run.** A conversation a session delegated, stored under `<project>/<sessionId>/subagents/`. It belongs to its parent session, has its own cache timeline, and its cost counts toward the parent.
 
 **Fork.** A session Claude Code started as a copy of another session's conversation; each copied entry names the session it came from. The copies belong to the source session, not to the fork.
@@ -55,3 +57,9 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 **Replay.** Re-pricing a set of past cache timelines as if a given policy had been in force.
 
 **Price file.** The dated, editable table of per-model prices and cache multipliers that every cost figure is computed from.
+
+**Working.** The inputs and arithmetic behind a figure: the token counts, prices and multipliers it was computed from. Every figure carries its working; where it shows depends on the display mode.
+
+**Display mode.** How the interface presents the same information, chosen by one switch and kept per browser. **Regular** may carry information by icon, hover-revealed action, colour paired with a shape, and a popover holding a figure's working. **Accessible** carries the same information as visible text: icons with labels, actions always shown, colour cues with their word, working printed under its figure. Neither mode hides information the other shows.
+
+**Demo data.** The made-up sample log folder committed with cachewise and opened by `--demo`. Its timestamps are moved to the present at startup and a ticker adds made-up requests while it runs, all in a temporary copy; it contains no real project, title or prompt, and it never reads the person's own logs.

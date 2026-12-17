@@ -61,7 +61,7 @@ function timeline(record: HookRecord): string {
         [['sessions'], sessions],
         [['sessions', SESSION_ID], detail],
       ],
-      createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined }),
+      createElement(SessionDetail, { id: SESSION_ID }),
       T0 + 55 * MIN,
     ),
   );

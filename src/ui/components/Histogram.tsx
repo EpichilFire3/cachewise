@@ -1,6 +1,6 @@
 import { ChartValues } from './ChartValues';
 
-const [W, H] = [720, 280];
+const [W, H] = [1000, 300];
 // Bin labels at body size are wider than a bin, so alternate ones drop to a second row.
 const PAD = { left: 44, right: 16, top: 12, bottom: 58 };
 const LABEL_ROW = 20;

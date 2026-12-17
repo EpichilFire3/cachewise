@@ -11,27 +11,29 @@ interface ChartValuesProps {
 function ValuesTable({ title, columns, rows }: ChartValuesProps) {
   if (!useDetailsOpen()) return null;
   return (
-    <table className="chart-values">
-      <caption>Values of the chart: {title}</caption>
-      <thead>
-        <tr>
-          {columns.map((c) => (
-            <th key={c} scope="col">
-              {c}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.key}>
-            {columns.map((c, i) => (
-              <td key={c}>{r.cells[i]}</td>
+    <div className="scroll">
+      <table className="chart-values">
+        <caption>Values of the chart: {title}</caption>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c} scope="col">
+                {c}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              {columns.map((c, i) => (
+                <td key={c}>{r.cells[i]}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

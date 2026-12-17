@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useLive } from './api/live';
+import { Column } from './components/Column';
 import { HowItWorks } from './screens/HowItWorks';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
@@ -51,7 +52,7 @@ function Screen({ route }: { route: Route }) {
     case 'sessions':
       return <Sessions onOpen={(id) => navigate({ name: 'session', id })} />;
     case 'session':
-      return <SessionDetail key={route.id} id={route.id} onBack={() => navigate({ name: 'sessions' })} />;
+      return <SessionDetail key={route.id} id={route.id} />;
     case 'replay':
       return <Replay />;
     case 'settings':
@@ -60,12 +61,13 @@ function Screen({ route }: { route: Route }) {
       return <HowItWorks />;
     case 'notFound':
       return (
-        <>
-          <h1>Not found</h1>
-          <p className="empty">
-            No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
-          </p>
-        </>
+        <Column title="Not found">
+          <section className="panel">
+            <p className="empty">
+              No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
+            </p>
+          </section>
+        </Column>
       );
   }
 }

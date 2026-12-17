@@ -4,6 +4,7 @@ import { useLive } from '../api/live';
 import { CheckPlanUsage } from '../components/CheckPlanUsage';
 import { LiveCard } from '../components/LiveCard';
 import { NoLogs } from '../components/NoLogs';
+import { Column } from '../components/Column';
 import { Tip } from '../components/Tip';
 import { EXPOSURE_NOTE } from '../lib/format';
 import { useNow } from '../lib/useNow';
@@ -26,15 +27,16 @@ function ExposureLine({ cards }: { cards: Card[] }) {
 export function Live() {
   const { data, isPending, error } = useLive();
 
-  if (isPending) return <><h1>Live</h1><p role="status">Loading live view...</p></>;
-  if (error) return <><h1>Live</h1><p role="alert">Could not load the live view: {error.message}</p></>;
-  if (!data.found) return <><h1>Live</h1><NoLogs logDir={data.logDir} /></>;
+  if (isPending) return <Column title="Live"><section className="panel"><p role="status">Loading live view...</p></section></Column>;
+  if (error) return <Column title="Live"><section className="panel"><p role="alert">Could not load the live view: {error.message}</p></section></Column>;
+  if (!data.found) return <Column title="Live"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   return (
-    <section>
-      <h1>Live</h1>
-      <CheckPlanUsage />
-      <ExposureLine cards={data.cards} />
+    <Column title="Live">
+      <section className="panel">
+        <CheckPlanUsage />
+        <ExposureLine cards={data.cards} />
+      </section>
       {data.cards.length === 0 ? (
         <p className="empty" role="status">
           no live session
@@ -42,6 +44,6 @@ export function Live() {
       ) : (
         data.cards.map((card) => <LiveCard key={card.sessionId} card={card} />)
       )}
-    </section>
+    </Column>
   );
 }

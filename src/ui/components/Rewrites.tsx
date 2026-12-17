@@ -53,39 +53,41 @@ export function Rewrites({ session }: { session: SessionView }) {
   return (
     <Details>
       <DetailsButton of="the rewrites" />
-      <table>
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Conversation</th>
-            <th>Rewrite cause</th>
-            <th className="num">Rewritten tokens</th>
-            <th className="num">Extra cost</th>
-            <th>Copy</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <tr key={`${row.ts}-${i}`}>
-              <td>{formatTime(row.ts)}</td>
-              <td>{row.conversation}</td>
-              <td>
-                {row.rewrite ? (
-                  <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} prices={session.prices} />} />
-                ) : (
-                  <>
-                    compaction
-                    <CompactionCallCell call={row.call} prices={session.prices} />
-                  </>
-                )}
-              </td>
-              <td className="num">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
-              <td className="num">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
-              <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Conversation</th>
+              <th>Rewrite cause</th>
+              <th className="num">Rewritten tokens</th>
+              <th className="num">Extra cost</th>
+              <th>Copy</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={`${row.ts}-${i}`}>
+                <td>{formatTime(row.ts)}</td>
+                <td>{row.conversation}</td>
+                <td>
+                  {row.rewrite ? (
+                    <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} prices={session.prices} />} />
+                  ) : (
+                    <>
+                      compaction
+                      <CompactionCallCell call={row.call} prices={session.prices} />
+                    </>
+                  )}
+                </td>
+                <td className="num">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
+                <td className="num">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
+                <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Details>
   );
 }

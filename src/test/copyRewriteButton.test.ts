@@ -70,7 +70,7 @@ async function sessionPage(files: Files): Promise<Page> {
   const id = onlyId(loaded);
   const sessions = await getJson<SessionsResponse>(loaded.app, '/api/sessions');
   const detail = await getJson<SessionDetailResponse>(loaded.app, detailPath(id));
-  return open(createElement(SessionDetail, { id, onBack: () => undefined }), [
+  return open(createElement(SessionDetail, { id }), [
     [['sessions'], sessions],
     [['sessions', id], detail],
   ]);

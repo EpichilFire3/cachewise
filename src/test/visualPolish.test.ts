@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { resolve, rootVars, unconditional } from './theme';
 
 // Spec Behaviour 54 (Addendum 2): one sans-serif type scale (one body size, at most three heading
 // sizes); numeric columns right-aligned with tabular figures; tables with a distinct header row and
@@ -10,18 +11,24 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(fileURLToPath(new URL('../ui/styles.css', import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
+const SCALE = ['0.875rem', '1rem', '1.125rem', '1.5rem', '2.25rem'];
+
 describe('styles', () => {
   it('declares a sans-serif font family', () => {
     expect(css).toMatch(/font-family\s*:[^;}]*sans-serif/);
   });
 
-  // Ruling 10: one body size and at most three heading sizes is at most four distinct font sizes.
-  it('uses at most four font sizes', () => {
+  // ui-revision Behaviour 3 supersedes Ruling 10: the scale is body 1rem, small 0.875rem, h3 1.125rem,
+  // h2 1.5rem and h1 2.25rem, five sizes. A var() is read through the root rule before counting.
+  it('uses at most five font sizes, each on the scale', () => {
+    const vars = rootVars(unconditional);
     const sizes = new Set(
-      [...css.matchAll(/font-size\s*:\s*([^;}]+)/g)].map((m) => (m[1] ?? '').trim()).filter((v) => !['inherit', 'initial', 'unset'].includes(v)),
+      [...css.matchAll(/font-size\s*:\s*([^;}]+)/g)]
+        .map((m) => resolve((m[1] ?? '').trim(), vars).trim())
+        .filter((v) => !['inherit', 'initial', 'unset'].includes(v)),
     );
 
-    expect(sizes.size).toBeLessThanOrEqual(4);
+    expect({ count: sizes.size <= 5, offScale: [...sizes].filter((v) => !SCALE.includes(v)) }).toEqual({ count: true, offScale: [] });
   });
 
   it('declares tabular figures', () => {

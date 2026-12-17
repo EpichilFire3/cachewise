@@ -54,7 +54,7 @@ const places: Record<string, (fork: ForkSource | null) => string> = {
         [['sessions'], forkedSessions(fork)],
         [['sessions', SESSION_ID], detail],
       ],
-      createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined }),
+      createElement(SessionDetail, { id: SESSION_ID }),
       NOW,
     );
   },

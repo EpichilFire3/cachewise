@@ -21,7 +21,7 @@ export function DetailsButton({ of }: { of?: string }) {
   const { isOpen, toggle } = useContext(DetailsContext);
   const text = isOpen ? 'Hide details' : 'Show details';
   return (
-    <button type="button" className="details-toggle" aria-expanded={isOpen} aria-label={of && `${text}: ${of}`} onClick={toggle}>
+    <button type="button" className="quiet" aria-expanded={isOpen} aria-label={of && `${text}: ${of}`} onClick={toggle}>
       {text}
     </button>
   );

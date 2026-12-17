@@ -84,7 +84,7 @@ function Row({ row, inputs }: { row: HookRow; inputs: HookInputs }) {
 /** The end of the Replay screen: what each timing of the notify hook would have interrupted and could have saved (Behaviour 9). */
 export function HookReplay({ hook }: { hook: Hook }) {
   return (
-    <>
+    <section className="panel">
       <h2>Notify before cold</h2>
       {hook.gaps === 0 ? (
         <p className="empty">{NO_GAPS}</p>
@@ -95,39 +95,41 @@ export function HookReplay({ hook }: { hook: Hook }) {
             Every away gap of the loaded history, busy ones included, under each timing of the hook. Near-miss and ceiling money and tokens are{' '}
             {MOST_SAVED}.
           </p>
-          <table>
-            <thead>
-              <tr>
-                <th rowSpan={2} className="num">
-                  Minutes before cold
-                </th>
-                <th colSpan={2}>Notifies</th>
-                <th colSpan={3}>Near misses</th>
-                <th colSpan={3}>Ceiling</th>
-                <th rowSpan={2} className="num">
-                  <Tip tip="the person came back before the cache went cold">Back in time anyway</Tip>
-                </th>
-                <th rowSpan={2} className="num">
-                  <Tip tip="no human prompt by the end of the log">Never resumed</Tip>
-                </th>
-              </tr>
-              <tr>
-                <th className="num">Total</th>
-                <th className="num">A day</th>
-                <th className="num">Count</th>
-                <th className="num">Money</th>
-                <th className="num">Tokens</th>
-                <th className="num">Count</th>
-                <th className="num">Money</th>
-                <th className="num">Tokens</th>
-              </tr>
-            </thead>
-            <tbody>
-              {hook.rows.map((row) => (
-                <Row key={row.minutes} row={row} inputs={hook.inputs} />
-              ))}
-            </tbody>
-          </table>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th rowSpan={2} className="num">
+                    Minutes before cold
+                  </th>
+                  <th colSpan={2}>Notifies</th>
+                  <th colSpan={3}>Near misses</th>
+                  <th colSpan={3}>Ceiling</th>
+                  <th rowSpan={2} className="num">
+                    <Tip tip="the person came back before the cache went cold">Back in time anyway</Tip>
+                  </th>
+                  <th rowSpan={2} className="num">
+                    <Tip tip="no human prompt by the end of the log">Never resumed</Tip>
+                  </th>
+                </tr>
+                <tr>
+                  <th className="num">Total</th>
+                  <th className="num">A day</th>
+                  <th className="num">Count</th>
+                  <th className="num">Money</th>
+                  <th className="num">Tokens</th>
+                  <th className="num">Count</th>
+                  <th className="num">Money</th>
+                  <th className="num">Tokens</th>
+                </tr>
+              </thead>
+              <tbody>
+                {hook.rows.map((row) => (
+                  <Row key={row.minutes} row={row} inputs={hook.inputs} />
+                ))}
+              </tbody>
+            </table>
+          </div>
           {hook.unpricedGaps > 0 && (
             <p className="warn">
               <Tip tip="away gaps whose last request before the return has a model with no price-file entry: counted, and left out of the money">{hook.unpricedGaps}</Tip>{' '}
@@ -136,6 +138,6 @@ export function HookReplay({ hook }: { hook: Hook }) {
           )}
         </Details>
       )}
-    </>
+    </section>
   );
 }
