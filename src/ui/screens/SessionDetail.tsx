@@ -1,11 +1,12 @@
-import { Fragment, useState } from 'react';
+import { Fragment } from 'react';
 import { TipRow } from '../components/TipRow';
 import type { HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
-import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView } from '../../core/sessions';
+import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
 import { routeFragment } from '../lib/route';
+import { Capped } from '../components/Capped';
 import { CauseCell } from '../components/CauseCell';
 import { ExtraCostCell } from '../components/ExtraCostCell';
 import { NoLogs } from '../components/NoLogs';
@@ -15,9 +16,12 @@ import { RunName } from '../components/RunName';
 import { Cue } from '../components/Cue';
 import { Tip } from '../components/Tip';
 import { costTip, formatDuration, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
-import { formatMoney, formatTime, sessionName, windowHeading } from '../../core/wording';
+import { formatHourMinute, formatMoney, formatTime, sessionName, windowHeading } from '../../core/wording';
 
 const ROW_LIMIT = 200;
+const RUN_LIMIT = 10;
+/** From this many consecutive wakeups of one cause, an away gap shows them as one line. */
+const FOLD_FROM = 3;
 
 function gapTip(r: RequestView): string {
   if (r.prevTs === null) return '';
@@ -32,63 +36,57 @@ interface TimelineProps {
 }
 
 function Timeline({ timeline, prices }: TimelineProps) {
-  const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? timeline.requests : timeline.requests.slice(0, ROW_LIMIT);
-
   return (
-    <>
-      <div className="scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Model</th>
-              <th>Badge</th>
-              <th>Gap</th>
-              <th>Stop</th>
-              <th>Rewrite</th>
-              <th className="num">Cost</th>
-              <th className="num">Tokens</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((r, i) => (
-              <TipRow cols={8} key={`${r.ts}-${i}`}>
-                <td>{formatTime(r.ts)}</td>
-                <td>{r.model}</td>
-                <td>
-                  <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
-                    <span className={`badge ${r.badge}`}>
-                      <Cue kind={r.badge} /> {r.badge}
-                    </span>
-                  </Tip>
-                </td>
-                <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
-                <td>{r.stop}</td>
-                <td>
-                  {r.rewrite && (
-                    <>
-                      <CauseCell rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} />
-                    </>
-                  )}
-                </td>
-                <td className="num">
-                  <Tip tip={requestTip(r, priceOf(prices, r.model))}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
-                </td>
-                <td className="num">
-                  <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
-                </td>
-              </TipRow>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!showAll && timeline.requests.length > ROW_LIMIT && (
-        <button type="button" className="quiet" onClick={() => setShowAll(true)}>
-          Show all {timeline.requests.length} requests
-        </button>
+    <Capped items={timeline.requests} cap={ROW_LIMIT}>
+      {(shown) => (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Model</th>
+                <th>Badge</th>
+                <th>Gap</th>
+                <th>Stop</th>
+                <th>Rewrite</th>
+                <th className="num">Cost</th>
+                <th className="num">Tokens</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r, i) => (
+                <TipRow cols={8} key={`${r.ts}-${i}`}>
+                  <td>{formatTime(r.ts)}</td>
+                  <td>{r.model}</td>
+                  <td>
+                    <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
+                      <span className={`badge ${r.badge}`}>
+                        <Cue kind={r.badge} /> {r.badge}
+                      </span>
+                    </Tip>
+                  </td>
+                  <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
+                  <td>{r.stop}</td>
+                  <td>
+                    {r.rewrite && (
+                      <>
+                        <CauseCell rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} />
+                      </>
+                    )}
+                  </td>
+                  <td className="num">
+                    <Tip tip={requestTip(r, priceOf(prices, r.model))}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
+                  </td>
+                </TipRow>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </>
+    </Capped>
   );
 }
 
@@ -110,6 +108,39 @@ function Timelines({ timelines, prices }: { timelines: TimelineView[]; prices: R
   );
 }
 
+/** Stretches of at least FOLD_FROM consecutive wakeups with one cause become one array; the others stay single. */
+function foldWakeups(wakeups: WakeupView[]): (WakeupView | WakeupView[])[] {
+  const out: (WakeupView | WakeupView[])[] = [];
+  for (let i = 0; i < wakeups.length; ) {
+    let end = i + 1;
+    while (wakeups[end]?.cause === wakeups[i]?.cause) end++;
+    const stretch = wakeups.slice(i, end);
+    if (stretch.length >= FOLD_FROM) out.push(stretch);
+    else out.push(...stretch);
+    i = end;
+  }
+  return out;
+}
+
+function Wakeup({ wakeup }: { wakeup: WakeupView }) {
+  return (
+    <li>
+      wakeup at {formatTime(wakeup.ts)}: {wakeup.cause}
+    </li>
+  );
+}
+
+function FoldedWakeups({ wakeups }: { wakeups: WakeupView[] }) {
+  return (
+    <li>
+      {wakeups.length} {wakeups[0]?.cause}, {formatHourMinute(wakeups[0]?.ts ?? 0)}-{formatHourMinute(wakeups.at(-1)?.ts ?? 0)}
+      <Capped items={wakeups} cap={0}>
+        {(shown) => shown.length > 0 && <ul>{shown.map((w, i) => <Wakeup key={`${w.ts}-${i}`} wakeup={w} />)}</ul>}
+      </Capped>
+    </li>
+  );
+}
+
 function Gap({ gap }: { gap: AwayGapView }) {
   return (
     <li>
@@ -128,11 +159,13 @@ function Gap({ gap }: { gap: AwayGapView }) {
       )}
       {gap.wakeups.length > 0 && (
         <ul>
-          {gap.wakeups.map((w, i) => (
-            <li key={`${w.ts}-${i}`}>
-              wakeup at {formatTime(w.ts)}: {w.cause}
-            </li>
-          ))}
+          {foldWakeups(gap.wakeups).map((w, i) =>
+            Array.isArray(w) ? (
+              <FoldedWakeups key={`${w[0]?.ts}-${i}`} wakeups={w} />
+            ) : (
+              <Wakeup key={`${w.ts}-${i}`} wakeup={w} />
+            ),
+          )}
         </ul>
       )}
     </li>
@@ -217,6 +250,7 @@ export function SessionDetail({ id }: { id: string }) {
 
   const allRequests = sessionRequests(data);
   const inputs = costInputs(allRequests, data.prices);
+  const byCost = [...data.subagents].sort((a, b) => b.cost.point - a.cost.point);
 
   return (
     <section>
@@ -266,7 +300,9 @@ export function SessionDetail({ id }: { id: string }) {
         {data.subagents.length === 0 ? (
           <p>No subagent runs.</p>
         ) : (
-          data.subagents.map((run) => <Run key={run.id} run={run} prices={data.prices} />)
+          <Capped items={byCost} cap={RUN_LIMIT}>
+            {(shown) => shown.map((run) => <Run key={run.id} run={run} prices={data.prices} />)}
+          </Capped>
         )}
       </section>
     </section>
