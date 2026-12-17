@@ -1,6 +1,6 @@
 # Windows checklist
 
-The suite runs on POSIX only. This list is how cachewise is checked on native Windows, by hand, in Windows PowerShell (not WSL, not Git Bash). Run each command as written and tick the line when it prints what is said. Replace `<clone>` with the folder of your local clone, for example `C:\Users\sahil\src\cachewise`.
+The suite runs on POSIX only. This list is how cachewise is checked on native Windows, by hand, in Windows PowerShell (not WSL, not Git Bash). Run each command as written and tick the line when it prints what is said. Replace `<clone>` with the folder of your local clone, for example `C:\src\cachewise`.
 
 ## Install from a local clone
 
