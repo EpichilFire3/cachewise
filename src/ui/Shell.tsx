@@ -3,6 +3,8 @@ import { useLive } from './api/live';
 import { Column } from './components/Column';
 import { Cue, CUE_OF_STATE } from './components/Cue';
 import { DisplayModeSwitch } from './components/DisplayModeSwitch';
+import { Icon } from './components/Icon';
+import { Tip } from './components/Tip';
 import { HowItWorks } from './screens/HowItWorks';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
@@ -10,6 +12,7 @@ import { SessionDetail } from './screens/SessionDetail';
 import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
 import { sessionName } from '../core/wording';
+import { nameTip } from './lib/format';
 import { routeFragment, type Route } from './lib/route';
 import { useDisplayMode } from './lib/displayMode';
 import { navigate } from './lib/useRoute';
@@ -40,6 +43,11 @@ function LiveNow() {
             <a href={routeFragment({ name: 'session', id: card.sessionId })}>
               <Cue kind={CUE_OF_STATE[card.state]} /> {sessionName(card)}
             </a>
+            {nameTip(card) && (
+              <Tip tip={nameTip(card)}>
+                <Icon name="info" label="about this session's name" />
+              </Tip>
+            )}
           </li>
         ))}
       </ul>

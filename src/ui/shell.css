@@ -10,7 +10,9 @@
 .shell-live { display: none; }
 .shell-live-title { margin: 0 0 var(--space); color: var(--muted); }
 .shell-live ul { margin: 0; padding: 0; list-style: none; }
-.shell-live a { display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+.shell-live li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.25rem; }
+.shell-live li .working { flex-basis: 100%; }
+.shell-live a { flex: 1 1 0; min-width: 0; display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
 .shell-live a:hover { text-decoration: underline; }
 .shell-foot { display: none; margin-top: auto; padding-top: var(--space); border-top: 1px solid var(--line); }
 

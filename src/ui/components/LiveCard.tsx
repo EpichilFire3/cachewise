@@ -1,7 +1,7 @@
 import { computeWarmth, inputTotal, isColdAt, type LiveCard as Card, type WakeCosts } from '../../core/live';
 import { tokenTotal } from '../../core/sessions';
 import { differs, missesLine, saysLine } from '../../core/statusLine';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, MouseEventHandler } from 'react';
 import { useCancelNotify } from '../api/live';
 import { EXPOSURE_NOTE, formatClock, formatCountdown, formatTokens, nameTip, priceTip, projectTip, tokensTip } from '../lib/format';
 import { formatDayTime, formatMoney, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
@@ -9,7 +9,7 @@ import { useDisplayMode } from '../lib/displayMode';
 import { useNow } from '../lib/useNow';
 import { Cue, CUE_OF_STATE } from './Cue';
 import { RunName } from './RunName';
-import { Tip } from './Tip';
+import { Tip, TipOn } from './Tip';
 
 interface LiveCardProps {
   card: Card;
@@ -64,22 +64,31 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
   const share = cold ? 0 : computeWarmth(card.lastTs, card.expiresAt, now);
   const percent = Math.round(share * 100);
   const reading = `${percent}% of the ${WINDOW_NAMES[card.window]} left; expires at ${formatClock(card.expiresAt)}`;
-  return (
-    <>
-      <div
-        className="meter"
-        role="meter"
-        aria-label="cache warmth"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-valuetext={reading}
-        tabIndex={0}
-        style={{ '--warmth': share } as CSSProperties}
-      />
-      {useDisplayMode() === 'accessible' && <small>{reading}</small>}
-    </>
+  const isAccessible = useDisplayMode() === 'accessible';
+  const meter = (id?: string, onClick?: MouseEventHandler) => (
+    <div
+      className="meter"
+      role="meter"
+      aria-label="cache warmth"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={reading}
+      aria-describedby={id}
+      tabIndex={0}
+      onClick={onClick}
+      style={{ '--warmth': share } as CSSProperties}
+    />
   );
+  if (isAccessible) {
+    return (
+      <>
+        {meter()}
+        <small>{reading}</small>
+      </>
+    );
+  }
+  return <TipOn tip={reading} trigger={({ id, onClick }) => meter(id, onClick)} />;
 }
 
 export function LiveCard({ card }: LiveCardProps) {

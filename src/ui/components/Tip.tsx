@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useDisplayMode } from '../lib/displayMode';
 
 interface Working {
@@ -21,8 +21,13 @@ export function WorkingList({ items }: { items: Working[] }) {
   );
 }
 
-/** Opens on hover and on focus of its trigger; a click pins it open until Escape or a click elsewhere. */
-function PopoverTip({ tip, children }: TipProps) {
+interface TriggerProps {
+  id: string;
+  onClick: (e: MouseEvent<HTMLElement>) => void;
+}
+
+/** Opens on hover and on focus of its trigger; a click pins it open until Escape or a click elsewhere. The trigger is drawn by the caller, which gives it the id for aria-describedby and the click that pins; a Tip's is a button, the warmth meter's is the meter itself, whose role a button would hide. It must be focusable. */
+export function TipOn({ tip, trigger }: { tip: string; trigger: (props: TriggerProps) => ReactNode }) {
   const id = useId();
   const wrap = useRef<HTMLSpanElement>(null);
   const pop = useRef<HTMLSpanElement>(null);
@@ -66,26 +71,33 @@ function PopoverTip({ tip, children }: TipProps) {
       onFocus={show}
       onBlur={() => !isPinned && hide()}
     >
-      <button
-        type="button"
-        className="tip"
-        popoverTarget={id}
-        popoverTargetAction="show"
-        aria-describedby={id}
-        onClick={(e) => {
+      {trigger({
+        id,
+        onClick: (e) => {
           if (isPinned) {
             e.preventDefault();
             hide();
           }
           setPinned(!isPinned);
-        }}
-      >
-        {children}
-      </button>
+        },
+      })}
       <span id={id} className="popover" popover="manual" ref={pop}>
         {tip}
       </span>
     </span>
+  );
+}
+
+function PopoverTip({ tip, children }: TipProps) {
+  return (
+    <TipOn
+      tip={tip}
+      trigger={({ id, onClick }) => (
+        <button type="button" className="tip" popoverTarget={id} popoverTargetAction="show" aria-describedby={id} onClick={onClick}>
+          {children}
+        </button>
+      )}
+    />
   );
 }
 

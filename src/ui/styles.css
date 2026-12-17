@@ -109,6 +109,7 @@ button.tip { padding: 0; font: inherit; color: inherit; background: none; border
 tr:hover .reveal, tr:focus-within .reveal, .reveal:focus-visible { opacity: 1; }
 @media (hover: none) { .reveal { opacity: 1; } }
 [data-mode='accessible'] .reveal { opacity: 1; }
+[data-mode='accessible'] .early-played { display: inline; }
 [data-mode='accessible'], [data-mode='accessible'] *, [data-mode='accessible'] *::before, [data-mode='accessible'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 [data-mode='accessible'] :is(a, button, summary, select, input, textarea) { min-width: 2.75rem; min-height: 2.75rem; box-sizing: border-box; }
 [data-mode='accessible'] :is(a, button, summary) { display: inline-flex; align-items: center; }
