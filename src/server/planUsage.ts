@@ -63,6 +63,16 @@ function run(claude: string, args: string[], signal: AbortSignal): Promise<Run> 
   });
 }
 
+/** What Check plan usage answers in the demo: made-up figures, and nothing is run (spec Behaviour 26). */
+export const demoPlanUsage = async (): Promise<PlanUsage> => ({
+  ok: true,
+  at: Date.now(),
+  lines: [
+    { label: 'session', percent: 42, reset: '5pm' },
+    { label: 'all models', percent: 18, reset: 'Fri 9am' },
+  ],
+});
+
 const fail = (message: string): PlanUsage => ({ ok: false, at: Date.now(), message });
 
 async function readPlanUsage(stopped: (closed: Promise<void>) => void): Promise<PlanUsage> {

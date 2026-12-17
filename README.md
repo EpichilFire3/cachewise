@@ -31,6 +31,7 @@ The install builds the interface and the server, and leaves a `cachewise` comman
 ```
 cachewise            # serve on 127.0.0.1, port 4178; prints the URL, the log folder and the home folder
 cachewise --port 5000
+cachewise --demo     # serve made-up demo data, to see the app without Claude Code logs
 cachewise --help     # the options and the environment variables
 cachewise --version
 ```
@@ -38,6 +39,10 @@ cachewise --version
 On native Windows, PowerShell's default execution policy (`Restricted`) can block the `cachewise` command with "running scripts is disabled on this system". Run `cachewise.cmd` instead, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
 It reads the Claude Code log folder and keeps its own files in its own home folder; the Windows notification channel also writes a registry entry and an icon file (see "What it touches" below). It does not open a browser: open the printed URL. The environment variables are `CACHEWISE_PORT` (the port, which `--port` overrides), `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`.
+
+### Try it on demo data
+
+`cachewise --demo` serves a made-up sample log folder that ships with cachewise (made-up projects, titles and prompts), and combines with `--port`. At startup it copies the sample into a new folder in your system's temp folder, moves every timestamp by one offset so the newest entry falls 3 minutes before startup, and reads the copy with a second new temp folder as its home folder. It ignores `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`, so it never reads your own logs. A ticker adds a made-up request to one of two demo sessions at startup and every 4 minutes, so Live always has a warm card. The rail says "Demo data"; the hook route and notifications are off, Check plan usage shows made-up figures, and nothing starts a process or leaves 127.0.0.1, so it spends no tokens. To rebuild the sample when Claude Code's log format changes, run `npx tsx src/server/buildDemoLogs.ts`: it uses the test suite's log builders.
 
 ### Paste the hook snippet
 
@@ -62,7 +67,7 @@ The tool serves on 127.0.0.1, port 4178 by default (`CACHEWISE_PORT` or `--port`
 
 ## What it touches
 
-It only reads the Claude Code log folder (`~/.claude/projects` by default) and keeps its own files in its own home folder (`~/.cachewise` by default): the parse cache, the settings file and the hook log. The Windows notification channel also writes a registry entry under HKCU and an icon file in your local app data folder (Settings shows both and the command that removes them). It never writes under the Claude Code configuration folder. The home folder is private to you: folder mode 0700 and files 0600, except on native Windows, where file modes are not enforced and the folder is private through your user profile's own permissions.
+With `--demo` it reads and writes only inside its own two new temp folders. Otherwise it only reads the Claude Code log folder (`~/.claude/projects` by default) and keeps its own files in its own home folder (`~/.cachewise` by default): the parse cache, the settings file and the hook log. The Windows notification channel also writes a registry entry under HKCU and an icon file in your local app data folder (Settings shows both and the command that removes them). It never writes under the Claude Code configuration folder. The home folder is private to you: folder mode 0700 and files 0600, except on native Windows, where file modes are not enforced and the folder is private through your user profile's own permissions.
 
 ## Design
 

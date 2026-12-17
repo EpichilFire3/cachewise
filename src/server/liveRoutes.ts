@@ -5,7 +5,7 @@ import { hookSnippet, hookSnippetPowerShell, statusLineSnippet } from '../core/l
 import { isRecord, parseReport } from '../core/statusLine';
 import type { Live, LiveSnapshot } from './live';
 import { parsePatch } from './liveSettings';
-import { createPlanUsage } from './planUsage';
+import { createPlanUsage, demoPlanUsage } from './planUsage';
 
 export interface LiveResponse extends LiveSnapshot {
   /** The hook entries to paste into Claude Code's settings, pointing at the server's own address. */
@@ -27,7 +27,7 @@ const sessionIdOf = (id: unknown): string | null => (typeof id === 'string' && S
 
 export function liveRoutes(live: Live): Hono {
   const app = new Hono();
-  const checkPlanUsage = createPlanUsage();
+  const checkPlanUsage = live.demo ? demoPlanUsage : createPlanUsage();
 
   app.get('/live', (c) => {
     const body: LiveResponse = { ...live.snapshot(), hookSnippet: hookSnippet(live.port), hookSnippetPowerShell: hookSnippetPowerShell(live.port), statusLineSnippet: statusLineSnippet(live.port) };

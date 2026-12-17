@@ -55,6 +55,12 @@ function LiveNow() {
   );
 }
 
+/** Says on every screen that the figures are made up; absent on real logs and until the live state has loaded. */
+function DemoLabel() {
+  const { data, isError } = useLive();
+  return data?.demo && !isError ? <p className="shell-demo">Demo data</p> : null;
+}
+
 function Screen({ route }: { route: Route }) {
   switch (route.name) {
     case 'live':
@@ -102,6 +108,7 @@ export function Shell({ route }: { route: Route }) {
       </a>
       <header className="shell-nav">
         <strong>cachewise</strong>
+        <DemoLabel />
         <nav aria-label="Screens">
           {LINKS.map(({ name, label }) => (
             <a key={name} href={routeFragment({ name })} aria-current={route.name === name || (name === 'sessions' && route.name === 'session') ? 'page' : undefined}>
