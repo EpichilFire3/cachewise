@@ -131,7 +131,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                   <TipRow cols={COLUMNS.length}>
                     <td colSpan={4}>Total</td>
                     <td className="num">
-                      <Tip tip={costTip('sum of the session costs above', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
+                      <Tip tip={costTip('sum of all the session costs', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
                       {data.totals.unpriced > 0 && (
                         <span className="warn">
                           {' '}
