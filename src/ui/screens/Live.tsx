@@ -18,7 +18,7 @@ function ExposureLine({ cards }: { cards: Card[] }) {
   if (warm === 0) {
     return (
       <p>
-        no warm sessions, so a change that rewrites the cache would cost nothing now. The <a href={routeFragment({ name: 'guide', section: 'live-card' })}>Guide</a> explains exposure.
+        Exposure: no warm sessions, so a change that rewrites the cache would cost nothing now. The <a href={routeFragment({ name: 'guide', section: 'live-card' })}>Guide</a> explains exposure.
       </p>
     );
   }
@@ -26,7 +26,7 @@ function ExposureLine({ cards }: { cards: Card[] }) {
   const tip = `${formatTokens(tokens)}: the last request's uncached input, reads and writes of each warm session; the extra cost is those tokens at the write price of each session's cache window less their read price, for the ${priced} priced`;
   return (
     <p>
-      a tools or plugin change now would re-cache <Tip tip={tip}>{formatTokens(tokens)}</Tip> across {warm} warm {warm === 1 ? 'session' : 'sessions'}
+      Exposure: a tools or plugin change now would re-cache <Tip tip={tip}>{formatTokens(tokens)}</Tip> across {warm} warm {warm === 1 ? 'session' : 'sessions'}
       {priced > 0 && <>, about <Tip tip={tip}>{formatMoney(extra, 2)}</Tip></>}
       {unpriced > 0 && <span className="warn"> ({unpriced} could not be priced: no price for its model)</span>}. <small>This {EXPOSURE_NOTE}.</small>
     </p>
