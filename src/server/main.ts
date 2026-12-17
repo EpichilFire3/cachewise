@@ -2,6 +2,7 @@
 import { fileURLToPath } from 'node:url';
 import pkg from '../../package.json';
 import { readCommand, readConfig } from './config';
+import { DemoFolderError, prepareDemo } from './demo';
 import { runPowerShell } from './powershell';
 import { startServer } from './start';
 
@@ -9,6 +10,7 @@ const HELP = `Usage: cachewise [options]
 
 Options:
   --port <n>   serve on port n (1 to 65535), overriding CACHEWISE_PORT
+  --demo       serve made-up demo data from new temp folders, ignoring CACHEWISE_LOG_DIR and CACHEWISE_HOME
   --help       print this text and exit
   --version    print the version and exit
 
@@ -25,6 +27,16 @@ else if (command.kind === 'error') {
   process.exitCode = 1;
 } else {
   const config = readConfig();
+  if (command.demo) {
+    try {
+      const { logDir, homeDir } = await prepareDemo();
+      Object.assign(config, { logDir, homeDir, demo: true });
+    } catch (error) {
+      if (!(error instanceof DemoFolderError)) throw error;
+      console.error(`cachewise: ${error.message}: ${(error.cause as Error).message}`);
+      process.exit(1);
+    }
+  }
   if (command.port !== undefined) config.port = command.port;
   // From src/server (npm start) and from dist/server (the installed command) alike, dist/ui is two folders up and then dist/ui.
   const uiDir = fileURLToPath(new URL('../../dist/ui', import.meta.url));

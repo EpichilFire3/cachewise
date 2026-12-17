@@ -23,6 +23,8 @@ const DEBOUNCE_MS = 50;
 const GATE_EVERY_MS = MINUTE;
 export interface LiveSnapshot {
   logDir: string;
+  /** Set when the server runs on the demo's made-up data (spec Behaviour 26). */
+  demo?: true;
   found: boolean;
   now: number;
   cards: LiveCard[];
@@ -34,6 +36,8 @@ export interface LiveSnapshot {
 type LiveEvent = { type: 'live'; snapshot: LiveSnapshot } | { type: 'notify'; notice: Notice } | { type: 'alert'; alert: RewriteAlert };
 
 export interface Live {
+  /** Whether this is `cachewise --demo`. */
+  demo: boolean;
   /** The port the hook snippet posts to: the configured one until the server listens, then the one it bound (a configured 0 is chosen by the system). */
   port: number;
   history: () => History;
@@ -68,10 +72,14 @@ interface Pending {
 const keyOf = (sessionId: string, awayStart: number): string => `${sessionId}:${awayStart}`;
 const report = (error: unknown): void => console.error('cachewise live:', error);
 
+/** The switches the demo holds off whatever the settings file or a request says: no hook route, no notifications, no rewrite alerts. */
+const DEMO_OFF = { hookRoute: false, notifyOn: false, rewriteAlerts: false } as const;
+
 export async function startLive(config: Config, runPowerShell?: RunPowerShell): Promise<Live> {
   const { logDir, homeDir } = config;
+  const demo = config.demo === true;
   await narrowHomeFolder(homeDir);
-  let settings = await loadSettings(homeDir);
+  let settings: LiveSettings = { ...(await loadSettings(homeDir)), ...(demo && DEMO_OFF) };
   const records = await loadHookLog(homeDir);
   // At most one record per away gap, whatever its kind.
   const recorded = new Set(records.map((r) => keyOf(r.sessionId, r.awayStart)));
@@ -153,7 +161,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
 
   function snapshot(): LiveSnapshot {
     const cards = liveCards();
-    return { logDir, found: history.found, now: Date.now(), cards, settings, receipts: receipts.current() };
+    return { logDir, demo: demo || undefined, found: history.found, now: Date.now(), cards, settings, receipts: receipts.current() };
   }
 
   function emit(event: LiveEvent): void {
@@ -300,6 +308,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   scan.unref();
 
   const live: Live = {
+    demo,
     port: config.port,
     history: () => history,
     snapshot,
@@ -318,7 +327,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     },
     updateSettings: (patch) =>
       exclusive(async () => {
-        const next = { ...settings, ...patch };
+        const next = { ...settings, ...patch, ...(demo && DEMO_OFF) };
         // Switching the hook on, or changing M, starts afresh: a gap whose notify is then already due gets none, so a gap that closed
         // before the change gains no eligibility from it. Only a notify already pending for a gap still open is kept (see reconcile).
         if ((patch.notifyOn && !settings.notifyOn) || next.notifyBeforeMinutes !== settings.notifyBeforeMinutes) next.notifyOnSince = Date.now();
