@@ -63,8 +63,8 @@ export function LiveSettings() {
   const { data: windows, isPending: isWindowsPending, error: windowsError } = useWindowsStatus();
   const [permission, setPermission] = useState(currentPermission);
 
-  if (isPending) return <p role="status">Loading live settings...</p>;
-  if (error) return <p role="alert">Could not load live settings: {error.message}</p>;
+  if (isPending) return <section className="panel"><p role="status">Loading live settings...</p></section>;
+  if (error) return <section className="panel"><p role="alert">Could not load live settings: {error.message}</p></section>;
   const { settings, receipts } = data;
   const isRefused = permission === 'denied' || permission === 'unsupported';
   // Windows takes over from a refused browser, so the hook is unable to notify only once Windows is known not to be available (Failure 32).
@@ -77,7 +77,7 @@ export function LiveSettings() {
   }
 
   return (
-    <>
+    <section className="panel">
       <h2>Live</h2>
       <p>File watching is always on. The settings below are kept by the server and apply to every open tab.</p>
       <p>
@@ -167,6 +167,6 @@ export function LiveSettings() {
       </ul>
       <pre>{data.statusLineSnippet}</pre>
       <p>{receiptLine('statusLine', receipts.statusLine, receipts.startedAt)}</p>
-    </>
+    </section>
   );
 }

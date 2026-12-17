@@ -9,7 +9,7 @@ import { Tip } from './Tip';
 export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
   const { causes, period, unpriced, compactionCalls } = totals;
   return (
-    <>
+    <section className="panel">
       <h2>Rewrites by cause</h2>
       {period && (
         <p>
@@ -21,41 +21,43 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
       ) : (
         <Details>
           <DetailsButton of="the rewrites by cause" />
-          <table>
-            <thead>
-              <tr>
-                <th>Rewrite cause</th>
-                <th className="num">Rewrites</th>
-                <th className="num">Rewritten tokens</th>
-                <th className="num">Extra cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {causes.map((c) => (
-                <tr key={c.cause}>
-                  <td>
-                    {c.cause}
-                    {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
-                    {c.cause === 'expiry' && (
-                      <>
-                        {' '}
-                        - <a href={routeFragment({ name: 'replay' })}>what other cache windows would have cost, in Replay</a>
-                      </>
-                    )}
-                  </td>
-                  <td className="num">
-                    <Tip tip="requests of every loaded session and its subagent runs that rewrote what the request before them had cached, for this cause">{c.count}</Tip>
-                  </td>
-                  <td className="num">
-                    <Tip tip="what the request before had cached that the request did not read, summed">{formatTokens(c.tokens)}</Tip>
-                  </td>
-                  <td className="num">
-                    <Tip tip="rewritten tokens priced at the cache write price less the cache read price, summed; rewrites with no price add nothing">{formatMoney(c.extra)}</Tip>
-                  </td>
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rewrite cause</th>
+                  <th className="num">Rewrites</th>
+                  <th className="num">Rewritten tokens</th>
+                  <th className="num">Extra cost</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {causes.map((c) => (
+                  <tr key={c.cause}>
+                    <td>
+                      {c.cause}
+                      {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
+                      {c.cause === 'expiry' && (
+                        <>
+                          {' '}
+                          - <a href={routeFragment({ name: 'replay' })}>what other cache windows would have cost, in Replay</a>
+                        </>
+                      )}
+                    </td>
+                    <td className="num">
+                      <Tip tip="requests of every loaded session and its subagent runs that rewrote what the request before them had cached, for this cause">{c.count}</Tip>
+                    </td>
+                    <td className="num">
+                      <Tip tip="what the request before had cached that the request did not read, summed">{formatTokens(c.tokens)}</Tip>
+                    </td>
+                    <td className="num">
+                      <Tip tip="rewritten tokens priced at the cache write price less the cache read price, summed; rewrites with no price add nothing">{formatMoney(c.extra)}</Tip>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {unpriced > 0 && (
             <p className="warn">
               <Tip tip="rewrites whose model has no price-file entry: counted with their tokens, with no extra cost">{unpriced}</Tip> rewrites have no price and add nothing to the extra cost
@@ -73,6 +75,6 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
           {compactionCalls.unpriced > 0 && <span className="warn"> - {compactionCalls.unpriced} have no price</span>}
         </p>
       )}
-    </>
+    </section>
   );
 }

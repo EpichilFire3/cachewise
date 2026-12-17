@@ -60,12 +60,12 @@ function Screen({ route }: { route: Route }) {
       return <HowItWorks />;
     case 'notFound':
       return (
-        <>
+        <section className="panel">
           <h1>Not found</h1>
           <p className="empty">
             No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
           </p>
-        </>
+        </section>
       );
   }
 }

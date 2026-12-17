@@ -32,13 +32,13 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
-  if (isPending) return <><h1>Sessions</h1><p role="status">Loading sessions...</p></>;
-  if (error) return <><h1>Sessions</h1><p role="alert">Could not load sessions: {error.message}</p></>;
-  if (!data.found) return <><h1>Sessions</h1><NoLogs logDir={data.logDir} /></>;
+  if (isPending) return <section className="panel"><h1>Sessions</h1><p role="status">Loading sessions...</p></section>;
+  if (error) return <section className="panel"><h1>Sessions</h1><p role="alert">Could not load sessions: {error.message}</p></section>;
+  if (!data.found) return <section className="panel"><h1>Sessions</h1><NoLogs logDir={data.logDir} /></section>;
 
   if (data.sessions.length === 0) {
     return (
-      <section>
+      <section className="panel">
         <h1>Sessions</h1>
         <p className="empty" role="status">
           No sessions in the log folder yet.
@@ -57,78 +57,83 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <section>
-      <h1>Sessions</h1>
-      <Details>
-        <DetailsButton of="the sessions table" />
-        <table>
-          <thead>
-            <tr>
-              {COLUMNS.map((c) => (
-                <th key={c.key} className={c.numeric ? 'num' : undefined} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-                  <button type="button" onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
-                    {c.label}
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((s) => (
-              <tr key={s.id}>
-                <td>
-                  <button type="button" className="link" title={`session ${s.id}${forkTip(s.forkedFrom)}`} onClick={() => onOpen(s.id)}>
-                    {sessionName(s)}
-                  </button>
-                </td>
-                <td>{s.project}</td>
-                <td className="num">
-                  {s.startTs === null ? (
-                    <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
-                  ) : (
-                    <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
-                  )}
-                </td>
-                <td className="num">
-                  <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
-                </td>
-                <td className="num">
-                  <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
-                  {s.unpriced > 0 && (
-                    <span className="warn">
-                      {' '}
-                      - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
-                    </span>
-                  )}
-                </td>
-                <td className="num">
-                  <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
-                </td>
-                <td className="num">
-                  <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={4}>Total</td>
-              <td className="num">
-                <Tip tip={costTip('sum of the session costs above', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
-                {data.totals.unpriced > 0 && (
-                  <span className="warn">
-                    {' '}
-                    - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
-                  </span>
-                )}
-              </td>
-              <td className="num">
-                <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
-              </td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
-      </Details>
+      <section className="panel">
+        <h1>Sessions</h1>
+        <Details>
+          <DetailsButton of="the sessions table" />
+          <div className="scroll">
+            <table>
+              <thead>
+                <tr>
+                  {COLUMNS.map((c) => (
+                    <th key={c.key} className={c.numeric ? 'num' : undefined} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+                      <button type="button" className="quiet" onClick={() => setSort({ key: c.key, desc: sort.key === c.key ? !sort.desc : true })}>
+                        {c.label}
+                        {sort.key === c.key && <span aria-hidden="true"> {sort.desc ? '↓' : '↑'}</span>}
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((s) => (
+                  <tr key={s.id}>
+                    <td>
+                      <button type="button" className="quiet link" title={`session ${s.id}${forkTip(s.forkedFrom)}`} onClick={() => onOpen(s.id)}>
+                        {sessionName(s)}
+                      </button>
+                    </td>
+                    <td>{s.project}</td>
+                    <td className="num">
+                      {s.startTs === null ? (
+                        <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
+                      ) : (
+                        <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
+                      )}
+                    </td>
+                    <td className="num">
+                      <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
+                    </td>
+                    <td className="num">
+                      <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
+                      {s.unpriced > 0 && (
+                        <span className="warn">
+                          {' '}
+                          - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
+                        </span>
+                      )}
+                    </td>
+                    <td className="num">
+                      <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
+                    </td>
+                    <td className="num">
+                      <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={4}>Total</td>
+                  <td className="num">
+                    <Tip tip={costTip('sum of the session costs above', data.totals.inputs)}>{formatMoney(data.totals.cost)}</Tip>
+                    {data.totals.unpriced > 0 && (
+                      <span className="warn">
+                        {' '}
+                        - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
+                      </span>
+                    )}
+                  </td>
+                  <td className="num">
+                    <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </Details>
+      </section>
       <RewriteTotalsTable totals={data.totals.rewrites} />
     </section>
   );

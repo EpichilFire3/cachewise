@@ -24,7 +24,7 @@ export function CumulativeChart({ replay }: { replay: ReplayResult }) {
       ),
     })),
   }));
-  return <LineChart title="Cumulative cost per policy" series={series} formatX={formatDay} formatY={usd} />;
+  return <LineChart title="Cumulative cost per policy" series={series} formatX={formatDay} formatY={usd} reference="noCaching" />;
 }
 
 export function HistogramChart({ charts }: { charts: Charts }) {
