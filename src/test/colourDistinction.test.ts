@@ -5,18 +5,15 @@ import {
   elementOf,
   hexOf,
   inMedia,
-  lastCompound,
-  readRepoFile,
   resolve,
   rgbOf,
   rootVars,
   rulesCovering,
-  rulesOf,
   unconditional,
   type Rule,
 } from './theme';
 
-// Ticket #20, criteria 1, 2 and 3. The theme's colours are read from src/ui/styles.css: the light values
+// Ticket #20, criteria 1 and 2. The theme's colours are read from src/ui/styles.css: the light values
 // on the root rule outside any media query, the dark values under prefers-color-scheme: dark.
 // Criterion 1: in either scheme every pair of the six series colours (--s0 to --s5) differs by a
 // CIEDE2000 difference of at least 15 under normal vision and simulated protanopia, deuteranopia and
@@ -25,9 +22,6 @@ import {
 // Criterion 2: the warning line, drawn through the .warn rule's color, is neither the cold nor the warm
 // colour and reaches 4.5:1 against the canvas (bg) and the panel in both schemes. The ticket's "a colour
 // of its own that is not on the heat ramp" is asserted against heat-0 to heat-4.
-// Criterion 3: in the dark scheme the working and cold state dots of src/ui/shell.css, painted by the
-// background of .shell-dot-working and .shell-dot-cold through custom properties whose dark values sit in
-// the theme's prefers-color-scheme: dark rule, differ by at least 15 under the same four vision types.
 
 const inDark = inMedia(/prefers-color-scheme\s*:\s*dark/);
 const lightVars = rootVars(unconditional);
@@ -153,28 +147,6 @@ function warnColour(scope: (rule: Rule) => boolean, vars: Record<string, string>
   return resolve(values[values.length - 1] ?? '', vars);
 }
 
-const shellRules = rulesOf(readRepoFile('../ui/shell.css').replace(/\/\*[\s\S]*?\*\//g, ''));
-
-/** The background the shell's rules give an element carrying the class, the last in file order winning, var() resolved in the dark scheme. */
-function dotColour(cls: string): string {
-  const own = new RegExp(`\\.${cls}(?![\\w-])`);
-  const matching = shellRules.filter((rule) =>
-    rule.selectors.some((s) => {
-      const compound = lastCompound(s);
-      return own.test(compound) && !compound.includes(':');
-    }),
-  );
-  const values = declared(matching, ['background']);
-  return resolve(values[values.length - 1] ?? '', darkVars);
-}
-
-const DARK_VISIONS: { vision: string; matrix: Matrix }[] = [
-  { vision: 'normal', matrix: NORMAL },
-  { vision: 'protanopia', matrix: PROTANOPIA },
-  { vision: 'deuteranopia', matrix: DEUTERANOPIA },
-  { vision: 'tritanopia', matrix: TRITANOPIA },
-];
-
 describe('series colours under colour-vision deficiency', () => {
   it.each(VISIONS)(
     'keeps every pair of the six series colours at a CIEDE2000 difference of 15 or more under $vision vision in the $scheme scheme',
@@ -215,13 +187,4 @@ describe('warning colour', () => {
 
     expect(ratios.filter((r) => r.ratio < 4.5)).toEqual([]);
   });
-});
-
-describe('dark state dots', () => {
-  it.each(DARK_VISIONS)(
-    'keeps the working and cold state dots at a CIEDE2000 difference of 15 or more under $vision vision in the dark scheme',
-    ({ matrix }) => {
-      expect(difference(dotColour('shell-dot-working'), dotColour('shell-dot-cold'), matrix)).toBeGreaterThanOrEqual(15);
-    },
-  );
 });

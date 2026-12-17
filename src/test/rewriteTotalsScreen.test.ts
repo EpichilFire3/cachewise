@@ -6,7 +6,7 @@ import { textOf } from './liveFixtures';
 import { withOrigin } from './origins';
 import { MIN } from './replayFixtures';
 import { fiveCauses, noRewrites, oneRewrite, threeUnpriced } from './rewriteTotalsFixtures';
-import { hovers, sessionsMarkup } from './screens';
+import { popovers, sessionsMarkup } from './screens';
 
 // Spec m4 Behaviour 15 to 17, Failure 19 and 20 (totals) on the Sessions screen, through the
 // static-markup harness. A totals row is a <tr> whose text begins with its cause (ledger Ruling T1);
@@ -69,12 +69,12 @@ function causeRow(markup: string, cause: RewriteCause): Row {
 }
 
 describe('project names', () => {
-  // Behaviour 11: two last folders "app" each carry the folder above; the full path is in the hover until UIR-02.
+  // Behaviour 11: two last folders "app" each carry the folder above; the full path is in the popover (Behaviour 16, ticket #49).
   it('names the session rows work/app and oss/app, with the full working folders in hovers', async () => {
     const markup = await screenOf(fiveCauses);
 
     const rows = rowsOf(markup);
-    const tips = hovers(markup);
+    const tips = popovers(markup);
     expect({
       names: PROJECT_NAMES.map((name) => rows.some((r) => r.text.includes(name))),
       paths: ['/home/a/work/app', '/home/a/oss/app'].map((path) => tips.some((tip) => tip.includes(path))),

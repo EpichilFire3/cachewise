@@ -6,7 +6,7 @@ import { Live } from '../ui/screens/Live';
 import { assistant, SEC, toolResult } from './jsonl';
 import { appendLines, closeRigs, deadline, LIVE_NOW, openEvents, sessionDirs, startRig, textOf, workingLines } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { renderSeeded } from './screens';
+import { renderSeeded, withoutPopovers } from './screens';
 
 // Ticket #43 criterion 6 (spec Behaviour 19): the exposure figures update in open tabs with the rest of
 // the live state, with no reload. The live state reaches a tab as the `live` event of GET
@@ -51,7 +51,8 @@ describe('Exposure over the event stream', () => {
       hookSnippetPowerShell: SNIPPET_POWERSHELL,
       statusLineSnippet: STATUS_LINE_SNIPPET,
     };
-    const text = textOf(renderSeeded([[['live'], response]], createElement(Live), REPLY_AT + SEC)).replace(/\s+([,:])/g, '$1');
+    // The line as read before any popover opens (Behaviour 16, ticket #49): a figure's working is in a popover.
+    const text = textOf(withoutPopovers(renderSeeded([[['live'], response]], createElement(Live), REPLY_AT + SEC))).replace(/\s+([,:])/g, '$1');
     expect(text).toMatch(/a tools or plugin change now would re-cache 150,000 tokens across 1 warm/);
   }, 15_000);
 });

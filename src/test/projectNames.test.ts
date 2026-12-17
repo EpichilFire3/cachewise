@@ -8,7 +8,7 @@ import { getJson, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0
 import { ctxAt, liveReq, textOf, WAKE_1H } from './liveFixtures';
 import { withOrigin } from './origins';
 import { MIN } from './replayFixtures';
-import { detailMarkup, hovers, renderSeeded, sessionsMarkup } from './screens';
+import { detailMarkup, hovers, popovers as popoverTexts, renderSeeded, sessionsMarkup } from './screens';
 import { liveResponse } from './shellFixtures';
 
 // Ticket #50, Behaviour 11: a project is one log folder; its working folder is the `cwd` whose encoded form
@@ -219,7 +219,8 @@ describe('project names on the screens', () => {
   it.each(popovers)('shows the full working folder /home/a/work/app in a hover on $screen', async ({ markup }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
 
-    const tips = hovers(await markup(loaded));
+    // Behaviour 16 (ticket #49): in Regular the full path opens in a popover.
+    const tips = popoverTexts(await markup(loaded));
 
     expect(tips.some((tip) => tip.includes(WORK))).toBe(true);
   });

@@ -3,7 +3,6 @@ import { EXAMPLE, maxAway, prefixCost, warmthAfter, type HowItWorks as Numbers }
 import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import { useReplay } from '../api/history';
 import { CostGraph } from '../components/CostGraph';
-import { Details, DetailsButton } from '../components/Details';
 import { EarlyChange } from '../components/EarlyChange';
 import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
@@ -31,44 +30,38 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
   return (
     <>
       <section className="panel">
-        <Details>
-          <DetailsButton of="the prefix size and the cost after the time away" />
-          <p>
-            {isExample ? 'Example numbers, not yours: ' : 'The request at the median prefix of the loaded history, the one the Replay curves use: '}
-            <Tip tip={`${PREFIX_TIP}\n${prices}`}>{formatTokens(how.tokens)}</Tip> of prefix on {how.model}, {windowName}.
-          </p>
-          <div className="slider">
-            <label htmlFor="time-away">Time away</label>
-            <input
-              id="time-away"
-              type="range"
-              min={0}
-              max={max}
-              step={1}
-              value={minutes}
-              aria-valuetext={away}
-              onChange={(e) => {
-                playback.pause();
-                setMinutes(Number(e.target.value));
-              }}
-            />
-            <output htmlFor="time-away">{away}</output>
-            <button type="button" onClick={playback.toggle}>
-              {playback.playing ? 'Pause' : 'Play'}
-            </button>
-          </div>
-          <p role="status">
-            After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}:{' '}
-            <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{formatMoney(cost, 2)}</Tip>.
-          </p>
-        </Details>
+        <p>
+          {isExample ? 'Example numbers, not yours: ' : 'The request at the median prefix of the loaded history, the one the Replay curves use: '}
+          <Tip tip={`${PREFIX_TIP}\n${prices}`}>{formatTokens(how.tokens)}</Tip> of prefix on {how.model}, {windowName}.
+        </p>
+        <div className="slider">
+          <label htmlFor="time-away">Time away</label>
+          <input
+            id="time-away"
+            type="range"
+            min={0}
+            max={max}
+            step={1}
+            value={minutes}
+            aria-valuetext={away}
+            onChange={(e) => {
+              playback.pause();
+              setMinutes(Number(e.target.value));
+            }}
+          />
+          <output htmlFor="time-away">{away}</output>
+          <button type="button" onClick={playback.toggle}>
+            {playback.playing ? 'Pause' : 'Play'}
+          </button>
+        </div>
+        <p role="status">
+          After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}:{' '}
+          <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{formatMoney(cost, 2)}</Tip>.
+        </p>
       </section>
       <section className="panel">
         <h2>The prefix, warm and cold</h2>
-        <Details>
-          <DetailsButton of="the prefix sizes and costs" />
-          <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
-        </Details>
+        <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
       </section>
       <section className="panel">
         <h2>Your requests in order</h2>
@@ -83,10 +76,7 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
       </section>
       <section className="panel">
         <h2>Why the start of the prefix matters</h2>
-        <Details>
-          <DetailsButton of="the prefix sizes in this illustration" />
-          <EarlyChange tokens={how.tokens} changedAt={CHANGED_AT} />
-        </Details>
+        <EarlyChange tokens={how.tokens} changedAt={CHANGED_AT} />
       </section>
     </>
   );

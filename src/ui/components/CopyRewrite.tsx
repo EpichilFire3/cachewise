@@ -26,7 +26,7 @@ export function CopyRewrite({ before, request, rewrite }: CopyRewriteProps) {
 
   return (
     <>
-      <button type="button" aria-label={`Copy the rewrite at ${formatTime(request.ts)} as a table`} onClick={copy}>
+      <button type="button" className="reveal" aria-label={`Copy the rewrite at ${formatTime(request.ts)} as a table`} onClick={copy}>
         Copy
       </button>
       {state.kind === 'copied' && <span role="status"> Copied</span>}
