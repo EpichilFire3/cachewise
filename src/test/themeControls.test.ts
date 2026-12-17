@@ -10,16 +10,16 @@ import { LineChart } from '../ui/components/LineChart';
 import { LiveCard } from '../ui/components/LiveCard';
 import { Sessions } from '../ui/screens/Sessions';
 import { SEC } from './jsonl';
-import { ctxAt, NO_ADVICE, SESSION_ID } from './liveFixtures';
+import { ctxAt, NO_ADVICE, SESSION_ID, textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
+import { buttonsIn, compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
 import { buttonInCell, buttonWith, detailMarkup, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
 // accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). The action buttons are
-// filled with fg and lettered in panel; the session names in the Sessions table and its sorting column
+// filled with fg and lettered in panel (Back to Sessions is a link, ui-revision Behaviour 10); the session names in the Sessions table and its sorting column
 // headers take no fill (Ruling 6, observed on the buttons as drawn). Cards, tables, charts and empty
 // states have a 1px border in the line colour, and nothing has a shadow (Ruling 7). Charts take their
 // colours from the stylesheet, so their markup carries no colour literal. Elements are found in the
@@ -109,10 +109,7 @@ describe('focus', () => {
 });
 
 describe('buttons', () => {
-  const actions: { name: string; el: () => El }[] = [
-    { name: 'Cancel notify', el: () => buttonWith(cardMarkup(), 'cancel') },
-    { name: 'Back to Sessions', el: () => buttonWith(detailMarkup(), 'back') },
-  ];
+  const actions: { name: string; el: () => El }[] = [{ name: 'Cancel notify', el: () => buttonWith(cardMarkup(), 'cancel') }];
 
   it.each(actions)('fills the $name button with fg and letters it in panel', ({ el }) => {
     const covering = rulesCovering(el());
@@ -120,6 +117,17 @@ describe('buttons', () => {
     const letters = declared(covering, ['color']);
 
     expect({ fill: fills.includes('var(--fg)'), letter: letters.includes('var(--panel)') }).toEqual({ fill: true, letter: true });
+  });
+
+  // ui-revision Behaviour 10: Back to Sessions is a link, so no button on the session detail reads it.
+  it('draws Back to Sessions as a link, not a button', () => {
+    const markup = detailMarkup();
+    const buttons = buttonsIn(markup).filter((b) => textOf(b.inner).includes('back to sessions'));
+    const links = [...markup.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].filter(
+      (m) => textOf(m[1] ?? '').includes('back to sessions') && elementOf(firstOpenTag(m[0])).attrs.includes('href'),
+    );
+
+    expect({ buttons: buttons.length, links: links.length > 0 }).toEqual({ buttons: 0, links: true });
   });
 
   const plain: { name: string; el: () => El }[] = [

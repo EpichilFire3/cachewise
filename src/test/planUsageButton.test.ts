@@ -11,7 +11,8 @@ import { liveResponse, NOW as SHELL_NOW } from './shellFixtures';
 
 // Ticket #46, spec Behaviour 42 and criteria 1 to 3 on the page: Live shows each line as "<label>: <n>%
 // used, resets <reset text>", under "Plan usage as of <HH:MM:SS>", until the person leaves the page; while
-// a run is going the button reads "Checking plan usage..." and is disabled. The suite has no browser: the
+// a run is going the button reads "Checking plan usage..." with the elapsed seconds (ui-revision
+// Behaviour 10, ticket #48) and is disabled. The suite has no browser: the
 // button is mounted on the fake page of fakePage.ts and pressed as a person does; the browser's fetch, the
 // external boundary, answers the press with a PlanUsage and refuses every other request. Timers are faked
 // as minutesFieldRig.ts fakes them, so React Query's notices are delivered by advancing the clock. The
@@ -153,12 +154,24 @@ describe('Check plan usage', () => {
     expect(lines.filter((line) => !shown.includes(line))).toEqual([]);
   });
 
-  it('reads Checking plan usage... while the press waits for its answer', async () => {
+  // ui-revision Behaviour 10: while Check plan usage runs, its label counts the elapsed seconds. The count is
+  // kept current by a once-per-second clock not aligned to the press, so after 3 s it reads 2 or 3 (ledger Round 2).
+  it('reads Checking plan usage... with the elapsed seconds while the press waits for its answer', async () => {
     const page = await mountButton('held');
+    const reading = (): { label: boolean; seconds: string | undefined } => {
+      const label = norm(page.button().textContent);
+      const prefix = 'checking plan usage...';
+      return { label: label.startsWith(prefix), seconds: /\d+/.exec(label.slice(prefix.length))?.[0] };
+    };
 
     await page.press();
+    const first = reading();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await settle();
+    const later = reading();
 
-    expect(norm(page.button().textContent)).toBe('checking plan usage...');
+    const counted = later.seconds === '2' || later.seconds === '3';
+    expect({ first, later: { label: later.label, counted } }).toEqual({ first: { label: true, seconds: '0' }, later: { label: true, counted: true } });
   });
 
   it('disables the button while the press waits for its answer', async () => {

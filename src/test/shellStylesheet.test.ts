@@ -13,8 +13,8 @@ import { liveResponse, NOW, THREE } from './shellFixtures';
 // Spec Behaviour 20 and 23 (a rail at 60rem and above, a top strip without the "Live now" group below
 // 60rem), Behaviour 24 (the shell's layout rules in a stylesheet separate from the theme's, using only
 // the custom properties bg, panel, head, line, fg, muted, accent, warm, cold and space, through class
-// names no chart element carries) and the technical constraint of one type scale of at most four sizes
-// across every stylesheet. The stylesheets are read as files, as visualPolish.test.ts reads the theme's.
+// names no chart element carries) and ui-revision Behaviour 3's one type scale of five sizes across
+// every stylesheet. The stylesheets are read as files, as visualPolish.test.ts reads the theme's.
 
 function stylesheet(path: string): string {
   return readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -110,16 +110,18 @@ describe('shell stylesheet', () => {
     expect(used.filter((name) => !allowed.includes(name))).toEqual([]);
   });
 
-  // Technical constraint: at most four sizes across every stylesheet of the interface.
-  // The theme writes its sizes as var(--text), var(--h1) and the like, declared once on the root; the shell
-  // may not read those properties (Behaviour 24), so its sizes are literals. Each var() is replaced by its
-  // root value before the sizes are counted, so a shell literal equal to a theme size is not a fifth size.
-  it('keeps the font sizes of the theme and the shell together to at most four', () => {
+  // ui-revision Behaviour 3: one scale of five sizes (body 1rem, small 0.875rem, h3 1.125rem, h2 1.5rem,
+  // h1 2.25rem) across every stylesheet of the interface. The theme writes its sizes as var(--text),
+  // var(--h1) and the like, declared once on the root; the shell may not read those properties (Behaviour
+  // 24), so its sizes are literals. Each var() is replaced by its root value before the sizes are counted,
+  // so a shell literal equal to a theme size is not a sixth size.
+  it('keeps the font sizes of the theme and the shell together to the five sizes of the scale', () => {
+    const scale = ['0.875rem', '1rem', '1.125rem', '1.5rem', '2.25rem'];
     const root = new Map([...themeCss.matchAll(/(--[A-Za-z0-9_-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1] ?? '', (m[2] ?? '').trim()] as const));
     const resolve = (size: string): string => size.replace(/var\(\s*(--[A-Za-z0-9_-]+)\s*\)/g, (whole, name: string) => root.get(name) ?? whole);
     const sizes = new Set([...fontSizes(themeCss), ...fontSizes(shellCss)].map(resolve));
 
-    expect(sizes.size).toBeLessThanOrEqual(4);
+    expect({ count: sizes.size <= 5, offScale: [...sizes].filter((v) => !scale.includes(v)) }).toEqual({ count: true, offScale: [] });
   });
 
   it('switches layout at 60rem', () => {
