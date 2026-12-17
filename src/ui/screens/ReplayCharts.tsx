@@ -4,9 +4,7 @@ import type { Charts, MedianPrefix } from '../../core/replayCharts';
 import { Histogram } from '../components/Histogram';
 import { LineChart } from '../components/LineChart';
 import { costTip, formatMinutes, priceTip } from '../lib/format';
-import { formatTime, usd, usdScale } from '../../core/wording';
-
-const formatDay = (ts: number): string => new Date(ts).toLocaleDateString();
+import { formatDayTime, formatTime, usd, usdScale } from '../../core/wording';
 
 type ChartSeries = ComponentProps<typeof LineChart>['series'][number];
 
@@ -24,7 +22,7 @@ export function CumulativeChart({ replay }: { replay: ReplayResult }) {
       ),
     })),
   }));
-  return <LineChart title="Cumulative cost per policy" series={series} formatX={formatDay} formatY={usd} formatYAxis={usdScale} reference="noCaching" />;
+  return <LineChart title="Cumulative cost per policy" series={series} formatX={formatDayTime} formatY={usd} formatYAxis={usdScale} reference="noCaching" />;
 }
 
 export function HistogramChart({ charts }: { charts: Charts }) {
