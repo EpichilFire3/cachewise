@@ -339,8 +339,11 @@ export function elementAt(markup: string, start: number): string {
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
-/** The elements still open where `index` falls in the markup, outermost first. */
-export function openAncestors(markup: string, index: number): El[] {
+/**
+ * The elements still open where `index` falls in the markup, outermost first. Each is read by `read`,
+ * by default elementOf; a caller that matches selectors with ids or attribute values passes elementWithValues.
+ */
+export function openAncestors(markup: string, index: number, read: (openTag: string) => El = elementOf): El[] {
   const stack: { name: string; el: El }[] = [];
   for (const m of markup.slice(0, index).matchAll(/<(\/?)([a-zA-Z][\w-]*)\b[^>]*?(\/?)>/g)) {
     const name = (m[2] ?? '').toLowerCase();
@@ -348,7 +351,7 @@ export function openAncestors(markup: string, index: number): El[] {
       const at = stack.map((e) => e.name).lastIndexOf(name);
       if (at >= 0) stack.splice(at);
     } else if (m[3] !== '/' && !VOID.has(name)) {
-      stack.push({ name, el: elementOf(m[0]) });
+      stack.push({ name, el: read(m[0]) });
     }
   }
   return stack.map((e) => e.el);
