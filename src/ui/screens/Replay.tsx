@@ -8,6 +8,7 @@ import { Tip } from '../components/Tip';
 import { tokenTotal } from '../../core/sessions';
 import { costTip, formatTokens, tokensTip } from '../lib/format';
 import { formatMoney, usd } from '../../core/wording';
+import { routeFragment } from '../lib/route';
 import { HookReplay } from './HookReplay';
 import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from './ReplayCharts';
 
@@ -150,7 +151,7 @@ export function Replay() {
             <BreakEvenChart charts={charts} median={charts.median} />
           </>
         ) : (
-          <p className="empty">No priced request in the history, so there is no prefix to price.</p>
+          <p className="empty">No priced request in the history, so there is no prefix to price. Settings lists the models that have a price; requests on other models are left out.</p>
         )}
       </section>
       {charts.median && (
@@ -160,7 +161,8 @@ export function Replay() {
             <NextPingChart charts={charts} median={charts.median} />
           ) : (
             <p className="empty">
-              Fewer than {MIN_HISTORY} non-busy away gaps (<Tip tip="closed non-busy away gaps in the loaded history">{charts.nonBusyCount}</Tip>): smart keep-warm sends no pings.
+              Fewer than {MIN_HISTORY} non-busy away gaps (<Tip tip="closed non-busy away gaps in the loaded history">{charts.nonBusyCount}</Tip>): smart keep-warm sends no pings. It needs that many to judge how long you stay away, and they build up as you use Claude Code; the{' '}
+              <a href={routeFragment({ name: 'guide', section: 'how' })}>Guide</a> explains how a ping is judged.
             </p>
           )}
         </section>

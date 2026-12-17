@@ -7,7 +7,7 @@ import type { Working } from '../lib/workingStore';
 import { formatCompactTokens, formatMinuteCount, formatTokens, priceTip } from '../lib/format';
 import { formatMoney } from '../../core/wording';
 
-const NO_GAPS = 'There are no away gaps to replay.';
+const NO_GAPS = 'There are no away gaps to replay. An away gap ends when you send a prompt after a reply that ended the turn, so they appear as sessions are used.';
 const MOST_SAVED = 'the most the hook could have saved: no log records why a person came back';
 
 /** The one line Settings shows under the hook's timing, from the row of the current M (Behaviour 10). */

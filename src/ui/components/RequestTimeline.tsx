@@ -4,6 +4,7 @@ import type { TimelineRequest } from '../../core/howItWorks';
 import { formatDuration } from '../lib/format';
 import { formatTime } from '../../core/wording';
 import { heatColour } from '../lib/heat';
+import { ChartEmpty } from './ChartEmpty';
 import { ChartTips } from './ChartTips';
 import { ChartValues } from './ChartValues';
 
@@ -34,7 +35,7 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
   const shown = requests.slice(-MOST);
   const skipped = requests.length - shown.length;
   const last = shown.at(-1);
-  if (!last) return <p className="empty">No requests to draw.</p>;
+  if (!last) return <ChartEmpty />;
   const x = (i: number) => PAD + i * PITCH + 8;
   // Centred under the last bar, the caption ran off whichever edge that bar was near: it hangs from the side with room.
   const isCaptionRight = x(shown.length - 1) > W / 2;

@@ -114,16 +114,11 @@ export interface Receipts {
   statusLine: Receipt<StatusLineOutcome> | null;
 }
 
-const RECEIPT_WORDS = {
-  hook: { none: 'No hook received', last: 'Last hook received' },
-  statusLine: { none: 'No status line report', last: 'Last status line report' },
-};
+const RECEIPT_WORDS = { hook: 'Last hook received', statusLine: 'Last status line report' };
 
-/** Settings' line for one receipt (Behaviour 33, 39 and Addendum 1, Behaviour 38): a session the log folder lacks gets no outcome text. */
-export function receiptLine(kind: keyof typeof RECEIPT_WORDS, receipt: Receipt<string> | null, startedAt: number): string {
-  const words = RECEIPT_WORDS[kind];
-  if (!receipt) return `${words.none} since cachewise started at ${formatHourMinute(startedAt)}`;
-  const at = `${words.last} at ${formatClockSeconds(receipt.at)}`;
+/** Settings' line for one receipt (Behaviour 33, 39 and Addendum 1, Behaviour 38): a session the log folder lacks gets no outcome text. The screen words the case of no receipt, which links to the Guide. */
+export function receiptLine(kind: keyof typeof RECEIPT_WORDS, receipt: Receipt<string>): string {
+  const at = `${RECEIPT_WORDS[kind]} at ${formatClockSeconds(receipt.at)}`;
   if (receipt.sessionName === null) return `${at} from a session not in the log folder`;
   return `${at} from session ${receipt.sessionName}: ${receipt.outcome}`;
 }

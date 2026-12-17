@@ -3,7 +3,7 @@ import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing'
 import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
 import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
-import type { HookRecord } from '../core/live';
+import { coldSince, type HookRecord } from '../core/live';
 import { addCostInputs, costInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 import type { Live } from './live';
@@ -20,6 +20,8 @@ export interface SessionSummary {
   startTs: number | null;
   /** Where the session was forked from, for its name's hover; null for a session that is no fork. */
   forkedFrom: ForkSource | null;
+  /** When the last request's window ended, for Live's list of recent sessions; null: the session has no request. */
+  coldSince: number | null;
   requestCount: number;
   subagentCount: number;
   cost: Money;
@@ -75,6 +77,7 @@ function summarise(s: SessionView): SessionSummary {
     title: s.title,
     startTs: s.startTs,
     forkedFrom: s.forkedFrom,
+    coldSince: coldSince(s),
     requestCount: s.requestCount,
     subagentCount: s.subagents.length,
     cost: s.cost,

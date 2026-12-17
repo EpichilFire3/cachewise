@@ -26,8 +26,6 @@ const NOW = Date.parse('2026-12-08T12:01:05.000Z');
 const EXPIRES_1H = Date.parse('2026-12-08T13:00:00.000Z');
 /** When the last miss happened: HH:MM 12:00. */
 const LAST_MISS = Date.parse('2026-12-08T12:00:30.000Z');
-/** When the server started: HH:MM 11:58. */
-const STARTED = Date.parse('2026-12-08T11:58:20.000Z');
 
 const FULL_ID = '3f2b1c9e-8d4a-4e6f-9b1a-2c3d4e5f6a7b';
 
@@ -81,12 +79,7 @@ describe('receiptLine', () => {
   it.each(hookRows)('says Last hook received at 12:00:05 from the session, with outcome $outcome as Behaviour 38 words it, and no id', ({ outcome, sessionName }) => {
     const receipt: Receipt<string> = { at: AT, sessionId: FULL_ID, sessionName, outcome };
 
-    expect(lineParts(receiptLine('hook', receipt, STARTED), 'Last hook received at 12:00:05', sessionName, outcome)).toEqual(said(sessionName));
-  });
-
-  // Behaviour 33 quotes "No hook received since cachewise started at <HH:MM>".
-  it('says No hook received since cachewise started at 11:58 before any hook post', () => {
-    expect(receiptLine('hook', null, STARTED)).toBe('No hook received since cachewise started at 11:58');
+    expect(lineParts(receiptLine('hook', receipt), 'Last hook received at 12:00:05', sessionName, outcome)).toEqual(said(sessionName));
   });
 
   const statusLineRows: { outcome: string; sessionName: string | null }[] = [
@@ -100,12 +93,7 @@ describe('receiptLine', () => {
   it.each(statusLineRows)('says Last status line report at 12:00:05 from the session, with outcome $outcome as Behaviour 38 words it, and no id', ({ outcome, sessionName }) => {
     const receipt: Receipt<string> = { at: AT, sessionId: FULL_ID, sessionName, outcome };
 
-    expect(lineParts(receiptLine('statusLine', receipt, STARTED), 'Last status line report at 12:00:05', sessionName, outcome)).toEqual(said(sessionName));
-  });
-
-  // Behaviour 39 quotes "No status line report since cachewise started at <HH:MM>".
-  it('says No status line report since cachewise started at 11:58 before any post', () => {
-    expect(receiptLine('statusLine', null, STARTED)).toBe('No status line report since cachewise started at 11:58');
+    expect(lineParts(receiptLine('statusLine', receipt), 'Last status line report at 12:00:05', sessionName, outcome)).toEqual(said(sessionName));
   });
 });
 

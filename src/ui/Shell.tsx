@@ -3,16 +3,14 @@ import { useLive } from './api/live';
 import { Column } from './components/Column';
 import { Cue, CUE_OF_STATE } from './components/Cue';
 import { DisplayModeSwitch } from './components/DisplayModeSwitch';
-import { Icon } from './components/Icon';
-import { Tip } from './components/Tip';
-import { HowItWorks } from './screens/HowItWorks';
+import { NameTip } from './components/SessionTips';
+import { Guide } from './screens/Guide';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
 import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
 import { sessionName } from '../core/wording';
-import { nameTip } from './lib/format';
 import { routeFragment, type Route } from './lib/route';
 import { useDisplayMode } from './lib/displayMode';
 import { navigate } from './lib/useRoute';
@@ -22,7 +20,7 @@ const LINKS = [
   { name: 'sessions', label: 'Sessions' },
   { name: 'replay', label: 'Replay' },
   { name: 'settings', label: 'Settings' },
-  { name: 'how', label: 'How it works' },
+  { name: 'guide', label: 'Guide' },
 ] as const;
 const RAIL_LIVE_LIMIT = 8;
 
@@ -43,11 +41,7 @@ function LiveNow() {
             <a href={routeFragment({ name: 'session', id: card.sessionId })}>
               <Cue kind={CUE_OF_STATE[card.state]} /> {sessionName(card)}
             </a>
-            {nameTip(card) && (
-              <Tip tip={nameTip(card)} of={sessionName(card)}>
-                <Icon name="info" label="about this session's name" />
-              </Tip>
-            )}
+            <NameTip session={card} />
           </li>
         ))}
       </ul>
@@ -73,8 +67,8 @@ function Screen({ route }: { route: Route }) {
       return <Replay />;
     case 'settings':
       return <Settings />;
-    case 'how':
-      return <HowItWorks />;
+    case 'guide':
+      return <Guide section={route.section} />;
     case 'notFound':
       return (
         <Column title="Not found">

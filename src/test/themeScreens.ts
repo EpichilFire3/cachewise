@@ -36,6 +36,7 @@ export function sessionsResponse(): SessionsResponse {
         title: null,
         startTs: view.startTs,
         forkedFrom: null,
+        coldSince: null,
         requestCount: view.requestCount,
         subagentCount: 0,
         cost: view.cost,
