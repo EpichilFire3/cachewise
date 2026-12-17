@@ -155,7 +155,12 @@ function shownTextNodes(node: FakeNode): FakeNode[] {
 }
 
 const escapeText = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const escapeAttr = (text: string): string => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+// A browser's setAttribute turns every value into a string; React hands numeric props (tabIndex, colSpan,
+// aria-valuemax, a chart's r and width) to the fake page as numbers, so the value is made a string here.
+const escapeAttr = (value: string | number): string =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;');
 
 /** The fake page's tree as markup, so the markup readers of screens.ts and theme.ts read it. */
 function serialize(node: FakeNode): string {

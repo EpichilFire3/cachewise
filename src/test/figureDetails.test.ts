@@ -24,9 +24,21 @@ afterEach(async () => {
   await removeTempDirs();
 });
 
-/** The opening tags of the popover triggers: elements naming their popover in `popovertarget`. */
+/** An attribute's value read by name case-insensitively: HTML attribute names are, and React writes `popoverTarget`. */
+function attr(openTag: string, name: string): string | undefined {
+  return new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(openTag)?.[1];
+}
+
+/** The opening tags of the popover triggers: elements naming their popover in `popovertarget` (any letter case). */
 function triggers(markup: string): string[] {
-  return [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*\spopovertarget="[^"]*"[^>]*>/g)].map((m) => m[0]);
+  return [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*\spopovertarget="[^"]*"[^>]*>/gi)].map((m) => m[0]);
+}
+
+/** Whether a keyboard's Tab lands on the element: a stop by the shared helper, or a non-negative tabindex in any letter case. */
+function tabbable(tag: string, stops: string[]): boolean {
+  if (stops.includes(tag)) return true;
+  const tabindex = attr(tag, 'tabindex');
+  return tabindex !== undefined && !tabindex.trim().startsWith('-');
 }
 
 /** The opening tags of the popovers. */
@@ -39,10 +51,10 @@ function untied(markup: string): string[] {
   const stops = keyboardStops(markup).map((stop) => stop.tag);
   const ids = popoverTags(markup).map((tag) => attrOf(tag, 'id'));
   return triggers(markup).flatMap((tag) => {
-    const target = attrOf(tag, 'popovertarget');
+    const target = attr(tag, 'popovertarget');
     const problems: string[] = [];
-    if (!stops.includes(tag)) problems.push('not a keyboard stop');
-    if (attrOf(tag, 'aria-describedby') !== target) problems.push('not described by its popover');
+    if (!tabbable(tag, stops)) problems.push('not a keyboard stop');
+    if (attr(tag, 'aria-describedby') !== target) problems.push('not described by its popover');
     if (target === undefined || target === '' || !ids.includes(target)) problems.push('no popover has its id');
     return problems.map((problem) => `${tag}: ${problem}`);
   });
@@ -89,7 +101,7 @@ describe('a figure in Regular', () => {
 
   it('gives each of three figures its own trigger, each a keyboard stop tied to its own popover', () => {
     const markup = threeFigures();
-    const ids = triggers(markup).map((tag) => attrOf(tag, 'popovertarget'));
+    const ids = triggers(markup).map((tag) => attr(tag, 'popovertarget'));
 
     expect({ triggers: ids.length, distinct: new Set(ids).size, untied: untied(markup) }).toEqual({ triggers: 3, distinct: 3, untied: [] });
   });

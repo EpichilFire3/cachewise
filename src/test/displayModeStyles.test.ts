@@ -15,6 +15,9 @@ const STATE = /:(?:hover|focus-within|focus-visible|focus)(?![\w-])/;
 const HOVER_ONLY_MEDIA = /\(\s*(?:any-)?hover\s*:\s*hover\s*\)/;
 const NO_HOVER_MEDIA = /\(\s*(?:any-)?hover\s*:\s*none\s*\)/;
 
+/** The hover-revealed actions of a row or card: the elements carrying the `reveal` class. */
+const ACTION = /\.reveal(?![\w-])/;
+
 const vars = rootVars(() => true);
 
 /** Declarations of the unconditional Accessible rules whose selector's last compound covers the element. */
@@ -111,13 +114,16 @@ function shownBy(target: string, selector: (s: string) => boolean, media: (m: st
 
 describe('actions revealed on hover', () => {
   it('shows them all the time on a device with no hover', () => {
-    const hiddenWithoutHover = revealedOnHover.filter(
+    // Behaviour 17 covers actions only: the `.reveal` rules. An illustration caption (.early-played) that hover or
+    // focus shows is not an action, so it is not counted here.
+    const actions = revealedOnHover.filter((target) => ACTION.test(target));
+    const hiddenWithoutHover = actions.filter(
       (target) =>
         hidingRules(target).some((rule) => rule.media === null || !HOVER_ONLY_MEDIA.test(rule.media)) &&
         !shownBy(target, () => true, (media) => media !== null && NO_HOVER_MEDIA.test(media)),
     );
 
-    expect(hiddenWithoutHover).toEqual([]);
+    expect({ actionsFound: actions.length > 0, hiddenWithoutHover }).toEqual({ actionsFound: true, hiddenWithoutHover: [] });
   });
 
   it('always shows them in Accessible', () => {
