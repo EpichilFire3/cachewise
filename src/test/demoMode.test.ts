@@ -4,6 +4,7 @@ import type { UsageLine } from '../core/planUsage';
 import { fixtureDirs, SEC } from './jsonl';
 import { closeRigs, liveOf, sendJson, startRig } from './liveFixtures';
 import { closeDemos, demoApp, tickerSessionId } from './demoRig';
+import { fakePowerShell } from './fakePowerShell';
 import { putStandIn } from './planUsageStandIn';
 import { MIN } from './replayFixtures';
 
@@ -112,6 +113,31 @@ describe('demo plan usage', () => {
     await press(app);
 
     expect(await claude.starts()).toEqual([]);
+  });
+});
+
+// Ticket #53 "While the demo runs, no child process exists"; spec Behaviour 26 "no process is started". Settings
+// asks GET /api/live/windows each time it opens; the step that starts Windows PowerShell is a fake that records
+// every call (fakePowerShell.ts). On real logs the same route calls it, so the demo case can fail.
+describe('demo Windows status', () => {
+  const WINDOWS = '/api/live/windows';
+
+  it('answers GET /api/live/windows without calling the PowerShell step', async () => {
+    const shell = fakePowerShell();
+    const { app } = await demoApp(start, shell.run);
+
+    const response = await app.request(WINDOWS);
+
+    expect({ status: response.status, calls: shell.scripts }).toEqual({ status: 200, calls: [] });
+  });
+
+  it('calls the PowerShell step for GET /api/live/windows on real logs', async () => {
+    const shell = fakePowerShell();
+    const rig = await startRig(await fixtureDirs({}), 0, shell.run);
+
+    const response = await rig.app.request(WINDOWS);
+
+    expect({ status: response.status, called: shell.scripts.length > 0 }).toEqual({ status: 200, called: true });
   });
 });
 

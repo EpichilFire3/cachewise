@@ -5,6 +5,7 @@ import type { Hono } from 'hono';
 import { prepareDemo, TICKER_SESSIONS, type Demo } from '../server/demo';
 import type { Live } from '../server/live';
 import { buildApp } from '../server/start';
+import type { RunPowerShell } from '../server/windowsNotify';
 import { readTree } from './jsonl';
 
 // The demo of ticket #53 (spec Behaviour 24 to 27, Failure 30 and 31) driven in process: prepareDemo makes
@@ -28,10 +29,10 @@ export interface DemoRig {
   live: Live;
 }
 
-/** The real app on the demo's folders in demo mode. */
-export async function demoApp(startedAt: number): Promise<DemoRig> {
+/** The real app on the demo's folders in demo mode; `runPowerShell` is the step that starts Windows PowerShell, a fake in tests. */
+export async function demoApp(startedAt: number, runPowerShell?: RunPowerShell): Promise<DemoRig> {
   const demo = await startDemo(startedAt);
-  const { app, live } = await buildApp({ port: 0, logDir: demo.logDir, homeDir: demo.homeDir, demo: true });
+  const { app, live } = await buildApp({ port: 0, logDir: demo.logDir, homeDir: demo.homeDir, demo: true }, runPowerShell);
   lives.push(live);
   return { demo, app, live };
 }
