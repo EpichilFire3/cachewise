@@ -1,13 +1,15 @@
+import type { CompactionCall } from '../../core/compactionCalls';
 import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
-import type { CostInputs, ForkSource, RequestView, RunTask } from '../../core/sessions';
-import { formatMoney, sessionName, type Named } from '../../core/wording';
+import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
+import { NO_FOLDER_TIP } from '../../core/projects';
+import { formatMoney, formatTokens, sessionName } from '../../core/wording';
+
+// These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
+export { causeLabel, formatTokens, runName } from '../../core/wording';
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
-
-/** A token count to read at a glance, with the unit: 100,503 tokens. */
-export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
 /** A token count in millions or thousands, for a line that has little room: 2.3M tokens. */
 export function formatCompactTokens(n: number): string {
@@ -28,15 +30,16 @@ export function tokensTip(t: Tokens): string {
   return `uncached input ${count(t.input)}, cache reads ${count(t.read)}, cache writes ${count(t.write5m + t.write1h + t.writeUnsplit)}, output ${count(t.output)}`;
 }
 
-/** What a fork's name hover adds to the session's id: where it was copied from, named as every session is (Behaviour 13, Failure 36). */
+/** What a fork's name hover says: where it was copied from, named as every session is (Behaviour 13, Failure 36). */
 export const forkTip = (fork: ForkSource | null): string =>
-  fork ? `, forked from ${fork.session ? sessionName(fork.session) : 'a session no longer in the log folder'}` : '';
+  fork ? `forked from ${fork.session ? sessionName(fork.session) : 'a session no longer in the log folder'}` : '';
 
-/** A subagent run by its task and agent type, else by its session's name. */
-export function runName(task: RunTask | null, session: Named): string {
-  if (!task) return `subagent of ${sessionName(session)}`;
-  return task.agentType ? `${task.description} (${task.agentType})` : task.description;
-}
+/** A project name's hover: the full working folder, or that the log records none (Behaviour 11, Failure 32). */
+export const projectTip = (project: { projectPath: string | null }): string => project.projectPath ?? NO_FOLDER_TIP;
+
+/** A session name's hover: the project's folder when the name carries the project (no title), then where a fork came from; empty when neither applies. */
+export const nameTip = (s: { title: string | null; projectPath: string | null; forkedFrom: ForkSource | null }): string =>
+  [s.title === null ? projectTip(s) : '', forkTip(s.forkedFrom)].filter(Boolean).join(', ');
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {
@@ -108,20 +111,17 @@ const ALSO_WORDS: Record<AlsoChanged, string> = {
 };
 
 const REMEDY: Record<Exclude<RewriteCause, 'unknown'>, string> = {
-  compaction: 'A compaction starts a fresh cache by design; compact while the cache is still warm to save the rewrite.',
+  compaction: 'A compaction always rewrites the cache, because its summary is a new prefix; the rewrite cannot be avoided, and fewer compactions mean fewer of them.',
   expiry: 'Come back inside the cache window, or use the 1-hour window where your plan allows it.',
   'model switch': 'Stay on one model within a conversation; each model keeps a cache of its own.',
   'early prefix change': 'Keep the tools, the system prompt, the settings and earlier messages as they are during a session; change them between sessions.',
 };
 
+/** What both exposure figures on Live qualify themselves with: a model switch or a tools change only costs when it rewrites the cache. */
+export const EXPOSURE_NOTE = 'holds only if the change rewrites the cache; adding deferred MCP tools does not';
+
 /** What a compaction rewrite says wherever it is shown, alone or counted in a total (Behaviour 13). */
 export const COMPACTION_NOTE = "the compaction's own call is not in the log, so not in the cost; each row stands for the first request after a compaction";
-
-/** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
-export function causeLabel(r: Rewrite): string {
-  if (r.cause === 'unknown') return r.isDetailMissing ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
-  return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
-}
 
 /** What a rewrite cause's hover says: who found it, what else changed, and what can be done about it (Behaviour 9). */
 export function rewriteTip(r: Rewrite): string {
@@ -137,4 +137,22 @@ export function rewriteTip(r: Rewrite): string {
 export function rewriteCostTip(r: Rewrite, price: ModelPrice | undefined): string {
   if (!price) return "this request's model has no price-file entry, so there is no extra cost to show";
   return `${formatTokens(r.tokens)} rewritten, priced at the cache write price less the cache read price (reads x${price.readMult} of $${price.inputPerM}/M)\n${checkedLine(price)}`;
+}
+
+/** The inputs of a compaction call's estimate, for its hover; a cold one says what compacting while warm would have done. */
+export function compactionCallTip(call: CompactionCall, price: ModelPrice | undefined): string {
+  const estimated = "estimated: the log records the compaction call's sizes and not its usage, so it is not in the measured cost or any total";
+  if (!price) return `${estimated}\n${call.model} has no price-file entry, so there is no cost to show`;
+  return [
+    estimated,
+    call.isWarm
+      ? `ran warm, inside the window of the last request before it: ${formatTokens(call.cachedTokens)} read from cache, reads x${price.readMult} of $${price.inputPerM}/M`
+      : 'ran cold, after the window of the last request before it had run out',
+    `${formatTokens(call.contextTokens - call.cachedTokens)} at the input price $${price.inputPerM}/M`,
+    `${formatTokens(call.summaryTokens)} summary at the output price $${price.outputPerM}/M`,
+    call.isWarm ? '' : 'Compacting before a break, while the cache is warm, reads the context at the cache read price instead.',
+    checkedLine(price),
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

@@ -20,3 +20,6 @@ nohup.out
 
 # dependencies; no trailing slash, so a worktree's node_modules link is ignored too
 node_modules
+
+# build output
+dist/

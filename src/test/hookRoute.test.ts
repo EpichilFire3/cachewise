@@ -1,10 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { createServer, type Server, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startServer } from '../server/start';
 import { fixtureDirs, tempDir } from './jsonl';
-import { closeRigs, liveOf, runHookCommand, sendJson, snippetCommand, snippetHooks, startRig } from './liveFixtures';
+import { closeRigs, liveOf, neverAnswers, runHookCommand, sendJson, snippetCommand, snippetHooks, startRig } from './liveFixtures';
 
 // Spec Behaviour 27 and Failure 42: Settings shows the exact hook snippet to paste; the hook command
 // posts to the local server with a 1-second timeout and always exits with status 0, so a stopped
@@ -13,40 +12,9 @@ import { closeRigs, liveOf, runHookCommand, sendJson, snippetCommand, snippetHoo
 // a server that never answers; with the server stopped the limit is checked relative to that run (ticket
 // #28 repair), not against the runner's wall clock.
 
-const hanging: { server: Server; sockets: Socket[] }[] = [];
-
 afterEach(async () => {
-  await Promise.all(
-    hanging.splice(0).map(
-      ({ server, sockets }) =>
-        new Promise<void>((resolve) => {
-          sockets.forEach((s) => s.destroy());
-          server.close(() => resolve());
-        }),
-    ),
-  );
   await closeRigs();
 });
-
-/** A server on 127.0.0.1 that accepts connections and never answers. */
-function neverAnswers(): Promise<number> {
-  const sockets: Socket[] = [];
-  const server = createServer((socket) => {
-    sockets.push(socket);
-  });
-  hanging.push({ server, sockets });
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (address === null || typeof address === 'string') {
-        reject(new Error('no port'));
-        return;
-      }
-      resolve(address.port);
-    });
-  });
-}
 
 describe('POST /api/hook', () => {
   const bodies: { name: string; body: string }[] = [
@@ -131,4 +99,20 @@ describe('hook snippet', () => {
 
     expect({ code: run.code, underTwoSeconds: run.ms < 2_000 }).toEqual({ code: 0, underTwoSeconds: true });
   }, 10_000);
+
+  // Spec cachewise-weekend Behaviour 27: a stopped server never blocks Claude Code. Under Git Bash on native
+  // Windows, the curl Git for Windows ships (8.1.2 with Git 2.41) takes about 2 s to see a refused connect to
+  // 127.0.0.1, because Windows resends the SYN after the reset, so the -m 1 limit is waited out on every hook while
+  // cachewise is stopped. On Linux a refused connect ends at once, so the stopped-server run above cannot show it:
+  // the command's text is checked for a connect limit of its own, at most half a second.
+  it.each(hookEvents)('limits the $hook connect to half a second, apart from the 1-second request limit', async ({ hook }) => {
+    const rig = await startRig(await fixtureDirs({}));
+
+    const limit = /--connect-timeout[ =](\d*\.?\d+)/.exec(snippetCommand((await liveOf(rig.app)).hookSnippet, hook));
+
+    expect({ connectLimited: limit !== null, atMostHalfSecond: limit !== null && Number(limit[1]) <= 0.5 }).toEqual({
+      connectLimited: true,
+      atMostHalfSecond: true,
+    });
+  });
 });

@@ -3,7 +3,7 @@ import { focusUrl, sessionOrigin } from '../core/focus';
 import { clickTarget } from '../server/clickTarget';
 import { fixtureDirs, humanPrompt, jsonl, removeTempDirs, SEC, T0, tempDir, type Files } from './jsonl';
 import { liveReq, liveSession, WAKE_1H } from './liveFixtures';
-import { HELPER, installExtension, withOrigin } from './origins';
+import { HELPER, installExtension, VSCODE_SERVER, VSCODE_WINDOWS, withOrigin } from './origins';
 
 // Ticket #28, Behaviour 20 and the click target constraint: a click opens the session in VS Code when its
 // transcript records that the VS Code extension started it and the session-focus helper is installed; when
@@ -82,9 +82,9 @@ describe('clickTarget', () => {
   }
 
   /** The click target of a session over a log folder holding `files`, with these extensions installed. */
-  async function targetOf(id: string, files: Files, extensions: string[]): Promise<string> {
+  async function targetOf(id: string, files: Files, extensions: string[], vscodeFolder: string = VSCODE_SERVER): Promise<string> {
     const userHome = await tempDir();
-    await Promise.all(extensions.map((name) => installExtension(userHome, name)));
+    await Promise.all(extensions.map((name) => installExtension(userHome, name, vscodeFolder)));
     vi.stubEnv('HOME', userHome);
     const { logDir } = await fixtureDirs(files);
     return clickTarget(liveSession(linesWith({}), id), logDir, PORT);
@@ -94,6 +94,15 @@ describe('clickTarget', () => {
 
   it('opens the session in VS Code when the extension started it and the helper is installed', async () => {
     const target = await targetOf('sess-1', fromVsCode, ['ms-python.python-2026.1.0', HELPER]);
+
+    expect(decodeURIComponent(target)).toBe(
+      'vscode://epichilfire3.claude-session-focus/focus?session=sess-1&ipc=&folder=/home/u/work',
+    );
+  });
+
+  // Ticket #41, Behaviour 9: the helper in the Windows VS Code extensions folder focuses VS Code, as it does in the WSL server's.
+  it('opens the session in VS Code when the helper is installed in the Windows VS Code extensions folder', async () => {
+    const target = await targetOf('sess-1', fromVsCode, ['ms-python.python-2026.1.0', HELPER], VSCODE_WINDOWS);
 
     expect(decodeURIComponent(target)).toBe(
       'vscode://epichilfire3.claude-session-focus/focus?session=sess-1&ipc=&folder=/home/u/work',

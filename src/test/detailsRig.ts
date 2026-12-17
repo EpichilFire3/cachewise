@@ -24,7 +24,8 @@ function shownTextNodes(node: FakeNode): FakeNode[] {
   return node.childNodes.flatMap(shownTextNodes);
 }
 
-function elOf(element: FakeElement): El {
+/** An element of the fake page as theme.ts reads one: its tag, its classes and its attribute names. */
+export function elOf(element: FakeElement): El {
   return {
     tag: element.nodeName.toLowerCase(),
     classes: (element.getAttribute('class') ?? '').split(/\s+/).filter((c) => c !== ''),
@@ -61,12 +62,22 @@ export interface Page {
   unmount: () => Promise<void>;
 }
 
-async function settle(): Promise<void> {
+/** Lets React draw and its queued work run: three turns of the event loop. */
+export async function settle(): Promise<void> {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve));
 }
 
 function buttonsSaying(elements: FakeElement[], phrase: string): FakeElement[] {
   return elements.filter((element) => element.nodeName === 'BUTTON' && norm(element.textContent).includes(norm(phrase)));
+}
+
+/** Clicks the `nth` button (0 first) under the root whose text holds the phrase, as Enter on a focused button does, and lets React draw. */
+export async function pressSaying(root: FakeElement, phrase: string, nth = 0): Promise<void> {
+  const button = buttonsSaying(elementsIn(root), phrase)[nth];
+  if (button === undefined) throw new Error(`no button number ${nth + 1} says "${phrase}"`);
+  button.focus();
+  button.fire('click');
+  await settle();
 }
 
 /**
@@ -123,13 +134,7 @@ export async function mount(tree: ReactElement, now: number, data?: [QueryKey, u
       }
       return path;
     },
-    press: async (phrase, nth = 0) => {
-      const button = buttonsSaying(elementsIn(container), phrase)[nth];
-      if (button === undefined) throw new Error(`no button number ${nth + 1} says "${phrase}"`);
-      button.focus();
-      button.fire('click');
-      await settle();
-    },
+    press: (phrase, nth = 0) => pressSaying(container, phrase, nth),
     unmount: async () => {
       // React flushes passive effects after unmount on a later tick; the stubbed window and page must
       // still be there when it does, so the caller unstubs the globals only once this settles.

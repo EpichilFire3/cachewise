@@ -1,17 +1,24 @@
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayHistory } from '../core/replay';
 import { buildCharts, type Charts, type ClosedAway, type MedianPrefix } from '../core/replayCharts';
 import { buildSession, type RequestView, type SessionView } from '../core/sessions';
 import { PARSER_VERSION, type ParsedFile, type RawRequest } from '../core/transcript';
 import type { ReplayResponse } from '../server/app';
 import { LineChart } from '../ui/components/LineChart';
-import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from '../ui/screens/ReplayCharts';
+import { CumulativeChart, HistogramChart } from '../ui/screens/ReplayCharts';
+import { hoverWorking, inMode, someWorkingHolds, triggersIn } from './chartTipsRig';
+import { restoreStorage } from './displayModeRig';
 import { assistant, HOUR, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN, policy, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 
-afterEach(removeTempDirs);
+afterEach(async () => {
+  restoreStorage();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  await removeTempDirs();
+});
 
 // Ticket #8: the replay, a session's start time and a line chart's x range on histories of any
 // size. Inputs of 200,000 to 300,000 items, built without passing a large array as call arguments,
@@ -53,12 +60,15 @@ function requestView(k: number): RequestView {
 function manyRequests(): SessionView {
   return {
     id: 'sess-large',
+    folder: '-home-u-proj-a',
     project: 'proj-a',
+    projectPath: '/home/u/proj-a',
     title: null,
     startTs: T0,
     forkedFrom: null,
     requestCount: REQUESTS,
     timelines: [{ segment: 0, requests: Array.from({ length: REQUESTS }, (_, k) => requestView(k)) }],
+    compactionCalls: [],
     subagents: [],
     awayGaps: [],
     cost: { point: 6.0019, low: 6.0019, high: 6.0019 },
@@ -156,8 +166,29 @@ describe('GET /api/replay on a large log folder', () => {
   );
 });
 
-function titles(markup: string): string[] {
-  return [...markup.matchAll(/<title[^>]*>([\s\S]*?)<\/title>/g)].map((m) => m[1] ?? '');
+/**
+ * Whether, in Regular, a hover of some element of the Replay chart opens a working holding the text
+ * (Behaviour 16 and the ruling for charts: every chart point's working opens in a popover on the point,
+ * on hover). Read on the fake page of displayModeRig.ts, stopping at the first working that holds it.
+ */
+function hoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
+  return inMode('regular', build, (page) => someWorkingHolds(page.root, text));
+}
+
+/**
+ * As hoverHolds, but hovering only the chart's curve points (a trigger whose data-tip is not of the
+ * `mark-` form, the away marks'), stopping at the first working that holds the text: with 150,000 away
+ * marks, a hover of every trigger in document order would not finish, and only the curve points carry the
+ * checked date (Round 5 ruling 1).
+ */
+function curveHoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
+  return inMode('regular', build, async (page) => {
+    const curve = triggersIn(page.root).filter((trigger) => !String(trigger.element.getAttribute('data-tip') ?? '').startsWith('mark-'));
+    for (const trigger of curve) {
+      if ((await hoverWorking(trigger))?.includes(text) === true) return true;
+    }
+    return false;
+  });
 }
 
 // Ruling 6: 300,000 closed away gaps of 1 to 480 minutes, every other one busy, so 150,000
@@ -203,24 +234,24 @@ describe('Replay charts on a large history', () => {
 
   it(
     'shows the checked date in a hover on the break-even chart with 150,000 away marks',
-    () => {
+    async () => {
       const { charts, median } = largeCharts();
 
-      const markup = renderToStaticMarkup(createElement(BreakEvenChart, { charts, median }));
+      const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).BreakEvenChart, { charts, median });
 
-      expect(titles(markup).some((t) => t.includes('2026-11-30'))).toBe(true);
+      expect(await curveHoverHolds(chart, '2026-11-30')).toBe(true);
     },
     SCALE_MS,
   );
 
   it(
     'shows the checked date in a hover on the next-ping chart of 150,000 non-busy away gaps',
-    () => {
+    async () => {
       const { charts, median } = largeCharts();
 
-      const markup = renderToStaticMarkup(createElement(NextPingChart, { charts, median }));
+      const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).NextPingChart, { charts, median });
 
-      expect(titles(markup).some((t) => t.includes('2026-11-30'))).toBe(true);
+      expect(await hoverHolds(chart, '2026-11-30')).toBe(true);
     },
     SCALE_MS,
   );
@@ -249,7 +280,9 @@ function parsedFile(requests: RawRequest[], lastTs: number): ParsedFile {
     customTitle: null,
     generatedTitle: null,
     forkedFrom: null,
+    cwds: [],
     counts: { linesRead: requests.length, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
+    compactions: [],
   };
 }
 

@@ -9,7 +9,7 @@ import { Sessions } from '../ui/screens/Sessions';
 import { Shell } from '../ui/Shell';
 import { T0 } from './jsonl';
 import { SESSION_ID } from './liveFixtures';
-import { hovers, renderSeeded } from './screens';
+import { popovers, renderSeeded } from './screens';
 import { liveResponse, NOW, WAITING } from './shellFixtures';
 import { sessionsResponse, view } from './themeScreens';
 
@@ -54,7 +54,7 @@ const places: Record<string, (fork: ForkSource | null) => string> = {
         [['sessions'], forkedSessions(fork)],
         [['sessions', SESSION_ID], detail],
       ],
-      createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined }),
+      createElement(SessionDetail, { id: SESSION_ID }),
       NOW,
     );
   },
@@ -68,18 +68,19 @@ function forkedSessions(fork: ForkSource | null): SessionsResponse {
   return { ...response, sessions: response.sessions.map((s) => ({ ...s, forkedFrom: fork })) };
 }
 
+// Behaviour 16: in Regular the name's hover is a popover; the native title tooltip is not used for it.
 describe('fork hover', () => {
   const rows = Object.entries(places).map(([place, markupOf]) => ({ place, markupOf }));
 
   it.each(rows)('names the source on $place', ({ markupOf }) => {
-    expect(hovers(markupOf(KNOWN)).filter((h) => h.includes(KNOWN_TIP))).not.toEqual([]);
+    expect(popovers(markupOf(KNOWN)).filter((h) => h.includes(KNOWN_TIP))).not.toEqual([]);
   });
 
   it.each(rows)('says the source is no longer in the log folder on $place', ({ markupOf }) => {
-    expect(hovers(markupOf(GONE)).filter((h) => h.includes(GONE_TIP))).not.toEqual([]);
+    expect(popovers(markupOf(GONE)).filter((h) => h.includes(GONE_TIP))).not.toEqual([]);
   });
 
   it.each(rows)('says nothing of a fork on $place for a session that is no fork', ({ markupOf }) => {
-    expect(hovers(markupOf(null)).filter((h) => h.includes('forked from'))).toEqual([]);
+    expect(popovers(markupOf(null)).filter((h) => h.includes('forked from'))).toEqual([]);
   });
 });

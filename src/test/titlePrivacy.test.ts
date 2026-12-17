@@ -6,6 +6,7 @@ import {
   humanPrompt,
   jsonl,
   loadFixture,
+  onlyId,
   PRIVATE,
   readTree,
   removeTempDirs,
@@ -51,12 +52,6 @@ const withTitlesAndText = {
   ),
   [paths.meta]: metaJson({ description: 'Decide repo name', agentType: 'general-purpose', prompt: PRIVATE }),
 };
-
-function onlyId(loaded: Loaded): string {
-  const found = loaded.history.sessions[0];
-  if (found === undefined) throw new Error('the fixture has no session');
-  return found.id;
-}
 
 describe('no transcript text beyond titles', () => {
   const routes: { route: string; path: (id: string) => string }[] = [

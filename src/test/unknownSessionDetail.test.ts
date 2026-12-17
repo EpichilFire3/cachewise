@@ -10,10 +10,10 @@ import { useSession } from '../ui/api/history';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { assistant, getJson, HOUR, humanPrompt, loadDirs, loadFixture, oneSession, removeTempDirs, SEC, T0, tempDir, type Loaded } from './jsonl';
 import { textOf } from './liveFixtures';
-import { buttonsIn } from './theme';
+import { firstOpenTag } from './theme';
 
 // Ticket #22: a session detail opened for an id that is not in the history shows "No session with
-// this id." with the "Back to Sessions" button, and the server's not-found answer is not tried again;
+// this id." with "Back to Sessions" (a link since ticket #48, ui-revision Behaviour 10), and the server's not-found answer is not tried again;
 // the no-logs message stays for a log folder that was not found; other failures are still retried.
 // The browser fetch is the only fake: for the not-found cases it forwards to the real app. The query
 // client retries without delay and keeps a failed query failed on the screen's server render.
@@ -63,7 +63,7 @@ async function detailAfterAnswer(loaded: Loaded, id: string, history: 'loaded' |
   await sessionQuery(client, id)();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(SCREEN_NOW);
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(SessionDetail, { id, onBack: () => undefined })));
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(SessionDetail, { id })));
 }
 
 /** A found history holding one session, sess-1. */
@@ -87,10 +87,14 @@ describe('Session detail for an id not in the history', () => {
     expect(textOf(markup)).toContain('no session with this id.');
   });
 
-  it('shows the Back to Sessions button', async () => {
+  // ui-revision Behaviour 10: Back to Sessions is a link.
+  it('shows the Back to Sessions link', async () => {
     const markup = await detailAfterAnswer(await historyWithOneSession(), UNKNOWN_ID);
 
-    expect(buttonsIn(markup).map((button) => textOf(button.inner).trim())).toEqual(expect.arrayContaining([expect.stringContaining('back to sessions')]));
+    const links = [...markup.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)]
+      .filter((m) => /\shref="[^"]*"/.test(firstOpenTag(m[0])))
+      .map((m) => textOf(m[1] ?? '').trim());
+    expect(links).toEqual(expect.arrayContaining([expect.stringContaining('back to sessions')]));
   });
 
   it('does not show No logs were found', async () => {

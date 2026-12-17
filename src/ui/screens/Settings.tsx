@@ -1,57 +1,87 @@
 import { WAKE_CAUSES } from '../../core/sessions';
 import { useSettings } from '../api/history';
-import { Details, DetailsButton } from '../components/Details';
 import { NoLogs } from '../components/NoLogs';
+import { Column } from '../components/Column';
+import { DisplayModeSwitch } from '../components/DisplayModeSwitch';
 import { Tip } from '../components/Tip';
 import { LiveSettings } from './LiveSettings';
+
+/** Drawn whatever the settings' load state, so a narrow screen always has the switch (Behaviour 15). */
+function DisplayPanel() {
+  return (
+    <section className="panel">
+      <h2>Display</h2>
+      <DisplayModeSwitch />
+      <p>
+        <small>Accessible mode prints every working, icon label and colour word as text, shows every action all the time and turns animation off. It applies to every screen and is kept in this browser.</small>
+      </p>
+    </section>
+  );
+}
 
 export function Settings() {
   const { data, isPending, error } = useSettings();
 
-  if (isPending) return <><h1>Settings</h1><p role="status">Loading settings...</p></>;
-  if (error) return <><h1>Settings</h1><p role="alert">Could not load settings: {error.message}</p></>;
+  if (isPending) return <Column title="Settings"><DisplayPanel /><section className="panel"><p role="status">Loading settings...</p></section></Column>;
+  if (error) return <Column title="Settings"><DisplayPanel /><section className="panel"><p role="alert">Could not load settings: {error.message}</p></section></Column>;
   const r = data.report;
 
   return (
-    <section>
-      <h1>Settings</h1>
-      {!data.found && <NoLogs logDir={data.logDir} />}
+    <Column title="Settings">
+      {!data.found && (
+        <section className="panel">
+          <NoLogs logDir={data.logDir} />
+        </section>
+      )}
+      <DisplayPanel />
       <LiveSettings />
-      <h2>Price file</h2>
-      <p>
-        Prices per million tokens. A user copy at <code>{data.homeDir}/prices.json</code> replaces the shipped file.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Model</th>
-            <th>Input</th>
-            <th>Output</th>
-            <th>5-min write</th>
-            <th>1-hour write</th>
-            <th>Read</th>
-            <th>Checked</th>
-            <th>Verified</th>
-          </tr>
-        </thead>
-        <tbody>
-          {Object.entries(data.prices).map(([model, p]) => (
-            <tr key={model}>
-              <td>{model}</td>
-              <td className="num">${p.inputPerM}</td>
-              <td className="num">${p.outputPerM}</td>
-              <td className="num">x{p.write5mMult}</td>
-              <td className="num">x{p.write1hMult}</td>
-              <td className="num">x{p.readMult}</td>
-              <td>{p.checked}</td>
-              <td>{p.verified ? 'verified' : 'unverified'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <h2>Parse report</h2>
-      <Details>
-        <DetailsButton of="the parse report" />
+      <section className="panel">
+        <h2>Home folder</h2>
+        <p>
+          cachewise keeps its own files in <code>{data.homeDir}</code>: the parse cache, the settings file and the hook log. The Windows notification channel also writes the registry entry and the icon file named in the Windows channel section above.{' '}
+          {data.isWindows
+            ? "On native Windows the folder is private through your user profile's own permissions, not through file modes."
+            : 'The folder is private to you: mode 0700, files 0600.'}
+        </p>
+      </section>
+      <section className="panel">
+        <h2>Price file</h2>
+        <p>
+          Prices per million tokens. A user copy at <code>{data.homeDir}/prices.json</code> replaces the shipped file.
+        </p>
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Input</th>
+                <th>Output</th>
+                <th>5-min write</th>
+                <th>1-hour write</th>
+                <th>Read</th>
+                <th>Checked</th>
+                <th>Verified</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(data.prices).map(([model, p]) => (
+                <tr key={model}>
+                  <td>{model}</td>
+                  <td className="num">${p.inputPerM}</td>
+                  <td className="num">${p.outputPerM}</td>
+                  <td className="num">x{p.write5mMult}</td>
+                  <td className="num">x{p.write1hMult}</td>
+                  <td className="num">x{p.readMult}</td>
+                  <td>{p.checked}</td>
+                  <td>{p.verified ? 'verified' : 'unverified'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="panel">
+        <h2>Parse report</h2>
         <dl className="report">
           <dt>Files</dt>
           <dd>
@@ -91,7 +121,7 @@ export function Settings() {
             </div>
           ))}
         </dl>
-      </Details>
-    </section>
+      </section>
+    </Column>
   );
 }

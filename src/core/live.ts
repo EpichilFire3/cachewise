@@ -1,9 +1,10 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
 import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
-import { priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
+import { addMoney, NO_MONEY, priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import type { PolicyId, ReplayResult } from './replay';
 import { priceWriteOverRead, type ClosedAway } from './replayCharts';
 import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
+import type { StatusLineReport } from './statusLine';
 
 type LiveState = 'working' | 'waiting' | 'cold';
 
@@ -37,6 +38,8 @@ interface LiveRun {
 export interface LiveCard {
   sessionId: string;
   project: string;
+  /** The project's working folder, for the project name's popover; null: the log records none. */
+  projectPath: string | null;
   /** The session's title and start, which name it on the card (Behaviour 52). */
   title: string | null;
   startTs: number | null;
@@ -54,6 +57,8 @@ export interface LiveCard {
   recommendation: Recommendation | null;
   /** When the pending notify is due; null: none pending. */
   notifyDue: number | null;
+  /** What Claude Code's status line last reported for this session; null: none kept. */
+  statusLine: StatusLineReport | null;
   runs: LiveRun[];
 }
 
@@ -67,6 +72,13 @@ export interface Notice {
   at: number;
   expiresAt: number;
   wake: WakeCosts | null;
+}
+
+/** What a rewrite alert shows on either channel; the words are made once, on the server. */
+export interface RewriteAlert {
+  sessionId: string;
+  title: string;
+  body: string;
 }
 
 /** The share of a cache window still left at `now`: 1 at the last request, 0 at expiry and after; 0 when the window is empty. */
@@ -128,6 +140,8 @@ interface LiveContext {
   gate: () => Gate;
   /** Due time of each session's pending notify, by session id. */
   notifyDue: Record<string, number>;
+  /** The status line report kept for each session, by session id; none when left out. */
+  reports?: ReadonlyMap<string, StatusLineReport>;
 }
 
 const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
@@ -135,8 +149,38 @@ const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
 
 const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
 
+/** When the session's last request's window ended, so its cache went cold; null: the session has no request. */
+export function coldSince(session: Pick<SessionView, 'timelines'>): number | null {
+  const last = lastOf(session.timelines);
+  return last ? windowEnd(last) : null;
+}
+
 /** Uncached input plus reads plus writes: what waking the cache has to carry. */
 export const inputTotal = (t: Tokens): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
+
+/** Whether the card is cold at `now`: the server's state can be older than the clock a tab ticks from. */
+export const isColdAt = (card: LiveCard, now: number): boolean => card.state === 'cold' || card.expiresAt < now;
+
+/** What a change that rewrites the cache would re-cache across the open sessions that are not cold. */
+export interface Exposure {
+  warm: number;
+  /** Every warm card's last request, priced or not. */
+  tokens: number;
+  /** The extra cost of the warm cards that have a price. */
+  extra: Money;
+  /** Warm cards whose model has no price-file entry; their tokens are in `tokens` and their cost is not in `extra`. */
+  unpriced: number;
+}
+
+export function sumExposure(cards: LiveCard[], now: number): Exposure {
+  const warm = cards.filter((c) => !isColdAt(c, now));
+  return {
+    warm: warm.length,
+    tokens: warm.reduce((sum, c) => sum + inputTotal(c.lastTokens), 0),
+    extra: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.penalty) : sum), NO_MONEY),
+    unpriced: warm.filter((c) => !c.wake).length,
+  };
+}
 
 /** Wake costs of one request: C x base input price x the read multiplier now, x the window's write multiplier after expiry. */
 export function wakeCostsOfRequest(last: RequestView, prices: PriceFile): WakeCosts | null {
@@ -174,6 +218,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
   return {
     sessionId: session.id,
     project: session.project,
+    projectPath: session.projectPath,
     title: session.title,
     startTs: session.startTs,
     forkedFrom: session.forkedFrom,
@@ -185,6 +230,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     wake,
     recommendation: state === 'waiting' && wake && openGap ? recommend(last, wake, openGap.start, ctx) : null,
     notifyDue: openGap ? (ctx.notifyDue[session.id] ?? null) : null,
+    statusLine: ctx.reports?.get(session.id) ?? null,
     runs: session.subagents.flatMap((run) => {
       const r = lastOf(run.timelines);
       return r ? [{ id: run.id, task: run.task, lastTs: r.ts, expiresAt: windowEnd(r) }] : [];
@@ -213,14 +259,56 @@ export function buildNotice(session: SessionView, at: number): Notice | null {
 /**
  * The hook command: posts the session id alone to the local server, never the rest of Claude Code's hook payload (prompt text, folders),
  * gives up after a second and always exits 0 so a stopped server never blocks Claude Code. The id is held to a safe alphabet because it is
- * spliced into a JSON body and a shell word; a payload without one makes no request.
+ * spliced into a JSON body and a shell word; a payload without one makes no request. The connect has its own quarter-second limit: on
+ * Windows (Git Bash) a refused connect to 127.0.0.1 takes about 2 s, because the stack resends the SYN after the reset, and older curl
+ * waits that out, so a stopped server would otherwise cost the whole second on every hook.
  */
 const hookCommand = (port: number): string =>
   `id=$(sed -n 's/.*"session_id" *: *"\\([A-Za-z0-9_-][A-Za-z0-9_-]*\\)".*/\\1/p'); ` +
-  `case "$id" in ?*) curl -s -m 1 -X POST -H 'content-type: application/json' -d '{"session_id":"'"$id"'"}' http://127.0.0.1:${port}/api/hook >/dev/null 2>&1;; esac; exit 0`;
+  `case "$id" in ?*) curl -s --connect-timeout 0.25 -m 1 -X POST -H 'content-type: application/json' -d '{"session_id":"'"$id"'"}' http://127.0.0.1:${port}/api/hook >/dev/null 2>&1;; esac; exit 0`;
+
+/**
+ * The same command for Windows PowerShell: the id is read from the parsed payload and held to the same alphabet (`\z`, because `$` also
+ * matches before a trailing newline), and every failure, a stopped server included, ends in exit 0 with nothing printed. The request is sent
+ * only after a connect to the port succeeds within a quarter second: a refused connect to 127.0.0.1 on Windows takes about 2 s (the SYN is
+ * resent after the reset), and `-TimeoutSec` counts whole seconds, so without it a stopped server costs the whole second on every hook.
+ */
+const powerShellHookCommand = (port: number): string =>
+  `try { $id = [string]([Console]::In.ReadToEnd() | ConvertFrom-Json).session_id; ` +
+  `if ($id -match '^[A-Za-z0-9_-]+\\z') { $t = [Net.Sockets.TcpClient]::new(); if ($t.ConnectAsync('127.0.0.1', ${port}).Wait(250)) { $t.Dispose(); ` +
+  `Invoke-RestMethod -Method Post -Uri http://127.0.0.1:${port}/api/hook -ContentType application/json -Body ('{"session_id":"' + $id + '"}') -TimeoutSec 1 -ErrorAction Stop | Out-Null } } } catch {}; exit 0`;
+
+const snippetOf = (entry: object): string => JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
 
 /** The snippet to paste into Claude Code's settings; the tool never writes it there. */
-export function hookSnippet(port: number): string {
-  const entry = [{ hooks: [{ type: 'command', command: hookCommand(port) }] }];
-  return JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
-}
+export const hookSnippet = (port: number): string => snippetOf([{ hooks: [{ type: 'command', command: hookCommand(port) }] }]);
+
+/** The snippet for Claude Code on native Windows, whose hook entry sets its shell to PowerShell. */
+export const hookSnippetPowerShell = (port: number): string => snippetOf([{ hooks: [{ type: 'command', shell: 'powershell', command: powerShellHookCommand(port) }] }]);
+
+/**
+ * The status line command: a one-line `node -e` program, the same text for sh, Git Bash, PowerShell and cmd, because it holds no `$`, backtick,
+ * double quote, `%` or backslash for any of them to rewrite inside the double quotes. It prints its line from the input alone, so the line is the
+ * same with cachewise stopped, then posts the session id and `prompt_cache` as it came, whatever it holds, since the server reads what it can
+ * (Behaviour 35), and nothing else of the input (the working folder and transcript path stay home). The connect has its own quarter-second
+ * limit and the whole request a second, and every failure ends in exit 0: a refused connect to 127.0.0.1 takes about 2 s on Windows and the
+ * status line runs on every update (docs/MISTAKES.md, windows-loopback-refused-connect-slow).
+ */
+const statusLineProgram = (port: number): string =>
+  [
+    "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{try{",
+    "let i={};try{i=JSON.parse(d)||{}}catch(e){}",
+    "const p=i.prompt_cache,o=typeof p=='object'&&p!==null&&!Array.isArray(p)?p:{},e=o.expires_at,t=typeof e=='number'?e*1000-Date.now():0;",
+    "console.log(o.warm===false?'cache cold':o.warm===true&&typeof e=='number'?t<=0?'cache cold':t<60000?'cache warm, under 1 min left':'cache warm, '+Math.floor(t/60000)+' min left':'cache: no data yet');",
+    "if(p===undefined||typeof i.session_id!='string')return;",
+    `const q=require('http').request({host:'127.0.0.1',port:${port},path:'/api/statusline',method:'POST',agent:false,headers:{'content-type':'application/json'}},r=>r.resume());`,
+    "const c=setTimeout(()=>q.destroy(),250);q.on('error',()=>clearTimeout(c));",
+    "q.on('socket',s=>s.connecting?s.once('connect',()=>clearTimeout(c)):clearTimeout(c));",
+    "setTimeout(()=>q.destroy(),1000).unref();",
+    "q.end(JSON.stringify({session_id:i.session_id,prompt_cache:p}))",
+    "}catch(e){}})",
+  ].join('');
+
+/** The `statusLine` entry to paste into Claude Code's settings; the tool never writes it there. */
+export const statusLineSnippet = (port: number): string =>
+  JSON.stringify({ statusLine: { type: 'command', command: `node -e "${statusLineProgram(port)}"` } }, null, 2);

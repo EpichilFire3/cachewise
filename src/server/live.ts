@@ -1,16 +1,20 @@
 // The live side of the server: reads the transcripts again when they change, keeps each session's notify timer,
 // and pushes state to the open tabs. Parsing and card building are the same functions the history uses (spec 26).
 import { watch, type FSWatcher } from 'node:fs';
-import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice } from '../core/live';
+import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
 import { awayGapRequests, dueTime } from '../core/hook';
 import { MINUTE } from '../core/keepWarm';
 import { closedAwayGaps, replayHistory } from '../core/replay';
+import type { HookOutcome, Receipts, StatusLineReport } from '../core/statusLine';
+import { findAlertRewrites } from '../core/rewrites';
+import { alertText, sessionName } from '../core/wording';
 import type { Config } from './config';
 import { createDelivery } from './delivery';
 import { loadHistory, scanSignature, type History } from './history';
 import { narrowHomeFolder } from './homeFolder';
 import { appendHookRecord, appendHookRecordSync, loadHookLog } from './hookLog';
 import { loadSettings, saveSettings, type LiveSettings, type SettingsPatch } from './liveSettings';
+import { createReceipts } from './receipts';
 import { createWindowsChannel, type RunPowerShell, type WindowsStatus } from './windowsNotify';
 
 const SCAN_MS = 5000;
@@ -19,15 +23,21 @@ const DEBOUNCE_MS = 50;
 const GATE_EVERY_MS = MINUTE;
 export interface LiveSnapshot {
   logDir: string;
+  /** Set when the server runs on the demo's made-up data (spec Behaviour 26). */
+  demo?: true;
   found: boolean;
   now: number;
   cards: LiveCard[];
   settings: LiveSettings;
+  /** The last hook post and status line post, held in memory only. */
+  receipts: Receipts;
 }
 
-type LiveEvent = { type: 'live'; snapshot: LiveSnapshot } | { type: 'notify'; notice: Notice };
+type LiveEvent = { type: 'live'; snapshot: LiveSnapshot } | { type: 'notify'; notice: Notice } | { type: 'alert'; alert: RewriteAlert };
 
 export interface Live {
+  /** Whether this is `cachewise --demo`. */
+  demo: boolean;
   /** The port the hook snippet posts to: the configured one until the server listens, then the one it bound (a configured 0 is chosen by the system). */
   port: number;
   history: () => History;
@@ -35,13 +45,17 @@ export interface Live {
   settings: () => LiveSettings;
   /** Fired and missed notifies of one session, for its timeline. */
   records: (sessionId: string) => HookRecord[];
-  /** A Claude Code hook event: reads the named session early when the hook route is on; anything else is ignored. */
+  /** A Claude Code hook event: records the receipt, and reads the named session early when the hook route is on and the session is known. */
   hookEvent: (sessionId: string) => Promise<void>;
+  /** A status line post: records the receipt, and keeps the report when the session is known. */
+  statusLineEvent: (sessionId: string, report: StatusLineReport) => void;
   updateSettings: (patch: SettingsPatch) => Promise<LiveSettings>;
   /** A tab's report of whether it showed the notification just fired for the session; resolves once the fire is recorded. */
   reportNotice: (sessionId: string, shown: boolean) => Promise<void>;
   /** Whether Windows notifications can be sent from here, and what has been written for them. */
   windowsStatus: () => Promise<WindowsStatus>;
+  /** A tab's report of whether it showed the rewrite alert just sent for the session. */
+  reportAlert: (sessionId: string, shown: boolean) => void;
   /** Cancels the session's pending notify for its current away gap; false when none is pending. */
   cancel: (sessionId: string) => Promise<boolean>;
   subscribe: (listener: (event: LiveEvent) => void) => () => void;
@@ -58,10 +72,14 @@ interface Pending {
 const keyOf = (sessionId: string, awayStart: number): string => `${sessionId}:${awayStart}`;
 const report = (error: unknown): void => console.error('cachewise live:', error);
 
+/** The switches the demo holds off whatever the settings file or a request says: no hook route, no notifications, no rewrite alerts. */
+const DEMO_OFF = { hookRoute: false, notifyOn: false, rewriteAlerts: false } as const;
+
 export async function startLive(config: Config, runPowerShell?: RunPowerShell): Promise<Live> {
   const { logDir, homeDir } = config;
+  const demo = config.demo === true;
   await narrowHomeFolder(homeDir);
-  let settings = await loadSettings(homeDir);
+  let settings: LiveSettings = { ...(await loadSettings(homeDir)), ...(demo && DEMO_OFF) };
   const records = await loadHookLog(homeDir);
   // At most one record per away gap, whatever its kind.
   const recorded = new Set(records.map((r) => keyOf(r.sessionId, r.awayStart)));
@@ -74,12 +92,24 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   let gateAt = 0;
   let gateTimer: NodeJS.Timeout | undefined;
   let chain: Promise<unknown> = Promise.resolve();
+  // What is in the logs at the start sends no alert; a request seen again by a later read sends none a second time, whether or not alerts are on.
+  const alerted = new Set(findAlertRewrites(history.sessions).map((a) => a.key));
+  // One alert at a time: a session's newer alert replaces its older, and a tab's report is matched to the alert it answers.
+  let alerting: Promise<unknown> = Promise.resolve();
+  let isClosed = false;
+  const receipts = createReceipts();
 
   /** Runs one change of live state at a time: reloads, settings, cancels and fires all touch the same timers. */
   const exclusive = <T>(fn: () => Promise<T>): Promise<T> => {
     const run = chain.then(fn);
     chain = run.catch(() => undefined);
     return run;
+  };
+
+  /** What names a session on Settings; null when the log folder holds no such session. */
+  const nameOf = (sessionId: string): string | null => {
+    const session = history.sessions.find((s) => s.id === sessionId);
+    return session ? sessionName(session) : null;
   };
 
   const findGap = (sessionId: string, awayStart: number) => history.sessions.find((s) => s.id === sessionId)?.awayGaps.find((g) => g.start === awayStart);
@@ -91,6 +121,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     channel: () => settings.notifyChannel,
     tabs: () => listeners.size,
     show: (notice) => emit({ type: 'notify', notice }),
+    showAlert: (alert) => emit({ type: 'alert', alert }),
     commit: (make) =>
       exclusive(async () => {
         const entry = make();
@@ -120,10 +151,17 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     return gate;
   }
 
-  function snapshot(): LiveSnapshot {
+  /** The live cards with their status line reports; a report whose card is no longer live is dropped here. */
+  function liveCards(): LiveCard[] {
     const notifyDue = Object.fromEntries([...pending.values()].map((p) => [p.sessionId, p.dueAt]));
-    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue });
-    return { logDir, found: history.found, now: Date.now(), cards, settings };
+    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue, reports: receipts.reports() });
+    receipts.prune(cards);
+    return cards;
+  }
+
+  function snapshot(): LiveSnapshot {
+    const cards = liveCards();
+    return { logDir, demo: demo || undefined, found: history.found, now: Date.now(), cards, settings, receipts: receipts.current() };
   }
 
   function emit(event: LiveEvent): void {
@@ -220,12 +258,24 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     });
   }
 
+  /** Sends an alert for each rewrite the last read brought that no earlier read held. */
+  function alertNew(): void {
+    for (const rewrite of findAlertRewrites(history.sessions)) {
+      if (alerted.has(rewrite.key)) continue;
+      alerted.add(rewrite.key);
+      if (!settings.rewriteAlerts) continue;
+      const alert: RewriteAlert = { sessionId: rewrite.session.id, ...alertText(rewrite) };
+      alerting = alerting.then(() => (isClosed ? undefined : delivery.alert(alert))).catch(report);
+    }
+  }
+
   async function reload(): Promise<void> {
     const next = await scanSignature(logDir);
     if (next === signature) return;
     history = await loadHistory(logDir, homeDir);
     // Only after the load: a reload that throws is tried again at the next scan.
     signature = next;
+    alertNew();
     await reconcile();
     delivery.removeClosed((sessionId, awayStart) => {
       const gap = findGap(sessionId, awayStart);
@@ -234,7 +284,11 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   }
 
   function refresh(): Promise<void> {
-    return exclusive(reload).then(broadcast);
+    return exclusive(reload).then(() => {
+      // A card can leave Live with no file changing, so a report is dropped on the scan, not only when a tab asks.
+      if (receipts.holdsReports()) liveCards();
+      broadcast();
+    });
   }
 
   await reconcile();
@@ -254,18 +308,26 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   scan.unref();
 
   const live: Live = {
+    demo,
     port: config.port,
     history: () => history,
     snapshot,
     settings: () => settings,
     records: (sessionId) => records.filter((r) => r.sessionId === sessionId && r.kind !== 'cancelled'),
     hookEvent: async (sessionId) => {
-      if (!settings.hookRoute || !history.sessions.some((s) => s.id === sessionId)) return;
-      await refresh();
+      const name = nameOf(sessionId);
+      const outcome: HookOutcome = name === null ? 'no such session' : settings.hookRoute ? 'read early' : 'ignored, route off';
+      receipts.hookReceived(sessionId, name, outcome);
+      if (outcome === 'read early') await refresh();
+      else broadcast();
+    },
+    statusLineEvent: (sessionId, report) => {
+      receipts.statusLineReceived(sessionId, nameOf(sessionId), report);
+      broadcast();
     },
     updateSettings: (patch) =>
       exclusive(async () => {
-        const next = { ...settings, ...patch };
+        const next = { ...settings, ...patch, ...(demo && DEMO_OFF) };
         // Switching the hook on, or changing M, starts afresh: a gap whose notify is then already due gets none, so a gap that closed
         // before the change gains no eligibility from it. Only a notify already pending for a gap still open is kept (see reconcile).
         if ((patch.notifyOn && !settings.notifyOn) || next.notifyBeforeMinutes !== settings.notifyBeforeMinutes) next.notifyOnSince = Date.now();
@@ -276,6 +338,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
         return settings;
       }),
     reportNotice: delivery.reportNotice,
+    reportAlert: delivery.reportAlert,
     windowsStatus: () => windows.status(),
     cancel: (sessionId) =>
       exclusive(async () => {
@@ -291,6 +354,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       return () => listeners.delete(listener);
     },
     close: () => {
+      isClosed = true;
       watcher?.close();
       clearInterval(scan);
       clearTimeout(debounce);
@@ -306,6 +370,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
         }
       });
       listeners.clear();
+      receipts.clear();
     },
   };
   return live;

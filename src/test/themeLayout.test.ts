@@ -5,12 +5,12 @@ import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW as SHELL_NOW } from './shellFixtures';
 import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
-import { buttonInCell, buttonWith, detailMarkup, sessionsMarkup } from './themeScreens';
+import { buttonInCell, detailMarkup, sessionsMarkup } from './themeScreens';
 
 // Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
 // link that is not in the rail takes the accent colour, the not-found page's "Go to Live" link among
-// them; a session name drawn as a button is left-aligned; a numeric table cell may wrap, no rule
-// covering one forbids it; the "Back to Sessions" button sits one spacing unit above the heading below it.
+// them; a session name drawn as a button is left-aligned. Ticket #48 (ui-revision Behaviour 7 and 10)
+// supersedes the rest: a figure cell does not wrap, and Back to Sessions is a link.
 // The theme's stylesheet is read as text and matched against the markup the screens render.
 
 afterEach(() => {
@@ -45,19 +45,6 @@ function figureCells(markup: string): { text: string; el: El }[] {
     .filter((cell) => /^-?\$\d/.test(cell.text) || /\d tokens$/.test(cell.text));
 }
 
-/** The bottom margins the rules declare, shorthands read by their position. */
-function bottomMargins(from: Rule[]): string[] {
-  return from.flatMap((rule) =>
-    rule.decls.flatMap(([prop, value]) => {
-      const w = words(value);
-      if (prop === 'margin-bottom' || prop === 'margin-block-end') return [value.toLowerCase()];
-      if (prop === 'margin') return [(w.length >= 3 ? w[2] : w[0]) ?? ''];
-      if (prop === 'margin-block') return [(w.length >= 2 ? w[1] : w[0]) ?? ''];
-      return [];
-    }),
-  );
-}
-
 describe('links', () => {
   const targets: { name: string; el: () => El }[] = [
     { name: 'a plain link', el: () => ({ tag: 'a', classes: [], attrs: ['href'] }) },
@@ -83,23 +70,23 @@ describe('figure cells', () => {
     { name: 'the session detail', markup: detailMarkup },
   ];
 
-  // Every scope: the rules outside any @media and those inside one.
-  const anyScope = (): boolean => true;
-
-  it.each(screens)('lets every figure cell of $name wrap', ({ markup }) => {
+  // ui-revision Behaviour 7: numeric cells do not wrap, at every width, so an unconditional rule forbids it.
+  it.each(screens)('keeps every figure cell of $name from wrapping', ({ markup }) => {
     const cells = figureCells(markup());
-    const forbidding = cells.filter((cell) =>
-      declared(rulesCovering(cell.el, undefined, anyScope), ['white-space', 'text-wrap', 'text-wrap-mode']).some((value) =>
-        words(value).includes('nowrap'),
-      ),
+    const wrapping = cells.filter(
+      (cell) =>
+        !declared(rulesCovering(cell.el), ['white-space', 'text-wrap', 'text-wrap-mode']).some((value) => words(value).includes('nowrap')),
     );
 
-    expect({ found: cells.length > 0, forbidding: forbidding.map((cell) => cell.text) }).toEqual({ found: true, forbidding: [] });
+    expect({ found: cells.length > 0, wrapping: wrapping.map((cell) => cell.text) }).toEqual({ found: true, wrapping: [] });
   });
 });
 
-describe('back button', () => {
-  it('leaves one spacing unit below the Back to Sessions button', () => {
-    expect(bottomMargins(rulesCovering(buttonWith(detailMarkup(), 'back to sessions')))).toContain('var(--space)');
+describe('back link', () => {
+  // ui-revision Behaviour 10: Back to Sessions is a link.
+  it('draws Back to Sessions as a link with an href', () => {
+    const el = linkWith(detailMarkup(), 'back to sessions');
+
+    expect({ link: el.tag === 'a', href: el.attrs.includes('href') }).toEqual({ link: true, href: true });
   });
 });

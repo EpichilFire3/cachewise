@@ -5,7 +5,7 @@
 export type PrefixPart = 'tools' | 'system prompt' | 'earlier messages' | 'settings';
 
 /** The miss reasons Claude Code recorded that decide a rewrite cause. */
-export const DECIDING_MISS_REASONS = ['model_changed', 'system_changed', 'tools_changed', 'messages_changed'] as const;
+const DECIDING_MISS_REASONS = ['model_changed', 'system_changed', 'tools_changed', 'messages_changed'] as const;
 export type DecidingMissReason = (typeof DECIDING_MISS_REASONS)[number];
 /** Any other recorded value is 'other' and decides nothing. */
 export type MissReason = DecidingMissReason | 'other';

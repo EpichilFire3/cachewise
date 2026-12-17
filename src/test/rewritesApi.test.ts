@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Rewrite, RewriteCause } from '../core/rewrites';
 import type { RequestView } from '../core/sessions';
 import type { SessionDetailResponse } from '../server/app';
-import { compaction, detailPath, getJson, jsonl, loadFixture, oneSession, onlySessionDetail, removeTempDirs, SEC, T0, type Files, type Usage } from './jsonl';
+import { compaction, detailPath, getJson, jsonl, loadFixture, oneSession, onlySessionDetail, own, removeTempDirs, SEC, T0, type Files, type Usage } from './jsonl';
 import { MIN } from './replayFixtures';
 import { recordedLines, type Turn } from './requestRecords';
 import { requestLine, SWITCHED_MODEL } from './rewriteTotalsFixtures';
@@ -11,8 +11,6 @@ afterEach(removeTempDirs);
 
 // Spec m4 Behaviour 1 to 8, Failure 21 to 24, through GET /api/sessions/:id: each request carries its
 // rewrite (tokens, extra cost, cause, what changed, recorded or worked out, any second change).
-
-const own = (body: { timelines: { requests: RequestView[] }[] }): RequestView[] => body.timelines.flatMap((t) => t.requests);
 
 const runRequests = (body: SessionDetailResponse): RequestView[] => body.subagents.flatMap((run) => own(run));
 

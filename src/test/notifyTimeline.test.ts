@@ -40,6 +40,7 @@ function timeline(record: HookRecord): string {
       {
         id: view.id,
         project: view.project,
+        projectPath: view.projectPath,
         title: null,
         startTs: view.startTs,
         requestCount: view.requestCount,
@@ -50,6 +51,7 @@ function timeline(record: HookRecord): string {
         checkedDates: ['2026-11-30'],
         inputs: NO_INPUTS,
         forkedFrom: null,
+        coldSince: null,
       },
     ],
     totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES },
@@ -60,7 +62,7 @@ function timeline(record: HookRecord): string {
         [['sessions'], sessions],
         [['sessions', SESSION_ID], detail],
       ],
-      createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined }),
+      createElement(SessionDetail, { id: SESSION_ID }),
       T0 + 55 * MIN,
     ),
   );

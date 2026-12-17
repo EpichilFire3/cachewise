@@ -1,19 +1,34 @@
 import { sessionFragment } from '../../core/focus';
 
-type Screen = 'live' | 'sessions' | 'replay' | 'settings' | 'how';
+type Screen = 'live' | 'sessions' | 'replay' | 'settings';
+
+/** The Guide's sections in the order it lists them; a section's id is the last part of its fragment. */
+export const GUIDE_SECTIONS = [
+  { id: 'using', label: 'Using cachewise' },
+  { id: 'first-visit', label: 'A first visit' },
+  { id: 'live-card', label: 'Reading a Live card' },
+  { id: 'ranges', label: 'Why some costs are ranges' },
+  { id: 'hooks', label: 'Hooks and the status line' },
+  { id: 'glossary', label: 'Glossary' },
+  { id: 'how', label: 'How it works' },
+] as const;
+export type GuideSection = (typeof GUIDE_SECTIONS)[number]['id'];
+
+/** The id of a section's title, which its jump link moves focus to. */
+export const guideHeadingId = (section: GuideSection): string => `guide-${section}`;
 
 /** A screen the interface can be on and write a fragment for. */
-export type Page = { name: Screen } | { name: 'session'; id: string };
+export type Page = { name: Screen } | { name: 'session'; id: string } | { name: 'guide'; section?: GuideSection };
 export type Route = Page | { name: 'notFound' };
 
-const FRAGMENTS: Record<Screen, string> = { live: '#/live', sessions: '#/sessions', replay: '#/replay', settings: '#/settings', how: '#/how' };
+const FRAGMENTS: Record<Screen, string> = { live: '#/live', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
 const TITLES: Record<Route['name'], string> = {
   live: 'Live',
   sessions: 'Sessions',
   session: 'Session detail',
   replay: 'Replay',
   settings: 'Settings',
-  how: 'How it works',
+  guide: 'Guide',
   notFound: 'Not found',
 };
 const NOT_FOUND: Route = { name: 'notFound' };
@@ -32,10 +47,20 @@ export function parseRoute(fragment: string): Route {
       return NOT_FOUND;
     }
   }
+  if (screen === 'how' && id === undefined) return { name: 'guide' };
+  if (screen === 'guide') {
+    if (id === undefined) return { name: 'guide' };
+    const section = GUIDE_SECTIONS.find((s) => s.id === id);
+    return section ? { name: 'guide', section: section.id } : NOT_FOUND;
+  }
   const match = (Object.keys(FRAGMENTS) as Screen[]).find((name) => name === screen);
   return match && id === undefined ? { name: match } : NOT_FOUND;
 }
 
-export const routeFragment = (page: Page): string => (page.name === 'session' ? sessionFragment(page.id) : FRAGMENTS[page.name]);
+export function routeFragment(page: Page): string {
+  if (page.name === 'session') return sessionFragment(page.id);
+  if (page.name === 'guide') return page.section ? `#/guide/${page.section}` : '#/guide';
+  return FRAGMENTS[page.name];
+}
 
 export const routeTitle = (route: Route): string => `${TITLES[route.name]} - cachewise`;

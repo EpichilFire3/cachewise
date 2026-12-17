@@ -2,8 +2,8 @@ import { Hono } from 'hono';
 import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
 import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
-import { totalRewrites, type RewriteTotals } from '../core/rewrites';
-import type { HookRecord } from '../core/live';
+import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
+import { coldSince, type HookRecord } from '../core/live';
 import { addCostInputs, costInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 import type { Live } from './live';
@@ -12,12 +12,16 @@ import { liveRoutes } from './liveRoutes';
 export interface SessionSummary {
   id: string;
   project: string;
+  /** The project's working folder, for the project name's popover; null: the log records none. */
+  projectPath: string | null;
   /** The session's title, null when its log has none; the screens name it from this (Behaviour 52). */
   title: string | null;
   /** null: no timestamped entry in the log. */
   startTs: number | null;
   /** Where the session was forked from, for its name's hover; null for a session that is no fork. */
   forkedFrom: ForkSource | null;
+  /** When the last request's window ended, for Live's list of recent sessions; null: the session has no request. */
+  coldSince: number | null;
   requestCount: number;
   subagentCount: number;
   cost: Money;
@@ -58,6 +62,10 @@ export interface SettingsResponse {
   filesRead: number;
   /** The hook replay, of which Settings shows the current M's row. */
   hook: HookReplay;
+  /** How many rewrites in the loaded logs would have sent a rewrite alert. */
+  alertCount: number;
+  /** Whether cachewise runs on native Windows, where the home folder is private through the user profile and not through file modes. */
+  isWindows: boolean;
 }
 
 function summarise(s: SessionView): SessionSummary {
@@ -65,9 +73,11 @@ function summarise(s: SessionView): SessionSummary {
   return {
     id: s.id,
     project: s.project,
+    projectPath: s.projectPath,
     title: s.title,
     startTs: s.startTs,
     forkedFrom: s.forkedFrom,
+    coldSince: coldSince(s),
     requestCount: s.requestCount,
     subagentCount: s.subagents.length,
     cost: s.cost,
@@ -95,7 +105,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       cost: sessions.reduce((sum, s) => addMoney(sum, s.cost), NO_MONEY),
       unpriced: sessions.reduce((sum, s) => sum + s.unpriced, 0),
       inputs: sessions.reduce((sum, s) => addCostInputs(sum, s.inputs), NO_INPUTS),
-      rewrites: totalRewrites(current().sessions.flatMap(sessionRequests)),
+      rewrites: totalRewrites(current().sessions.flatMap(sessionRequests), current().sessions.flatMap((s) => [...s.compactionCalls, ...s.subagents.flatMap((run) => run.compactionCalls)]).map((e) => e.call)),
     };
     const body: SessionsResponse = { logDir: current().logDir, found: current().found, sessions, totals };
     return c.json(body);
@@ -126,6 +136,8 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       filesTotal: history.filesTotal,
       filesRead: history.filesRead,
       hook: hookReplay(history),
+      alertCount: findAlertRewrites(history.sessions).length,
+      isWindows: process.platform === 'win32',
     };
     return c.json(body);
   });

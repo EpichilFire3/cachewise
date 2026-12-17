@@ -6,7 +6,7 @@ import { LiveCard } from '../ui/components/LiveCard';
 import { Replay } from '../ui/screens/Replay';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { Sessions } from '../ui/screens/Sessions';
-import { detailPath, getJson, HOUR, humanPrompt, loadFixture, oneSession, removeTempDirs, SEC, T0, type Loaded } from './jsonl';
+import { detailPath, getJson, HOUR, humanPrompt, loadFixture, oneSession, onlyId, removeTempDirs, SEC, T0 } from './jsonl';
 import { ctxAt, liveSession, SESSION_ID, WAKE_1H } from './liveFixtures';
 import { modelLine } from './modelLines';
 import { MIN } from './replayFixtures';
@@ -43,12 +43,6 @@ function fixture(model: unknown) {
   );
 }
 
-function onlyId(loaded: Loaded): string {
-  const found = loaded.history.sessions[0];
-  if (found === undefined) throw new Error('the fixture has no session');
-  return found.id;
-}
-
 describe('Sessions screen', () => {
   it.each(ROWS)('draws a session with $name without throwing', async ({ model }) => {
     const loaded = await loadFixture(fixture(model));
@@ -71,7 +65,7 @@ describe('Session detail screen', () => {
           [['sessions'], sessions],
           [['sessions', id], detail],
         ],
-        createElement(SessionDetail, { id, onBack: () => undefined }),
+        createElement(SessionDetail, { id }),
         SCREEN_NOW,
       ),
     ).not.toThrow();

@@ -3,17 +3,17 @@ import { EXAMPLE, maxAway, prefixCost, warmthAfter, type HowItWorks as Numbers }
 import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import { useReplay } from '../api/history';
 import { CostGraph } from '../components/CostGraph';
-import { Details, DetailsButton } from '../components/Details';
 import { EarlyChange } from '../components/EarlyChange';
 import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
+import { GuideHeading } from '../components/GuideHeading';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
 import { formatDuration, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
-import { formatMoney } from '../../core/wording';
+import { formatMoney, WINDOW_NAMES } from '../../core/wording';
+import { routeFragment } from '../lib/route';
 import { usePlayback } from '../lib/usePlayback';
 
-const WINDOW_NAMES = { '5m': '5-minute', '1h': '1-hour' };
 const CHANGED_AT = 3;
 
 function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
@@ -22,7 +22,7 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
   // New numbers can shorten the range (another window, or the example replaced); the slider stays on it.
   const minutes = Math.min(chosen, max);
   const playback = usePlayback(minutes, max, setMinutes);
-  const windowName = `${WINDOW_NAMES[how.window]} window`;
+  const windowName = WINDOW_NAMES[how.window];
   const isRead = staysWarm(minutes * MINUTE, how.window);
   const cost = prefixCost(how, minutes);
   const away = formatDuration(minutes * MINUTE);
@@ -30,8 +30,7 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
 
   return (
     <>
-      <Details>
-        <DetailsButton of="the prefix size and the cost after the time away" />
+      <section className="panel">
         <p>
           {isExample ? 'Example numbers, not yours: ' : 'The request at the median prefix of the loaded history, the one the Replay curves use: '}
           <Tip tip={`${PREFIX_TIP}\n${prices}`}>{formatTokens(how.tokens)}</Tip> of prefix on {how.model}, {windowName}.
@@ -60,42 +59,52 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
           After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}:{' '}
           <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{formatMoney(cost, 2)}</Tip>.
         </p>
-      </Details>
-      <h2>The prefix, warm and cold</h2>
-      <Details>
-        <DetailsButton of="the prefix sizes and costs" />
+      </section>
+      <section className="panel">
+        <h2>The prefix, warm and cold</h2>
         <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
-      </Details>
-      <h2>Your requests in order</h2>
-      <p>
-        {isExample ? 'A made-up row of requests' : 'Your requests on the cache timeline of that request'}, ending at the median request, and what the time away does to its window.
-      </p>
-      <RequestTimeline requests={how.requests} awayMinutes={minutes} />
-      <h2>Cost of the next message</h2>
-      <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} inputs={`${formatTokens(how.tokens)} of prefix\n${prices}`} />
-      <h2>Why the start of the prefix matters</h2>
-      <Details>
-        <DetailsButton of="the prefix sizes in this illustration" />
+      </section>
+      <section className="panel">
+        <h2>Your requests in order</h2>
+        <p>
+          {isExample ? 'A made-up row of requests' : 'Your requests on the cache timeline of that request'}, ending at the median request, and what the time away does to its window.
+        </p>
+        <RequestTimeline requests={how.requests} awayMinutes={minutes} />
+      </section>
+      <section className="panel">
+        <h2>Cost of the next message</h2>
+        <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} inputs={`${formatTokens(how.tokens)} of prefix\n${prices}`} />
+      </section>
+      <section className="panel">
+        <h2>Why the start of the prefix matters</h2>
         <EarlyChange tokens={how.tokens} changedAt={CHANGED_AT} />
-      </Details>
+      </section>
     </>
   );
 }
 
+/** The Guide's last section: the theory, with the loaded history's numbers or made-up ones. */
 export function HowItWorks() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <><h1>How it works</h1><p role="status">Loading...</p></>;
-  if (error) return <><h1>How it works</h1><p role="alert">Could not load the replay numbers: {error.message}</p></>;
+  if (isPending) return <section className="panel"><GuideHeading section="how" /><p role="status">Loading...</p></section>;
+  if (error) return <section className="panel"><GuideHeading section="how" /><p role="alert">Could not load the replay numbers: {error.message}</p></section>;
   const mine = data.found ? data.replay.howItWorks : null;
 
   return (
-    <section>
-      <h1>How it works</h1>
-      <p>A cache that goes cold makes the next message cost more: the whole prefix is written again instead of read. Drag the time away and watch it happen.</p>
-      {!data.found && <NoLogs logDir={data.logDir} />}
-      {!mine && <p className="empty">These are examples: there is no priced request in the history, so the screen uses made-up numbers.</p>}
+    <>
+      <section className="panel">
+        <GuideHeading section="how" />
+        <p>A cache that goes cold makes the next message cost more: the whole prefix is written again instead of read. Drag the time away and watch it happen.</p>
+        {!data.found && <NoLogs logDir={data.logDir} isInGuide />}
+        {!mine && (
+          <p className="empty">
+            These are examples: there is no priced request in the history, so the screen uses made-up numbers. Run a session on a model that has a price and they become yours; <a href={routeFragment({ name: 'settings' })}>Settings</a>{' '}
+            lists the models that have one.
+          </p>
+        )}
+      </section>
       <Explainer how={mine ?? EXAMPLE} isExample={!mine} />
-    </section>
+    </>
   );
 }

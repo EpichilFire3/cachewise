@@ -1,4 +1,4 @@
-// Pure: where a click on a Windows notification goes. The folder is read from the transcript each time and never kept (spec 20).
+// Pure: where a click on a Windows notification goes. The folder is read from the transcript when the click happens; the parse cache keeps each log's cwds for project names, but none is kept here.
 
 interface Origin {
   /** The folder the session ran in, null when no entry names one. */

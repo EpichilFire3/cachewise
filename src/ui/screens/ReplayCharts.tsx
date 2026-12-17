@@ -4,11 +4,9 @@ import type { Charts, MedianPrefix } from '../../core/replayCharts';
 import { Histogram } from '../components/Histogram';
 import { LineChart } from '../components/LineChart';
 import { costTip, formatMinutes, priceTip } from '../lib/format';
-import { formatTime, usd } from '../../core/wording';
+import { formatDayTime, formatTime, usd, usdScale } from '../../core/wording';
 
 type ChartSeries = ComponentProps<typeof LineChart>['series'][number];
-
-const formatDay = (ts: number): string => new Date(ts).toLocaleDateString();
 
 export function CumulativeChart({ replay }: { replay: ReplayResult }) {
   const lines: { id: LineId; label: string }[] = [...replay.policies, { id: 'noCaching', label: replay.noCaching.label }];
@@ -24,7 +22,7 @@ export function CumulativeChart({ replay }: { replay: ReplayResult }) {
       ),
     })),
   }));
-  return <LineChart title="Cumulative cost per policy" series={series} formatX={formatDay} formatY={usd} />;
+  return <LineChart title="Cumulative cost per policy" series={series} formatX={formatDayTime} formatY={usd} formatYAxis={usdScale} reference="noCaching" />;
 }
 
 export function HistogramChart({ charts }: { charts: Charts }) {
@@ -72,7 +70,7 @@ export function BreakEvenChart({ charts, median }: { charts: Charts; median: Med
     },
   ];
   const marks = charts.awayMarks.map((m) => ({ x: m, tip: `one of your non-busy away gaps: ${formatMinutes(m)}` }));
-  return <LineChart title="Cost of one gap against its length" series={series} formatX={formatMinutes} formatY={usd} marks={marks} />;
+  return <LineChart title="Cost of one gap against its length" series={series} formatX={formatMinutes} formatY={usd} formatYAxis={usdScale} marks={marks} />;
 }
 
 export function NextPingChart({ charts, median }: { charts: Charts; median: MedianPrefix }) {
@@ -87,5 +85,5 @@ export function NextPingChart({ charts, median }: { charts: Charts; median: Medi
       })),
     },
   ];
-  return <LineChart title="Value of the next ping against time away" series={series} formatX={formatMinutes} formatY={usd} zeroLine />;
+  return <LineChart title="Value of the next ping against time away" series={series} formatX={formatMinutes} formatY={usd} formatYAxis={usdScale} zeroLine />;
 }

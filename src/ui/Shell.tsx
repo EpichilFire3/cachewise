@@ -1,14 +1,18 @@
 import { useRef } from 'react';
 import { useLive } from './api/live';
-import { HowItWorks } from './screens/HowItWorks';
+import { Column } from './components/Column';
+import { Cue, CUE_OF_STATE } from './components/Cue';
+import { DisplayModeSwitch } from './components/DisplayModeSwitch';
+import { NameTip } from './components/SessionTips';
+import { Guide } from './screens/Guide';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
 import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
-import { forkTip } from './lib/format';
 import { sessionName } from '../core/wording';
 import { routeFragment, type Route } from './lib/route';
+import { useDisplayMode } from './lib/displayMode';
 import { navigate } from './lib/useRoute';
 
 const LINKS = [
@@ -16,7 +20,7 @@ const LINKS = [
   { name: 'sessions', label: 'Sessions' },
   { name: 'replay', label: 'Replay' },
   { name: 'settings', label: 'Settings' },
-  { name: 'how', label: 'How it works' },
+  { name: 'guide', label: 'Guide' },
 ] as const;
 const RAIL_LIVE_LIMIT = 8;
 
@@ -34,14 +38,21 @@ function LiveNow() {
       <ul>
         {cards.map((card) => (
           <li key={card.sessionId}>
-            <a href={routeFragment({ name: 'session', id: card.sessionId })} title={`session ${card.sessionId}${forkTip(card.forkedFrom)}`}>
-              <span className={`shell-dot shell-dot-${card.state}`} role="img" aria-label={card.state} /> {sessionName(card)}
+            <a href={routeFragment({ name: 'session', id: card.sessionId })}>
+              <Cue kind={CUE_OF_STATE[card.state]} /> {sessionName(card)}
             </a>
+            <NameTip session={card} />
           </li>
         ))}
       </ul>
     </section>
   );
+}
+
+/** Says on every screen that the figures are made up; absent on real logs and until the live state has loaded. */
+function DemoLabel() {
+  const { data, isError } = useLive();
+  return data?.demo && !isError ? <p className="shell-demo">Demo data</p> : null;
 }
 
 function Screen({ route }: { route: Route }) {
@@ -51,21 +62,22 @@ function Screen({ route }: { route: Route }) {
     case 'sessions':
       return <Sessions onOpen={(id) => navigate({ name: 'session', id })} />;
     case 'session':
-      return <SessionDetail key={route.id} id={route.id} onBack={() => navigate({ name: 'sessions' })} />;
+      return <SessionDetail key={route.id} id={route.id} />;
     case 'replay':
       return <Replay />;
     case 'settings':
       return <Settings />;
-    case 'how':
-      return <HowItWorks />;
+    case 'guide':
+      return <Guide section={route.section} />;
     case 'notFound':
       return (
-        <>
-          <h1>Not found</h1>
-          <p className="empty">
-            No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
-          </p>
-        </>
+        <Column title="Not found">
+          <section className="panel">
+            <p className="empty">
+              No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
+            </p>
+          </section>
+        </Column>
       );
   }
 }
@@ -73,9 +85,10 @@ function Screen({ route }: { route: Route }) {
 /** The frame of the interface, drawn from a route value alone so it renders with no browser. */
 export function Shell({ route }: { route: Route }) {
   const main = useRef<HTMLElement>(null);
+  const mode = useDisplayMode();
 
   return (
-    <div className="shell">
+    <div className="shell" data-mode={mode}>
       {/* The address bar holds the route, so a #main link would change the screen; the click moves focus instead. */}
       <a
         className="skip-link"
@@ -89,6 +102,7 @@ export function Shell({ route }: { route: Route }) {
       </a>
       <header className="shell-nav">
         <strong>cachewise</strong>
+        <DemoLabel />
         <nav aria-label="Screens">
           {LINKS.map(({ name, label }) => (
             <a key={name} href={routeFragment({ name })} aria-current={route.name === name || (name === 'sessions' && route.name === 'session') ? 'page' : undefined}>
@@ -97,6 +111,9 @@ export function Shell({ route }: { route: Route }) {
           ))}
         </nav>
         <LiveNow />
+        <div className="shell-foot">
+          <DisplayModeSwitch />
+        </div>
       </header>
       <main id="main" className="shell-main" tabIndex={-1} ref={main}>
         <Screen route={route} />

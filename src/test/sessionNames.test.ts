@@ -3,16 +3,20 @@ import { tokenTotal, type RunTask } from '../core/sessions';
 import { sessionName } from '../core/wording';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import { runName } from '../ui/lib/format';
-import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0, type Files, type Loaded } from './jsonl';
+import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, onlyId, removeTempDirs, SEC, T0, type Files, type Loaded } from './jsonl';
 import { textOf } from './liveFixtures';
+import { withOrigin } from './origins';
 import { detailMarkup, hovers, sessionsMarkup } from './screens';
 import { aiTitle, customTitle, metaJson, runPaths } from './titles';
 
 // Spec Behaviour 52 (Addendum 2): a session is named by its latest custom title, else its latest
-// generated title, else its project name and start time, else its project name alone. A subagent run
-// is named by the description and agent type in its metadata file, else "subagent of <session name>".
-// Ids only in a hover. Failure 56: a missing, unreadable or description-less metadata file gives the
-// fallback and is not counted as a parse failure; title and metadata entries change no count.
+// generated title, else its project name and start time, else its project name alone. Failure 56: a
+// missing, unreadable or description-less metadata file gives the fallback and is not counted as a parse
+// failure; title and metadata entries change no count. Ticket #50, Behaviour 12: a session or subagent run
+// id appears in no visible text, hovers included. Behaviour 13: a run under its parent is named "<agent
+// type> <description>", elsewhere with "(<parent session name>)" after it; the description alone with no
+// agent type; "subagent" with no task metadata; a colon after the agent type in plain text, a badge in the
+// interface. Behaviour 11: the project name is the last folder of the working folder the log records.
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -50,22 +54,19 @@ describe('session title', () => {
   });
 });
 
+/** The working folder the session's entries record: its project name is "jsonrag" (Behaviour 11). */
+const inFolder = (line: string): string => withOrigin(line, { cwd: '/home/a/jsonrag' });
+
 /** The spec's examples: a session titled AI then CUSTOM, with one subagent run whose metadata is `meta` (none when null). */
 function namesFixture(meta: string | null): Files {
   const files: Files = {
-    [paths.session]: jsonl(aiTitle(AI, SESSION_ID), humanPrompt(T0 - SEC), request(), customTitle(CUSTOM, SESSION_ID)),
+    [paths.session]: jsonl(aiTitle(AI, SESSION_ID), inFolder(humanPrompt(T0 - SEC)), inFolder(request()), customTitle(CUSTOM, SESSION_ID)),
     [paths.run]: jsonl(assistant({ id: 'msg_a1', at: T0 + 10 * SEC })),
   };
   return meta === null ? files : { ...files, [paths.meta]: meta };
 }
 
 const FULL_META = metaJson({ description: 'Decide repo name', agentType: 'general-purpose' });
-
-function onlyId(loaded: Loaded): string {
-  const found = loaded.history.sessions[0];
-  if (found === undefined) throw new Error('the fixture has no session');
-  return found.id;
-}
 
 describe('Sessions names', () => {
   it('names the session Compaction study', async () => {
@@ -74,10 +75,10 @@ describe('Sessions names', () => {
     expect(textOf(await sessionsMarkup(loaded, SCREEN_NOW))).toContain('compaction study');
   });
 
-  it('keeps the project beside the name', async () => {
+  it('keeps the project jsonrag beside the name', async () => {
     const loaded = await loadFixture(namesFixture(FULL_META));
 
-    expect(textOf(await sessionsMarkup(loaded, SCREEN_NOW))).toContain('proj-a');
+    expect(textOf(await sessionsMarkup(loaded, SCREEN_NOW))).toContain('jsonrag');
   });
 
   it('shows no session id outside a hover', async () => {
@@ -86,10 +87,11 @@ describe('Sessions names', () => {
     expect(textOf(await sessionsMarkup(loaded, SCREEN_NOW))).not.toContain(onlyId(loaded).toLowerCase());
   });
 
-  it('shows the session id in a hover', async () => {
+  // Behaviour 12: the id appears in no visible text, so in no hover either.
+  it('shows the session id in no hover', async () => {
     const loaded = await loadFixture(namesFixture(FULL_META));
 
-    expect(hovers(await sessionsMarkup(loaded, SCREEN_NOW)).some((h) => h.includes(onlyId(loaded)))).toBe(true);
+    expect(hovers(await sessionsMarkup(loaded, SCREEN_NOW)).filter((h) => h.includes(onlyId(loaded)))).toEqual([]);
   });
 });
 
@@ -149,16 +151,31 @@ describe('subagent task', () => {
 });
 
 describe('runName', () => {
+  // Behaviour 13: in plain text the agent type is followed by a colon; under the parent no brackets, elsewhere
+  // the parent's session name in brackets.
   const titled = { title: CUSTOM, project: 'proj-a', startTs: T0 };
   const bare = { title: null, project: 'proj-a', startTs: null };
-  const rows: { name: string; task: RunTask | null; session: typeof titled | typeof bare; expected: string }[] = [
-    { name: 'a run with description and agent type', task: { description: 'Decide repo name', agentType: 'general-purpose' }, session: titled, expected: 'Decide repo name (general-purpose)' },
-    { name: 'a run with no task in a titled session', task: null, session: titled, expected: 'subagent of Compaction study' },
-    { name: 'a run with no task in a session named by its project alone', task: null, session: bare, expected: 'subagent of proj-a' },
+  const full: RunTask = { description: 'Decide repo name', agentType: 'general-purpose' };
+  const noType: RunTask = { description: 'Decide repo name', agentType: null };
+  const rows: { name: string; task: RunTask | null; session: typeof titled | typeof bare; isUnderParent: boolean; expected: string }[] = [
+    { name: 'a run with description and agent type under its parent', task: full, session: titled, isUnderParent: true, expected: 'general-purpose: Decide repo name' },
+    { name: 'a run with description and agent type elsewhere', task: full, session: titled, isUnderParent: false, expected: 'general-purpose: Decide repo name (Compaction study)' },
+    {
+      name: "the spec's ship-reviewer run elsewhere",
+      task: { description: 'Ship re-review #23 Standards', agentType: 'ship-reviewer' },
+      session: titled,
+      isUnderParent: false,
+      expected: 'ship-reviewer: Ship re-review #23 Standards (Compaction study)',
+    },
+    { name: 'a run with no agent type under its parent', task: noType, session: titled, isUnderParent: true, expected: 'Decide repo name' },
+    { name: 'a run with no agent type elsewhere', task: noType, session: titled, isUnderParent: false, expected: 'Decide repo name (Compaction study)' },
+    { name: 'a run with no task under its parent', task: null, session: titled, isUnderParent: true, expected: 'subagent' },
+    { name: 'a run with no task elsewhere in a titled session', task: null, session: titled, isUnderParent: false, expected: 'subagent (Compaction study)' },
+    { name: 'a run with no task elsewhere in a session named by its project alone', task: null, session: bare, isUnderParent: false, expected: 'subagent (proj-a)' },
   ];
 
-  it.each(rows)('names $name $expected', ({ task, session, expected }) => {
-    expect(runName(task, session)).toBe(expected);
+  it.each(rows)('names $name $expected', ({ task, session, isUnderParent, expected }) => {
+    expect(runName(task, session, isUnderParent)).toBe(expected);
   });
 });
 
@@ -170,16 +187,24 @@ async function runId(loaded: Loaded): Promise<string> {
 }
 
 describe('Session detail run names', () => {
-  it('names the run decide repo name (general-purpose)', async () => {
+  // Behaviour 13: under its parent, the badge "general-purpose" then "Decide repo name", with no bracketed parent.
+  it('names the run general-purpose decide repo name', async () => {
     const loaded = await loadFixture(namesFixture(FULL_META));
 
-    expect(textOf(await detailMarkup(loaded, onlyId(loaded), SCREEN_NOW))).toContain('decide repo name (general-purpose)');
+    expect(textOf(await detailMarkup(loaded, onlyId(loaded), SCREEN_NOW))).toContain('general-purpose decide repo name');
   });
 
-  it('names a run with no metadata file subagent of compaction study', async () => {
+  // Behaviour 13: with no task metadata, "subagent" under its parent, with no bracketed parent.
+  it('names a run with no metadata file subagent', async () => {
     const loaded = await loadFixture(namesFixture(null));
 
-    expect(textOf(await detailMarkup(loaded, onlyId(loaded), SCREEN_NOW))).toContain('subagent of compaction study');
+    const text = textOf(await detailMarkup(loaded, onlyId(loaded), SCREEN_NOW));
+
+    expect({ subagent: text.includes('subagent'), bracketed: text.includes('subagent (compaction study)'), old: text.includes('subagent of') }).toEqual({
+      subagent: true,
+      bracketed: false,
+      old: false,
+    });
   });
 
   it('shows no run id outside a hover', async () => {
@@ -189,11 +214,12 @@ describe('Session detail run names', () => {
     expect(textOf(await detailMarkup(loaded, onlyId(loaded), SCREEN_NOW))).not.toContain(id.toLowerCase());
   });
 
-  it('shows the run id in a hover', async () => {
+  // Behaviour 12: the run id appears in no visible text, so in no hover either.
+  it('shows the run id in no hover', async () => {
     const loaded = await loadFixture(namesFixture(FULL_META));
     const id = await runId(loaded);
 
-    expect(hovers(await detailMarkup(loaded, onlyId(loaded), SCREEN_NOW)).some((h) => h.includes(id))).toBe(true);
+    expect(hovers(await detailMarkup(loaded, onlyId(loaded), SCREEN_NOW)).filter((h) => h.includes(id))).toEqual([]);
   });
 });
 

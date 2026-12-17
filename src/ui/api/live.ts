@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import type { Notice } from '../../core/live';
+import type { Notice, RewriteAlert } from '../../core/live';
+import type { PlanUsage } from '../../core/planUsage';
 import type { LiveResponse } from '../../server/liveRoutes';
 import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
 import type { WindowsStatus } from '../../server/windowsNotify';
 import { apiGet, apiSend } from '../lib/api';
-import { showNotice } from '../lib/notify';
+import { showAlert, showNotice } from '../lib/notify';
 import { useRefreshHookReplay, useRefreshSessions } from './history';
 
 const keys = { live: ['live'] as const, windows: ['live', 'windows'] as const };
@@ -20,7 +21,7 @@ export const useWindowsStatus = () => useQuery({ queryKey: keys.windows, queryFn
 
 const RECONNECT_MS = 2000;
 
-/** Keeps the live query current from the server's event stream and shows each fired notify; reconnects when the stream drops. */
+/** Keeps the live query current from the server's event stream and shows each fired notify and rewrite alert; reconnects when the stream drops. */
 export function useLiveStream(): void {
   const queryClient = useQueryClient();
   const refreshSessions = useRefreshSessions();
@@ -29,19 +30,26 @@ export function useLiveStream(): void {
     mutationFn: (report: { sessionId: string; shown: boolean }) => apiSend<{ ok: true }>('POST', '/api/live/notified', report),
     onSettled: () => refreshSessions(),
   });
+  const { mutate: reportAlert } = useMutation({
+    mutationFn: (report: { sessionId: string; shown: boolean }) => apiSend<{ ok: true }>('POST', '/api/live/alerted', report),
+  });
   useEffect(() => {
     let source: EventSource | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const open = () => {
       source = new EventSource('/api/live/events');
       source.addEventListener('live', (e) => {
-        const snapshot = JSON.parse((e as MessageEvent<string>).data) as Omit<LiveResponse, 'hookSnippet'>;
-        // The first fetch carries the hook snippet the stream does not; until it lands there is nothing to merge into.
+        const snapshot = JSON.parse((e as MessageEvent<string>).data) as Omit<LiveResponse, 'hookSnippet' | 'hookSnippetPowerShell' | 'statusLineSnippet'>;
+        // The first fetch carries the snippets the stream does not; until it lands there is nothing to merge into.
         queryClient.setQueryData(keys.live, (old?: LiveResponse) => old && { ...old, ...snapshot });
       });
       source.addEventListener('notify', (e) => {
         const notice = JSON.parse((e as MessageEvent<string>).data) as Notice;
         reportNotice({ sessionId: notice.sessionId, shown: showNotice(notice) });
+      });
+      source.addEventListener('alert', (e) => {
+        const alert = JSON.parse((e as MessageEvent<string>).data) as RewriteAlert;
+        reportAlert({ sessionId: alert.sessionId, shown: showAlert(alert) });
       });
       source.onerror = () => {
         if (source?.readyState === EventSource.CLOSED) retry = setTimeout(open, RECONNECT_MS);
@@ -52,7 +60,7 @@ export function useLiveStream(): void {
       clearTimeout(retry);
       source?.close();
     };
-  }, [queryClient, reportNotice]);
+  }, [queryClient, reportAlert, reportNotice]);
 }
 
 export function useUpdateLiveSettings() {
@@ -71,3 +79,6 @@ export function useCancelNotify() {
     onSuccess: () => invalidateLive(queryClient),
   });
 }
+
+/** Runs the check on the server; the answer stays with the component that pressed, never in the query cache's live state. */
+export const useCheckPlanUsage = () => useMutation({ mutationFn: () => apiSend<PlanUsage>('POST', '/api/live/plan-usage', {}) });

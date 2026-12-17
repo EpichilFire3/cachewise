@@ -2,7 +2,7 @@ import { awayRange } from '../../core/howItWorks';
 import { isWithin, MINUTE } from '../../core/keepWarm';
 import type { Money } from '../../core/pricing';
 import { formatMinutes } from '../lib/format';
-import { formatMoney, usd } from '../../core/wording';
+import { formatMoney, usd, usdScale } from '../../core/wording';
 import { LineChart } from './LineChart';
 
 interface CostGraphProps {
@@ -38,7 +38,7 @@ export function CostGraph({ windowMinutes, read, write, awayMinutes, inputs = ''
 
   return (
     <>
-      <LineChart title="Cost of the next message's prefix against time away" series={series} formatX={formatMinutes} formatY={usd} marker={marker} />
+      <LineChart title="Cost of the next message's prefix against time away" series={series} formatX={formatMinutes} formatY={usd} formatYAxis={usdScale} marker={marker} />
       <p>Output tokens are left out: this is the prefix alone.</p>
     </>
   );

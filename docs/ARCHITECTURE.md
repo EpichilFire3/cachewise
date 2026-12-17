@@ -16,61 +16,99 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `transcript.ts` parses one transcript's text into numbers (requests,
   prompts, background tasks, parse counts) and, from the request records a
   newer Claude Code writes, keeps only labels: each request's start time, which
-  parts of its prefix changed and any recorded miss reason; `requestRecords.ts`
+  parts of its prefix changed and any recorded miss reason, its message id, request id and Claude Code
+  version; and for each compaction
+  only the numbers Claude Code records with it and its trigger label; `requestRecords.ts`
   reads and compares those records for it. `rewrites.ts` is the
   one pure function that says whether a request rewrote what the request before
   it had cached and why (its rewrite cause), shared by the session view and the
-  totals, which it also sums per cause for the Sessions screen. `pricing.ts`
+  totals, which it also sums per cause for the Sessions screen, and it picks the
+  rewrites that send a rewrite alert. `compactionCalls.ts`
+  estimates the cost of each compaction's own call (warm or cold, from the numbers Claude Code
+  records with the compaction) and sums those, never into a measured cost. `pricing.ts`
   prices a request from a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
   builds a session's view (title, timelines, away gaps, wakeups, costs, token
   totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all
-  5-minute, all 1-hour, fixed pings, smart keep-warm) and `replayCharts.ts`
+  5-minute, all 1-hour, fixed pings, smart keep-warm) and under the two Claude Code settings that move part
+  of the history to the 1-hour window (shown as text, never read or written), and `replayCharts.ts`
   builds the histogram and the two curves; `howItWorks.ts` holds the numbers of the
-  How it works screen (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
-  ping arithmetic. `live.ts` builds a live session's card (state, countdown,
-  wake costs, recommendation), the replay gate behind the advice and the hook
+  How it works section of the Guide (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
+  ping arithmetic. `planUsage.ts` reads the session and week lines of Claude Code's `/usage` output and drops the rest. `live.ts` builds a live session's card (state, countdown,
+  wake costs, recommendation), the exposure summed over the cards that are not cold, the replay gate behind the advice and the hook
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
-  session-focus helper's address. `wording.ts` holds the money and time formatting and the
-  session name and notify text the screens and the server's Windows notification share.
+  session-focus helper's address. `projects.ts` derives every project's name and full path from the
+  working folders its sessions record, resolving projects that share a last folder. `wording.ts` holds the money and time formatting, a timeline's
+  cache window heading and the session name, notify text and rewrite alert text the screens and the server's Windows
+  notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.
   `prices.json` is the shipped price file. `app.ts` is the Hono app with the
   read-only API. `start.ts` serves the API and the built UI; `main.ts` is the
   start command and `dev.ts` the development command with reload.
-  `config.ts` reads the port, log folder and home folder. `live.ts` re-reads
+  `config.ts` reads the port, log folder and home folder, and the command line (`--port`, `--demo`).
+  `demo.ts` serves `--demo`: it copies the shipped sample (`demoLogs.json`, a map of log-folder paths to text,
+  rebuilt by `buildDemoLogs.ts` from the test suite's log builders, which the ticker also uses) into new temp
+  folders, moves every timestamp by one offset, and runs the ticker that appends a request to one of two demo sessions every 4 minutes. `live.ts` re-reads
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
-  timers and pushes state to open tabs by server-sent events; `liveRoutes.ts`
-  is its API and the hook endpoint; `liveSettings.ts` and `hookLog.ts` are the
+  timers, sends a rewrite alert for each new request that rewrites enough of the cache
+  and pushes state to open tabs by server-sent events; `liveRoutes.ts`
+  is its API and the hook and status line endpoints; `receipts.ts` holds the hook and status line
+  receipts and the status line reports in memory; `liveSettings.ts` and `hookLog.ts` are the
   settings file and the hook log in the home folder. `windowsNotify.ts` sends and
   removes the Windows notifications and reports what has been registered for them,
-  through the PowerShell step `powershell.ts` wires in (the only place a process is
-  started); `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
-  fired notify to the chosen channel, then the other, and removes the Windows
+  through the PowerShell step `powershell.ts` wires in (the first of the two places a process
+  is started); `planUsage.ts` is the second: on a press of Check plan usage it runs Claude Code's
+  `claude` from the PATH as `claude -p --no-session-persistence /usage` in the system temporary
+  folder, one run at a time with a 20-second limit (a run stopped there has ended, SIGKILL after a
+  500 ms grace, before the limit's answer is given), and keeps only the session and week lines
+  (`core/planUsage.ts` parses them); the answer goes back to that page and is held nowhere;
+  `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
+  fired notify or a rewrite alert to the chosen channel, then the other, and removes the Windows
   notification when the away gap closes. `homeFolder.ts` holds the
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
 - `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
-  Replay, Settings and How it works; `api/` the query hooks; `components/` and `lib/` the shared
-  pieces, among them the hover that shows every number's inputs. The screen is
-  chosen by the URL fragment, and the shell has its own stylesheet.
+  Replay, Settings and the Guide (usage first, then the How it works theory); `api/` the query hooks; `components/` and `lib/` the shared
+  pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
+  the figure in Accessible mode), the display mode kept in browser storage under one key
+  (`lib/displayMode.ts`, switched by `DisplayModeSwitch.tsx`) and the Copy button that
+  turns a rewrite into a Markdown table (`lib/rewriteTable.ts`), and the one
+  capped-list control that every long list ends with (`Capped.tsx`: the first items,
+  then a quiet "Show all N" that opens the rest in place). The screen is
+  chosen by the URL fragment, and the shell has its own stylesheet. The theme
+  stylesheet `styles.css` holds the one spacing scale, the panel, the three
+  button kinds and the matching controls, and loads the Archivo variable font
+  from `fonts/`, served by cachewise itself.
 - `src/test/`: the black-box suite.
-- `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
+- `docs/PROJECT_IDEA.md`: the design written before the build: the idea, its principles, the planned utilities,
   the interface sketch, prior art and open questions.
 - `docs/CONTEXT.md`: the glossary of the terms the build uses.
+- `docs/MISTAKES.md`: the recurring classes of bug in this repo and what prevents each.
+- `docs/images/`: the README's screenshots, taken on `--demo` data, each in a
+  light and a dark version.
+- `LICENSE` (MIT) and `NOTICE`: the third-party components built into
+  `dist/ui` or installed beside it, with their licence texts. The Archivo
+  font's OFL text ships from `src/ui/fonts/OFL.txt`.
 
 ## Boundaries and entry points
 
-- Entry points: `npm start` builds the UI and serves everything on one port
-  (4178 by default); `npm run dev` runs the same server with reload;
-  `npm test` runs the suite.
+- Entry points: the `cachewise` command (`src/server/main.ts`, built to
+  `dist/server/main.js` as the package's `bin`; `--port`, `--demo`, `--help`, `--version`);
+  `npm start` builds the UI and runs the same file from source, serving everything
+  on one port (4178 by default); `npm run dev` runs the same server with reload;
+  `npm test` runs the suite. The installed package holds `dist/` (the built
+  interface and the server bundle, which carries the shipped price file),
+  `NOTICE` and the font's `OFL.txt`, besides what npm always adds.
 - Parsing, pricing and view building in `src/core/` do no I/O; the server
   feeds them text and a price file.
 - The server only reads the log folder and writes only in the cachewise home
   folder (parse cache, settings, hook log), private to the user: folder 0700,
-  files 0600, with one exception: the first Windows notification registers a
+  files 0600, with two exceptions. On native Windows the modes are not enforced: the
+  folder is private through the user profile's own permissions, cachewise sets no
+  permissions by any other means and still starts. The other: the first Windows notification registers a
   registry entry and an icon file for the current Windows user, and a send writes
   again whichever is missing (Settings names both and the command that removes them). It binds to 127.0.0.1 and refuses
   with 403 every request whose Host is not 127.0.0.1, localhost or [::1] on its
@@ -81,11 +119,27 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   writes under the Claude Code configuration folder; the hook snippet is shown,
   not installed, and its command sends the session id and nothing else of Claude
   Code's hook payload, to 127.0.0.1 and the configured port.
-- Only numbers and labels leave the parser, with two exceptions the spec allows:
-  a session's custom and generated titles, and a subagent run's task
-  description and agent type (read at the server edge from the metadata file
-  beside its transcript, never stored in the parse cache). No other transcript
-  text reaches the parse cache, the API or the UI.
+- The server starts a process in two places only: the PowerShell step for Windows
+  notifications, and the plan usage run, which happens only on a press of Check plan usage
+  (never at start or on a timer). The plan usage command line is fixed text; on Windows
+  `claude.exe` is run directly and a `claude.cmd` shim through cmd.exe, with no other shell
+  anywhere. Plan usage is never stored and is not in the live state.
+- `--demo` writes only inside its own two new temp folders (the copied sample and a home folder), ignores
+  `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`, holds the hook route, notify and rewrite alerts off, answers Check plan
+  usage with made-up figures and starts no process: `main.ts` gives the server no PowerShell step, so
+  Windows notifications are unavailable and `/api/live/windows` answers without starting one or reading the user's registry or files.
+- Some state is held in memory only and is lost when the server stops or, for a report, when the
+  session's card leaves Live: the status line reports (held by `server/receipts.ts`, kept
+  per known live session from the `/api/statusline` post, and carried on each live card), the hook
+  receipt and the status line receipt (the last post of each route that carried a usable session id,
+  carried in the live state for Settings). None is written to the home folder, the hook log or the
+  parse cache. Both routes refuse a body over 16 KB with 413.
+- Only numbers and labels leave the parser, with three exceptions:
+  a session's custom and generated titles, the working folders (`cwd`) its entries
+  record (kept in the parse cache; they name the project, and the project's full path
+  is served to the UI), and a subagent run's task description and agent type (read at
+  the server edge from the metadata file beside its transcript, never stored in the
+  parse cache). No other transcript text reaches the parse cache, the API or the UI.
 
 ## Invariants
 
@@ -113,4 +167,6 @@ Clock, the Save Catalogue, Memory Hooks and the rest) are defined in
   `prek run --all-files`.
 - Install with `npm ci`; check types with `npm run typecheck`; build with
   `npm run build`; run the suite with `npm test` (vitest).
-- No CI pipeline yet.
+- CI: `.github/workflows/tests.yml` (Tests) runs on every push to `main` and
+  `development`, on pull requests and by hand: on Node 24 on Ubuntu,
+  `npm ci --ignore-scripts`, the typecheck, the build, then the suite.

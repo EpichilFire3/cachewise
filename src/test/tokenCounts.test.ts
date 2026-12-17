@@ -7,10 +7,10 @@ import type { ReplayResponse } from '../server/app';
 import { LiveCard } from '../ui/components/LiveCard';
 import { formatTokens, tokensTip } from '../ui/lib/format';
 import { Replay } from '../ui/screens/Replay';
-import { assistant, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0, type Loaded, type Usage } from './jsonl';
+import { assistant, HOUR, humanPrompt, jsonl, loadFixture, onlyId, removeTempDirs, SEC, T0, type Usage } from './jsonl';
 import { liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, policy, PREFIX, PRICES, req, session } from './replayFixtures';
-import { detailMarkup, hovers, renderSeeded, sessionsMarkup } from './screens';
+import { detailMarkup, popovers, renderSeeded, sessionsMarkup } from './screens';
 import { runPaths } from './titles';
 
 // Spec Behaviour 51 (Addendum 2): wherever a cost is shown for a session, a subagent run, a request or
@@ -83,12 +83,6 @@ const tokensFixture = {
 };
 
 const SCREEN_NOW = T0 + HOUR;
-
-function onlyId(loaded: Loaded): string {
-  const found = loaded.history.sessions[0];
-  if (found === undefined) throw new Error('the fixture has no session');
-  return found.id;
-}
 
 describe('Session detail tokens', () => {
   // Behaviour 51 quotes the request row "100,503 tokens"; the run and session totals are matched as numbers (Ruling 3);
@@ -177,7 +171,7 @@ describe('LiveCard tokens', () => {
   it("lists the four kinds of the last request's tokens in a hover", () => {
     const markup = renderSeeded([], createElement(LiveCard, { card: waitingCard() }), WORKING_NOW);
 
-    const tips = hovers(markup).map((h) => h.toLowerCase().replaceAll(',', ''));
+    const tips = popovers(markup).map((h) => h.toLowerCase().replaceAll(',', ''));
     expect(tips.some((h) => ['input', 'read', 'writ', 'output', '90000', '5000'].every((part) => h.includes(part)))).toBe(true);
   });
 });

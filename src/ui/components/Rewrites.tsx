@@ -1,25 +1,49 @@
+import type { ReactNode } from 'react';
+import type { CompactionCall, CompactionCallEntry } from '../../core/compactionCalls';
 import type { Rewrite } from '../../core/rewrites';
-import type { SessionView, TimelineView } from '../../core/sessions';
+import type { RequestView, SessionView, TimelineView } from '../../core/sessions';
 import { formatTime } from '../../core/wording';
-import { formatTokens, runName } from '../lib/format';
+import { formatTokens } from '../lib/format';
 import { CauseCell } from './CauseCell';
-import { Details, DetailsButton } from './Details';
+import { CompactionCallCell } from './CompactionCallCell';
+import { CopyRewrite } from './CopyRewrite';
 import { ExtraCostCell } from './ExtraCostCell';
+import { RunName } from './RunName';
+import { TipRow } from './TipRow';
 
 interface RewriteRow {
   ts: number;
-  conversation: string;
+  conversation: ReactNode;
   model: string;
-  rewrite: Rewrite;
+  /** null: a compaction call with no rewrite to share a row with (no request followed it, or its rewrite was too small to count). */
+  rewrite: Rewrite | null;
+  call?: CompactionCall;
+  /** The rewriting request and the request before it in the log, across a compaction; absent on a compaction call's own row. */
+  request?: RequestView;
+  before?: RequestView;
 }
 
-/** Every rewrite of the session and its subagent runs, earliest first, whatever the requests tables show. */
+/** The rows of one conversation: each rewrite, with the call of the compaction before it on a compaction's row, and each call left over on a row of its own. */
+function rowsOf(conversation: ReactNode, timelines: TimelineView[], calls: CompactionCallEntry[]): RewriteRow[] {
+  const unshared = [...calls];
+  const inLog = timelines.map((t) => [...t.requests].sort((a, b) => a.logIndex - b.logIndex));
+  const rewrites = timelines.flatMap((t, i) =>
+    t.requests.flatMap((r): RewriteRow[] => {
+      if (!r.rewrite) return [];
+      const before = r.logIndex > 0 ? inLog[i]?.[r.logIndex - 1] : inLog[i - 1]?.at(-1);
+      const at = r.rewrite.cause === 'compaction' ? unshared.findIndex((e) => e.requestTs === r.ts) : -1;
+      const shared = at >= 0 ? unshared.splice(at, 1)[0] : undefined;
+      return [{ ts: r.ts, conversation, model: r.model, rewrite: r.rewrite, call: shared?.call, request: r, before }];
+    }),
+  );
+  return [...rewrites, ...unshared.map((e): RewriteRow => ({ ts: e.ts, conversation, model: e.call.model, rewrite: null, call: e.call }))];
+}
+
+/** Every rewrite of the session and its subagent runs and every compaction call, earliest first, whatever the requests tables show. */
 function rewriteRows(session: SessionView): RewriteRow[] {
-  const rowsOf = (conversation: string, timelines: TimelineView[]): RewriteRow[] =>
-    timelines.flatMap((t) => t.requests.flatMap((r) => (r.rewrite ? [{ ts: r.ts, conversation, model: r.model, rewrite: r.rewrite }] : [])));
   return [
-    ...rowsOf('this session', session.timelines),
-    ...session.subagents.flatMap((run) => rowsOf(runName(run.task, session), run.timelines)),
+    ...rowsOf('this session', session.timelines, session.compactionCalls),
+    ...session.subagents.flatMap((run) => rowsOf(<RunName task={run.task} />, run.timelines, run.compactionCalls)),
   ].sort((a, b) => a.ts - b.ts);
 }
 
@@ -27,8 +51,7 @@ export function Rewrites({ session }: { session: SessionView }) {
   const rows = rewriteRows(session);
   if (rows.length === 0) return <p>No rewrites in this session.</p>;
   return (
-    <Details>
-      <DetailsButton of="the rewrites" />
+    <div className="scroll">
       <table>
         <thead>
           <tr>
@@ -37,24 +60,31 @@ export function Rewrites({ session }: { session: SessionView }) {
             <th>Rewrite cause</th>
             <th className="num">Rewritten tokens</th>
             <th className="num">Extra cost</th>
+            <th>Copy</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={`${row.ts}-${i}`}>
+            <TipRow cols={6} key={`${row.ts}-${i}`}>
               <td>{formatTime(row.ts)}</td>
               <td>{row.conversation}</td>
               <td>
-                <CauseCell rewrite={row.rewrite} />
+                {row.rewrite ? (
+                  <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} prices={session.prices} />} />
+                ) : (
+                  <>
+                    compaction
+                    <CompactionCallCell call={row.call} prices={session.prices} />
+                  </>
+                )}
               </td>
-              <td className="num">{formatTokens(row.rewrite.tokens)}</td>
-              <td className="num">
-                <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} />
-              </td>
-            </tr>
+              <td className="num">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
+              <td className="num">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
+              <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
+            </TipRow>
           ))}
         </tbody>
       </table>
-    </Details>
+    </div>
   );
 }

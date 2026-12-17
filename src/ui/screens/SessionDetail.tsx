@@ -1,19 +1,27 @@
-import { useState } from 'react';
+import { Fragment } from 'react';
+import { TipRow } from '../components/TipRow';
 import type { HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
-import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
+import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
+import { routeFragment } from '../lib/route';
+import { Capped } from '../components/Capped';
 import { CauseCell } from '../components/CauseCell';
-import { Details, DetailsButton } from '../components/Details';
 import { ExtraCostCell } from '../components/ExtraCostCell';
 import { NoLogs } from '../components/NoLogs';
 import { Rewrites } from '../components/Rewrites';
+import { Column } from '../components/Column';
+import { RunName } from '../components/RunName';
+import { Cue } from '../components/Cue';
 import { Tip } from '../components/Tip';
-import { costTip, forkTip, formatDuration, formatTokens, requestTip, runName, tokensTip, unpricedTip } from '../lib/format';
-import { formatMoney, formatTime, sessionName } from '../../core/wording';
+import { costTip, formatDuration, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
+import { formatHourMinute, formatMoney, formatTime, sessionName, windowHeading } from '../../core/wording';
 
 const ROW_LIMIT = 200;
+const RUN_LIMIT = 10;
+/** From this many consecutive wakeups of one cause, an away gap shows them as one line. */
+const FOLD_FROM = 3;
 
 function gapTip(r: RequestView): string {
   if (r.prevTs === null) return '';
@@ -28,59 +36,57 @@ interface TimelineProps {
 }
 
 function Timeline({ timeline, prices }: TimelineProps) {
-  const [showAll, setShowAll] = useState(false);
-  const shown = showAll ? timeline.requests : timeline.requests.slice(0, ROW_LIMIT);
-
   return (
-    <>
-      <table>
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Model</th>
-            <th>Badge</th>
-            <th>Gap</th>
-            <th>Stop</th>
-            <th>Rewrite</th>
-            <th className="num">Cost</th>
-            <th className="num">Tokens</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((r, i) => (
-            <tr key={`${r.ts}-${i}`}>
-              <td>{formatTime(r.ts)}</td>
-              <td>{r.model}</td>
-              <td>
-                <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
-                  <span className={`badge ${r.badge}`}>{r.badge}</span>
-                </Tip>
-              </td>
-              <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
-              <td>{r.stop}</td>
-              <td>
-                {r.rewrite && (
-                  <>
-                    <CauseCell rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} />
-                  </>
-                )}
-              </td>
-              <td className="num">
-                <Tip tip={requestTip(r, priceOf(prices, r.model))}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
-              </td>
-              <td className="num">
-                <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!showAll && timeline.requests.length > ROW_LIMIT && (
-        <button type="button" onClick={() => setShowAll(true)}>
-          Show all {timeline.requests.length} requests
-        </button>
+    <Capped items={timeline.requests} cap={ROW_LIMIT}>
+      {(shown) => (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Model</th>
+                <th>Badge</th>
+                <th>Gap</th>
+                <th>Stop</th>
+                <th>Rewrite</th>
+                <th className="num">Cost</th>
+                <th className="num">Tokens</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r, i) => (
+                <TipRow cols={8} key={`${r.ts}-${i}`}>
+                  <td>{formatTime(r.ts)}</td>
+                  <td>{r.model}</td>
+                  <td>
+                    <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
+                      <span className={`badge ${r.badge}`}>
+                        <Cue kind={r.badge} /> {r.badge}
+                      </span>
+                    </Tip>
+                  </td>
+                  <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
+                  <td>{r.stop}</td>
+                  <td>
+                    {r.rewrite && (
+                      <>
+                        <CauseCell rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} />
+                      </>
+                    )}
+                  </td>
+                  <td className="num">
+                    <Tip tip={requestTip(r, priceOf(prices, r.model))}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
+                  </td>
+                  <td className="num">
+                    <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
+                  </td>
+                </TipRow>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
-    </>
+    </Capped>
   );
 }
 
@@ -88,20 +94,50 @@ function Timelines({ timelines, prices }: { timelines: TimelineView[]; prices: R
   return (
     <>
       {timelines.map((t) => (
-        <div key={t.segment}>
-          <Details>
-            <h3>
-              Segment {t.segment + 1}{' '}
-              <small>
-                <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
-              </small>
-            </h3>
-            <DetailsButton of="the requests table of this segment" />
-            <Timeline timeline={t} prices={prices} />
-          </Details>
-        </div>
+        <Fragment key={t.segment}>
+          <h3>
+            Segment {t.segment + 1}, {windowHeading(t)}{' '}
+            <small>
+              <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
+            </small>
+          </h3>
+          <Timeline timeline={t} prices={prices} />
+        </Fragment>
       ))}
     </>
+  );
+}
+
+/** Stretches of at least FOLD_FROM consecutive wakeups with one cause become one array; the others stay single. */
+function foldWakeups(wakeups: WakeupView[]): (WakeupView | WakeupView[])[] {
+  const out: (WakeupView | WakeupView[])[] = [];
+  for (let i = 0; i < wakeups.length; ) {
+    let end = i + 1;
+    while (wakeups[end]?.cause === wakeups[i]?.cause) end++;
+    const stretch = wakeups.slice(i, end);
+    if (stretch.length >= FOLD_FROM) out.push(stretch);
+    else out.push(...stretch);
+    i = end;
+  }
+  return out;
+}
+
+function Wakeup({ wakeup }: { wakeup: WakeupView }) {
+  return (
+    <li>
+      wakeup at {formatTime(wakeup.ts)}: {wakeup.cause}
+    </li>
+  );
+}
+
+function FoldedWakeups({ wakeups }: { wakeups: WakeupView[] }) {
+  return (
+    <li>
+      {wakeups.length} {wakeups[0]?.cause}, {formatHourMinute(wakeups[0]?.ts ?? 0)}-{formatHourMinute(wakeups.at(-1)?.ts ?? 0)}
+      <Capped items={wakeups} cap={0}>
+        {(shown) => shown.length > 0 && <ul>{shown.map((w, i) => <Wakeup key={`${w.ts}-${i}`} wakeup={w} />)}</ul>}
+      </Capped>
+    </li>
   );
 }
 
@@ -115,17 +151,21 @@ function Gap({ gap }: { gap: AwayGapView }) {
         <>
           {' '}
           <Tip tip={`background task time overlapping this gap, from ${formatTime(gap.start)} to ${gap.end ? formatTime(gap.end) : 'the end of the log'}: ${formatDuration(gap.overlapMs)}`}>
-            <span className="badge busy">busy {formatDuration(gap.overlapMs)}</span>
+            <span className="badge busy">
+              <Cue kind="busy" /> {formatDuration(gap.overlapMs)}
+            </span>
           </Tip>
         </>
       )}
       {gap.wakeups.length > 0 && (
         <ul>
-          {gap.wakeups.map((w, i) => (
-            <li key={`${w.ts}-${i}`}>
-              wakeup at {formatTime(w.ts)}: {w.cause}
-            </li>
-          ))}
+          {foldWakeups(gap.wakeups).map((w, i) =>
+            Array.isArray(w) ? (
+              <FoldedWakeups key={`${w[0]?.ts}-${i}`} wakeups={w} />
+            ) : (
+              <Wakeup key={`${w.ts}-${i}`} wakeup={w} />
+            ),
+          )}
         </ul>
       )}
     </li>
@@ -156,13 +196,13 @@ function Notify({ record }: { record: HookRecord }) {
   );
 }
 
-function Run({ run, session, prices }: { run: RunView; session: SessionView; prices: Record<string, ModelPrice> }) {
+function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice> }) {
   const requests = run.timelines.flatMap((t) => t.requests);
   const inputs = costInputs(requests, prices);
   return (
     <details>
       <summary>
-        <Tip tip={`subagent run ${run.id}`}>{runName(run.task, session)}</Tip>: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
+        <RunName task={run.task} />: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
         <Tip tip={costTip("sum of this run's priced requests", inputs)}>{formatMoney(run.cost)}</Tip>,{' '}
         <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
         {run.unpriced > 0 && (
@@ -177,48 +217,50 @@ function Run({ run, session, prices }: { run: RunView; session: SessionView; pri
   );
 }
 
-export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }) {
+/** A plain link to the list: the route hook's hashchange listener changes the screen, as it does for every other link. */
+function BackLink() {
+  return <a href={routeFragment({ name: 'sessions' })}>Back to Sessions</a>;
+}
+
+export function SessionDetail({ id }: { id: string }) {
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
 
-  if (isPending) return <><h1>Session</h1><p role="status">Loading session...</p></>;
+  if (isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
   const missing = isNotFound(error);
   // The list decides between "no session" and "no logs", so a not-found answer waits for it rather than showing the alert.
-  if (missing && listing.isPending) return <><h1>Session</h1><p role="status">Loading session...</p></>;
+  if (missing && listing.isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
   if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
     return (
-      <section>
-        <button type="button" onClick={onBack}>
-          Back to Sessions
-        </button>
-        <h1>Session</h1>
-        {listing.data.found ? (
-          <p className="empty" role="status">
-            No session with this id.
-          </p>
-        ) : (
-          <NoLogs logDir={listing.data.logDir} />
-        )}
-      </section>
+      <Column title="Session">
+        <section className="panel">
+          <BackLink />
+          {listing.data.found ? (
+            <p className="empty" role="status">
+              No session with this id. The link may be old, or its log was removed; Back to Sessions lists the sessions there are.
+            </p>
+          ) : (
+            <NoLogs logDir={listing.data.logDir} />
+          )}
+        </section>
+      </Column>
     );
   }
-  if (error) return <><h1>Session</h1><p role="alert">Could not load session: {error.message}</p></>;
+  if (error) return <Column title="Session"><section className="panel"><p role="alert">Could not load session: {error.message}</p></section></Column>;
 
   const allRequests = sessionRequests(data);
   const inputs = costInputs(allRequests, data.prices);
+  const byCost = [...data.subagents].sort((a, b) => b.cost.point - a.cost.point);
 
   return (
     <section>
-      <button type="button" className="back" onClick={onBack}>
-        Back to Sessions
-      </button>
-      <Details>
-        <h1>
-          <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>
-        </h1>
-        <DetailsButton of="the session summary" />
+      <h1>
+        {nameTip(data) ? <Tip tip={nameTip(data)}>{sessionName(data)}</Tip> : sessionName(data)}
+      </h1>
+      <section className="panel">
+        <BackLink />
         <p>
-          project {data.project}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
+          project <Tip tip={projectTip(data)}>{data.project}</Tip>, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
           <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{formatMoney(data.cost)}</Tip>,{' '}
           <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
           {data.unpriced > 0 && (
@@ -228,40 +270,41 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
             </span>
           )}
         </p>
-      </Details>
-      <h2>Rewrites</h2>
-      <Rewrites session={data} />
-      <h2>Requests</h2>
-      <Timelines timelines={data.timelines} prices={data.prices} />
-      <h2>Away gaps</h2>
-      {data.awayGaps.length === 0 ? (
-        <p>No away gaps.</p>
-      ) : (
-        <Details>
-          <DetailsButton of="the away gaps" />
+      </section>
+      <section className="panel">
+        <h2>Rewrites</h2>
+        <Rewrites session={data} />
+      </section>
+      <section className="panel">
+        <h2>Requests</h2>
+        <Timelines timelines={data.timelines} prices={data.prices} />
+      </section>
+      <section className="panel">
+        <h2>Away gaps</h2>
+        {data.awayGaps.length === 0 ? (
+          <p>No away gaps.</p>
+        ) : (
           <ul>{data.awayGaps.map((g) => <Gap key={g.start} gap={g} />)}</ul>
-        </Details>
-      )}
-      <h2>Notifications</h2>
-      {data.notifies.length === 0 ? (
-        <p>No notifications.</p>
-      ) : (
-        <Details>
-          <DetailsButton of="the notifications" />
+        )}
+      </section>
+      <section className="panel">
+        <h2>Notifications</h2>
+        {data.notifies.length === 0 ? (
+          <p>No notifications.</p>
+        ) : (
           <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} />)}</ul>
-        </Details>
-      )}
-      <h2>Subagent runs</h2>
-      {data.subagents.length === 0 ? (
-        <p>No subagent runs.</p>
-      ) : (
-        <Details>
-          <DetailsButton of="the subagent run summaries" />
-          {data.subagents.map((run) => (
-            <Run key={run.id} run={run} session={data} prices={data.prices} />
-          ))}
-        </Details>
-      )}
+        )}
+      </section>
+      <section className="panel">
+        <h2>Subagent runs</h2>
+        {data.subagents.length === 0 ? (
+          <p>No subagent runs.</p>
+        ) : (
+          <Capped items={byCost} cap={RUN_LIMIT}>
+            {(shown) => shown.map((run) => <Run key={run.id} run={run} prices={data.prices} />)}
+          </Capped>
+        )}
+      </section>
     </section>
   );
 }

@@ -1,13 +1,30 @@
 // Pure: takes a transcript's text, returns numbers and labels only. The only text that
-// leaves this function is the session titles (spec Addendum 2, 52), because ParsedFile is what the parse cache stores.
+// leaves this function is the session titles and the working folders (spec Addendum 2, 52; ui-revision 11), because ParsedFile is what the parse cache stores.
 // The request records' fingerprints are compared in requestRecords.ts and dropped: only which part differs is kept.
 import { addRecord, addShape, newRecords, readRequest, toMissReason, type MissReason, type PrefixPart, type Records, type RecordEntry } from './requestRecords';
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
-export const PARSER_VERSION = 4;
+export const PARSER_VERSION = 8;
 
 export type StopReason = 'tool_use' | 'end_turn' | 'other';
 export type UserClass = 'human' | 'task' | 'handback' | 'other';
+
+/** The numbers Claude Code records with a compaction: the context it summarised and the summary it wrote (the context left after it). */
+export interface CompactionNumbers {
+  trigger: 'manual' | 'auto';
+  contextTokens: number;
+  summaryTokens: number;
+  durationMs: number;
+}
+
+export interface CompactionRecord {
+  /** When the compaction finished, which is when its boundary entry is logged. */
+  ts: number;
+  /** How many requests of the file were logged before the boundary: the one before it is `requests[before - 1]`, the one after `requests[before]`. */
+  before: number;
+  /** null: an older Claude Code recorded no numbers. */
+  numbers: CompactionNumbers | null;
+}
 
 export interface RawRequest {
   ts: number;
@@ -28,6 +45,10 @@ export interface RawRequest {
   changed?: PrefixPart[];
   /** The miss reason Claude Code recorded on the response; absent when it recorded none. */
   missReason?: MissReason;
+  /** Labels the copy table shows, absent when the log does not carry them (older Claude Code versions): the API's message id, Claude Code's request id and its version. */
+  messageId?: string;
+  requestId?: string;
+  version?: string;
 }
 
 export interface BackgroundTask {
@@ -47,6 +68,8 @@ export interface ParseCounts {
 export interface ParsedFile {
   parserVersion: number;
   requests: RawRequest[];
+  /** Every compaction boundary in log order, whether or not a request follows it. */
+  compactions: CompactionRecord[];
   /** User entries that are prompts or wake causes; tool results and meta entries are left out. */
   prompts: { ts: number; cls: UserClass }[];
   scheduleCalls: number[];
@@ -59,6 +82,8 @@ export interface ParsedFile {
   generatedTitle: string | null;
   /** The session this one was forked from, named by the entries it copied; null for a session that is no fork. */
   forkedFrom: string | null;
+  /** The working folders (`cwd`) the entries record, each once, in the order first seen; they name the session's project. */
+  cwds: string[];
   counts: ParseCounts;
 }
 
@@ -76,8 +101,12 @@ interface Entry extends RecordEntry {
   uuid?: string;
   /** On a response: the id of the request record it answers. */
   requestRef?: string;
+  requestId?: unknown;
+  version?: unknown;
   timestamp?: string;
   forkedFrom?: { sessionId?: unknown };
+  cwd?: unknown;
+  compactMetadata?: { trigger?: unknown; preTokens?: unknown; postTokens?: unknown; durationMs?: unknown };
   isMeta?: boolean;
   origin?: { kind?: string };
   promptSource?: string;
@@ -132,12 +161,23 @@ function textOf(content: string | Block[] | undefined): string {
   return content.map((b) => (b?.type === 'text' && typeof b.text === 'string' ? b.text : '')).join('\n');
 }
 
+function toCompactionNumbers(meta: Entry['compactMetadata']): CompactionNumbers | null {
+  const { trigger, preTokens, postTokens, durationMs } = meta ?? {};
+  const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if ((trigger !== 'manual' && trigger !== 'auto') || !isCount(preTokens) || !isCount(postTokens) || !isCount(durationMs)) return null;
+  return { trigger, contextTokens: preTokens, summaryTokens: postTokens, durationMs };
+}
+
+const labelOf = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+
 const titleOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 export function parseTranscript(text: string): ParsedFile {
+  const compactions: CompactionRecord[] = [];
   const out: ParsedFile = {
     parserVersion: PARSER_VERSION,
     requests: [],
+    compactions,
     prompts: [],
     scheduleCalls: [],
     tasks: [],
@@ -146,6 +186,7 @@ export function parseTranscript(text: string): ParsedFile {
     customTitle: null,
     generatedTitle: null,
     forkedFrom: null,
+    cwds: [],
     counts: { linesRead: 0, skipped: 0, otherUser: 0, orphanNotifications: 0, unsplitWrites: 0 },
   };
   const byMessage = new Map<string, RawRequest>();
@@ -177,6 +218,8 @@ export function parseTranscript(text: string): ParsedFile {
       out.forkedFrom ??= source;
       return;
     }
+    const cwd = labelOf(entry.cwd);
+    if (cwd && !out.cwds.includes(cwd)) out.cwds.push(cwd);
     const ts = Date.parse(entry.timestamp ?? '');
     if (Number.isFinite(ts)) {
       out.lastTs = Math.max(out.lastTs, ts);
@@ -189,6 +232,7 @@ export function parseTranscript(text: string): ParsedFile {
       out.generatedTitle = titleOf(entry.aiTitle) ?? out.generatedTitle;
     } else if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
       segment++;
+      compactions.push({ ts: Number.isFinite(ts) ? ts : out.lastTs, before: out.requests.length, numbers: toCompactionNumbers(entry.compactMetadata) });
     } else if (entry.type === 'api-request-shape') {
       addShape(entry, records);
     } else if (entry.type === 'api-request' && Number.isFinite(ts)) {
@@ -249,6 +293,10 @@ function readAssistant(
   if (!known) {
     Object.assign(fresh, readRequest(entry.requestRef, records));
     if (missReason) fresh.missReason = missReason;
+    for (const [name, value] of [['messageId', message.id], ['requestId', entry.requestId], ['version', entry.version]] as const) {
+      const label = labelOf(value);
+      if (label) fresh[name] = label;
+    }
     byMessage.set(key, fresh);
     out.requests.push(fresh);
     if (fresh.writeUnsplit > 0) out.counts.unsplitWrites++;

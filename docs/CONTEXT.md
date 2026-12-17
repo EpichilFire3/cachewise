@@ -1,8 +1,10 @@
 # cachewise glossary
 
-Terms as cachewise uses them. Definitions only; decisions live in the design ledgers.
+Terms as cachewise uses them. Definitions only; decisions live in the issues and commit messages.
 
 **Session.** One top-level Claude Code transcript, `~/.claude/projects/<project>/<sessionId>.jsonl`. Its file name is its session id.
+
+**Project.** The folder a session ran in, as its log's working folder (`cwd`) records it. Not the log folder's encoded name, which cannot be decoded reliably because a dash in a folder name reads the same as a path separator. Its **project name** is the last folder of that path; when two projects share a last folder, each name also carries the folder above it (`work/app`, `oss/app`).
 
 **Subagent run.** A conversation a session delegated, stored under `<project>/<sessionId>/subagents/`. It belongs to its parent session, has its own cache timeline, and its cost counts toward the parent.
 
@@ -28,6 +30,8 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Near miss.** An away gap that ended after its cache went cold, but within one more window of going cold.
 
+**Cache window.** How long a cache entry lives after the start of the request that wrote or read it: 5 minutes or 1 hour. Claude Code chooses it per request, and each request's cache write records which one it got. Not the model's context window.
+
 **Warmth.** The share of a cache timeline's window that is still left at a given moment: 1 at its last request, 0 at expiry and after.
 
 **First write.** The first request of a session, subagent run or fork. It has nothing to read yet, so what it writes is not a rewrite. The first request after a compaction is not a first write: it is compared with the last request before the compaction.
@@ -36,8 +40,26 @@ Terms as cachewise uses them. Definitions only; decisions live in the design led
 
 **Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup.
 
+**Compaction call.** The request Claude Code sends to summarise a conversation when it compacts. The log records its context and summary sizes but not its usage, so cachewise can only estimate its cost: warm when it started inside the window of the last request before it, cold otherwise. Started by the person (manual) or by Claude Code (auto).
+
+**Rewrite alert.** A notification cachewise sends while a session runs, when a new request rewrites at least 20,000 tokens for a rewrite cause other than expiry or compaction.
+
+**Exposure.** What a change that rewrites the cache would cost if made now: for a model switch, the session it is made in; for a tools or plugin change, every warm session at once. An upper bound, since some changes (deferred MCP tools) rewrite nothing.
+
+**Hook receipt.** The server's in-memory note of the last hook post it received: when, from which session, and what it did with it (read early, ignored because the hook route is off, or no such session). Only the hook route produces one, so it shows the hook works where the log watcher would refresh the page anyway. Lost when cachewise stops.
+
+**Status line report.** The cache state Claude Code hands its status line command, as the status line snippet forwards it: the session id and Claude Code's `prompt_cache` reading (window, warm, expiry, its count of misses and their causes). Held in memory for a live session only. Claude Code's miss is its own count by its own rules; it is not a rewrite, and its causes are not rewrite causes.
+
+**Plan usage.** How much of the subscription's session and weekly limits is used, and when each resets, as Claude Code's `/usage` command prints it. Read only when the person asks, never stored.
+
 **Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 
 **Replay.** Re-pricing a set of past cache timelines as if a given policy had been in force.
 
 **Price file.** The dated, editable table of per-model prices and cache multipliers that every cost figure is computed from.
+
+**Working.** The inputs and arithmetic behind a figure: the token counts, prices and multipliers it was computed from. Every figure carries its working; where it shows depends on the display mode.
+
+**Display mode.** How the interface presents the same information, chosen by one switch and kept per browser. **Regular** may carry information by icon, hover-revealed action, colour paired with a shape, and a popover holding a figure's working. **Accessible** carries the same information as visible text: icons with labels, actions always shown, colour cues with their word, working printed under its figure. Neither mode hides information the other shows.
+
+**Demo data.** The made-up sample log folder committed with cachewise and opened by `--demo`. Its timestamps are moved to the present at startup and a ticker adds made-up requests while it runs, all in a temporary copy; it contains no real project, title or prompt, and it never reads the person's own logs.

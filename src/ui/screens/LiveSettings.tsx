@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
 import { isMinutes, MAX_MINUTES } from '../../core/hook';
 import { CHANNELS } from '../../core/live';
+import { receiptLine, type Receipt } from '../../core/statusLine';
+import { formatHourMinute } from '../../core/wording';
 import { useSettings } from '../api/history';
 import { useLive, useUpdateLiveSettings, useWindowsStatus } from '../api/live';
 import { askPermission, currentPermission } from '../lib/notify';
+import { routeFragment } from '../lib/route';
 import { HookLine } from './HookReplay';
 
 /** Long enough for the second digit of 15 to follow the first, so that 1 is not saved on the way. */
@@ -54,16 +57,31 @@ function MinutesField({ saved, save }: MinutesFieldProps) {
   );
 }
 
+/** The reason a switch cannot be changed in the demo, which holds the hook route and every notification off. */
+const OffInDemo = () => <> Off in demo mode</>;
+
+/** The line for the last post of one route; with none it says what that means and links to the Guide's hook section. */
+function ReceiptLine({ kind, receipt, startedAt }: { kind: 'hook' | 'statusLine'; receipt: Receipt<string> | null; startedAt: number }) {
+  if (receipt) return <p>{receiptLine(kind, receipt)}</p>;
+  const [none, one] = kind === 'hook' ? ['No hook is set up, or none has fired', 'one'] : ['No status line is set up, or none has reported', 'it'];
+  return (
+    <p>
+      {none} since cachewise started at {formatHourMinute(startedAt)}. <a href={routeFragment({ name: 'guide', section: 'hooks' })}>The Guide</a> shows how to set {one} up.
+    </p>
+  );
+}
+
 export function LiveSettings() {
   const { data, isPending, error } = useLive();
   const update = useUpdateLiveSettings();
-  const hook = useSettings().data?.hook;
+  const serverSettings = useSettings().data;
+  const hook = serverSettings?.hook;
   const { data: windows, isPending: isWindowsPending, error: windowsError } = useWindowsStatus();
   const [permission, setPermission] = useState(currentPermission);
 
-  if (isPending) return <p role="status">Loading live settings...</p>;
-  if (error) return <p role="alert">Could not load live settings: {error.message}</p>;
-  const { settings } = data;
+  if (isPending) return <section className="panel"><p role="status">Loading live settings...</p></section>;
+  if (error) return <section className="panel"><p role="alert">Could not load live settings: {error.message}</p></section>;
+  const { settings, receipts, demo } = data;
   const isRefused = permission === 'denied' || permission === 'unsupported';
   // Windows takes over from a refused browser, so the hook is unable to notify only once Windows is known not to be available (Failure 32).
   const isUnable = isRefused && windows !== undefined && !windows.available;
@@ -75,21 +93,24 @@ export function LiveSettings() {
   }
 
   return (
-    <>
+    <section className="panel">
       <h2>Live</h2>
       <p>File watching is always on. The settings below are kept by the server and apply to every open tab.</p>
       <p>
         <label>
-          <input type="checkbox" checked={settings.hookRoute} onChange={(e) => update.mutate({ hookRoute: e.target.checked })} /> Claude Code hook route: a
+          <input type="checkbox" checked={settings.hookRoute} disabled={demo} onChange={(e) => update.mutate({ hookRoute: e.target.checked })} /> Claude Code hook route: a
           hook event makes the watcher read early
         </label>
+        {demo && <OffInDemo />}
       </p>
+      <ReceiptLine kind="hook" receipt={receipts.hook} startedAt={receipts.startedAt} />
       <p>
         <label>
-          <input type="checkbox" checked={settings.notifyOn} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
+          <input type="checkbox" checked={settings.notifyOn} disabled={demo} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
         </label>{' '}
         <MinutesField saved={settings.notifyBeforeMinutes} save={(minutes) => update.mutateAsync({ notifyBeforeMinutes: minutes })} />{' '}
         minutes before the cache goes cold, notify with the wake cost
+        {demo && <OffInDemo />}
       </p>
       {hook && <HookLine hook={hook} />}
       <p>
@@ -103,11 +124,19 @@ export function LiveSettings() {
             }}
           >
             <option value="browser">Browser</option>
-            <option value="windows">Windows</option>
+            {windows?.available && <option value="windows">Windows</option>}
           </select>
         </label>{' '}
         A fired notify goes to this channel, and to the other one when this one cannot deliver.
       </p>
+      <p>
+        <label>
+          <input type="checkbox" checked={settings.rewriteAlerts} disabled={demo} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify
+          when a new request rewrites 20,000 tokens or more for a model switch, an early prefix change or an unknown cause
+        </label>
+        {demo && <OffInDemo />}
+      </p>
+      {serverSettings && <p>Rewrites in the loaded logs that would have sent an alert: {serverSettings.alertCount === 0 ? 'none' : serverSettings.alertCount}.</p>}
       {windows && !windows.available && (
         <p className="warn" role="status">
           Windows notifications are not available on this machine (Windows PowerShell cannot be reached){settings.notifyChannel === 'windows' ? ': the browser is used instead' : ''}.
@@ -135,10 +164,28 @@ export function LiveSettings() {
       {update.error && <p role="alert">Could not save the setting: {update.error.message}</p>}
       <h3>Hook snippet</h3>
       <p>
-        Paste this into Claude Code's settings to make the hook route work. cachewise never writes it there. The command gives up after a second and always
-        exits 0, so a stopped server never blocks Claude Code.
+        Paste one of these into Claude Code's settings to make the hook route work, the one for where Claude Code runs. cachewise never writes it there. The
+        command gives up after a second and always exits 0, so a stopped server never blocks Claude Code.
       </p>
+      <h4>macOS, Linux, WSL, Git Bash</h4>
       <pre>{data.hookSnippet}</pre>
-    </>
+      <h4>Windows PowerShell</h4>
+      <pre>{data.hookSnippetPowerShell}</pre>
+      <h3>Status line snippet</h3>
+      <p>
+        Paste this into Claude Code's settings to show Claude Code's own reading of the cache on each live card, beside cachewise's. It prints a short cache
+        line in the status line and sends the session id and Claude Code's cache reading to 127.0.0.1 and your port, and nothing else of the status line
+        input. It is the same text for sh, Git Bash, PowerShell and cmd, and it gives up on a stopped server within a fraction of a second. cachewise does
+        not write the settings file, and there is no switch here: pasting the snippet is what turns the report on.
+      </p>
+      <ul>
+        <li>Needs Claude Code 2.1.251 or later; the miss causes need 2.1.260 or later.</li>
+        <li>Reports the main conversation only.</li>
+        <li>Checked in the terminal CLI. The VS Code extension's panel has not been checked.</li>
+        <li>Claude Code takes one status line per settings file, so pasting this replaces a status line already there.</li>
+      </ul>
+      <pre>{data.statusLineSnippet}</pre>
+      <ReceiptLine kind="statusLine" receipt={receipts.statusLine} startedAt={receipts.startedAt} />
+    </section>
   );
 }

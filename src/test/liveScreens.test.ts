@@ -43,10 +43,29 @@ const SNIPPET = JSON.stringify({
   },
 });
 
-const HOOK_ON: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', notifyOnSince: T0 - MIN };
+const SNIPPET_POWERSHELL = JSON.stringify({
+  hooks: {
+    Stop: [{ hooks: [{ type: 'command', command: 'exit 0' }] }],
+    UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'exit 0' }] }],
+  },
+});
+
+const STATUS_LINE_SNIPPET = JSON.stringify({ statusLine: { type: 'command', command: 'true' } });
+
+const HOOK_ON: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', rewriteAlerts: true, notifyOnSince: T0 - MIN };
 
 function liveResponse(cards: LiveCard[], settings: Settings = HOOK_ON): LiveResponse {
-  return { logDir: '/logs', found: true, now: NOW, cards, settings, hookSnippet: SNIPPET };
+  return {
+    logDir: '/logs',
+    found: true,
+    now: NOW,
+    cards,
+    settings,
+    receipts: { startedAt: T0, hook: null, statusLine: null },
+    hookSnippet: SNIPPET,
+    hookSnippetPowerShell: SNIPPET_POWERSHELL,
+    statusLineSnippet: STATUS_LINE_SNIPPET,
+  };
 }
 
 function seededLive(response: LiveResponse): QueryClient {
@@ -121,6 +140,7 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
       {
         id: view.id,
         project: view.project,
+        projectPath: view.projectPath,
         title: null,
         startTs: view.startTs,
         requestCount: view.requestCount,
@@ -131,6 +151,7 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
         checkedDates: ['2026-11-30'],
         inputs: NO_INPUTS,
         forkedFrom: null,
+        coldSince: null,
       },
     ],
     totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES },
@@ -142,7 +163,7 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
 }
 
 function timeline(client: QueryClient): string {
-  return textOf(render(client, createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined })));
+  return textOf(render(client, createElement(SessionDetail, { id: SESSION_ID })));
 }
 
 describe('SessionDetail notify lines', () => {

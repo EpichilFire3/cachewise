@@ -1,7 +1,7 @@
 # cachewise: project idea
 
-Status: idea stage, nothing built. Written 2026-12-08. Updated 2026-12-10: added Memory Hooks (3.10) and Smart Keep-Warm (3.11).
-Companion research: "AI / Agents / Inference: Project Ideas and Prior Art" (https://claude.ai/artifact/Gk1dTicruAqYphPEE8RvWx), where this idea started as ideas I1 (trace replay and KV simulator) and I7 (cache-aware router).
+Status: the design written before the build, kept as it was. The [README](../README.md) says what is built. Written 2026-12-08. Updated 2026-12-10: added Memory Hooks (3.10) and Smart Keep-Warm (3.11).
+This idea came out of the author's own research notes, as ideas I1 (trace replay and KV simulator) and I7 (cache-aware router).
 
 Citations look like [S12] and point to the numbered list in section 12. Where a number is a measurement, it is labelled with who measured it. Where it is my own arithmetic, it says so.
 
