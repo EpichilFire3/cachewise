@@ -15,13 +15,13 @@ export function createReceipts() {
     /** Forgets every report, as the server stopping does. */
     clear: (): void => reports.clear(),
     current: (): Receipts => ({ startedAt, hook, statusLine }),
-    hookReceived: (sessionId: string, outcome: HookOutcome): void => {
-      hook = { at: Date.now(), sessionId, outcome };
+    hookReceived: (sessionId: string, sessionName: string | null, outcome: HookOutcome): void => {
+      hook = { at: Date.now(), sessionId, sessionName, outcome };
     },
     /** The report is kept only for a known session; the receipt says which. */
-    statusLineReceived: (sessionId: string, report: StatusLineReport, isKnown: boolean): void => {
-      if (isKnown) reports.set(sessionId, report);
-      statusLine = { at: report.at, sessionId, outcome: isKnown ? 'kept' : 'no such session' };
+    statusLineReceived: (sessionId: string, sessionName: string | null, report: StatusLineReport): void => {
+      if (sessionName !== null) reports.set(sessionId, report);
+      statusLine = { at: report.at, sessionId, sessionName, outcome: sessionName === null ? 'no such session' : 'kept' };
     },
     /** Drops the report of a session whose card is no longer live. */
     prune: (cards: LiveCard[]): void => {

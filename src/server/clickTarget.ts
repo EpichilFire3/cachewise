@@ -25,7 +25,7 @@ export const detailUrl = (sessionId: string, port: number): string => `http://12
 export async function clickTarget(session: SessionView, logDir: string, port: number): Promise<string> {
   const detail = detailUrl(session.id, port);
   try {
-    const [text, installed] = await Promise.all([readFile(join(logDir, session.project, `${session.id}.jsonl`), 'utf8'), isHelperInstalled()]);
+    const [text, installed] = await Promise.all([readFile(join(logDir, session.folder, `${session.id}.jsonl`), 'utf8'), isHelperInstalled()]);
     const { folder, isVsCode } = sessionOrigin(text);
     return isVsCode && installed && folder ? focusUrl(session.id, folder) : detail;
   } catch {

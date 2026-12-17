@@ -163,6 +163,7 @@ describe('Shell screen', () => {
         {
           id: view.id,
           project: view.project,
+          projectPath: view.projectPath,
           title: null,
           startTs: view.startTs,
           requestCount: view.requestCount,
@@ -248,7 +249,7 @@ describe('Live now group', () => {
 
   // Behaviour 22 and 52: a title names the session; an untitled session with no start is named by its project.
   it('shows each session by the name the Live screen shows', () => {
-    const cards = [live('live-a', 'Alpha'), { ...WAITING, sessionId: 'live-z', title: null, startTs: null, project: 'proj-z' }, live('live-c', 'Charlie')];
+    const cards = [live('live-a', 'Alpha'), { ...WAITING, sessionId: 'live-z', title: null, startTs: null, project: 'proj-z', projectPath: '/home/u/proj-z' }, live('live-c', 'Charlie')];
 
     expect(sessionEntries(shell(seededLive(cards), { name: 'replay' }))).toEqual([
       { href: '#/sessions/live-a', text: expect.stringContaining('alpha') },

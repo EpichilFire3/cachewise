@@ -3,10 +3,11 @@ import { tokenTotal } from '../../core/sessions';
 import { differs, missesLine, saysLine } from '../../core/statusLine';
 import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
-import { EXPOSURE_NOTE, forkTip, formatClock, formatCountdown, formatTokens, priceTip, runName, tokensTip } from '../lib/format';
+import { EXPOSURE_NOTE, formatClock, formatCountdown, formatTokens, nameTip, priceTip, projectTip, tokensTip } from '../lib/format';
 import { formatDayTime, formatMoney, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
 import { useNow } from '../lib/useNow';
 import { Details, DetailsButton } from './Details';
+import { RunName } from './RunName';
 import { Tip } from './Tip';
 
 interface LiveCardProps {
@@ -94,7 +95,7 @@ export function LiveCard({ card }: LiveCardProps) {
     <Details>
       <article className="card">
         <h2>
-          <Tip tip={`session ${card.sessionId}, project ${card.project}${forkTip(card.forkedFrom)}`}>{name}</Tip> {card.title && <small>{card.project}</small>}{' '}
+          {nameTip(card) ? <Tip tip={nameTip(card)}>{name}</Tip> : name} {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
           <span className={`badge state-${state}`}>{label}</span>
         </h2>
         <WarmthMeter card={card} now={now} cold={state === 'cold'} />
@@ -138,7 +139,7 @@ export function LiveCard({ card }: LiveCardProps) {
           <ul>
             {card.runs.map((run) => (
               <li key={run.id}>
-                <Tip tip={`subagent run ${run.id}`}>{runName(run.task, card)}</Tip>:{' '}
+                <RunName task={run.task} />:{' '}
                 {run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : `cold since ${formatDayTime(run.expiresAt)}`}
               </li>
             ))}

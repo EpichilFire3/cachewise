@@ -62,8 +62,14 @@ describe('Rewrites list', () => {
     expect({ found: positions.every((p) => p >= 0), ordered: [...positions].sort((x, y) => x - y) }).toEqual({ found: true, ordered: positions });
   });
 
-  it('names the subagent run of a rewrite as the page names it', async () => {
-    expect(rewritesSection(await pageOf(listFixture))).toContain('index the repo (explore)');
+  // Ticket #50, Behaviour 13: the run's agent type, then its description. Whether the list, on the parent's page,
+  // adds the parent in brackets is ruled in the ledger's Round 1 repairs (the finding and the spec's "under its parent" disagree).
+  it('names the subagent run of a rewrite by its agent type, then its description', async () => {
+    const section = rewritesSection(await pageOf(listFixture));
+
+    const type = section.indexOf('explore');
+    const description = section.indexOf('index the repo');
+    expect({ type: type >= 0, description: description >= 0, typeFirst: type < description }).toEqual({ type: true, description: true, typeFirst: true });
   });
 
   it('shows the rewrite cause on the list row', async () => {

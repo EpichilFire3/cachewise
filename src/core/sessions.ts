@@ -78,7 +78,12 @@ export interface ForkSource {
 
 export interface SessionView {
   id: string;
+  /** The log folder's name, which the server reads the transcript from; never shown. */
+  folder: string;
+  /** The project's name, which the history derives once over every project; buildSession starts it as the log folder's name. */
   project: string;
+  /** The project's working folder, null when no session of its log folder records one. */
+  projectPath: string | null;
   /** The latest custom title, else the latest generated one; null when the log has neither. */
   title: string | null;
   /** The first request, else the first timestamped entry; null when the log has no timestamped entry. */
@@ -324,7 +329,9 @@ export function buildSession(
   const first = parsed.requests.reduce((min, r) => Math.min(min, r.ts), Infinity);
   const view: SessionView = {
     id,
+    folder: project,
     project,
+    projectPath: null,
     title: parsed.customTitle ?? parsed.generatedTitle ?? null,
     startTs: Number.isFinite(first) ? first : parsed.firstTs,
     forkedFrom: parsed.forkedFrom === null ? null : { id: parsed.forkedFrom, session: null },

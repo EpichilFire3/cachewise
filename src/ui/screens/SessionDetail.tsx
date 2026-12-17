@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
-import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type SessionView, type TimelineView } from '../../core/sessions';
+import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
 import { CauseCell } from '../components/CauseCell';
@@ -9,8 +9,9 @@ import { Details, DetailsButton } from '../components/Details';
 import { ExtraCostCell } from '../components/ExtraCostCell';
 import { NoLogs } from '../components/NoLogs';
 import { Rewrites } from '../components/Rewrites';
+import { RunName } from '../components/RunName';
 import { Tip } from '../components/Tip';
-import { costTip, forkTip, formatDuration, formatTokens, requestTip, runName, tokensTip, unpricedTip } from '../lib/format';
+import { costTip, formatDuration, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
 import { formatMoney, formatTime, sessionName, windowHeading } from '../../core/wording';
 
 const ROW_LIMIT = 200;
@@ -156,13 +157,13 @@ function Notify({ record }: { record: HookRecord }) {
   );
 }
 
-function Run({ run, session, prices }: { run: RunView; session: SessionView; prices: Record<string, ModelPrice> }) {
+function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice> }) {
   const requests = run.timelines.flatMap((t) => t.requests);
   const inputs = costInputs(requests, prices);
   return (
     <details>
       <summary>
-        <Tip tip={`subagent run ${run.id}`}>{runName(run.task, session)}</Tip>: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
+        <RunName task={run.task} />: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
         <Tip tip={costTip("sum of this run's priced requests", inputs)}>{formatMoney(run.cost)}</Tip>,{' '}
         <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
         {run.unpriced > 0 && (
@@ -214,11 +215,11 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       </button>
       <Details>
         <h1>
-          <Tip tip={`session ${data.id}${forkTip(data.forkedFrom)}`}>{sessionName(data)}</Tip>
+          {nameTip(data) ? <Tip tip={nameTip(data)}>{sessionName(data)}</Tip> : sessionName(data)}
         </h1>
         <DetailsButton of="the session summary" />
         <p>
-          project {data.project}, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
+          project <Tip tip={projectTip(data)}>{data.project}</Tip>, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
           <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{formatMoney(data.cost)}</Tip>,{' '}
           <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
           {data.unpriced > 0 && (
@@ -258,7 +259,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
         <Details>
           <DetailsButton of="the subagent run summaries" />
           {data.subagents.map((run) => (
-            <Run key={run.id} run={run} session={data} prices={data.prices} />
+            <Run key={run.id} run={run} prices={data.prices} />
           ))}
         </Details>
       )}
