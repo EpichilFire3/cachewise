@@ -59,7 +59,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
                 <td>
                   <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
                     <span className={`badge ${r.badge}`}>
-                      {r.badge !== 'uncached' && <Cue kind={r.badge} />} {r.badge}
+                      <Cue kind={r.badge} /> {r.badge}
                     </span>
                   </Tip>
                 </td>
@@ -120,7 +120,9 @@ function Gap({ gap }: { gap: AwayGapView }) {
         <>
           {' '}
           <Tip tip={`background task time overlapping this gap, from ${formatTime(gap.start)} to ${gap.end ? formatTime(gap.end) : 'the end of the log'}: ${formatDuration(gap.overlapMs)}`}>
-            <span className="badge busy">busy {formatDuration(gap.overlapMs)}</span>
+            <span className="badge busy">
+              <Cue kind="busy" /> {formatDuration(gap.overlapMs)}
+            </span>
           </Tip>
         </>
       )}

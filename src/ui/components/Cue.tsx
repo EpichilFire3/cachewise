@@ -6,6 +6,8 @@ const CUES = {
   cold: { icon: 'snowflake', word: 'cold' },
   more: { icon: 'arrow-up', word: 'more' },
   less: { icon: 'arrow-down', word: 'less' },
+  uncached: { icon: 'ban', word: 'uncached' },
+  busy: { icon: 'clock', word: 'busy' },
 } as const satisfies Record<string, { icon: IconName; word: string }>;
 
 type CueKind = keyof typeof CUES;

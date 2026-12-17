@@ -99,7 +99,7 @@ button.tip { padding: 0; font: inherit; color: inherit; background: none; border
 .working dt { color: var(--fg); font-weight: 600; margin-top: 0.25rem; }
 .working dd { margin: 0; }
 .working-row td { padding-top: 0; font-weight: 400; background: var(--panel); }
-.icon { vertical-align: -0.125em; }
+.icon svg { width: 1em; height: 1em; vertical-align: -0.125em; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cue-more { color: var(--warn); }
 .cue-warm { color: var(--warm); }
