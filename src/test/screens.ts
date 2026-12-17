@@ -19,7 +19,12 @@ export function hovers(markup: string): string[] {
 
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#x27;': "'", '&#39;': "'" };
 
-/** The text of markup: tags read as spaces, entities decoded, whitespace collapsed; case kept. */
+/**
+ * The text of markup: tags read as spaces, entities decoded, whitespace collapsed and trimmed. It differs
+ * from liveFixtures.ts textOf in keeping the letter case, which its callers need: they look for texts
+ * whose case is part of what is checked (replayScreen.test.ts's upper-case tips) and compare a popover's
+ * text with the page's text unchanged. textOf lower-cases and decodes only `&amp;` and the apostrophe.
+ */
 export function textIn(markup: string): string {
   return markup
     .replace(/<!--[\s\S]*?-->/g, '')

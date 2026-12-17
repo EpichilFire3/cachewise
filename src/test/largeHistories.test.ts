@@ -159,7 +159,7 @@ describe('GET /api/replay on a large log folder', () => {
   );
 });
 
-/** The text of the markup outside any SVG <title>, a native tooltip that Behaviour 16 (ticket #49) does not use: where the chart's inputs are shown now. */
+/** The text of the markup outside any SVG <title>, a native tooltip that Behaviour 16 does not use: the text in which a chart shows its inputs. */
 function shownText(markup: string): string {
   return markup.replace(/<title[^>]*>[\s\S]*?<\/title>/g, '').replace(/<[^>]*>/g, ' ');
 }

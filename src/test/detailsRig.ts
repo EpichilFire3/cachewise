@@ -24,7 +24,8 @@ function shownTextNodes(node: FakeNode): FakeNode[] {
   return node.childNodes.flatMap(shownTextNodes);
 }
 
-function elOf(element: FakeElement): El {
+/** An element of the fake page as theme.ts reads one: its tag, its classes and its attribute names. */
+export function elOf(element: FakeElement): El {
   return {
     tag: element.nodeName.toLowerCase(),
     classes: (element.getAttribute('class') ?? '').split(/\s+/).filter((c) => c !== ''),
@@ -61,7 +62,8 @@ export interface Page {
   unmount: () => Promise<void>;
 }
 
-async function settle(): Promise<void> {
+/** Lets React draw and its queued work run: three turns of the event loop. */
+export async function settle(): Promise<void> {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve));
 }
 

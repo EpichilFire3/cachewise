@@ -11,9 +11,8 @@ import { SESSION_ID } from './liveFixtures';
 import { NOW, WAITING } from './shellFixtures';
 import { screenData } from './shellScreens';
 
-// Ticket #25, criterion 5, repaired for ticket #49 Behaviour 16: "No "Show details" button exists." The
-// Show details control of ticket #25 is gone from every screen, so there is nothing to press. The tree is
-// mounted on a fake page (detailsRig.ts), as a browser draws it, and no button on it says show details.
+// Ticket #25, criterion 5, and Behaviour 16: "No "Show details" button exists." The tree is mounted on a
+// fake page (detailsRig.ts), as a browser draws it, and no button on it says show details.
 
 const pages: Page[] = [];
 

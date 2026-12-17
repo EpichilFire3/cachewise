@@ -10,7 +10,7 @@ import { NOW, WAITING } from './shellFixtures';
 import { keyboardStops, SCREENS, shellScreen } from './shellScreens';
 import { attrOf, buttonsIn } from './theme';
 
-// Ticket #25, criterion 5 (WCAG 4.1.2, 1.3.1, 2.1.1), repaired for ticket #49 Behaviour 16: "In Regular, a
+// Ticket #25, criterion 5 (WCAG 4.1.2, 1.3.1, 2.1.1), and Behaviour 16: "In Regular, a
 // figure's working ... open in a popover built on the browser's own popover feature. A popover opens on
 // pointer hover and on keyboard focus of its trigger ... Every trigger is focusable and tied to its popover
 // for assistive technology. The browser's native `title` tooltip is not used for any of this. No "Show

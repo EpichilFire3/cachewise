@@ -23,13 +23,13 @@ import { NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
 import { hides } from './theme';
 
-// Ticket #32 (origin discovered; the ticket body and the owner's ruling are the authority), repaired for
-// ticket #49. Ruling A: each chart gets a table of every value its hover showed, per bar, point or marker
-// with its inputs, under the chart; the table is reached by keyboard and read by a screen reader. Since
-// ticket #49 (Behaviour 16) no "Show details" button exists and the native tooltip, an SVG <title> text
-// included, is not used for a figure's working, so the table is on the page without any press and a chart
-// carries no SVG hover. The tree is mounted on the fake page of detailsRig.ts; read in a table means held
-// in the shown text of the page's tables.
+// Ticket #32 (origin discovered; the ticket body and the owner's ruling are the authority) and Behaviour
+// 16. Ruling A: each chart gets a table of every value its hover showed, per bar, point or marker with its
+// inputs, under the chart; the table is reached by keyboard and read by a screen reader. Behaviour 16: "The
+// browser's native `title` tooltip is not used for any of this. No "Show details" button exists." So the
+// table is on the page without any press, and a chart carries no SVG hover (an SVG <title> text is a native
+// tooltip). The tree is mounted on the fake page of detailsRig.ts; read in a table means held in the shown
+// text of the page's tables.
 
 const pages: Page[] = [];
 

@@ -13,8 +13,8 @@ import { textIn } from './screens';
 // "no caching" reference line, the away-gap histogram with non-busy and busy series, the
 // break-even curve from 0 to 8 hours with the non-busy away gaps marked, and the value of the
 // next ping with its zero line. Spec 12: every displayed number has its inputs shown, among them the
-// price file's checked date. Since ticket #49 (Behaviour 16) the native title tooltip, an SVG <title>
-// text included, is not used for any of this: a chart's values are the rows of the table under it
+// price file's checked date. Behaviour 16: "The browser's native `title` tooltip is not used for any of
+// this"; an SVG <title> text is such a tooltip. A chart's values are the rows of the table under it
 // (ChartValues, one row per bar, point or marker), and their text is the page's text.
 
 /** The text of the markup outside any SVG <title> element, which is a native tooltip and no part of what a chart shows. */

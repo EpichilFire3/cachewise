@@ -13,7 +13,7 @@ import {
   type Rule,
 } from './theme';
 
-// Ticket #20, criteria 1, 2 and 3. The theme's colours are read from src/ui/styles.css: the light values
+// Ticket #20, criteria 1 and 2. The theme's colours are read from src/ui/styles.css: the light values
 // on the root rule outside any media query, the dark values under prefers-color-scheme: dark.
 // Criterion 1: in either scheme every pair of the six series colours (--s0 to --s5) differs by a
 // CIEDE2000 difference of at least 15 under normal vision and simulated protanopia, deuteranopia and
@@ -22,8 +22,6 @@ import {
 // Criterion 2: the warning line, drawn through the .warn rule's color, is neither the cold nor the warm
 // colour and reaches 4.5:1 against the canvas (bg) and the panel in both schemes. The ticket's "a colour
 // of its own that is not on the heat ramp" is asserted against heat-0 to heat-4.
-// Criterion 3 (the dark state dots) is no longer asserted here: Behaviour 17 tells a cache state by its
-// icon as well as its colour, and no state dot is read any more (ticket #49).
 
 const inDark = inMedia(/prefers-color-scheme\s*:\s*dark/);
 const lightVars = rootVars(unconditional);

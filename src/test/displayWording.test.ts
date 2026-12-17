@@ -13,7 +13,7 @@ import { popovers, renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 
 // Ticket #31 (a browser pass; no spec, the ticket body is the authority): the hook line over a range and
-// at one minute, the hook table's popovers at one minute (Behaviour 16: a hover is a popover since ticket #49), and the token count in the break-even text.
+// at one minute, the hook table's popovers at one minute (Behaviour 16: in Regular a figure's working opens in a popover), and the token count in the break-even text.
 
 afterEach(() => {
   vi.useRealTimers();

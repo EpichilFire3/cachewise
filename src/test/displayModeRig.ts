@@ -1,9 +1,9 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { vi } from 'vitest';
-import { norm } from './detailsRig';
+import { elOf, norm, settle } from './detailsRig';
 import { elementsIn, FakeElement, type FakeNode, openPage } from './fakePage';
-import { hides, type El } from './theme';
+import { hides } from './theme';
 
 // The display mode on the fake page of fakePage.ts (Behaviour 15, Failure 29). Browser storage is faked
 // at its boundary, in each of the states the spec names: holding a mode or not, refusing a write,
@@ -129,18 +129,6 @@ function stubWindow(): void {
   }));
   vi.stubGlobal('scrollTo', () => undefined);
   vi.stubGlobal('EventSource', NoStream);
-}
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve));
-}
-
-function elOf(element: FakeElement): El {
-  return {
-    tag: element.nodeName.toLowerCase(),
-    classes: (element.getAttribute('class') ?? '').split(/\s+/).filter((c) => c !== ''),
-    attrs: [...element.attributes.keys()],
-  };
 }
 
 function kept(node: FakeNode): boolean {

@@ -18,6 +18,16 @@ export interface FakeEvent {
   defaultPrevented: boolean;
   preventDefault: () => void;
   stopPropagation: () => void;
+  /** A popover's toggle events carry the state it leaves and the state it enters. */
+  oldState?: 'open' | 'closed';
+  newState?: 'open' | 'closed';
+}
+
+/** What an event carries besides its type and key: whether it bubbles (true unless said), and a toggle's states. */
+export interface FireOptions {
+  bubbles?: boolean;
+  oldState?: 'open' | 'closed';
+  newState?: 'open' | 'closed';
 }
 
 type Listener = (event: FakeEvent) => void;
@@ -73,26 +83,31 @@ export class FakeNode {
     const at = this.listeners.findIndex((l) => l.type === type && l.listener === listener);
     if (at >= 0) this.listeners.splice(at, 1);
   }
-  /** Sends the event down the path to this node and back up, capture listeners first. */
-  fire(type: string, key?: string): void {
+  /** Sends the event down the path to this node and back up, capture listeners first; an event that does not bubble goes back up no further than this node. */
+  fire(type: string, key?: string, options: FireOptions = {}): FakeEvent {
+    const { bubbles = true, oldState, newState } = options;
     const event: FakeEvent = {
       type,
       target: this,
       key,
-      bubbles: true,
+      bubbles,
       timeStamp: 0,
       defaultPrevented: false,
       preventDefault: () => {
         event.defaultPrevented = true;
       },
       stopPropagation: () => undefined,
+      ...(oldState === undefined ? {} : { oldState }),
+      ...(newState === undefined ? {} : { newState }),
     };
     const path: FakeNode[] = [];
     for (let node: FakeNode | null = this; node; node = node.parentNode) path.push(node);
-    for (const [nodes, capture] of [[path.toReversed(), true], [path, false]] as const) {
+    const upward: FakeNode[] = bubbles ? path : [this];
+    for (const [nodes, capture] of [[path.toReversed(), true], [upward, false]] as const) {
       const called = nodes.flatMap((node) => node.listeners).filter((l) => l.type === type && l.capture === capture);
       for (const { listener } of called) listener(event);
     }
+    return event;
   }
 }
 
@@ -153,6 +168,51 @@ export class FakeElement extends FakeNode {
   blur(): void {
     if (this.ownerDocument) this.ownerDocument.activeElement = this.ownerDocument.body;
   }
+  // The browser's popover feature: an element with the popover attribute is hidden until shown, and
+  // `:popover-open` matches it while it is shown. Showing or hiding sends beforetoggle (which can stop a
+  // show) and toggle, neither bubbling. One popover's showing does not close another here.
+  showPopover(): void {
+    this.#setPopover(true);
+  }
+  hidePopover(): void {
+    this.#setPopover(false);
+  }
+  togglePopover(options?: boolean | { force?: boolean }): boolean {
+    const force = typeof options === 'boolean' ? options : options?.force;
+    this.#setPopover(force ?? !this.#popoverOpen());
+    return this.#popoverOpen();
+  }
+  /** The fake page knows the selectors of a state the person acts below set: shown, hovered, focused, focused by keyboard. */
+  matches(selector: string): boolean {
+    const page = this.ownerDocument;
+    switch (selector.trim()) {
+      case ':popover-open':
+        return this.#popoverOpen();
+      case ':hover':
+        return page?.hovered != null && this.contains(page.hovered);
+      case ':focus':
+        return page?.activeElement === this;
+      case ':focus-visible':
+        return page?.activeElement === this && page.focusVisible;
+      default:
+        throw new Error(`the fake page does not match ${selector}`);
+    }
+  }
+  #popoverOpen(): boolean {
+    return this.ownerDocument?.openPopovers.includes(this) ?? false;
+  }
+  #setPopover(open: boolean): void {
+    const page = this.ownerDocument;
+    if (!this.hasAttribute('popover')) throw new DOMException('The element has no popover attribute.', 'NotSupportedError');
+    if (page === null) throw new DOMException('The element is not on a page.', 'InvalidStateError');
+    if (this.#popoverOpen() === open) return;
+    const states: FireOptions = open ? { bubbles: false, oldState: 'closed', newState: 'open' } : { bubbles: false, oldState: 'open', newState: 'closed' };
+    const before = this.fire('beforetoggle', undefined, states);
+    if (open && before.defaultPrevented) return;
+    if (open) page.openPopovers.push(this);
+    else page.openPopovers.splice(page.openPopovers.indexOf(this), 1);
+    this.fire('toggle', undefined, states);
+  }
   /** What the person's key does to the field's text, with the event a browser sends for it. */
   edit(next: (text: string) => string): void {
     this.#typed = next(this.#typed);
@@ -167,6 +227,12 @@ export class FakeDocument extends FakeNode {
   readonly head: FakeElement;
   readonly body: FakeElement;
   activeElement: FakeNode;
+  /** The popovers shown, the last shown last. */
+  readonly openPopovers: FakeElement[] = [];
+  /** The element the mouse is over, by pointerOnto and pointerOff. */
+  hovered: FakeElement | null = null;
+  /** Whether the focus last arrived by keyboard (focusOnto) rather than by a click. */
+  focusVisible = false;
   constructor() {
     super(9, '#document', null);
     this.documentElement = this.createElement('html');
@@ -199,6 +265,143 @@ export class FakeDocument extends FakeNode {
 export function elementsIn(node: FakeNode): FakeElement[] {
   const own = node instanceof FakeElement ? [node] : [];
   return [...own, ...node.childNodes.flatMap(elementsIn)];
+}
+
+// A person's acts, as a browser turns them into events. A bubbling event goes on past the page to the
+// window when a rig has given the window events (displayModeRig.ts does), its target the page's node. What
+// a browser does by default follows the events: a popover's light dismiss after pointerup, the toggle of
+// an invoker's (popovertarget) popover after an uncancelled click, and the close of the last shown popover
+// that light dismiss closes after an uncancelled Escape.
+
+interface WindowEvents {
+  dispatchEvent?: (event: Event) => boolean;
+}
+
+/** Fires the event on the node, then on the window if it bubbles; a cancel on either is the event's. */
+function dispatch(node: FakeNode, type: string, key?: string, options: FireOptions = {}): FakeEvent {
+  const event = node.fire(type, key, options);
+  const win = globalThis as unknown as WindowEvents;
+  if (event.bubbles && typeof win.dispatchEvent === 'function') {
+    const outer = new Event(type, { cancelable: true });
+    Object.defineProperties(outer, { target: { value: node }, key: { value: key } });
+    win.dispatchEvent(outer);
+    if (outer.defaultPrevented) event.preventDefault();
+  }
+  return event;
+}
+
+/** How a popover closes: auto (the attribute empty or "auto") and hint by light dismiss and Escape, manual only when hidden. */
+function popoverKind(element: FakeElement): 'auto' | 'hint' | 'manual' {
+  const value = (element.getAttribute('popover') ?? '').trim().toLowerCase();
+  if (value === '' || value === 'auto') return 'auto';
+  return value === 'hint' ? 'hint' : 'manual';
+}
+
+/** The elements naming the popover in popovertarget: its invokers. */
+function invokersOf(popover: FakeElement): FakeElement[] {
+  const id = popover.getAttribute('id');
+  const page = popover.ownerDocument;
+  return id === null || page === null ? [] : elementsIn(page).filter((e) => e.getAttribute('popovertarget') === id);
+}
+
+/** Hides every shown auto or hint popover that neither holds the node nor has an invoker holding it. */
+function lightDismiss(node: FakeNode): void {
+  for (const popover of [...(node.ownerDocument?.openPopovers ?? [])].reverse()) {
+    if (popoverKind(popover) === 'manual' || popover.contains(node) || invokersOf(popover).some((invoker) => invoker.contains(node))) continue;
+    popover.hidePopover();
+  }
+}
+
+/** A click's default on an invoker: the nearest button holding the node toggles, shows or hides the popover its popovertarget names. */
+function invoke(node: FakeNode): void {
+  let button: FakeNode | null = node;
+  while (button !== null && !(button instanceof FakeElement && button.nodeName === 'BUTTON')) button = button.parentNode;
+  if (!(button instanceof FakeElement) || button.hasAttribute('disabled')) return;
+  const id = button.getAttribute('popovertarget');
+  const page = button.ownerDocument;
+  const popover = id === null || page === null ? undefined : elementsIn(page).find((e) => e.getAttribute('id') === id && e.hasAttribute('popover'));
+  if (popover === undefined) return;
+  const action = (button.getAttribute('popovertargetaction') ?? 'toggle').toLowerCase();
+  if (action === 'show') popover.showPopover();
+  else if (action === 'hide') popover.hidePopover();
+  else popover.togglePopover();
+}
+
+const FOCUSABLE = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
+
+/** The element a click focuses: the nearest one holding the node that takes focus, or none. */
+function focusableAround(node: FakeNode): FakeElement | null {
+  for (let at: FakeNode | null = node; at !== null; at = at.parentNode) {
+    if (!(at instanceof FakeElement)) continue;
+    if (FOCUSABLE.has(at.nodeName) || (at.nodeName === 'A' && at.hasAttribute('href')) || at.hasAttribute('tabindex')) return at;
+  }
+  return null;
+}
+
+/** Moves the focus on the page to the element, or off any element when null: blur and focusout on the one losing it, focus and focusin on the one gaining it. */
+function moveFocus(page: FakeDocument | null, to: FakeElement | null, byKeyboard: boolean): void {
+  if (page === null) return;
+  const was = page.activeElement;
+  if (was === to) return;
+  page.focusVisible = byKeyboard;
+  if (was instanceof FakeElement && was !== page.body) {
+    was.blur();
+    was.fire('blur', undefined, { bubbles: false });
+    dispatch(was, 'focusout');
+  }
+  if (to === null) return;
+  to.focus();
+  to.fire('focus', undefined, { bubbles: false });
+  dispatch(to, 'focusin');
+}
+
+/** A mouse moving onto the element: pointerover and mouseover, each with its enter event, which does not bubble. */
+export function pointerOnto(element: FakeElement): void {
+  if (element.ownerDocument) element.ownerDocument.hovered = element;
+  dispatch(element, 'pointerover');
+  element.fire('pointerenter', undefined, { bubbles: false });
+  dispatch(element, 'mouseover');
+  element.fire('mouseenter', undefined, { bubbles: false });
+}
+
+/** A mouse moving off the element onto nothing that has a listener. */
+export function pointerOff(element: FakeElement): void {
+  if (element.ownerDocument?.hovered === element) element.ownerDocument.hovered = null;
+  dispatch(element, 'pointerout');
+  element.fire('pointerleave', undefined, { bubbles: false });
+  dispatch(element, 'mouseout');
+  element.fire('mouseleave', undefined, { bubbles: false });
+}
+
+/** The keyboard's focus arriving on the element, as Tab brings it. */
+export function focusOnto(element: FakeElement): void {
+  moveFocus(element.ownerDocument, element, true);
+}
+
+/**
+ * A mouse click on the element. With `focuses`, the press moves the focus to what it lands on, as
+ * Chromium and Firefox do; without, the focus stays where it is, as Safari leaves it on a clicked button.
+ */
+export function clickOn(element: FakeElement, focuses = true): void {
+  dispatch(element, 'pointerdown');
+  dispatch(element, 'mousedown');
+  if (focuses) moveFocus(element.ownerDocument, focusableAround(element), false);
+  dispatch(element, 'pointerup');
+  lightDismiss(element);
+  dispatch(element, 'mouseup');
+  const click = dispatch(element, 'click');
+  if (!click.defaultPrevented) invoke(element);
+}
+
+/** A key pressed and let go where the focus is. */
+export function pressKey(page: FakeDocument, key: string): void {
+  const at = page.activeElement;
+  const down = dispatch(at, 'keydown', key);
+  if (key === 'Escape' && !down.defaultPrevented) {
+    const last = [...page.openPopovers].reverse().find((popover) => popoverKind(popover) !== 'manual');
+    last?.hidePopover();
+  }
+  dispatch(at, 'keyup', key);
 }
 
 export interface OpenPage {
