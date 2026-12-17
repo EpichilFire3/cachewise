@@ -367,6 +367,22 @@ describe('cachewise --demo processes and connections', () => {
     RUN_MS,
   );
 
+  // Ticket #53 "While the demo runs, no child process exists"; spec Behaviour 26 "no process is started". Settings asks
+  // GET /api/live/windows each time it opens, and on real logs that route starts Windows PowerShell.
+  it(
+    'has no child process after GET /api/live/windows',
+    async () => {
+      const demo = await startDemo(await place());
+      const response = await fetch(`${demo.url}/api/live/windows`);
+      await response.arrayBuffer();
+
+      const children = childrenOf(demo.pid);
+
+      expect({ status: response.status, children }).toEqual({ status: 200, children: [] });
+    },
+    RUN_MS,
+  );
+
   it(
     'holds no socket to an address other than 127.0.0.1',
     async () => {
