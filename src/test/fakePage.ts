@@ -168,6 +168,11 @@ export class FakeElement extends FakeNode {
   blur(): void {
     if (this.ownerDocument) this.ownerDocument.activeElement = this.ownerDocument.body;
   }
+  /** The page has no layout, so every element reports one box of the same size, well inside the window displayModeRig.ts gives the page. */
+  getBoundingClientRect(): { x: number; y: number; left: number; top: number; right: number; bottom: number; width: number; height: number; toJSON: () => object } {
+    const box = { x: 100, y: 100, left: 100, top: 100, right: 140, bottom: 120, width: 40, height: 20 };
+    return { ...box, toJSON: () => box };
+  }
   // The browser's popover feature: an element with the popover attribute is hidden until shown, and
   // `:popover-open` matches it while it is shown. Showing or hiding sends beforetoggle (which can stop a
   // show) and toggle, neither bubbling. One popover's showing does not close another here.

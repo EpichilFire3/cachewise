@@ -111,9 +111,11 @@ class NoStream {
   }
 }
 
-/** The window members a browser has and the fake page lacks: its events, matchMedia (a mouse, no motion preference), scrolling and the event stream. */
+/** The window members a browser has and the fake page lacks: its events, its size, matchMedia (a mouse, no motion preference), scrolling and the event stream. */
 function stubWindow(): void {
   const events = new EventTarget();
+  vi.stubGlobal('innerWidth', 1280);
+  vi.stubGlobal('innerHeight', 800);
   vi.stubGlobal('addEventListener', events.addEventListener.bind(events));
   vi.stubGlobal('removeEventListener', events.removeEventListener.bind(events));
   vi.stubGlobal('dispatchEvent', events.dispatchEvent.bind(events));
