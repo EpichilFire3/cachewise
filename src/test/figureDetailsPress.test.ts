@@ -101,7 +101,7 @@ describe('Show details', () => {
 
 const SCREENS: { name: string; screen: () => ReactElement }[] = [
   { name: 'Sessions', screen: () => createElement(Sessions, { onOpen: () => undefined }) },
-  { name: 'Session detail', screen: () => createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined }) },
+  { name: 'Session detail', screen: () => createElement(SessionDetail, { id: SESSION_ID }) },
   { name: 'Replay', screen: () => createElement(Replay) },
   { name: 'Settings', screen: () => createElement(Settings) },
 ];

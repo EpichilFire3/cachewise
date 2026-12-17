@@ -65,7 +65,7 @@ describe('Session detail screen', () => {
           [['sessions'], sessions],
           [['sessions', id], detail],
         ],
-        createElement(SessionDetail, { id, onBack: () => undefined }),
+        createElement(SessionDetail, { id }),
         SCREEN_NOW,
       ),
     ).not.toThrow();

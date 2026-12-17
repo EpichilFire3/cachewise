@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveMarkup, ownRules } from './panelScreens';
-import { buttonsIn, declared, elementAt, elementOf, elementWithValues, resolve, rootVars, rulesCovering, unconditional, words, type El } from './theme';
-import { buttonInCell, buttonWith, detailMarkup, sessionsMarkup } from './themeScreens';
+import { buttonsIn, declared, elementAt, elementOf, elementWithValues, ownRules, resolve, rootVars, rulesCovering, unconditional, words, type El } from './theme';
+import { buttonInCell, buttonWith, detailMarkup, liveMarkup, sessionsMarkup } from './themeScreens';
 
 // ui-revision Behaviour 5 and 6 (ticket #48). Buttons come in three kinds by class name on a button
 // element (bundle seam): primary (the class primary, filled), secondary (no kind class, outlined) and

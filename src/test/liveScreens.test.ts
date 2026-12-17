@@ -161,7 +161,7 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
 }
 
 function timeline(client: QueryClient): string {
-  return textOf(render(client, createElement(SessionDetail, { id: SESSION_ID, onBack: () => undefined })));
+  return textOf(render(client, createElement(SessionDetail, { id: SESSION_ID })));
 }
 
 describe('SessionDetail notify lines', () => {

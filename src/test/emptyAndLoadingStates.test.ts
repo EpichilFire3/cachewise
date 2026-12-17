@@ -33,7 +33,7 @@ describe('loading state', () => {
   const screens: { name: string; screen: () => ReactElement }[] = [
     { name: 'Live', screen: () => createElement(Live) },
     { name: 'Sessions', screen: () => createElement(Sessions, { onOpen: () => undefined }) },
-    { name: 'Session detail', screen: () => createElement(SessionDetail, { id: 'sess-1', onBack: () => undefined }) },
+    { name: 'Session detail', screen: () => createElement(SessionDetail, { id: 'sess-1' }) },
     {
       name: 'Live settings',
       screen: () => {

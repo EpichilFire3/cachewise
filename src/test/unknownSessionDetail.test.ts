@@ -63,7 +63,7 @@ async function detailAfterAnswer(loaded: Loaded, id: string, history: 'loaded' |
   await sessionQuery(client, id)();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(SCREEN_NOW);
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(SessionDetail, { id, onBack: () => undefined })));
+  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(SessionDetail, { id })));
 }
 
 /** A found history holding one session, sess-1. */

@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bothSheets } from './panelScreens';
-import { elementAt, elementWithValues } from './theme';
+import { bothSheets, elementAt, elementWithValues } from './theme';
 import { sessionsMarkup } from './themeScreens';
 
 // ui-revision Behaviour 10 (ticket #48): the sorted column of a table shows an arrow for its direction
