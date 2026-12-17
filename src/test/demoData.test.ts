@@ -33,6 +33,14 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/[\\/]$/,
 
 const keyOf = (entry: Entry): string => `${entry.file}#${entry.line}`;
 
+/** The shipped sample (src/server/demoLogs.json, file path to file text): each file's count of non-empty lines, by path with / separators. */
+function sampleLineCounts(): Map<string, number> {
+  const shipped = JSON.parse(readFileSync(join(ROOT, 'src', 'server', 'demoLogs.json'), 'utf8')) as Record<string, string>;
+  return new Map(
+    Object.entries(shipped).map(([file, text]) => [file.split(/[\\/]/).join('/'), text.split('\n').filter((line) => line.trim() !== '').length]),
+  );
+}
+
 describe('prepareDemo folders', () => {
   it('makes the log and home folders inside the system temporary folder', async () => {
     const tmp = await tempDir();
@@ -52,9 +60,15 @@ describe('demo timestamps', () => {
   it('puts the newest sample entry 3 minutes before startup', async () => {
     const demo = await startDemo(START);
 
-    const before = (await entriesOf(demo.logDir)).map(stampOf).filter((at) => at < START);
+    // Sample entries are the shipped sample's own lines: the first N lines of each sample file, N being that file's
+    // line count in demoLogs.json. The ticker only appends after them, whatever stamp it gives its lines.
+    const sample = sampleLineCounts();
+    const stamps = (await entriesOf(demo.logDir))
+      .filter((entry) => entry.line < (sample.get(entry.file.split(/[\\/]/).join('/')) ?? 0))
+      .map(stampOf)
+      .filter((at) => !Number.isNaN(at));
 
-    expect(Math.max(...before)).toBe(START - 3 * MIN);
+    expect(Math.max(...stamps)).toBe(START - 3 * MIN);
   });
 
   it('writes the first ticker request to the first ticker session at startup', async () => {
