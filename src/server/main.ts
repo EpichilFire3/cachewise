@@ -41,7 +41,8 @@ else if (command.kind === 'error') {
   // From src/server (npm start) and from dist/server (the installed command) alike, dist/ui is two folders up and then dist/ui.
   const uiDir = fileURLToPath(new URL('../../dist/ui', import.meta.url));
   try {
-    const running = await startServer(config, uiDir, runPowerShell);
+    // The demo starts no process, so it gets no PowerShell step: Windows notifications are unavailable and Settings reads that as such.
+    const running = await startServer(config, uiDir, command.demo ? undefined : runPowerShell);
     console.log(`cachewise on http://127.0.0.1:${running.port}\nlogs: ${config.logDir}\nhome: ${config.homeDir}`);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;

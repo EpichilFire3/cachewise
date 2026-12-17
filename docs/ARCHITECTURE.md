@@ -117,7 +117,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   anywhere. Plan usage is never stored and is not in the live state.
 - `--demo` writes only inside its own two new temp folders (the copied sample and a home folder), ignores
   `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`, holds the hook route, notify and rewrite alerts off, answers Check plan
-  usage with made-up figures and starts no process.
+  usage with made-up figures and starts no process: `main.ts` gives the server no PowerShell step, so
+  Windows notifications are unavailable and `/api/live/windows` answers without starting one or reading the user's registry or files.
 - Some state is held in memory only and is lost when the server stops or, for a report, when the
   session's card leaves Live: the status line reports (held by `server/receipts.ts`, kept
   per known live session from the `/api/statusline` post, and carried on each live card), the hook
