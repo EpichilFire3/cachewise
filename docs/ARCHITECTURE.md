@@ -32,7 +32,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   5-minute, all 1-hour, fixed pings, smart keep-warm) and under the two Claude Code settings that move part
   of the history to the 1-hour window (shown as text, never read or written), and `replayCharts.ts`
   builds the histogram and the two curves; `howItWorks.ts` holds the numbers of the
-  How it works screen (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
+  How it works section of the Guide (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
   ping arithmetic. `planUsage.ts` reads the session and week lines of Claude Code's `/usage` output and drops the rest. `live.ts` builds a live session's card (state, countdown,
   wake costs, recommendation), the exposure summed over the cards that are not cold, the replay gate behind the advice and the hook
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
@@ -70,7 +70,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
 - `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
-  Replay, Settings and How it works; `api/` the query hooks; `components/` and `lib/` the shared
+  Replay, Settings and the Guide (usage first, then the How it works theory); `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
   the figure in Accessible mode), the display mode kept in browser storage under one key
   (`lib/displayMode.ts`, switched by `DisplayModeSwitch.tsx`) and the Copy button that

@@ -23,6 +23,7 @@ function summary(k: number): SessionSummary {
     title: `Session ${pad(k, 2)}`,
     startTs: T0 + k * HOUR,
     forkedFrom: null,
+    coldSince: null,
     requestCount: k,
     subagentCount: k,
     cost,

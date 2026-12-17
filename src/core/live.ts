@@ -149,6 +149,12 @@ const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
 
 const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
 
+/** When the session's last request's window ended, so its cache went cold; null: the session has no request. */
+export function coldSince(session: Pick<SessionView, 'timelines'>): number | null {
+  const last = lastOf(session.timelines);
+  return last ? windowEnd(last) : null;
+}
+
 /** Uncached input plus reads plus writes: what waking the cache has to carry. */
 export const inputTotal = (t: Tokens): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
 

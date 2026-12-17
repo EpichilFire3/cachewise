@@ -7,9 +7,10 @@ import { NoLogs } from '../components/NoLogs';
 import { RewriteTotalsTable } from '../components/RewriteTotalsTable';
 import { Column } from '../components/Column';
 import { Tip } from '../components/Tip';
-import { Icon } from '../components/Icon';
+import { NameTip, SessionCost } from '../components/SessionTips';
 import { TipRow } from '../components/TipRow';
-import { costTip, formatTokens, nameTip, projectTip, tokensTip } from '../lib/format';
+import { costTip, formatTokens, projectTip, tokensTip } from '../lib/format';
+import { routeFragment } from '../lib/route';
 import { formatMoney, formatTime, sessionName } from '../../core/wording';
 
 const ROW_LIMIT = 50;
@@ -46,7 +47,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
       <Column title="Sessions">
         <section className="panel">
           <p className="empty" role="status">
-            No sessions in the log folder yet.
+            No sessions in the log folder yet. A session appears here once Claude Code has run one; the <a href={routeFragment({ name: 'guide', section: 'first-visit' })}>Guide</a> shows what to do first.
           </p>
         </section>
       </Column>
@@ -87,14 +88,8 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                         <button type="button" className="quiet link" onClick={() => onOpen(s.id)}>
                           {sessionName(s)}
                         </button>
-                        {nameTip(s) && (
-                          <>
-                            {' '}
-                            <Tip tip={nameTip(s)} of={sessionName(s)}>
-                              <Icon name="info" label="about this session's name" />
-                            </Tip>
-                          </>
-                        )}
+                        {' '}
+                        <NameTip session={s} />
                       </td>
                       <td>
                         <Tip tip={projectTip(s)}>{s.project}</Tip>
@@ -110,13 +105,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                         <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
                       </td>
                       <td className="num">
-                        <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
-                        {s.unpriced > 0 && (
-                          <span className="warn">
-                            {' '}
-                            - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
-                          </span>
-                        )}
+                        <SessionCost session={s} />
                       </td>
                       <td className="num">
                         <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>

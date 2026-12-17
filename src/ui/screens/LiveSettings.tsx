@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { isMinutes, MAX_MINUTES } from '../../core/hook';
 import { CHANNELS } from '../../core/live';
-import { receiptLine } from '../../core/statusLine';
+import { receiptLine, type Receipt } from '../../core/statusLine';
+import { formatHourMinute } from '../../core/wording';
 import { useSettings } from '../api/history';
 import { useLive, useUpdateLiveSettings, useWindowsStatus } from '../api/live';
 import { askPermission, currentPermission } from '../lib/notify';
+import { routeFragment } from '../lib/route';
 import { HookLine } from './HookReplay';
 
 /** Long enough for the second digit of 15 to follow the first, so that 1 is not saved on the way. */
@@ -58,6 +60,17 @@ function MinutesField({ saved, save }: MinutesFieldProps) {
 /** The reason a switch cannot be changed in the demo, which holds the hook route and every notification off. */
 const OffInDemo = () => <> Off in demo mode</>;
 
+/** The line for the last post of one route; with none it says what that means and links to the Guide's hook section. */
+function ReceiptLine({ kind, receipt, startedAt }: { kind: 'hook' | 'statusLine'; receipt: Receipt<string> | null; startedAt: number }) {
+  if (receipt) return <p>{receiptLine(kind, receipt)}</p>;
+  const [none, one] = kind === 'hook' ? ['No hook is set up, or none has fired', 'one'] : ['No status line is set up, or none has reported', 'it'];
+  return (
+    <p>
+      {none} since cachewise started at {formatHourMinute(startedAt)}. <a href={routeFragment({ name: 'guide', section: 'hooks' })}>The Guide</a> shows how to set {one} up.
+    </p>
+  );
+}
+
 export function LiveSettings() {
   const { data, isPending, error } = useLive();
   const update = useUpdateLiveSettings();
@@ -90,7 +103,7 @@ export function LiveSettings() {
         </label>
         {demo && <OffInDemo />}
       </p>
-      <p>{receiptLine('hook', receipts.hook, receipts.startedAt)}</p>
+      <ReceiptLine kind="hook" receipt={receipts.hook} startedAt={receipts.startedAt} />
       <p>
         <label>
           <input type="checkbox" checked={settings.notifyOn} disabled={demo} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
@@ -172,7 +185,7 @@ export function LiveSettings() {
         <li>Claude Code takes one status line per settings file, so pasting this replaces a status line already there.</li>
       </ul>
       <pre>{data.statusLineSnippet}</pre>
-      <p>{receiptLine('statusLine', receipts.statusLine, receipts.startedAt)}</p>
+      <ReceiptLine kind="statusLine" receipt={receipts.statusLine} startedAt={receipts.startedAt} />
     </section>
   );
 }

@@ -6,11 +6,12 @@ import { CostGraph } from '../components/CostGraph';
 import { EarlyChange } from '../components/EarlyChange';
 import { NoLogs } from '../components/NoLogs';
 import { PrefixBlocks } from '../components/PrefixBlocks';
-import { Column } from '../components/Column';
+import { GuideHeading } from '../components/GuideHeading';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
 import { formatDuration, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
 import { formatMoney, WINDOW_NAMES } from '../../core/wording';
+import { routeFragment } from '../lib/route';
 import { usePlayback } from '../lib/usePlayback';
 
 const CHANGED_AT = 3;
@@ -82,21 +83,28 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
   );
 }
 
+/** The Guide's last section: the theory, with the loaded history's numbers or made-up ones. */
 export function HowItWorks() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <Column title="How it works"><section className="panel"><p role="status">Loading...</p></section></Column>;
-  if (error) return <Column title="How it works"><section className="panel"><p role="alert">Could not load the replay numbers: {error.message}</p></section></Column>;
+  if (isPending) return <section className="panel"><GuideHeading section="how" /><p role="status">Loading...</p></section>;
+  if (error) return <section className="panel"><GuideHeading section="how" /><p role="alert">Could not load the replay numbers: {error.message}</p></section>;
   const mine = data.found ? data.replay.howItWorks : null;
 
   return (
-    <Column title="How it works">
+    <>
       <section className="panel">
+        <GuideHeading section="how" />
         <p>A cache that goes cold makes the next message cost more: the whole prefix is written again instead of read. Drag the time away and watch it happen.</p>
-        {!data.found && <NoLogs logDir={data.logDir} />}
-        {!mine && <p className="empty">These are examples: there is no priced request in the history, so the screen uses made-up numbers.</p>}
+        {!data.found && <NoLogs logDir={data.logDir} isInGuide />}
+        {!mine && (
+          <p className="empty">
+            These are examples: there is no priced request in the history, so the screen uses made-up numbers. Run a session on a model that has a price and they become yours; <a href={routeFragment({ name: 'settings' })}>Settings</a>{' '}
+            lists the models that have one.
+          </p>
+        )}
       </section>
       <Explainer how={mine ?? EXAMPLE} isExample={!mine} />
-    </Column>
+    </>
   );
 }

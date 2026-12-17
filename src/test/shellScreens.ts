@@ -51,7 +51,7 @@ export const SCREENS: { name: string; route: Route }[] = [
   { name: 'Session detail', route: { name: 'session', id: SESSION_ID } },
   { name: 'Replay', route: { name: 'replay' } },
   { name: 'Settings', route: { name: 'settings' } },
-  { name: 'How it works', route: { name: 'how' } },
+  { name: 'Guide', route: { name: 'guide' } },
   { name: 'Not found', route: { name: 'notFound' } },
 ];
 

@@ -151,6 +151,7 @@ function seededDetail(notifies: HookRecord[]): QueryClient {
         checkedDates: ['2026-11-30'],
         inputs: NO_INPUTS,
         forkedFrom: null,
+        coldSince: null,
       },
     ],
     totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES },

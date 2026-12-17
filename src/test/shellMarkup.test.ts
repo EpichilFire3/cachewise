@@ -104,15 +104,9 @@ describe('Shell links', () => {
   });
 
   // Behaviour 20: the order Live, Sessions, Replay, Settings, each addressed to its fragment; Behaviour 21
-  // (spec L1): a fifth link "How it works" at "#/how". Where the fifth sits among the others is not stated,
-  // so the four keep their order and the fifth is present exactly once.
-  it('links the screens live, sessions, replay, settings in order, and a fifth link to #/how', () => {
-    const links = screenLinks(shell(new QueryClient(), { name: 'replay' }));
-
-    expect({ four: links.filter((href) => href !== '#/how'), how: links.filter((href) => href === '#/how') }).toEqual({
-      four: ['#/live', '#/sessions', '#/replay', '#/settings'],
-      how: ['#/how'],
-    });
+  // (spec L1): "The rail lists Live, Sessions, Replay, Settings and Guide", so the fifth link is "#/guide", last.
+  it('links the screens live, sessions, replay, settings in order, and a fifth link to #/guide', () => {
+    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/live', '#/sessions', '#/replay', '#/settings', '#/guide']);
   });
 
   // Behaviour 21: the link of the screen being shown, and no other.
@@ -149,7 +143,7 @@ describe('Shell screen', () => {
   it('keeps the rail five screen links and adds a link to #/live from the not-found route', () => {
     const links = screenLinks(shell(new QueryClient(), { name: 'notFound' }));
 
-    expect([...links].sort()).toEqual(['#/how', '#/live', '#/live', '#/replay', '#/sessions', '#/settings']);
+    expect([...links].sort()).toEqual(['#/guide', '#/live', '#/live', '#/replay', '#/sessions', '#/settings']);
   });
 
   // Failure 30: the session detail's existing not-found message, not the shell's "No such page.". The
@@ -174,6 +168,7 @@ describe('Shell screen', () => {
           checkedDates: ['2026-11-30'],
           inputs: NO_INPUTS,
           forkedFrom: null,
+          coldSince: null,
         },
       ],
       totals: { cost: view.cost, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES },

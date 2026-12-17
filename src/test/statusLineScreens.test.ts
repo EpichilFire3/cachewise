@@ -89,13 +89,6 @@ describe('Settings receipts', () => {
     expect(receiptParts(text, 'last hook received at 10:00:05', 'read early')).toEqual(SAID);
   });
 
-  // Behaviour 33 quotes "No hook received since cachewise started at <HH:MM>".
-  it('shows no hook received since cachewise started in Settings', () => {
-    const text = said(settingsMarkup(NO_RECEIPTS));
-
-    expect(text).toContain('no hook received since cachewise started at 09:58');
-  });
-
   // Behaviour 39 quotes "Last status line report at <HH:MM:SS> from session <...>: <outcome>"; ticket #50 Behaviour 14:
   // the line names the session by its session name, not by characters of its id.
   it('shows the status line receipt line in Settings', () => {
@@ -104,11 +97,19 @@ describe('Settings receipts', () => {
     expect(receiptParts(text, 'last status line report at 10:00:05', 'kept')).toEqual(SAID);
   });
 
-  // Behaviour 39 quotes "No status line report since cachewise started at <HH:MM>".
-  it('shows no status line report since cachewise started in Settings', () => {
-    const text = said(settingsMarkup(NO_RECEIPTS));
+  // ui-revision Behaviour 23 ("Every empty state says what it means and what to do next, with a link to the Guide
+  // where one helps") replaces Behaviour 39's empty sentence, as it does for the hook line. The new sentence is not
+  // quoted and carries no marker (ledger Ruling 10), so only the link to the Guide's hooks section, which covers the
+  // status line, is read: one more such link with no status line report than with one, a hook receipt held in both
+  // so the hook line's own link is absent from both (as hookEmptyState.test.ts reads it).
+  it('links the empty status line line to #/guide/hooks given no status line report received', () => {
+    const hook = { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'read early' } as const;
+    const hooksLinks = (markup: string) => [...markup.matchAll(/<a\b[^>]*href="#\/guide\/hooks"/g)].length;
 
-    expect(text).toContain('no status line report since cachewise started at 09:58');
+    const received = hooksLinks(settingsMarkup({ ...NO_RECEIPTS, hook, statusLine: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'kept' } }));
+    const none = hooksLinks(settingsMarkup({ ...NO_RECEIPTS, hook, statusLine: null }));
+
+    expect(none).toBe(received + 1);
   });
 });
 

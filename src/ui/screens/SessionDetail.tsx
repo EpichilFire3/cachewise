@@ -237,7 +237,7 @@ export function SessionDetail({ id }: { id: string }) {
           <BackLink />
           {listing.data.found ? (
             <p className="empty" role="status">
-              No session with this id.
+              No session with this id. The link may be old, or its log was removed; Back to Sessions lists the sessions there are.
             </p>
           ) : (
             <NoLogs logDir={listing.data.logDir} />

@@ -1,3 +1,4 @@
+import { ChartEmpty } from './ChartEmpty';
 import { ChartTips } from './ChartTips';
 import { ChartValues } from './ChartValues';
 
@@ -50,7 +51,7 @@ interface LineChartProps {
 
 export function LineChart({ title, series, formatX, formatY, marks = [], zeroLine = false, marker, reference }: LineChartProps) {
   const points = series.flatMap((s) => s.points);
-  if (points.length === 0) return <p className="empty">Nothing to draw yet.</p>;
+  if (points.length === 0) return <ChartEmpty />;
   const xs = points.map((p) => p.x);
   const ys = series.filter((s) => s.id !== reference).flatMap((s) => s.points.map((p) => p.y));
   const referenceTop = Math.max(...series.filter((s) => s.id === reference).flatMap((s) => s.points.map((p) => p.y)));

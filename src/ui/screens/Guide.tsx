@@ -1,0 +1,111 @@
+import { useEffect, type ReactNode } from 'react';
+import { Column } from '../components/Column';
+import { GuideHeading } from '../components/GuideHeading';
+import { GUIDE_SECTIONS, guideHeadingId, routeFragment, type GuideSection } from '../lib/route';
+import { HowItWorks } from './HowItWorks';
+
+const GLOSSARY: [term: string, definition: string][] = [
+  ['Cache window', "How long a cache entry lives after the start of the request that wrote or read it: 5 minutes or 1 hour. Claude Code chooses it per request, and each request's cache write records which one it got. Not the model's context window."],
+  ['Warmth', "The share of a cache timeline's window that is still left at a given moment: 1 at its last request, 0 at expiry and after."],
+  ['Request gap', 'Wall time between two consecutive requests on the same cache timeline, from one reply to the next. Whether a rewrite was an expiry is judged from the start of one request to the start of the next, because the cache is counted from when a request starts.'],
+  ['Away gap', "The time from a reply that ends the agent's turn (it is waiting for you) to your next prompt in that session. Wakeups do not end it."],
+  ['Wakeup', 'A request inside an away gap that none of your prompts caused. Its cause is a task notification, a subagent hand-back, a scheduled wakeup or other.'],
+  ['Rewrite', 'Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least 2,000 tokens.'],
+  ['Rewrite cause', "Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. Recorded when Claude Code's log names it, worked out otherwise. Not the cause of a wakeup."],
+  ['Policy', 'A rule for what happens to a cache timeline across gaps, such as always the 5-minute window, always the 1-hour window, or keep-warm pings. Replays compare policies.'],
+  ['Replay', 'Pricing past cache timelines again as if a given policy had been in force.'],
+  ['Break-even', "Where a ping pays for itself: the chance you come back, times the penalty it avoids, equals the ping's cost."],
+  ['Ping', 'A keep-warm request: a read of the last cached prefix with a few output tokens, sent before the window runs out so the cache stays warm.'],
+  ['Exposure', 'What a change that rewrites the cache would cost if made now: a model switch for the session it is made in, a tools or plugin change for every warm session at once. An upper bound, since some changes (deferred MCP tools) rewrite nothing.'],
+];
+
+function Section({ id, children }: { id: GuideSection; children: ReactNode }) {
+  return (
+    <section className="panel">
+      <GuideHeading section={id} />
+      {children}
+    </section>
+  );
+}
+
+/** The Guide: how to use cachewise first, the theory behind it last. A section's fragment (`#/guide/hooks`) moves focus to its title. */
+export function Guide({ section }: { section?: GuideSection }) {
+  useEffect(() => {
+    if (section) document.getElementById(guideHeadingId(section))?.focus();
+  }, [section]);
+
+  return (
+    <Column title="Guide">
+      <section className="panel">
+        <h2>In this guide</h2>
+        <nav aria-label="Guide sections">
+          <ol>
+            {GUIDE_SECTIONS.map((s) => (
+              <li key={s.id}>
+                <a href={routeFragment({ name: 'guide', section: s.id })}>{s.label}</a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </section>
+      <Section id="using">
+        <p>
+          cachewise reads the logs Claude Code keeps on this computer and shows what prompt caching saved you and what it cost. It only reads them: it changes nothing in Claude Code&apos;s folder,
+          sends nothing off this machine, and writes only to its own home folder (its settings and a parse cache).
+        </p>
+      </Section>
+      <Section id="first-visit">
+        <p>
+          Start on <a href={routeFragment({ name: 'live' })}>Live</a>: one card for each session running now, with how warm its cache is. Then open{' '}
+          <a href={routeFragment({ name: 'sessions' })}>Sessions</a>, every past session with its cost, and open one to see its requests, away gaps and rewrites. Finish on{' '}
+          <a href={routeFragment({ name: 'replay' })}>Replay</a>: it prices your past sessions again as if another policy had been in force, such as always using the 1-hour cache window or
+          sending keep-warm pings.
+        </p>
+      </Section>
+      <Section id="live-card">
+        <p>The bar is the cache&apos;s warmth: full right after a request, empty when the cache window runs out.</p>
+        <p>
+          The state says what the session is doing: agent working (Claude is mid-turn), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out).
+        </p>
+        <p>
+          Wake cost now is what your next prompt costs if you send it while the cache is warm. Come back after expiry and it costs the penalty more, because the whole conversation is written
+          to the cache again. Worth returning before is the clock time the cache goes cold.
+        </p>
+        <p>
+          Exposure is what a change that rewrites the cache would cost if made now: a model switch for this session, a tools or plugin change for every warm session at once.
+        </p>
+      </Section>
+      <Section id="ranges">
+        <p>
+          Every figure comes from the price file. A model whose entry is not verified against the published prices is shown as a range, from 0.8x to 1.25x of its listed price, instead of a
+          single figure.
+        </p>
+      </Section>
+      <Section id="hooks">
+        <p>
+          Without them, cachewise learns of a request when Claude Code writes it to the log. The notify hook tells cachewise the moment a turn ends, so it can warn you before the cache goes
+          cold. The status line snippet passes Claude Code&apos;s own cache reading to cachewise.{' '}
+          <a href={routeFragment({ name: 'settings' })}>Settings</a> shows the text to paste for each, and each switch there says what it turns on:
+        </p>
+        <ul>
+          <li>Accessible mode prints every working, icon label and colour word as text and shows every action all the time.</li>
+          <li>Claude Code hook route lets a hook event make cachewise read the log early.</li>
+          <li>Notify hook sends a notification the chosen number of minutes before a cache goes cold, with the wake cost.</li>
+          <li>Notify channel picks the browser or Windows for that notification, and the other when it cannot deliver.</li>
+          <li>Rewrite alerts notify you when a new request rewrites 20,000 tokens or more for a model switch, an early prefix change or an unknown cause.</li>
+        </ul>
+      </Section>
+      <Section id="glossary">
+        <dl className="report">
+          {GLOSSARY.map(([term, definition]) => (
+            <div key={term} className="row">
+              <dt>{term}</dt>
+              <dd>{definition}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+      <HowItWorks />
+    </Column>
+  );
+}
