@@ -13,7 +13,7 @@ const NEWEST_LAG_MS = 3 * MINUTE;
 /** Under the 5-minute cache window, so one of the two ticking sessions is always warm. */
 const TICK_MS = 4 * MINUTE;
 
-export interface TickerSession {
+interface TickerSession {
   /** The session's file under the log folder. */
   file: string;
   cwd: string;
