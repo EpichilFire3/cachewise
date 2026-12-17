@@ -1,6 +1,6 @@
 # cachewise glossary
 
-Terms as cachewise uses them. Definitions only; decisions live in the design ledgers.
+Terms as cachewise uses them. Definitions only; decisions live in the issues and commit messages.
 
 **Session.** One top-level Claude Code transcript, `~/.claude/projects/<project>/<sessionId>.jsonl`. Its file name is its session id.
 
