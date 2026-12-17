@@ -1,17 +1,19 @@
+import type { ReactNode } from 'react';
 import type { CompactionCall, CompactionCallEntry } from '../../core/compactionCalls';
 import type { Rewrite } from '../../core/rewrites';
 import type { RequestView, SessionView, TimelineView } from '../../core/sessions';
 import { formatTime } from '../../core/wording';
-import { formatTokens, runName } from '../lib/format';
+import { formatTokens } from '../lib/format';
 import { CauseCell } from './CauseCell';
 import { CompactionCallCell } from './CompactionCallCell';
 import { CopyRewrite } from './CopyRewrite';
 import { Details, DetailsButton } from './Details';
 import { ExtraCostCell } from './ExtraCostCell';
+import { RunName } from './RunName';
 
 interface RewriteRow {
   ts: number;
-  conversation: string;
+  conversation: ReactNode;
   model: string;
   /** null: a compaction call with no rewrite to share a row with (no request followed it, or its rewrite was too small to count). */
   rewrite: Rewrite | null;
@@ -22,7 +24,7 @@ interface RewriteRow {
 }
 
 /** The rows of one conversation: each rewrite, with the call of the compaction before it on a compaction's row, and each call left over on a row of its own. */
-function rowsOf(conversation: string, timelines: TimelineView[], calls: CompactionCallEntry[]): RewriteRow[] {
+function rowsOf(conversation: ReactNode, timelines: TimelineView[], calls: CompactionCallEntry[]): RewriteRow[] {
   const unshared = [...calls];
   const inLog = timelines.map((t) => [...t.requests].sort((a, b) => a.logIndex - b.logIndex));
   const rewrites = timelines.flatMap((t, i) =>
@@ -41,7 +43,7 @@ function rowsOf(conversation: string, timelines: TimelineView[], calls: Compacti
 function rewriteRows(session: SessionView): RewriteRow[] {
   return [
     ...rowsOf('this session', session.timelines, session.compactionCalls),
-    ...session.subagents.flatMap((run) => rowsOf(runName(run.task, session, true), run.timelines, run.compactionCalls)),
+    ...session.subagents.flatMap((run) => rowsOf(<RunName task={run.task} />, run.timelines, run.compactionCalls)),
   ].sort((a, b) => a.ts - b.ts);
 }
 

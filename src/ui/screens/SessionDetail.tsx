@@ -215,7 +215,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       </button>
       <Details>
         <h1>
-          <Tip tip={nameTip(data)}>{sessionName(data)}</Tip>
+          {nameTip(data) ? <Tip tip={nameTip(data)}>{sessionName(data)}</Tip> : sessionName(data)}
         </h1>
         <DetailsButton of="the session summary" />
         <p>

@@ -95,7 +95,7 @@ export function LiveCard({ card }: LiveCardProps) {
     <Details>
       <article className="card">
         <h2>
-          <Tip tip={nameTip(card)}>{name}</Tip> {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
+          {nameTip(card) ? <Tip tip={nameTip(card)}>{name}</Tip> : name} {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
           <span className={`badge state-${state}`}>{label}</span>
         </h2>
         <WarmthMeter card={card} now={now} cold={state === 'cold'} />

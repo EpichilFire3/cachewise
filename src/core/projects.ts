@@ -18,8 +18,6 @@ export const NO_FOLDER_TIP = 'the log records no working folder';
 /** How Claude Code names a log folder after a working folder: every character outside letters and digits becomes a dash. */
 const encode = (cwd: string): string => cwd.replace(/[^a-zA-Z0-9]/g, '-');
 
-const segmentsOf = (path: string): string[] => path.split(/[\\/]+/).filter(Boolean);
-
 /** The working folder of a project: the one whose encoded form is the log folder's name, else the first of its latest session that records one. */
 function pathOf({ folder, sessions }: ProjectSessions): string | null {
   const encoded = sessions.flatMap((s) => s.cwds).find((cwd) => encode(cwd) === folder);
@@ -35,7 +33,7 @@ function pathOf({ folder, sessions }: ProjectSessions): string | null {
 export function projectNames(projects: ProjectSessions[]): Map<string, ProjectName> {
   const named = projects.map((p) => {
     const path = pathOf(p);
-    return { folder: p.folder, path, segments: path === null ? [] : segmentsOf(path), depth: 1 };
+    return { folder: p.folder, path, segments: path === null ? [] : path.split(/[\\/]+/).filter(Boolean), depth: 1 };
   });
   const nameOf = (p: (typeof named)[number]): string => (p.segments.length === 0 ? (p.path ?? NO_FOLDER) : p.segments.slice(-p.depth).join('/'));
   const recorded = named.filter((p) => p.path !== null);
