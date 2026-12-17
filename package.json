@@ -20,7 +20,9 @@
     "cachewise": "dist/server/main.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE",
+    "src/ui/fonts/OFL.txt"
   ],
   "engines": {
     "node": ">=24"
