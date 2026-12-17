@@ -14,6 +14,7 @@ export function Capped<T>({ items, cap, children }: CappedProps<T>) {
   return (
     <>
       {children(isCut ? items.slice(0, cap) : items)}
+      {isCut && ' '}
       {isCut && (
         <button type="button" className="quiet" onClick={() => setOpen(true)}>
           Show all {items.length}
