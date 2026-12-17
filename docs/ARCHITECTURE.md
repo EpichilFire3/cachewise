@@ -86,6 +86,11 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   the interface sketch, prior art and open questions.
 - `docs/CONTEXT.md`: the glossary of the terms the build uses.
 - `docs/MISTAKES.md`: the recurring classes of bug in this repo and what prevents each.
+- `docs/images/`: the README's screenshots, taken on `--demo` data, each in a
+  light and a dark version.
+- `LICENSE` (MIT) and `NOTICE`: the third-party components built into
+  `dist/ui` or installed beside it, with their licence texts. The Archivo
+  font's OFL text ships from `src/ui/fonts/OFL.txt`.
 
 ## Boundaries and entry points
 
@@ -93,8 +98,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `dist/server/main.js` as the package's `bin`; `--port`, `--demo`, `--help`, `--version`);
   `npm start` builds the UI and runs the same file from source, serving everything
   on one port (4178 by default); `npm run dev` runs the same server with reload;
-  `npm test` runs the suite. The installed package holds only `dist/`: the built
-  interface and the server bundle, which carries the shipped price file.
+  `npm test` runs the suite. The installed package holds `dist/` (the built
+  interface and the server bundle, which carries the shipped price file),
+  `NOTICE` and the font's `OFL.txt`, besides what npm always adds.
 - Parsing, pricing and view building in `src/core/` do no I/O; the server
   feeds them text and a price file.
 - The server only reads the log folder and writes only in the cachewise home
@@ -160,4 +166,6 @@ Clock, the Save Catalogue, Memory Hooks and the rest) are defined in
   `prek run --all-files`.
 - Install with `npm ci`; check types with `npm run typecheck`; build with
   `npm run build`; run the suite with `npm test` (vitest).
-- No CI pipeline yet.
+- CI: `.github/workflows/tests.yml` (Tests) runs on every push to `main` and
+  `development`, on pull requests and by hand: on Node 24 on Ubuntu,
+  `npm ci --ignore-scripts`, the typecheck, the build, then the suite.
