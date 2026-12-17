@@ -5,7 +5,7 @@ import { compaction, HOUR, loadFixture, MODEL, oneSession, onlyId, removeTempDir
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { PRICED, requestLine } from './rewriteTotalsFixtures';
-import { detailMarkup, hovers } from './screens';
+import { detailMarkup, hovers, popovers } from './screens';
 
 // Ticket #38 criteria 1, 2, 5, 6 and 7 on the session page, through the static-markup harness. The Rewrites
 // list is the markup from the heading whose text begins "rewrites" to the next heading, as
@@ -79,7 +79,7 @@ describe('compaction call on the Rewrites list', () => {
   // Ruling S8: the stems of "compacting before a break, while the cache is warm, reads the context at the
   // cache read price instead".
   it("says in a cold call's hover that compacting before a break, while the cache is warm, reads the context at the cache read price", async () => {
-    const tips = hovers(rewritesMarkup(await pageOf(coldSession()))).map((h) => h.toLowerCase());
+    const tips = popovers(rewritesMarkup(await pageOf(coldSession()))).map((h) => h.toLowerCase());
 
     expect(tips.some((h) => h.includes('break') && h.includes('warm') && h.includes('cache read'))).toBe(true);
   });

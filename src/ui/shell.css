@@ -11,18 +11,16 @@
 .shell-live { display: none; }
 .shell-live-title { margin: 0 0 var(--space); color: var(--muted); }
 .shell-live ul { margin: 0; padding: 0; list-style: none; }
-.shell-live a { display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+.shell-live li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.25rem; }
+.shell-live li .working { flex-basis: 100%; }
+.shell-live a { flex: 1 1 0; min-width: 0; display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
 .shell-live a:hover { text-decoration: underline; }
-.shell-dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); }
-.shell-dot-waiting { background: var(--warm); }
-.shell-dot-cold { background: var(--cold); }
-@media (prefers-color-scheme: dark) {
-  .shell-dot-working { background: var(--fg); }
-}
+.shell-foot { display: none; margin-top: auto; padding-top: var(--space); border-top: 1px solid var(--line); }
 
 @media (min-width: 60rem) {
   .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: start; min-height: 100vh; }
   .shell-nav { position: sticky; top: 0; flex-direction: column; align-items: stretch; flex-wrap: nowrap; height: 100vh; box-sizing: border-box; overflow-y: auto; border-bottom: 0; border-right: 1px solid var(--line); background: var(--head); }
   .shell-nav nav { flex-direction: column; gap: 0.25rem; }
   .shell-live { display: block; }
+  .shell-foot { display: block; }
 }

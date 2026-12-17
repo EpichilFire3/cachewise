@@ -5,7 +5,7 @@ import { LiveCard } from '../ui/components/LiveCard';
 import { HOUR, humanPrompt, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { hovers, renderSeeded } from './screens';
+import { popovers, renderSeeded } from './screens';
 import { attrOf } from './theme';
 
 // Ticket #25, criterion 1 (WCAG 4.1.2): the warmth meter's value text carries the reading its hover
@@ -42,7 +42,9 @@ describe('meter value text', () => {
     const markup = renderSeeded([], createElement(LiveCard, { card: cardOf(usage, now) }), now);
 
     const lead = `50% of the ${window} window left; expires at `;
-    const reading = hovers(markup).find((hover) => hover.startsWith(lead)) ?? `no hover starts with "${lead}"`;
+    // Behaviour 16 (ticket #49): in Regular the meter's hover is a popover.
+    const popover = popovers(markup).find((text) => text.includes(lead));
+    const reading = popover === undefined ? `no popover holds "${lead}"` : popover.slice(popover.indexOf(lead));
     const valueText = attrOf(meterOf(markup), 'aria-valuetext') ?? '';
     expect({ lead: valueText.includes(lead), reading: valueText.includes(reading) }).toEqual({ lead: true, reading: true });
   });

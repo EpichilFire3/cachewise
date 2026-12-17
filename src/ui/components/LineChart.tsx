@@ -1,3 +1,4 @@
+import { ChartTips } from './ChartTips';
 import { ChartValues } from './ChartValues';
 
 const [W, H] = [1000, 340];
@@ -70,69 +71,70 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
     ...(marker ? [{ key: 'marker', cells: ['Marker', formatX(marker.x), marker.label, marker.tip] }] : []),
   ];
 
+  // Looked up when an element is hovered, so a chart of 150,000 points builds no map of them.
+  const tipOf = (key: string) => rows.find((r) => r.key === key)?.cells.at(-1);
+
   return (
     <>
-      <figure>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} className="chart">
-          {ticks.map((f) => (
-            <g key={f}>
-              <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={sy(y0 + f * (y1 - y0))} y2={sy(y0 + f * (y1 - y0))} />
-              <text className="axis" x={PAD.left - 6} y={sy(y0 + f * (y1 - y0))} textAnchor="end" dominantBaseline="middle">
-                {formatY(y0 + f * (y1 - y0))}
-              </text>
-              <text className="axis" x={sx(x0 + f * (x1 - x0))} y={H - PAD.bottom + 24} textAnchor="middle">
-                {formatX(x0 + f * (x1 - x0))}
-              </text>
-            </g>
-          ))}
-          {isClipped && (
-            <clipPath id={`clip-${reference}`}>
-              <rect x={PAD.left} y={PAD.top} width={W - PAD.left - PAD.right} height={H - PAD.top - PAD.bottom} />
-            </clipPath>
-          )}
-          {zeroLine && <line className="zero" x1={PAD.left} x2={W - PAD.right} y1={sy(0)} y2={sy(0)} />}
-          {marks.map((m, i) => (
-            <line key={`${m.x}-${i}`} className="mark" x1={sx(m.x)} x2={sx(m.x)} y1={H - PAD.bottom} y2={H - PAD.bottom - 8}>
-              <title>{m.tip}</title>
-            </line>
-          ))}
-          {series.map((s, i) => (
-            <g key={s.id} className={`series-${i}`} clipPath={isClipped && s.id === reference ? `url(#clip-${reference})` : undefined}>
-              <polyline className="line" points={s.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />
-              {s.points.map((p, j) => (
-                <circle key={j} className="hit" cx={sx(p.x)} cy={sy(p.y)} r={4}>
-                  <title>{p.tip}</title>
-                </circle>
+      <ChartTips tipOf={tipOf}>
+        {({ role, trigger }) => (
+          <figure>
+            <svg viewBox={`0 0 ${W} ${H}`} role={role} aria-label={title} className="chart">
+              {ticks.map((f) => (
+                <g key={f}>
+                  <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={sy(y0 + f * (y1 - y0))} y2={sy(y0 + f * (y1 - y0))} />
+                  <text className="axis" x={PAD.left - 6} y={sy(y0 + f * (y1 - y0))} textAnchor="end" dominantBaseline="middle">
+                    {formatY(y0 + f * (y1 - y0))}
+                  </text>
+                  <text className="axis" x={sx(x0 + f * (x1 - x0))} y={H - PAD.bottom + 24} textAnchor="middle">
+                    {formatX(x0 + f * (x1 - x0))}
+                  </text>
+                </g>
               ))}
-            </g>
-          ))}
-          {isClipped && (
-            <text className="axis" x={PAD.left + 6} y={PAD.top + 16}>
-              {series.find((s) => s.id === reference)?.label} {formatY(referenceTop)}
-            </text>
-          )}
-          {marker && (
-            <>
-              <line className="marker" x1={sx(marker.x)} x2={sx(marker.x)} y1={PAD.top} y2={H - PAD.bottom} />
-              <circle className="marker-dot" cx={sx(marker.x)} cy={sy(marker.y)} r={5}>
-                <title>{marker.tip}</title>
-              </circle>
-              <text className="marker-label" x={sx(marker.x) + (isFarSide ? -10 : 10)} y={PAD.top + 16} textAnchor={isFarSide ? 'end' : 'start'}>
-                {marker.label}
-              </text>
-            </>
-          )}
-        </svg>
-        <figcaption>
-          <ul className="legend">
-            {series.map((s, i) => (
-              <li key={s.id} className={`series-${i}`}>
-                <span className="swatch" /> {s.label}
-              </li>
-            ))}
-          </ul>
-        </figcaption>
-      </figure>
+              {isClipped && (
+                <clipPath id={`clip-${reference}`}>
+                  <rect x={PAD.left} y={PAD.top} width={W - PAD.left - PAD.right} height={H - PAD.top - PAD.bottom} />
+                </clipPath>
+              )}
+              {zeroLine && <line className="zero" x1={PAD.left} x2={W - PAD.right} y1={sy(0)} y2={sy(0)} />}
+              {marks.map((m, i) => (
+                <line key={`${m.x}-${i}`} className="mark" x1={sx(m.x)} x2={sx(m.x)} y1={H - PAD.bottom} y2={H - PAD.bottom - 8} {...trigger(`mark-${i}`, 'Tick on the x axis')} />
+              ))}
+              {series.map((s, i) => (
+                <g key={s.id} className={`series-${i}`} clipPath={isClipped && s.id === reference ? `url(#clip-${reference})` : undefined}>
+                  <polyline className="line" points={s.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />
+                  {s.points.map((p, j) => (
+                    <circle key={j} className="hit" cx={sx(p.x)} cy={sy(p.y)} r={4} {...trigger(`${s.id}-${j}`, s.label)} />
+                  ))}
+                </g>
+              ))}
+              {isClipped && (
+                <text className="axis" x={PAD.left + 6} y={PAD.top + 16}>
+                  {series.find((s) => s.id === reference)?.label} {formatY(referenceTop)}
+                </text>
+              )}
+              {marker && (
+                <>
+                  <line className="marker" x1={sx(marker.x)} x2={sx(marker.x)} y1={PAD.top} y2={H - PAD.bottom} />
+                  <circle className="marker-dot" cx={sx(marker.x)} cy={sy(marker.y)} r={5} {...trigger('marker', 'Marker')} />
+                  <text className="marker-label" x={sx(marker.x) + (isFarSide ? -10 : 10)} y={PAD.top + 16} textAnchor={isFarSide ? 'end' : 'start'}>
+                    {marker.label}
+                  </text>
+                </>
+              )}
+            </svg>
+            <figcaption>
+              <ul className="legend">
+                {series.map((s, i) => (
+                  <li key={s.id} className={`series-${i}`}>
+                    <span className="swatch" /> {s.label}
+                  </li>
+                ))}
+              </ul>
+            </figcaption>
+          </figure>
+        )}
+      </ChartTips>
       <ChartValues title={title} columns={['Series', 'At', 'Value', 'Inputs']} rows={rows} />
     </>
   );
