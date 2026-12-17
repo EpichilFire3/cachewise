@@ -16,7 +16,7 @@ export const NO_FOLDER = 'folder not recorded';
 export const NO_FOLDER_TIP = 'the log records no working folder';
 
 /** How Claude Code names a log folder after a working folder: every character outside letters and digits becomes a dash. */
-const encode = (cwd: string): string => cwd.replace(/[^a-zA-Z0-9]/g, '-');
+export const encode = (cwd: string): string => cwd.replace(/[^a-zA-Z0-9]/g, '-');
 
 /** The working folder of a project: the one whose encoded form is the log folder's name, else the first of its latest session that records one. */
 function pathOf({ folder, sessions }: ProjectSessions): string | null {

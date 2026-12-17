@@ -4,9 +4,10 @@
 // timestamp to the present when it starts.
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { encode } from '../core/projects';
 import { assistant, compaction, humanPrompt, jsonl, SEC } from '../test/jsonl';
 import { withOrigin } from '../test/origins';
-import { aiTitle, metaJson } from '../test/titles';
+import { aiTitle, metaJson, runPaths } from '../test/titles';
 import { TICKER_SESSIONS } from './demo';
 
 const MINUTE = 60 * SEC;
@@ -47,7 +48,6 @@ interface Spec {
   runs?: Run[];
 }
 
-const encode = (cwd: string): string => cwd.replace(/[^a-zA-Z0-9]/g, '-');
 const [TICK_A, TICK_B] = TICKER_SESSIONS;
 const idOf = (file: string): string => file.slice(file.lastIndexOf('/') + 1, -'.jsonl'.length);
 
@@ -204,10 +204,12 @@ async function main(): Promise<void> {
   const tree: Record<string, string> = {};
   for (const spec of SPECS) {
     const built = build(spec);
-    tree[`${spec.folder}/${spec.id}.jsonl`] = jsonl(...built.main);
+    const { session } = runPaths(spec.folder, spec.id, '');
+    tree[session] = jsonl(...built.main);
     for (const run of built.runs) {
-      tree[`${spec.folder}/${spec.id}/subagents/${run.file}.jsonl`] = jsonl(...run.lines);
-      tree[`${spec.folder}/${spec.id}/subagents/${run.file}.meta.json`] = run.meta;
+      const { run: runPath, meta } = runPaths(spec.folder, spec.id, run.file);
+      tree[runPath] = jsonl(...run.lines);
+      tree[meta] = run.meta;
     }
   }
   await writeFile(fileURLToPath(new URL('./demoLogs.json', import.meta.url)), `${JSON.stringify(tree, null, 1)}\n`);
