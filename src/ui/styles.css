@@ -73,7 +73,7 @@ h3 { font-size: 1.125rem; margin: 0; }
 .panel > :is(h2, h3):not(:first-child) { margin-top: var(--space); }
 .panel > button, .card > button { justify-self: start; }
 .panel .empty { padding: 0; border: 0; background: none; }
-.shell-main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.shell-main > section:not(.panel) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
 table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); }
 .scroll { overflow-x: auto; background: linear-gradient(to right, var(--panel), var(--panel)) left / 1rem 100% no-repeat local, linear-gradient(to left, var(--panel), var(--panel)) right / 1rem 100% no-repeat local, linear-gradient(to right, var(--muted), transparent) left / 0.75rem 100% no-repeat scroll, linear-gradient(to left, var(--muted), transparent) right / 0.75rem 100% no-repeat scroll; }
 .scroll table { background: none; }
