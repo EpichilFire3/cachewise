@@ -69,7 +69,10 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   Replay, Settings and How it works; `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the hover that shows every number's inputs and the Copy button that
   turns a rewrite into a Markdown table (`lib/rewriteTable.ts`). The screen is
-  chosen by the URL fragment, and the shell has its own stylesheet.
+  chosen by the URL fragment, and the shell has its own stylesheet. The theme
+  stylesheet `styles.css` holds the one spacing scale, the panel, the three
+  button kinds and the matching controls, and loads the Archivo variable font
+  from `fonts/`, served by cachewise itself.
 - `src/test/`: the black-box suite.
 - `docs/PROJECT_IDEA.md`: the idea, its principles, the planned utilities,
   the interface sketch, prior art and open questions.
