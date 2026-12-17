@@ -1,8 +1,6 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { norm, settle } from './detailsRig';
 import { openMode, restoreStorage, type ModePage } from './displayModeRig';
-import { elementsIn, type FakeElement } from './fakePage';
 import { T0 } from './jsonl';
 
 // ui-revision Behaviour 20: whether a capped list is open is not remembered. The technical constraints keep
@@ -18,15 +16,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-
-/** Clicks the first button under the root whose text holds the phrase, as Enter on a focused button does, and lets React draw. */
-async function pressIn(root: FakeElement, phrase: string): Promise<void> {
-  const control = elementsIn(root).find((e) => e.nodeName === 'BUTTON' && norm(e.textContent).includes(phrase));
-  if (control === undefined) throw new Error(`no button says "${phrase}"`);
-  control.focus();
-  control.fire('click');
-  await settle();
-}
 
 describe('Capped open state', () => {
   it('writes nothing to browser storage when Show all is pressed', async () => {
@@ -44,7 +33,7 @@ describe('Capped open state', () => {
     );
     pages.push(page);
 
-    await pressIn(page.root, 'show all 4');
+    await page.pressSaying('show all 4');
 
     expect(localStorage.length).toBe(0);
   });

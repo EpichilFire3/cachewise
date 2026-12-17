@@ -71,6 +71,15 @@ function buttonsSaying(elements: FakeElement[], phrase: string): FakeElement[] {
   return elements.filter((element) => element.nodeName === 'BUTTON' && norm(element.textContent).includes(norm(phrase)));
 }
 
+/** Clicks the `nth` button (0 first) under the root whose text holds the phrase, as Enter on a focused button does, and lets React draw. */
+export async function pressSaying(root: FakeElement, phrase: string, nth = 0): Promise<void> {
+  const button = buttonsSaying(elementsIn(root), phrase)[nth];
+  if (button === undefined) throw new Error(`no button number ${nth + 1} says "${phrase}"`);
+  button.focus();
+  button.fire('click');
+  await settle();
+}
+
 /**
  * Mounts the tree on a fresh page, the clock pinned at `now`. With `data`, those queries are seeded
  * and kept fresh, so a screen draws them and asks the refused server for nothing.
@@ -125,13 +134,7 @@ export async function mount(tree: ReactElement, now: number, data?: [QueryKey, u
       }
       return path;
     },
-    press: async (phrase, nth = 0) => {
-      const button = buttonsSaying(elementsIn(container), phrase)[nth];
-      if (button === undefined) throw new Error(`no button number ${nth + 1} says "${phrase}"`);
-      button.focus();
-      button.fire('click');
-      await settle();
-    },
+    press: (phrase, nth = 0) => pressSaying(container, phrase, nth),
     unmount: async () => {
       // React flushes passive effects after unmount on a later tick; the stubbed window and page must
       // still be there when it does, so the caller unstubs the globals only once this settles.

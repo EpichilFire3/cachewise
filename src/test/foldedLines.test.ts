@@ -4,6 +4,7 @@ import { buildLiveCards, type LiveCard as Card } from '../core/live';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import { LiveCard } from '../ui/components/LiveCard';
 import { SessionDetail } from '../ui/screens/SessionDetail';
+import { pad } from './cappedFixtures';
 import { mount, type Page } from './detailsRig';
 import { assistant, detailPath, getJson, HOUR, humanPrompt, loadFixture, oneSession, onlyId, removeTempDirs, SEC, T0, user } from './jsonl';
 import { ctxAt, liveReq, liveSession, WAKE_1H } from './liveFixtures';
@@ -30,10 +31,6 @@ afterEach(async () => {
   vi.useRealTimers();
   await removeTempDirs();
 });
-
-function pad(n: number, width: number): string {
-  return String(n).padStart(width, '0');
-}
 
 // Live card. NOW is Mon 7 Dec 10:00, the day the session works on. The latest cold run went cold on Sun 6 Dec
 // 15:30; the other 40 on Fri 4 Dec from 12:01. The latest is the 20th, so neither the first nor the last run
