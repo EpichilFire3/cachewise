@@ -8,7 +8,9 @@ interface ChartValuesProps {
   rows: { key: string; cells: string[] }[];
 }
 
-function ValuesTable({ title, columns, rows }: ChartValuesProps) {
+/** What a chart's elements hold, as a table under it, printed in Accessible; in Regular each element opens the same working in a popover (ChartTips). */
+export function ChartValues({ title, columns, rows }: ChartValuesProps) {
+  if (useDisplayMode() !== 'accessible') return null;
   return (
     <div className="scroll">
       <table className="chart-values">
@@ -33,16 +35,5 @@ function ValuesTable({ title, columns, rows }: ChartValuesProps) {
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** What a chart's hovers show, as a table under it: always printed in Accessible, and in Regular folded under a native disclosure, which a keyboard and a screen reader reach. */
-export function ChartValues(props: ChartValuesProps) {
-  if (useDisplayMode() === 'accessible') return <ValuesTable {...props} />;
-  return (
-    <details>
-      <summary>Chart values</summary>
-      <ValuesTable {...props} />
-    </details>
   );
 }

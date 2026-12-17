@@ -135,7 +135,7 @@ small, figcaption { font-size: 0.875rem; color: var(--muted); font-weight: 400; 
 .chart .axis { fill: var(--muted); font-size: 0.875rem; }
 .chart .line { fill: none; stroke: currentcolor; stroke-width: var(--stroke); }
 .chart .hit { fill: transparent; }
-.chart .hit:hover { fill: currentcolor; }
+.chart .hit:hover, .chart .hit:focus { fill: currentcolor; }
 .series-0 { --series: var(--s0); color: var(--series); }
 .series-1 { --series: var(--s1); color: var(--series); }
 .series-2 { --series: var(--s2); color: var(--series); }
