@@ -5,8 +5,9 @@ import type { CSSProperties } from 'react';
 import { useCancelNotify } from '../api/live';
 import { EXPOSURE_NOTE, formatClock, formatCountdown, formatTokens, nameTip, priceTip, projectTip, tokensTip } from '../lib/format';
 import { formatDayTime, formatMoney, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
+import { useDisplayMode } from '../lib/displayMode';
 import { useNow } from '../lib/useNow';
-import { Details, DetailsButton } from './Details';
+import { Cue, CUE_OF_STATE } from './Cue';
 import { RunName } from './RunName';
 import { Tip } from './Tip';
 
@@ -64,18 +65,20 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
   const percent = Math.round(share * 100);
   const reading = `${percent}% of the ${WINDOW_NAMES[card.window]} left; expires at ${formatClock(card.expiresAt)}`;
   return (
-    <div
-      className="meter"
-      role="meter"
-      aria-label="cache warmth"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
-      aria-valuetext={reading}
-      title={reading}
-      tabIndex={0}
-      style={{ '--warmth': share } as CSSProperties}
-    />
+    <>
+      <div
+        className="meter"
+        role="meter"
+        aria-label="cache warmth"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        aria-valuetext={reading}
+        tabIndex={0}
+        style={{ '--warmth': share } as CSSProperties}
+      />
+      {useDisplayMode() === 'accessible' && <small>{reading}</small>}
+    </>
   );
 }
 
@@ -92,60 +95,59 @@ export function LiveCard({ card }: LiveCardProps) {
   );
 
   return (
-    <Details>
-      <article className="card">
-        <h2>
-          {nameTip(card) ? <Tip tip={nameTip(card)}>{name}</Tip> : name} {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
-          <span className={`badge state-${state}`}>{label}</span>
-        </h2>
-        <WarmthMeter card={card} now={now} cold={state === 'cold'} />
-        <DetailsButton of={name} />
-        {state !== 'cold' && (
-          <p>
-            <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${WINDOW_NAMES[card.window]} at ${formatClock(card.expiresAt)}`}>
-              {formatCountdown(left)} left
-            </Tip>
-          </p>
-        )}
-        <ClaudeCodeSays card={card} now={now} isCold={state === 'cold'} />
-        {card.notifyDue !== null && card.notifyDue > now && (
-          <p>
-            <Tip tip={`the notify hook fires at ${formatClock(card.notifyDue)} unless you prompt or cancel`}>notify in {formatCountdown(card.notifyDue - now)}</Tip>{' '}
-            <button type="button" className="primary" onClick={() => cancel.mutate(card.sessionId)} disabled={cancel.isPending}>
-              Cancel notify
-            </button>
-          </p>
-        )}
-        {wake ? (
-          <p>
-            wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatMoney(wake.now, 2)}</Tip>, after expiry{' '}
-            <Tip tip={wakeTip(`${WINDOW_LENGTHS[card.window]} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
-            <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>, last request {lastTokens}
-          </p>
-        ) : (
-          <p className="warn">
-            no price for this model, last request {lastTokens}
-          </p>
-        )}
-        {state !== 'cold' && (
-          <p>
-            switching model here now: {formatTokens(inputTotal(card.lastTokens))},{' '}
-            {wake ? <>about <Tip tip={wakeTip('write price for the window less the read price', wake)}>{formatMoney(wake.penalty, 2)}</Tip></> : <span className="warn">no price</span>}{' '}
-            <small>This {EXPOSURE_NOTE}.</small>
-          </p>
-        )}
-        {state === 'waiting' && wake && <Recommendation card={card} wake={wake} />}
-        {card.runs.length > 0 && (
-          <ul>
-            {card.runs.map((run) => (
-              <li key={run.id}>
-                <RunName task={run.task} />:{' '}
-                {run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : `cold since ${formatDayTime(run.expiresAt)}`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </article>
-    </Details>
+    <article className="card">
+      <h2>
+        {nameTip(card) ? <Tip tip={nameTip(card)}>{name}</Tip> : name} {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
+        <span className={`badge state-${state}`}>
+          <Cue kind={CUE_OF_STATE[state]} /> {label}
+        </span>
+      </h2>
+      <WarmthMeter card={card} now={now} cold={state === 'cold'} />
+      {state !== 'cold' && (
+        <p>
+          <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${WINDOW_NAMES[card.window]} at ${formatClock(card.expiresAt)}`}>
+            {formatCountdown(left)} left
+          </Tip>
+        </p>
+      )}
+      <ClaudeCodeSays card={card} now={now} isCold={state === 'cold'} />
+      {card.notifyDue !== null && card.notifyDue > now && (
+        <p>
+          <Tip tip={`the notify hook fires at ${formatClock(card.notifyDue)} unless you prompt or cancel`}>notify in {formatCountdown(card.notifyDue - now)}</Tip>{' '}
+          <button type="button" className="primary" onClick={() => cancel.mutate(card.sessionId)} disabled={cancel.isPending}>
+            Cancel notify
+          </button>
+        </p>
+      )}
+      {wake ? (
+        <p>
+          wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatMoney(wake.now, 2)}</Tip>, after expiry{' '}
+          <Tip tip={wakeTip(`${WINDOW_LENGTHS[card.window]} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
+          <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>, last request {lastTokens}
+        </p>
+      ) : (
+        <p className="warn">
+          no price for this model, last request {lastTokens}
+        </p>
+      )}
+      {state !== 'cold' && (
+        <p>
+          switching model here now: {formatTokens(inputTotal(card.lastTokens))},{' '}
+          {wake ? <>about <Tip tip={wakeTip('write price for the window less the read price', wake)}>{formatMoney(wake.penalty, 2)}</Tip></> : <span className="warn">no price</span>}{' '}
+          <small>This {EXPOSURE_NOTE}.</small>
+        </p>
+      )}
+      {state === 'waiting' && wake && <Recommendation card={card} wake={wake} />}
+      {card.runs.length > 0 && (
+        <ul>
+          {card.runs.map((run) => (
+            <li key={run.id}>
+              <RunName task={run.task} />:{' '}
+              {run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : `cold since ${formatDayTime(run.expiresAt)}`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
   );
 }

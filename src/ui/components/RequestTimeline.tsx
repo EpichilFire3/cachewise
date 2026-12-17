@@ -60,9 +60,7 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={TITLE} className="chart timeline">
           {spans.map((s, i) => (
             <g key={s.key}>
-              <circle className={i === spans.length - 1 ? 'node median' : 'node'} cx={s.x} cy={NODE_Y} r={6}>
-                <title>{formatTime(s.ts)}</title>
-              </circle>
+              <circle className={i === spans.length - 1 ? 'node median' : 'node'} cx={s.x} cy={NODE_Y} r={6} />
               <rect className="track" x={s.x + 10} y={BAR_Y} width={BAR} height={12} rx={3} />
               <rect
                 className={s.isCold ? 'span cold' : 'span'}
@@ -72,9 +70,7 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
                 height={12}
                 rx={3}
                 style={{ '--heat': heatColour(1 - s.share) } as CSSProperties}
-              >
-                <title>{s.title}</title>
-              </rect>
+               />
               <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 28} textAnchor="middle">
                 {s.label}
               </text>

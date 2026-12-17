@@ -1,7 +1,7 @@
-import { Details, DetailsButton, useDetailsOpen } from './Details';
+import { useDisplayMode } from '../lib/displayMode';
 
 interface ChartValuesProps {
-  /** The chart's title: names the control and the table. */
+  /** The chart's title: names the table. */
   title: string;
   columns: string[];
   /** One row per bar, point or marker, with a cell under each column. */
@@ -9,7 +9,6 @@ interface ChartValuesProps {
 }
 
 function ValuesTable({ title, columns, rows }: ChartValuesProps) {
-  if (!useDetailsOpen()) return null;
   return (
     <div className="scroll">
       <table className="chart-values">
@@ -37,12 +36,13 @@ function ValuesTable({ title, columns, rows }: ChartValuesProps) {
   );
 }
 
-/** What a chart's hovers show, as a table under it that a keyboard and a screen reader reach once its Show details is pressed. */
+/** What a chart's hovers show, as a table under it: always printed in Accessible, and in Regular folded under a native disclosure, which a keyboard and a screen reader reach. */
 export function ChartValues(props: ChartValuesProps) {
+  if (useDisplayMode() === 'accessible') return <ValuesTable {...props} />;
   return (
-    <Details>
-      <DetailsButton of={props.title} />
+    <details>
+      <summary>Chart values</summary>
       <ValuesTable {...props} />
-    </Details>
+    </details>
   );
 }

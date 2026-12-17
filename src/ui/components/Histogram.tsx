@@ -45,9 +45,7 @@ export function Histogram({ title, bars }: HistogramProps) {
                   width={slot * 0.4}
                   y={H - PAD.bottom - height(bar.value)}
                   height={height(bar.value)}
-                >
-                  <title>{bar.tip}</title>
-                </rect>
+                 />
               ))}
               <text className="axis" x={slot / 2} y={H - PAD.bottom + 16 + (i % 2) * LABEL_ROW} textAnchor="middle">
                 {b.label}

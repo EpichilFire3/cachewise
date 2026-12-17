@@ -1,15 +1,17 @@
 import { useRef } from 'react';
 import { useLive } from './api/live';
 import { Column } from './components/Column';
+import { Cue, CUE_OF_STATE } from './components/Cue';
+import { DisplayModeSwitch } from './components/DisplayModeSwitch';
 import { HowItWorks } from './screens/HowItWorks';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
 import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
-import { nameTip } from './lib/format';
 import { sessionName } from '../core/wording';
 import { routeFragment, type Route } from './lib/route';
+import { useDisplayMode } from './lib/displayMode';
 import { navigate } from './lib/useRoute';
 
 const LINKS = [
@@ -35,8 +37,8 @@ function LiveNow() {
       <ul>
         {cards.map((card) => (
           <li key={card.sessionId}>
-            <a href={routeFragment({ name: 'session', id: card.sessionId })} title={nameTip(card) || undefined}>
-              <span className={`shell-dot shell-dot-${card.state}`} role="img" aria-label={card.state} /> {sessionName(card)}
+            <a href={routeFragment({ name: 'session', id: card.sessionId })}>
+              <Cue kind={CUE_OF_STATE[card.state]} /> {sessionName(card)}
             </a>
           </li>
         ))}
@@ -75,9 +77,10 @@ function Screen({ route }: { route: Route }) {
 /** The frame of the interface, drawn from a route value alone so it renders with no browser. */
 export function Shell({ route }: { route: Route }) {
   const main = useRef<HTMLElement>(null);
+  const mode = useDisplayMode();
 
   return (
-    <div className="shell">
+    <div className="shell" data-mode={mode}>
       {/* The address bar holds the route, so a #main link would change the screen; the click moves focus instead. */}
       <a
         className="skip-link"
@@ -99,6 +102,9 @@ export function Shell({ route }: { route: Route }) {
           ))}
         </nav>
         <LiveNow />
+        <div className="shell-foot">
+          <DisplayModeSwitch />
+        </div>
       </header>
       <main id="main" className="shell-main" tabIndex={-1} ref={main}>
         <Screen route={route} />

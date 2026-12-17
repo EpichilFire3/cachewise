@@ -2,8 +2,8 @@ import type { RewriteTotals } from '../../core/rewrites';
 import { formatMoney, formatTime } from '../../core/wording';
 import { COMPACTION_NOTE, formatTokens } from '../lib/format';
 import { routeFragment } from '../lib/route';
-import { Details, DetailsButton } from './Details';
 import { Tip } from './Tip';
+import { TipRow } from './TipRow';
 
 /** The rewrites of every loaded session, per rewrite cause, over the period the loaded logs cover (Behaviours 15 to 17, Failures 19 and 20). */
 export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
@@ -19,8 +19,7 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
       {causes.every((c) => c.count === 0) ? (
         <p>No rewrites in these logs.</p>
       ) : (
-        <Details>
-          <DetailsButton of="the rewrites by cause" />
+        <>
           <div className="scroll">
             <table>
               <thead>
@@ -33,7 +32,7 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
               </thead>
               <tbody>
                 {causes.map((c) => (
-                  <tr key={c.cause}>
+                  <TipRow cols={4} key={c.cause}>
                     <td>
                       {c.cause}
                       {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
@@ -53,7 +52,7 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
                     <td className="num">
                       <Tip tip="rewritten tokens priced at the cache write price less the cache read price, summed; rewrites with no price add nothing">{formatMoney(c.extra)}</Tip>
                     </td>
-                  </tr>
+                  </TipRow>
                 ))}
               </tbody>
             </table>
@@ -63,7 +62,7 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
               <Tip tip="rewrites whose model has no price-file entry: counted with their tokens, with no extra cost">{unpriced}</Tip> rewrites have no price and add nothing to the extra cost
             </p>
           )}
-        </Details>
+        </>
       )}
       {compactionCalls.count > 0 && (
         <p>

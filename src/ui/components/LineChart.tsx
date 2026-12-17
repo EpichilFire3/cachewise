@@ -92,17 +92,13 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
           )}
           {zeroLine && <line className="zero" x1={PAD.left} x2={W - PAD.right} y1={sy(0)} y2={sy(0)} />}
           {marks.map((m, i) => (
-            <line key={`${m.x}-${i}`} className="mark" x1={sx(m.x)} x2={sx(m.x)} y1={H - PAD.bottom} y2={H - PAD.bottom - 8}>
-              <title>{m.tip}</title>
-            </line>
+            <line key={`${m.x}-${i}`} className="mark" x1={sx(m.x)} x2={sx(m.x)} y1={H - PAD.bottom} y2={H - PAD.bottom - 8} />
           ))}
           {series.map((s, i) => (
             <g key={s.id} className={`series-${i}`} clipPath={isClipped && s.id === reference ? `url(#clip-${reference})` : undefined}>
               <polyline className="line" points={s.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />
               {s.points.map((p, j) => (
-                <circle key={j} className="hit" cx={sx(p.x)} cy={sy(p.y)} r={4}>
-                  <title>{p.tip}</title>
-                </circle>
+                <circle key={j} className="hit" cx={sx(p.x)} cy={sy(p.y)} r={4} />
               ))}
             </g>
           ))}
@@ -114,9 +110,7 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
           {marker && (
             <>
               <line className="marker" x1={sx(marker.x)} x2={sx(marker.x)} y1={PAD.top} y2={H - PAD.bottom} />
-              <circle className="marker-dot" cx={sx(marker.x)} cy={sy(marker.y)} r={5}>
-                <title>{marker.tip}</title>
-              </circle>
+              <circle className="marker-dot" cx={sx(marker.x)} cy={sy(marker.y)} r={5} />
               <text className="marker-label" x={sx(marker.x) + (isFarSide ? -10 : 10)} y={PAD.top + 16} textAnchor={isFarSide ? 'end' : 'start'}>
                 {marker.label}
               </text>
