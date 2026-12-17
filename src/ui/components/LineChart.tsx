@@ -39,6 +39,8 @@ interface LineChartProps {
   series: ChartSeries[];
   formatX: (x: number) => string;
   formatY: (y: number) => string;
+  /** The y axis's tick labels, given the largest amount on the axis; formatY when absent. */
+  formatYAxis?: (extent: number) => (y: number) => string;
   /** Ticks drawn on the x axis, for example the user's own away gaps. */
   marks?: ChartMark[];
   /** Draw the line y = 0. */
@@ -49,7 +51,7 @@ interface LineChartProps {
   reference?: string;
 }
 
-export function LineChart({ title, series, formatX, formatY, marks = [], zeroLine = false, marker, reference }: LineChartProps) {
+export function LineChart({ title, series, formatX, formatY, formatYAxis, marks = [], zeroLine = false, marker, reference }: LineChartProps) {
   const points = series.flatMap((s) => s.points);
   if (points.length === 0) return <ChartEmpty />;
   const xs = points.map((p) => p.x);
@@ -62,6 +64,7 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
   const sx = (x: number) => PAD.left + (x1 === x0 ? 0 : ((x - x0) / (x1 - x0)) * (W - PAD.left - PAD.right));
   const sy = (y: number) => H - PAD.bottom - (y1 === y0 ? 0 : ((y - y0) / (y1 - y0)) * (H - PAD.top - PAD.bottom));
   const ticks = Array.from({ length: TICKS + 1 }, (_, i) => i / TICKS);
+  const formatTick = formatYAxis ? formatYAxis(Math.max(Math.abs(y0), Math.abs(y1))) : formatY;
   // The label turns to the left of the marker near the right edge, where it would run off the chart.
   const isClipped = referenceTop > y1;
   const isFarSide = marker !== undefined && marker.x - x0 > 0.75 * (x1 - x0);
@@ -85,7 +88,7 @@ export function LineChart({ title, series, formatX, formatY, marks = [], zeroLin
                 <g key={f}>
                   <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={sy(y0 + f * (y1 - y0))} y2={sy(y0 + f * (y1 - y0))} />
                   <text className="axis" x={PAD.left - 6} y={sy(y0 + f * (y1 - y0))} textAnchor="end" dominantBaseline="middle">
-                    {formatY(y0 + f * (y1 - y0))}
+                    {formatTick(y0 + f * (y1 - y0))}
                   </text>
                   <text className="axis" x={sx(x0 + f * (x1 - x0))} y={H - PAD.bottom + 24} textAnchor="middle">
                     {formatX(x0 + f * (x1 - x0))}

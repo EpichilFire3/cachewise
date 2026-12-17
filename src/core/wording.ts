@@ -8,6 +8,9 @@ import type { RunTask, TimelineView } from './sessions';
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
 export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
 
+/** Dollars for every tick of one axis, at the decimals `usd` gives the largest amount on it: $0.62 beside $3.10, not $0.6197. */
+export const usdScale = (extent: number) => (n: number): string => usd(n, Math.abs(extent) < 1 ? 4 : 2);
+
 export const formatMoney = (m: Money, decimals?: number): string =>
   m.low === m.high ? usd(m.point, decimals) : `${usd(m.low, decimals)} to ${usd(m.high, decimals)}`;
 
