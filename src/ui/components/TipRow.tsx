@@ -1,6 +1,7 @@
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { useDisplayMode } from '../lib/displayMode';
-import { WorkingContext, WorkingList } from './Tip';
+import { WorkingContext, type Working } from '../lib/workingStore';
+import { WorkingList } from './WorkingList';
 
 interface TipRowProps extends ComponentProps<'tr'> {
   /** The number of columns of the table, which the row under it spans. */
@@ -11,7 +12,7 @@ interface TipRowProps extends ComponentProps<'tr'> {
 export function TipRow({ cols, children, ...row }: TipRowProps) {
   if (useDisplayMode() === 'regular') return <tr {...row}>{children}</tr>;
   // Filled while the cells render, which React does before it reaches the sibling row below; keyed by each Tip's id, so a repeated render adds nothing.
-  const found = new Map();
+  const found = new Map<string, Working>();
   return (
     <WorkingContext value={found}>
       <tr {...row}>{children}</tr>
@@ -20,7 +21,7 @@ export function TipRow({ cols, children, ...row }: TipRowProps) {
   );
 }
 
-function WorkingRow({ found, cols }: { found: Map<string, { figure: ReactNode; tip: string }>; cols: number }) {
+function WorkingRow({ found, cols }: { found: Map<string, Working>; cols: number }) {
   if (found.size === 0) return null;
   return (
     <tr className="working-row">

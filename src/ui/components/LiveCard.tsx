@@ -9,7 +9,8 @@ import { useDisplayMode } from '../lib/displayMode';
 import { useNow } from '../lib/useNow';
 import { Cue, CUE_OF_STATE } from './Cue';
 import { RunName } from './RunName';
-import { Tip, TipOn } from './Tip';
+import { Tip } from './Tip';
+import { TipOn } from './TipOn';
 
 interface LiveCardProps {
   card: Card;
