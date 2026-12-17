@@ -15,3 +15,12 @@ Origin:   environment
 Instead:  give the connect its own limit well under a second (a TcpClient ConnectAsync(...).Wait(250) probe in PowerShell, curl --connect-timeout 0.25), and time the stopped-server case on native Windows, since a Linux test cannot see it
 Seen:     #44 2026-12-16
 Status:   candidate
+
+## abort-error-before-exit: a stopped child process is treated as gone when the stop is only sent
+
+Pattern:  a process started by spawn with `signal` settles on its 'error' event, which Node emits in the same tick as the kill, so the caller answers while the child still runs
+Where:    src/server/planUsage.ts (run); src/server/powershell.ts; any later spawn or execFile with `signal`
+Origin:   implementation
+Instead:  when what follows needs the process to be gone, settle a stopped run on the child's 'exit', bounded: SIGTERM can be ignored and a kill can fail, so after a short grace send SIGKILL, wait once more, then go on regardless (planUsage.ts run, STOP_GRACE_MS); a spawn that failed to start has no pid and errors at once. In a test, check the pid in the same turn as the answer, since any awaited step gives Node time to reap it
+Seen:     #55 2026-12-17
+Status:   candidate

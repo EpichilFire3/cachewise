@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { vi } from 'vitest';
@@ -79,6 +79,11 @@ export interface StandIn {
   starts: () => Promise<Start[]>;
   /** The starts other than `claude --version`. */
   runs: () => Promise<Start[]>;
+  /**
+   * The same starts read without giving the event loop a turn, so a check made at once after an answer sees the processes as they were
+   * when the answer was given: an awaited read lets Node reap a child that was stopped only after the answer.
+   */
+  runsNow: () => Start[];
 }
 
 function quoted(path: string): string {
@@ -121,18 +126,21 @@ export async function putStandIn(kind: StandInKind): Promise<StandIn> {
   await writeFile(join(dir, 'claude'), script, { mode: 0o755 });
   vi.stubEnv('PATH', `${dir}${delimiter}${process.env.PATH ?? ''}`);
 
-  const starts = async (): Promise<Start[]> => {
-    if (!existsSync(log)) return [];
-    const text = await readFile(log, 'utf8');
-    return text
+  const parse = (text: string): Start[] =>
+    text
       .split('\n')
       .filter((line) => line !== '')
       .map((line) => {
         const [pid, ppid, cwd, args] = line.split('\t');
         return { pid: Number(pid), ppid: Number(ppid), cwd: cwd ?? '', args: args ?? '' };
       });
+  const starts = async (): Promise<Start[]> => (existsSync(log) ? parse(await readFile(log, 'utf8')) : []);
+  const notVersion = (start: Start): boolean => start.args !== VERSION_ARGS;
+  return {
+    starts,
+    runs: async () => (await starts()).filter(notVersion),
+    runsNow: () => (existsSync(log) ? parse(readFileSync(log, 'utf8')) : []).filter(notVersion),
   };
-  return { starts, runs: async () => (await starts()).filter((start) => start.args !== VERSION_ARGS) };
 }
 
 /** A PATH holding one empty folder: no `claude` on it. */
