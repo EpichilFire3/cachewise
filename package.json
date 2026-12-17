@@ -1,13 +1,28 @@
 {
   "name": "cachewise",
   "version": "0.1.0",
+  "description": "A local dashboard for Claude Code's prompt cache: what each session's cache is worth, when it expires, and what a cold resume costs.",
+  "license": "MIT",
+  "repository": "github:EpichilFire3/cachewise",
+  "homepage": "https://github.com/EpichilFire3/cachewise#readme",
+  "bugs": "https://github.com/EpichilFire3/cachewise/issues",
+  "keywords": [
+    "claude-code",
+    "prompt-cache",
+    "cache",
+    "dashboard",
+    "tokens",
+    "cost"
+  ],
   "private": true,
   "type": "module",
   "bin": {
     "cachewise": "dist/server/main.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "NOTICE",
+    "src/ui/fonts/OFL.txt"
   ],
   "engines": {
     "node": ">=24"
