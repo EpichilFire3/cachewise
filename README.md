@@ -4,6 +4,8 @@
 
 A local dashboard for Claude Code's prompt cache. It reads your Claude Code transcripts, prices every request from a dated price file, and shows what each session's cache is worth, when it expires and what a cold resume would cost.
 
+cachewise is an independent project, not affiliated with or endorsed by Anthropic.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/live-dark.png">
   <img src="docs/images/live-light.png" alt="The Live screen on demo data: a card for each running session with a bar for how much of its cache window is left, the time left, and what the next prompt costs warm and cold.">
@@ -132,4 +134,4 @@ Start with [docs/PROJECT_IDEA.md](docs/PROJECT_IDEA.md) for the idea and the rea
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE). Not affiliated with or endorsed by Anthropic.
+MIT, see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).
