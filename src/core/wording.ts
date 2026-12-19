@@ -76,6 +76,49 @@ export function totalStatement({ cost, tokens, pricedTokens }: CostTotal, option
 export const unpricedTokens = ({ tokens, pricedTokens }: CostTotal): string =>
   pricedTokens > 0 && tokens > pricedTokens ? `, and ${formatTokens(tokens - pricedTokens)} with no price` : '';
 
+/** The tokens a request or ping wrote to the cache, among the ones its dollars price (Behaviour 18). */
+export const writtenTokens = ({ pricedTokens: t }: CostInputs): number => t.write5m + t.write1h + t.writeUnsplit;
+
+/** A total with the requests and pings it sums, which the difference between two of them is read from. */
+export interface Priced {
+  total: Money;
+  inputs: CostInputs;
+}
+
+/** What a choice wrote and cost against what was paid: the tokens written less actual's, and each end of the dollar range less the same end of actual's. */
+export interface Difference {
+  tokens: number;
+  cost: Money;
+}
+
+const NO_COST: Money = { point: 0, low: 0, high: 0 };
+
+export function difference(row: Priced, actual: Priced | undefined): Difference {
+  const [a, b] = [row.total, actual?.total ?? NO_COST];
+  return { tokens: writtenTokens(row.inputs) - (actual ? writtenTokens(actual.inputs) : 0), cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
+}
+
+/** The difference as a cell or a bar reads it: the tokens written, then the point dollars, each signed (Behaviour 17, 18). */
+export const shortDifference = ({ tokens, cost }: Difference): string =>
+  `${tokens === 0 ? '' : tokens < 0 ? '-' : '+'}${formatCompactTokens(Math.abs(tokens))} written, ${cost.point < 0 ? '-' : '+'}${usd(Math.abs(cost.point))}`;
+
+/** The two ends of a difference's dollars, the smaller first. */
+export const differenceEnds = ({ cost }: Difference): [number, number] => [Math.min(cost.low, cost.high), Math.max(cost.low, cost.high)];
+
+/**
+ * The difference worded to follow a name and precede "than what you did": "wrote 1,015,085 fewer tokens to the cache (about $2.11 to
+ * $3.30 less at API prices)". The ends are printed smaller amount first; ends on both sides of zero read "$0.40 less to $1.10 more".
+ */
+export function differenceSentence(diff: Difference): string {
+  const { tokens, cost } = diff;
+  const [low, high] = differenceEnds(diff);
+  const [near, far] = [Math.min(Math.abs(low), Math.abs(high)), Math.max(Math.abs(low), Math.abs(high))];
+  const decimals = far < 1 ? 4 : 2;
+  const range = low < 0 && high > 0 ? `${usd(-low, decimals)} less to ${usd(high, decimals)} more` : `${formatMoney({ point: far, low: near, high: far }, decimals)} ${cost.point < 0 ? 'less' : 'more'}`;
+  const wrote = tokens === 0 ? 'wrote as many tokens to the cache' : `wrote ${Math.abs(tokens).toLocaleString('en-US')} ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache`;
+  return `${wrote} (about ${range} at API prices)`;
+}
+
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));

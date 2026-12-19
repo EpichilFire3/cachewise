@@ -4,7 +4,7 @@ import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
 import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
 import { NO_FOLDER_TIP } from '../../core/projects';
-import { formatMoney, formatTokens, perMillion, sessionName } from '../../core/wording';
+import { formatMoney, formatTokens, perMillion, sessionName, shortDifference, usd, writtenTokens, type Difference, type Priced } from '../../core/wording';
 
 // These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
 export { causeLabel, formatCountdown, formatTokens, runName } from '../../core/wording';
@@ -17,6 +17,16 @@ export const PREFIX_TIP = "the request's prefix: its uncached input, cache reads
 /** The inputs of one prefix price, for its hover: the tokens, how they are priced, and the prices behind it. */
 export const prefixCostTip = (tokens: number, isRead: boolean, cost: Money, inputs: string): string =>
   `${formatTokens(tokens)} ${isRead ? 'read from cache' : 'written again'}: ${formatMoney(cost)}\n${inputs}`;
+
+/** One side of a difference, for its popover: the tokens it wrote to the cache beside its total cost (all of it, not only the writes). */
+export const sideTip = (label: string, row: Priced | undefined): string => `${label}: ${formatTokens(row ? writtenTokens(row.inputs) : 0)} written, ${usd(row?.total.point ?? 0)}`;
+
+/** The working of a difference from actual wherever one is worded: both sides' point figures, how the range is made, and the inputs of the choice's total. */
+export const differenceTip = (label: string, row: Priced, actual: Priced | undefined, diff: Difference): string =>
+  costTip(
+    `${label} against what you did: ${shortDifference(diff)}\n${sideTip(label, row)}; ${sideTip('actual', actual)}; point figures\nthe dollar range is the difference of the two totals' low ends and of their high ends`,
+    row.inputs,
+  );
 
 /** The four kinds a token count is made of, for its hover. */
 export function tokensTip(t: Tokens): string {

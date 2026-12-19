@@ -70,6 +70,8 @@ export interface ReplayResult {
   noCaching: { label: string; total: Money; inputs: CostInputs };
   cumulative: CumulativePoint[];
   charts: Charts;
+  /** What a verdict says it rests on: the breaks (away gaps that have ended, busy ones included) and the sessions of the loaded history. */
+  counts: { breaks: number; sessions: number };
   /** null: no priced request in the history. */
   howItWorks: HowItWorks | null;
 }
@@ -317,6 +319,7 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
     noCaching: { label: NO_CACHING_LABEL, total: sumCost(bills.noCaching), inputs: costInputs(bills.noCaching, prices) },
     cumulative: sampleCumulative(bills, prices),
     charts,
+    counts: { breaks: closed.length, sessions: sessions.length },
     howItWorks: charts.median && middle ? howItWorksOf(charts.median, middle.request, middle.line) : null,
   };
 }
