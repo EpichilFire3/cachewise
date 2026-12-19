@@ -79,12 +79,12 @@ export function requestTip(r: RequestView, price: ModelPrice | undefined): strin
 
 /** The inputs of a summed cost, for its hover: requests priced, token totals, and the prices and multipliers used. */
 export function costTip(what: string, inputs: CostInputs): string {
-  const t = inputs.tokens;
+  const t = inputs.pricedTokens;
   const models = Object.entries(inputs.prices).map(([model, p]) => priceTip(model, p));
   return [
     what,
     `${inputs.priced} priced requests${inputs.unpriced > 0 ? `, ${inputs.unpriced} with no price left out` : ''}`,
-    `tokens: uncached input ${t.input}, 5-minute writes ${t.write5m}, 1-hour writes ${t.write1h}, writes without a TTL split ${t.writeUnsplit}, reads ${t.read}, output ${t.output}`,
+    `priced tokens: uncached input ${t.input}, 5-minute writes ${t.write5m}, 1-hour writes ${t.write1h}, writes without a TTL split ${t.writeUnsplit}, reads ${t.read}, output ${t.output}`,
     ...models,
   ].join('\n');
 }
