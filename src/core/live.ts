@@ -172,6 +172,8 @@ export interface Exposure {
   warm: number;
   /** Every warm card's last request, priced or not. */
   tokens: number;
+  /** The tokens of the warm cards that have a price, which `extra` prices (Behaviour 5). */
+  pricedTokens: number;
   /** The extra cost of the warm cards that have a price. */
   extra: Money;
   /** Warm cards whose model has no price-file entry; their tokens are in `tokens` and their cost is not in `extra`. */
@@ -183,6 +185,7 @@ export function sumExposure(cards: LiveCard[], now: number): Exposure {
   return {
     warm: warm.length,
     tokens: warm.reduce((sum, c) => sum + inputTotal(c.lastTokens), 0),
+    pricedTokens: warm.reduce((sum, c) => (c.wake ? sum + c.wake.tokens : sum), 0),
     extra: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.penalty) : sum), NO_MONEY),
     unpriced: warm.filter((c) => !c.wake).length,
   };
