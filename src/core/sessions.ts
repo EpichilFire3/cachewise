@@ -352,7 +352,7 @@ export function buildSession(
     awayGaps,
     cost: runs.reduce((sum, r) => addMoney(sum, r.cost), own.cost),
     unpriced: runs.reduce((sum, r) => sum + r.unpriced, own.unpriced),
-    inputs: { ...runs.reduce((sum, r) => addCostInputs(sum, r.inputs), own.inputs), own: own.inputs },
+    inputs: { ...runs.reduce((sum, r) => addCostInputs(sum, r.inputs), own.inputs), own: { tokens: own.inputs.tokens, pricedTokens: own.inputs.pricedTokens } },
     prices: used,
   };
   const negativeGaps = runs.reduce((sum, r) => sum + r.negativeGaps, own.negativeGaps);
