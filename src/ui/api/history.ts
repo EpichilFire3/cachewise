@@ -1,16 +1,38 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import type { ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../../server/app';
+import type { LiveCard } from '../../core/live';
+import type { ContinueResponse, ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../../server/app';
 import { apiGet, isNotFound } from '../lib/api';
 
 const keys = {
   sessions: ['sessions'] as const,
+  continue: ['continue'] as const,
   session: (id: string) => ['sessions', id] as const,
   replay: ['replay'] as const,
   settings: ['settings'] as const,
 };
 
 export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: () => apiGet<SessionsResponse>('/api/sessions') });
+
+export const useContinue = () => useQuery({ queryKey: keys.continue, queryFn: () => apiGet<ContinueResponse>('/api/continue') });
+
+/**
+ * Returns what the live state calls on each push: it refetches the Continue list only when a live card shows a last request the list does not hold.
+ * The push comes every five seconds whether or not anything changed, so asking every time would refetch the list for nothing.
+ */
+export function useRefreshContinue(): (cards: LiveCard[]) => void {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (cards) => {
+      const held = queryClient.getQueryData<ContinueResponse>(keys.continue);
+      // With no list yet its own first fetch is under way, and asking again would restart it.
+      if (!held) return;
+      const lastOf = new Map(held.sessions.map((s) => [s.id, s.lastTs]));
+      if (cards.some((card) => lastOf.get(card.sessionId) !== card.lastTs)) void queryClient.invalidateQueries({ queryKey: keys.continue });
+    },
+    [queryClient],
+  );
+}
 
 const DEFAULT_RETRIES = 3;
 
