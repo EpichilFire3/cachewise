@@ -4,7 +4,7 @@ import type { Charts, MedianPrefix } from '../../core/replayCharts';
 import { Histogram } from '../components/Histogram';
 import { LineChart } from '../components/LineChart';
 import { costTip, formatMinutes, priceTip } from '../lib/format';
-import { formatDayTime, formatTime, usd, usdScale } from '../../core/wording';
+import { formatDayTime, formatTime, perMillion, usd, usdScale } from '../../core/wording';
 
 type ChartSeries = ComponentProps<typeof LineChart>['series'][number];
 
@@ -43,7 +43,7 @@ function curveInputs(m: MedianPrefix): string {
 
 export function BreakEvenChart({ charts, median }: { charts: Charts; median: MedianPrefix }) {
   const { price, tokens } = median;
-  const base = `$${price.inputPerM}/M`;
+  const base = perMillion(price.inputPerM);
   const point = (m: number, y: number, what: string) => ({ x: m, y, tip: `gap of ${formatMinutes(m)}: ${usd(y)}\n${what}\n${curveInputs(median)}` });
   const read = `a read of ${tokens} x ${base} x ${price.readMult}`;
   const series: ChartSeries[] = [
@@ -81,7 +81,7 @@ export function NextPingChart({ charts, median }: { charts: Charts; median: Medi
       points: charts.nextPing.map((p) => ({
         x: p.minutes,
         y: p.value,
-        tip: `${formatMinutes(p.minutes)} away: ${usd(p.value)}\nP ${(p.probability * 100).toFixed(1)}% that the away gap ends within 5 more minutes, from ${charts.nonBusyCount} non-busy away gaps\npenalty ${usd(charts.penalty)} = (5-minute write multiplier - read multiplier) x ${median.tokens} x $${median.price.inputPerM}/M\nping cost ${usd(charts.pingCost)}\n${curveInputs(median)}`,
+        tip: `${formatMinutes(p.minutes)} away: ${usd(p.value)}\nP ${(p.probability * 100).toFixed(1)}% that the away gap ends within 5 more minutes, from ${charts.nonBusyCount} non-busy away gaps\npenalty ${usd(charts.penalty)} = (5-minute write multiplier - read multiplier) x ${median.tokens} x ${perMillion(median.price.inputPerM)}\nping cost ${usd(charts.pingCost)}\n${curveInputs(median)}`,
       })),
     },
   ];

@@ -1,4 +1,5 @@
 import { WAKE_CAUSES } from '../../core/sessions';
+import { perMillion } from '../../core/wording';
 import { useSettings } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Column } from '../components/Column';
@@ -47,7 +48,7 @@ export function Settings() {
       <section className="panel">
         <h2>Price file</h2>
         <p>
-          Prices per million tokens. A user copy at <code>{data.homeDir}/prices.json</code> replaces the shipped file.
+          API prices per million tokens. A user copy at <code>{data.homeDir}/prices.json</code> replaces the shipped file.
         </p>
         <div className="scroll">
           <table>
@@ -67,8 +68,8 @@ export function Settings() {
               {Object.entries(data.prices).map(([model, p]) => (
                 <tr key={model}>
                   <td>{model}</td>
-                  <td className="num">${p.inputPerM}</td>
-                  <td className="num">${p.outputPerM}</td>
+                  <td className="num">{perMillion(p.inputPerM)}</td>
+                  <td className="num">{perMillion(p.outputPerM)}</td>
                   <td className="num">x{p.write5mMult}</td>
                   <td className="num">x{p.write1hMult}</td>
                   <td className="num">x{p.readMult}</td>

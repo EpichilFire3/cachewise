@@ -39,7 +39,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
   session-focus helper's address. `projects.ts` derives every project's name and full path from the
-  working folders its sessions record, resolving projects that share a last folder. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the money and time formatting, a timeline's
+  working folders its sessions record, resolving projects that share a last folder. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the money and time formatting, the cost statement (the tokens a cost prices, then the dollars, in three forms, which Sessions, Session detail and the Settings price table use; the notification text and the other screens move to it in later changes), a timeline's
   cache window heading and the session name, notify text and rewrite alert text the screens and the server's Windows
   notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`

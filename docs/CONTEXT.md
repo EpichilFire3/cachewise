@@ -58,6 +58,10 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Price file.** The dated, editable table of per-model prices and cache multipliers that every cost figure is computed from.
 
+**Cost statement.** How a cost is worded wherever it is shown: the tokens it prices first, then the dollars, as in "80,812 tokens (about $0.15 to $0.24 at API prices)". The token count covers exactly what the dollars price. A difference between two prices is worded the same way, with "more".
+
+**At API prices.** What the same tokens would cost on Anthropic's pay-per-token API, from the price file. On a subscription it is not a bill; it is a yardstick for comparing one choice with another.
+
 **Working.** The inputs and arithmetic behind a figure: the token counts, prices and multipliers it was computed from. Every figure carries its working; where it shows depends on the display mode.
 
 **Display mode.** How the interface presents the same information, chosen by one switch and kept per browser. **Regular** may carry information by icon, hover-revealed action, colour paired with a shape, and a popover holding a figure's working. **Accessible** carries the same information as visible text: icons with labels, actions always shown, colour cues with their word, working printed under its figure. Neither mode hides information the other shows.

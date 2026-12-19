@@ -1,4 +1,4 @@
-import { formatMoney, sessionName, type Named } from '../../core/wording';
+import { costTotal, sessionName, totalStatement, unpricedTokens, type Named } from '../../core/wording';
 import type { SessionSummary } from '../../server/app';
 import { costTip, nameTip } from '../lib/format';
 import { Icon } from './Icon';
@@ -16,9 +16,12 @@ export function NameTip({ session }: { session: Named & Parameters<typeof nameTi
 
 /** A session's cost with its roll-up in a popover, and a warning after it when some requests had no price. */
 export function SessionCost({ session: s }: { session: SessionSummary }) {
+  const own = costTotal(s.ownCost, s.inputs.own);
   return (
     <>
-      <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
+      <Tip tip={costTip(`session ${totalStatement(own)}${unpricedTokens(own)} plus ${s.subagentCount} subagent runs`, s.inputs)}>
+        {totalStatement(costTotal(s.cost, s.inputs), { form: 'short' })}
+      </Tip>
       {s.unpriced > 0 && (
         <span className="warn">
           {' '}

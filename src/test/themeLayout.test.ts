@@ -38,11 +38,14 @@ function linkStateOnly(compound: string): boolean {
 /** Unconditional rules whose selector's last compound covers the link, link-state pseudo-classes allowed. */
 const linkRules = (el: El): Rule[] => rulesCovering(el, linkStateOnly);
 
-/** The td cells holding a figure: a money figure ("$..." or "-$...") or a token count ("... tokens"). */
+/** A cost cell's short form, lowercased by textOf: "80.8k tokens, $0.15 to $0.24" or "80.8k tokens, no price". */
+const COST_CELL = /^\d[\d,.]*[km]? tokens, (?:\$\d|no price)/;
+
+/** The td cells holding a figure: a cost's short form, a money figure ("$..." or "-$...") or a token count ("... tokens"). */
 function figureCells(markup: string): { text: string; el: El }[] {
   return [...markup.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)]
     .map((m) => ({ text: textOf(m[1] ?? '').trim(), el: elementOf(firstOpenTag(m[0])) }))
-    .filter((cell) => /^-?\$\d/.test(cell.text) || /\d tokens$/.test(cell.text));
+    .filter((cell) => COST_CELL.test(cell.text) || /^-?\$\d/.test(cell.text) || /\d tokens$/.test(cell.text));
 }
 
 describe('links', () => {

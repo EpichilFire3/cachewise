@@ -4,8 +4,8 @@ import { TipRow } from '../components/TipRow';
 import { WorkingList } from '../components/WorkingList';
 import { useDisplayMode } from '../lib/displayMode';
 import type { Working } from '../lib/workingStore';
-import { formatCompactTokens, formatMinuteCount, formatTokens, priceTip } from '../lib/format';
-import { formatMoney } from '../../core/wording';
+import { formatMinuteCount, formatTokens, priceTip } from '../lib/format';
+import { formatCompactTokens, formatMoney } from '../../core/wording';
 
 const NO_GAPS = 'There are no away gaps to replay. An away gap ends when you send a prompt after a reply that ended the turn, so they appear as sessions are used.';
 const MOST_SAVED = 'the most the hook could have saved: no log records why a person came back';

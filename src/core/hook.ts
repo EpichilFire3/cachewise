@@ -69,6 +69,8 @@ export interface Stake {
   /** Gaps whose last request has no price count here and in tokens, and are left out of the money. */
   money: Money;
   tokens: number;
+  /** The tokens of the gaps that have a price, which `money` prices (Behaviour 5). */
+  pricedTokens: number;
 }
 
 export interface HookRow {
@@ -109,10 +111,15 @@ interface ReplayGap {
   tokens: number;
 }
 
-const EMPTY_STAKE: Stake = { count: 0, money: NO_MONEY, tokens: 0 };
+const EMPTY_STAKE: Stake = { count: 0, money: NO_MONEY, tokens: 0, pricedTokens: 0 };
 
 function addStake(stake: Stake, gap: ReplayGap): Stake {
-  return { count: stake.count + 1, money: gap.penalty ? addMoney(stake.money, gap.penalty) : stake.money, tokens: stake.tokens + gap.tokens };
+  return {
+    count: stake.count + 1,
+    money: gap.penalty ? addMoney(stake.money, gap.penalty) : stake.money,
+    tokens: stake.tokens + gap.tokens,
+    pricedTokens: gap.penalty ? stake.pricedTokens + gap.tokens : stake.pricedTokens,
+  };
 }
 
 /** The hook replay: every away gap of the loaded history under M = 1, 2, 5, 10, 15, 20 and 30 and the current setting. `now` decides whether an open gap's due time has come. */

@@ -58,6 +58,9 @@ function requestView(k: number): RequestView {
 }
 
 function manyRequests(): SessionView {
+  // Every request is priced and the session has no run, so all four token sums are the same:
+  // msg_0 writes TOKENS and each later request reads TOKENS.
+  const tokens: RequestView['tokens'] = { input: 0, read: (REQUESTS - 1) * TOKENS, write5m: 0, write1h: TOKENS, writeUnsplit: 0, output: 0 };
   return {
     id: 'sess-large',
     folder: '-home-u-proj-a',
@@ -73,6 +76,7 @@ function manyRequests(): SessionView {
     awayGaps: [],
     cost: { point: 6.0019, low: 6.0019, high: 6.0019 },
     unpriced: 0,
+    inputs: { tokens, pricedTokens: tokens, priced: REQUESTS, unpriced: 0, own: { tokens, pricedTokens: tokens }, prices: PRICES },
     prices: PRICES,
   };
 }

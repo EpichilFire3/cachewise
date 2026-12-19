@@ -1,0 +1,77 @@
+import { textOf } from './liveFixtures';
+import { popovers, withoutPopovers } from './screens';
+
+// Readers of cost statements in rendered markup. Text is lower case, as textOf gives it, and the space a
+// closing tag leaves before a punctuation mark is dropped, so a statement reads the same whatever elements
+// its parts sit in.
+
+const tighten = (text: string): string => text.replace(/\s+([,.;:])/g, '$1').trim();
+
+/** What a reader sees before any popover opens. */
+export const said = (markup: string): string => tighten(textOf(withoutPopovers(markup)));
+
+/** The text of each popover, in document order. */
+export const tips = (markup: string): string[] =>
+  popovers(markup).map((text) => tighten(text.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')).toLowerCase());
+
+interface Table {
+  headings: string[];
+  /** The cells of each row after the headings, left to right. */
+  rows: string[][];
+}
+
+function cellsOf(row: string): string[] {
+  return [...row.matchAll(/<(td|th)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => said(m[2] ?? ''));
+}
+
+/** The first table with a heading that matches. */
+export function tableHeaded(markup: string, heading: RegExp): Table {
+  const tables = [...withoutPopovers(markup).matchAll(/<table\b[\s\S]*?<\/table>/g)].map((table): Table => {
+    const [headings = [], ...rows] = [...table[0].matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((row) => cellsOf(row[0]));
+    return { headings, rows };
+  });
+  const found = tables.find((table) => table.headings.some((h) => heading.test(h)));
+  if (found === undefined) throw new Error(`no table has a heading matching ${heading}`);
+  return found;
+}
+
+/** The heading that matches and the one directly before it. */
+export function headingPair(table: Table, heading: RegExp): { before: string; heading: string } {
+  const at = table.headings.findIndex((h) => heading.test(h));
+  return { before: table.headings[at - 1] ?? '', heading: table.headings[at] ?? '' };
+}
+
+/** A cell that starts with the short form of a cost statement. */
+const SHORT_FORM = /^[\d,.]+[km]? tokens, (?:\$\d|no price)/;
+
+interface CostCells {
+  /** The cell directly before the cost cell. */
+  before: string;
+  cost: string;
+}
+
+/** The cost cell of every row that has one, with the cell directly before it. */
+function costCells(table: Table): CostCells[] {
+  return table.rows.flatMap((row) => {
+    const at = row.findIndex((cell) => SHORT_FORM.test(cell));
+    return at < 0 ? [] : [{ before: row[at - 1] ?? '', cost: row[at] ?? '' }];
+  });
+}
+
+/** The cost cell whose neighbour on its left holds the token count. */
+export function costBeside(table: Table, tokens: string): CostCells {
+  const found = costCells(table).find((cells) => cells.before.includes(tokens));
+  if (found === undefined) throw new Error(`no row has a cost cell directly after a cell holding ${tokens}`);
+  return found;
+}
+
+/** The cost cell of the row whose first cell starts with the label. */
+export function costOfRow(table: Table, label: string): CostCells {
+  const [found] = costCells({ ...table, rows: table.rows.filter((row) => (row[0] ?? '').startsWith(label)) });
+  if (found === undefined) throw new Error(`no row labelled ${label} has a cost cell`);
+  return found;
+}
+
+/** The Sessions list's and the requests table's cost heading, not the "Extra cost" one. */
+export const COST_HEADING = /(?<!extra )cost at api prices/;
+export const EXTRA_HEADING = /extra cost at api prices/;
