@@ -23,6 +23,8 @@ const RUN_LIMIT = 10;
 /** From this many consecutive wakeups of one cause, an away gap shows them as one line. */
 const FOLD_FROM = 3;
 
+const costOf = (r: RequestView): string => costStatement(tokenTotal(r.tokens), r.cost, { form: 'short' });
+
 function gapTip(r: RequestView): string {
   if (r.prevTs === null) return '';
   const lines = [`between the request at ${formatTime(r.prevTs)} and this one at ${formatTime(r.ts)}`];
@@ -79,7 +81,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
                   </td>
                   <td className="num">
                     <Tip tip={requestTip(r, priceOf(prices, r.model))}>
-                      {r.cost ? costStatement(tokenTotal(r.tokens), r.cost, { form: 'short' }) : <span className="warn">{costStatement(tokenTotal(r.tokens), null, { form: 'short' })}</span>}
+                      {r.cost ? costOf(r) : <span className="warn">{costOf(r)}</span>}
                     </Tip>
                   </td>
                 </TipRow>
