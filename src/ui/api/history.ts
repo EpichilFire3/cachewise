@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { LiveCard } from '../../core/live';
 import type { ContinueResponse, ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../../server/app';
 import { apiGet, isNotFound } from '../lib/api';
@@ -17,18 +17,23 @@ export const useSessions = () => useQuery({ queryKey: keys.sessions, queryFn: ()
 export const useContinue = () => useQuery({ queryKey: keys.continue, queryFn: () => apiGet<ContinueResponse>('/api/continue') });
 
 /**
- * Returns what the live state calls on each push: it refetches the Continue list only when a live card shows a last request the list does not hold.
+ * Returns what the live state calls on each push: it refetches the Continue list only when a live card shows a last request the list does not hold and nothing has asked for it yet.
  * The push comes every five seconds whether or not anything changed, so asking every time would refetch the list for nothing.
  */
 export function useRefreshContinue(): (cards: LiveCard[]) => void {
   const queryClient = useQueryClient();
+  const askedFor = useRef(new Map<string, number>());
   return useCallback(
     (cards) => {
-      const held = queryClient.getQueryData<ContinueResponse>(keys.continue);
-      // With no list yet its own first fetch is under way, and asking again would restart it; with no logs there is nothing to compare.
-      if (!held?.found) return;
-      const lastOf = new Map(held.sessions.map((s) => [s.id, s.lastTs]));
-      if (cards.some((card) => lastOf.get(card.sessionId) !== card.lastTs)) void queryClient.invalidateQueries({ queryKey: keys.continue });
+      const state = queryClient.getQueryState<ContinueResponse>(keys.continue);
+      // Screen never opened, or its first fetch is under way and asking again would restart it.
+      if (!state || (state.data === undefined && state.fetchStatus === 'fetching')) return;
+      // An empty list (no logs found, or a first load that failed) holds no last request, so any live card is new to it.
+      const heldLastTs = new Map((state.data?.sessions ?? []).map((s) => [s.id, s.lastTs]));
+      const isNew = (card: LiveCard) => heldLastTs.get(card.sessionId) !== card.lastTs && askedFor.current.get(card.sessionId) !== card.lastTs;
+      if (!cards.some(isNew)) return;
+      askedFor.current = new Map(cards.map((card) => [card.sessionId, card.lastTs]));
+      void queryClient.invalidateQueries({ queryKey: keys.continue });
     },
     [queryClient],
   );

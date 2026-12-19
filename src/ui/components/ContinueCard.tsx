@@ -1,14 +1,13 @@
-import { useState } from 'react';
 import { ageOf, contextOf, copyTextOf, isWarmAt, SAFE_SESSION_ID, wakeSentence, type ContinueSession } from '../../core/continue';
 import { formatDayTime, formatTime, formatTokens, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
+import { useCopy } from '../lib/useCopy';
 import { useNow } from '../lib/useNow';
 import { formatClock, formatCountdown, priceTip, projectTip } from '../lib/format';
 import { routeFragment } from '../lib/route';
+import { CopyByHand } from './CopyByHand';
 import { Icon } from './Icon';
 import { NameTip } from './SessionTips';
 import { Tip } from './Tip';
-
-type Copy = { kind: 'idle' } | { kind: 'copied' } | { kind: 'refused'; text: string };
 
 /** The working of the context size: the three kinds of input token it adds up, and what is not in it. */
 function contextTip({ tokens }: ContinueSession): string {
@@ -33,35 +32,20 @@ function wakeTip(s: ContinueSession, isWarm: boolean): string {
 
 /** Copies the resume command, or for an id a terminal could act on the id alone; a browser that refuses the clipboard gets the text in a box to copy by hand (Failure 37, 38). */
 function CopyResume({ session }: { session: ContinueSession }) {
-  const [copy, setCopy] = useState<Copy>({ kind: 'idle' });
+  const [copy, press] = useCopy();
   const isSafe = SAFE_SESSION_ID.test(session.id);
-
-  async function press() {
-    const text = copyTextOf(session.id);
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopy({ kind: 'copied' });
-    } catch {
-      setCopy({ kind: 'refused', text });
-    }
-  }
 
   const copied = isSafe ? `Copied. Paste it in a terminal${session.projectPath === null ? '' : ` in ${session.projectPath}`}.` : 'Copied the session id.';
   return (
     <>
       <p>
-        <button type="button" className="primary" onClick={press}>
+        <button type="button" className="primary" onClick={() => press(copyTextOf(session.id))}>
           {isSafe ? 'Copy resume command' : 'Copy session id'}
         </button>
         {copy.kind === 'copied' && <span role="status"> {copied}</span>}
       </p>
       {!isSafe && <small>There is no resume command: this id holds characters a terminal could act on.</small>}
-      {copy.kind === 'refused' && (
-        <label>
-          <small>copy it by hand</small>
-          <textarea readOnly rows={2} value={copy.text} onFocus={(e) => e.currentTarget.select()} />
-        </label>
-      )}
+      {copy.kind === 'refused' && <CopyByHand text={copy.text} rows={2} />}
     </>
   );
 }
