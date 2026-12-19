@@ -58,10 +58,15 @@ function commonPrefix(a: string[], b: string[]): number {
   return n;
 }
 
-function withResponseFields(line: string, ref: string, missReason: string | undefined): string {
+/** The transcript line with the cache miss reason Claude Code records on a response: message.diagnostics.cache_miss_reason. */
+export function withMissReason(line: string, missReason: string): string {
   const entry = JSON.parse(line) as Record<string, unknown> & { message: Record<string, unknown> };
-  const message = missReason === undefined ? entry.message : { ...entry.message, diagnostics: { cache_miss_reason: { type: missReason } } };
-  return JSON.stringify({ ...entry, requestRef: ref, message });
+  return JSON.stringify({ ...entry, message: { ...entry.message, diagnostics: { cache_miss_reason: { type: missReason } } } });
+}
+
+function withResponseFields(line: string, ref: string, missReason: string | undefined): string {
+  const entry = JSON.parse(missReason === undefined ? line : withMissReason(line, missReason)) as Record<string, unknown>;
+  return JSON.stringify({ ...entry, requestRef: ref });
 }
 
 /** The lines of a transcript whose requests are the given turns, in order. */
