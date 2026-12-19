@@ -27,14 +27,14 @@ export const requestLine = (id: string, at: number, usage: Usage, model?: string
  */
 export const NO_REWRITES: RewriteTotals = {
   causes: [
-    { cause: 'compaction', count: 0, tokens: 0, extra: NO_MONEY },
-    { cause: 'expiry', count: 0, tokens: 0, extra: NO_MONEY },
-    { cause: 'model switch', count: 0, tokens: 0, extra: NO_MONEY },
-    { cause: 'early prefix change', count: 0, tokens: 0, extra: NO_MONEY },
-    { cause: 'unknown', count: 0, tokens: 0, extra: NO_MONEY },
+    { cause: 'compaction', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
+    { cause: 'expiry', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
+    { cause: 'model switch', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
+    { cause: 'early prefix change', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
+    { cause: 'unknown', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
   ],
   unpriced: 0,
-  compactionCalls: { count: 0, cold: 0, auto: 0, contextTokens: 0, cost: NO_MONEY, unpriced: 0 },
+  compactionCalls: { count: 0, cold: 0, auto: 0, contextTokens: 0, tokens: 0, pricedTokens: 0, cost: NO_MONEY, unpriced: 0 },
   period: null,
 };
 
