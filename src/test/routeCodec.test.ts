@@ -15,9 +15,10 @@ describe('parseRoute', () => {
     { fragment: '#/sessions/a%20b', route: { name: 'session', id: 'a b' } },
     { fragment: '#/replay', route: { name: 'replay' } },
     { fragment: '#/settings', route: { name: 'settings' } },
-    { fragment: '', route: { name: 'live' } },
-    { fragment: '#', route: { name: 'live' } },
-    { fragment: '#/', route: { name: 'live' } },
+    // LPS-01 spec item 1: the empty fragment and "#/" open Home; Live stays at "#/live".
+    { fragment: '', route: { name: 'home' } },
+    { fragment: '#', route: { name: 'home' } },
+    { fragment: '#/', route: { name: 'home' } },
   ];
 
   it.each(rows)('reads "$fragment" as the $route.name route', ({ fragment, route }) => {
