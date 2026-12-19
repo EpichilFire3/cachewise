@@ -14,6 +14,7 @@ import { loadHistory, scanSignature, type History } from './history';
 import { narrowHomeFolder } from './homeFolder';
 import { appendHookRecord, appendHookRecordSync, loadHookLog } from './hookLog';
 import { loadSettings, saveSettings, type LiveSettings, type SettingsPatch } from './liveSettings';
+import { createMarks, type MarksStore } from './marks';
 import { createReceipts } from './receipts';
 import { createWindowsChannel, type RunPowerShell, type WindowsStatus } from './windowsNotify';
 
@@ -41,6 +42,8 @@ export interface Live {
   /** The port the hook snippet posts to: the configured one until the server listens, then the one it bound (a configured 0 is chosen by the system). */
   port: number;
   history: () => History;
+  /** The names, pins and drops of the person, read at start; in the demo kept in memory only. */
+  marks: MarksStore;
   snapshot: () => LiveSnapshot;
   settings: () => LiveSettings;
   /** Fired and missed notifies of one session, for its timeline. */
@@ -80,6 +83,8 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   const demo = config.demo === true;
   await narrowHomeFolder(homeDir);
   let settings: LiveSettings = { ...(await loadSettings(homeDir)), ...(demo && DEMO_OFF) };
+  const marks = createMarks(homeDir, demo);
+  await marks.ready;
   const records = await loadHookLog(homeDir);
   // At most one record per away gap, whatever its kind.
   const recorded = new Set(records.map((r) => keyOf(r.sessionId, r.awayStart)));
@@ -311,6 +316,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     demo,
     port: config.port,
     history: () => history,
+    marks,
     snapshot,
     settings: () => settings,
     records: (sessionId) => records.filter((r) => r.sessionId === sessionId && r.kind !== 'cancelled'),

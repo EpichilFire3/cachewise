@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
 import { continueSessionOf, type ContinueSession } from '../core/continue';
+import type { Mark, MarksResponse } from '../core/marks';
 import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
 import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
@@ -9,6 +10,7 @@ import { addCostInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSo
 import type { History, ParseReport } from './history';
 import type { Live } from './live';
 import { liveRoutes } from './liveRoutes';
+import { createMarks, parseMarksRequest } from './marks';
 
 export interface SessionSummary {
   id: string;
@@ -33,6 +35,8 @@ export interface SessionSummary {
   checkedDates: string[];
   /** The priced request count, token totals and prices behind the cost, for its hover. */
   inputs: CostInputs;
+  /** What the person set on the session; absent when nothing is set. */
+  marks?: Mark;
 }
 
 export interface SessionsResponse {
@@ -76,7 +80,7 @@ export interface SettingsResponse {
   isWindows: boolean;
 }
 
-function summarise(s: SessionView): SessionSummary {
+function summarise(s: SessionView, marks: Mark | undefined): SessionSummary {
   const own = (field: keyof Money) => s.cost[field] - s.subagents.reduce((sum, r) => sum + r.cost[field], 0);
   return {
     id: s.id,
@@ -93,6 +97,7 @@ function summarise(s: SessionView): SessionSummary {
     ownCost: { point: own('point'), low: own('low'), high: own('high') },
     checkedDates: [...new Set(Object.values(s.prices).map((p) => p.checked))].sort(),
     inputs: s.inputs,
+    ...(marks && { marks }),
   };
 }
 
@@ -100,6 +105,7 @@ function summarise(s: SessionView): SessionSummary {
 export function createApp(initial: History, homeDir: string, live?: Live): Hono {
   const app = new Hono();
   const current = (): History => live?.history() ?? initial;
+  const marks = live?.marks ?? createMarks(homeDir);
   // The replay walks every timeline five times: kept until the history it was taken from is replaced.
   let replay: { of: History; result: ReplayResult } | undefined;
   if (live) app.route('/api', liveRoutes(live));
@@ -107,8 +113,9 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
   const hookReplay = (history: History): HookReplay =>
     replayHook(history.sessions, live?.settings().notifyBeforeMinutes ?? DEFAULT_MINUTES, Date.now());
 
-  app.get('/api/sessions', (c) => {
-    const sessions = current().sessions.map(summarise);
+  app.get('/api/sessions', async (c) => {
+    await marks.ready;
+    const sessions = current().sessions.map((s) => summarise(s, marks.get(s.id)));
     const totals = {
       cost: sessions.reduce((sum, s) => addMoney(sum, s.cost), NO_MONEY),
       unpriced: sessions.reduce((sum, s) => sum + s.unpriced, 0),
@@ -119,9 +126,25 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
     return c.json(body);
   });
 
-  app.get('/api/continue', (c) => {
+  app.get('/api/continue', async (c) => {
+    await marks.ready;
     const history = current();
-    const body: ContinueResponse = { logDir: history.logDir, found: history.found, sessions: history.sessions.flatMap((s) => continueSessionOf(s) ?? []) };
+    const withMarks = (s: ContinueSession): ContinueSession => {
+      const own = marks.get(s.id);
+      return own ? { ...s, marks: own } : s;
+    };
+    const body: ContinueResponse = { logDir: history.logDir, found: history.found, sessions: history.sessions.flatMap((s) => continueSessionOf(s) ?? []).map(withMarks) };
+    return c.json(body);
+  });
+
+  // The one route that changes marks. Host and origin are refused ahead of it (start.ts); the shape is checked here, then the ids the history holds are kept.
+  app.put('/api/marks', async (c) => {
+    const request = parseMarksRequest(await c.req.json().catch(() => null));
+    if (!request) return c.json({ error: 'not a marks change' }, 400);
+    const known = new Set(current().sessions.map((s) => s.id));
+    const changed = await marks.change(request, (id) => known.has(id));
+    if (!changed) return c.json({ error: 'no known session' }, 404);
+    const body: MarksResponse = { marks: changed };
     return c.json(body);
   });
 
