@@ -14,14 +14,14 @@ export function NameTip({ session }: { session: Named & Parameters<typeof nameTi
   ) : null;
 }
 
-/** A session's cost with its roll-up in a popover, and a warning after it when some requests had no price. */
-export function SessionCost({ session: s }: { session: SessionSummary }) {
+/** A session's cost with its roll-up in a popover, and a warning after it when some requests had no price; the plain form is for a sentence, the short one for a cell. */
+export function SessionCost({ session: s, form = 'short' }: { session: SessionSummary; form?: 'plain' | 'short' }) {
   const own = costTotal(s.ownCost, s.inputs.own);
+  const total = costTotal(s.cost, s.inputs);
   return (
     <>
-      <Tip tip={costTip(`session ${totalStatement(own)}${unpricedTokens(own)} plus ${s.subagentCount} subagent runs`, s.inputs)}>
-        {totalStatement(costTotal(s.cost, s.inputs), { form: 'short' })}
-      </Tip>
+      <Tip tip={costTip(`session ${totalStatement(own)}${unpricedTokens(own)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{totalStatement(total, { form })}</Tip>
+      {form === 'plain' && unpricedTokens(total)}
       {s.unpriced > 0 && (
         <span className="warn">
           {' '}

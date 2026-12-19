@@ -4,7 +4,7 @@ import { differs, missesLine, saysLine } from '../../core/statusLine';
 import type { CSSProperties, MouseEventHandler } from 'react';
 import { useCancelNotify } from '../api/live';
 import { EXPOSURE_NOTE, formatClock, formatCountdown, formatTokens, nameTip, priceTip, projectTip, tokensTip } from '../lib/format';
-import { formatDayTime, formatMoney, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
+import { costStatement, formatDayTime, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
 import { useDisplayMode } from '../lib/displayMode';
 import { useNow } from '../lib/useNow';
 import { Capped } from './Capped';
@@ -32,7 +32,7 @@ function Recommendation({ card, wake }: { card: Card; wake: WakeCosts }) {
   if (!r.advised) {
     return (
       <p>
-        <Tip tip={`${tip}\nNo advice: the replay does not yet support it, or the history holds fewer than 30 non-busy away gaps. Waking costs about ${formatMoney(wake.cold, 2)}, ${formatMoney(wake.penalty, 2)} more than now.`}>
+        <Tip tip={`${tip}\nNo advice: the replay does not yet support it, or the history holds fewer than 30 non-busy away gaps. Waking costs ${costStatement(wake.tokens, wake.cold, { penalty: wake.penalty, decimals: 2 })}.`}>
           <span className="badge">calculator only</span>
         </Tip>
       </p>
@@ -42,8 +42,8 @@ function Recommendation({ card, wake }: { card: Card; wake: WakeCosts }) {
     <p className="advice">
       <Tip tip={tip}>
         {r.worthReturning
-          ? `worth returning before ${formatClock(card.expiresAt)} (saves about ${formatMoney(wake.penalty, 2)})`
-          : `fine to let it cool (waking costs about ${formatMoney(wake.cold, 2)})`}
+          ? `worth returning before ${formatClock(card.expiresAt)}: after that it rewrites ${costStatement(wake.tokens, wake.penalty, { more: true, decimals: 2 })}`
+          : `fine to let it cool: waking it then rewrites ${costStatement(wake.tokens, wake.cold, { decimals: 2 })}`}
       </Tip>
     </p>
   );
@@ -168,19 +168,25 @@ export function LiveCard({ card }: LiveCardProps) {
       )}
       {wake ? (
         <p>
-          wake cost now <Tip tip={wakeTip('read multiplier', wake)}>{formatMoney(wake.now, 2)}</Tip>, after expiry{' '}
-          <Tip tip={wakeTip(`${WINDOW_LENGTHS[card.window]} write multiplier`, wake)}>{formatMoney(wake.cold, 2)}</Tip>, penalty{' '}
-          <Tip tip={wakeTip('after expiry minus now', wake)}>{formatMoney(wake.penalty, 2)}</Tip>, last request {lastTokens}
+          wake cost now: re-reads <Tip tip={wakeTip('read multiplier', wake)}>{costStatement(wake.tokens, wake.now, { form: 'full', decimals: 2 })}</Tip>; after expiry: rewrites{' '}
+          <Tip tip={wakeTip(`${WINDOW_LENGTHS[card.window]} write multiplier, and the penalty, after expiry minus now`, wake)}>
+            {costStatement(wake.tokens, wake.cold, { penalty: wake.penalty, decimals: 2 })}
+          </Tip>
+          ; last request {lastTokens} with its reply
         </p>
       ) : (
         <p className="warn">
-          no price for this model, last request {lastTokens}
+          no price for this model, last request {lastTokens} with its reply
         </p>
       )}
       {state !== 'cold' && (
         <p>
-          switching model here now: {formatTokens(inputTotal(card.lastTokens))},{' '}
-          {wake ? <>about <Tip tip={wakeTip('write price for the window less the read price', wake)}>{formatMoney(wake.penalty, 2)}</Tip></> : <span className="warn">no price</span>}{' '}
+          switching model here now: rewrites{' '}
+          {wake ? (
+            <Tip tip={wakeTip('write price for the window less the read price', wake)}>{costStatement(wake.tokens, wake.penalty, { more: true, decimals: 2 })}</Tip>
+          ) : (
+            <span className="warn">{costStatement(inputTotal(card.lastTokens), null)}</span>
+          )}{' '}
           <small>This {EXPOSURE_NOTE}.</small>
         </p>
       )}
