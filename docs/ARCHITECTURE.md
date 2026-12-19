@@ -79,13 +79,15 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   capped-list control that every long list ends with (`Capped.tsx`: the first items,
   then a quiet "Show all N" that opens the rest in place). The screen is
   chosen by the URL fragment, and the shell has its own stylesheet. The theme
-  stylesheet `styles.css` holds the one spacing scale, the panel, the three
+  stylesheet `styles.css` holds the one spacing scale and the one type scale, the panel, the three
   button kinds and the matching controls, and loads the Archivo variable font
   from `fonts/`, served by cachewise itself.
 - `src/test/`: the black-box suite.
 - `docs/PROJECT_IDEA.md`: the design written before the build: the idea, its principles, the planned utilities,
   the interface sketch, prior art and open questions.
 - `docs/CONTEXT.md`: the glossary of the terms the build uses.
+- `docs/DESIGN.md`: the interface's tokens, its screens with their states, and the findings the visual audit
+  accepts. The audit reads its tables, so a token, screen or state that changes is changed there too.
 - `docs/MISTAKES.md`: the recurring classes of bug in this repo and what prevents each.
 - `docs/images/`: the README's screenshots, taken on `--demo` data, each in a
   light and a dark version.
