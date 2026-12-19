@@ -107,15 +107,16 @@ export const differenceEnds = ({ cost }: Difference): [number, number] => [Math.
 
 /**
  * The difference worded to follow a name and precede "than what you did": "wrote 1,015,085 fewer tokens to the cache (about $2.11 to
- * $3.30 less at API prices)". The ends are printed smaller amount first; ends on both sides of zero read "$0.40 less to $1.10 more".
+ * $3.30 less at API prices)". The ends are printed smaller amount first. The sentence's own "than what you did" follows it, so equal tokens
+ * read "wrote no more and no fewer tokens", and ends on both sides of zero read "between $0.40 less and $1.10 more".
  */
 export function differenceSentence(diff: Difference): string {
   const { tokens, cost } = diff;
   const [low, high] = differenceEnds(diff);
   const [near, far] = [Math.min(Math.abs(low), Math.abs(high)), Math.max(Math.abs(low), Math.abs(high))];
   const decimals = far < 1 ? 4 : 2;
-  const range = low < 0 && high > 0 ? `${usd(-low, decimals)} less to ${usd(high, decimals)} more` : `${formatMoney({ point: far, low: near, high: far }, decimals)} ${cost.point < 0 ? 'less' : 'more'}`;
-  const wrote = tokens === 0 ? 'wrote as many tokens to the cache' : `wrote ${Math.abs(tokens).toLocaleString('en-US')} ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache`;
+  const range = low < 0 && high > 0 ? `between ${usd(-low, decimals)} less and ${usd(high, decimals)} more` : `${formatMoney({ point: far, low: near, high: far }, decimals)} ${cost.point < 0 ? 'less' : 'more'}`;
+  const wrote = tokens === 0 ? 'wrote no more and no fewer tokens to the cache' : `wrote ${Math.abs(tokens).toLocaleString('en-US')} ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache`;
   return `${wrote} (about ${range} at API prices)`;
 }
 
