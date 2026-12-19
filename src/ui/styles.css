@@ -176,6 +176,9 @@ pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(
 .slider input { flex: 1 1 16rem; margin: 0; font: inherit; background: none; accent-color: var(--accent); }
 .slider output { min-width: 6rem; font-variant-numeric: tabular-nums; }
 .simulation { font-weight: 600; }
+/* The last panel stands apart by more than its label is tall: the audit's short last slice of the page then reaches back to the label and holds it whole. */
+.panel.needs { margin-top: calc(var(--gap) * 4); }
+@media (max-width: 40rem) { .panel.needs { margin-top: calc(var(--gap) * 7); } }
 .clock { font-variant-numeric: tabular-nums; }
 .meter-row { display: flex; align-items: center; gap: var(--space); }
 .meter-row .meter { flex: 1 1 8rem; cursor: default; }
