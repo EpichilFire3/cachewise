@@ -1,7 +1,7 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { BEAT_IDS, BEATS, beatIndexAt, beatOf, CONCEPT_TITLE, LAST_BEAT, MADE_UP_NOTE, pictureAt, SIMULATION_LABEL, STILLS, STORY_MS, stillOf, type BeatId, type CardState, type SessionCard } from '../../core/concept';
+import { useState, type KeyboardEvent } from 'react';
+import { BEAT_IDS, BEATS, beatIndexAt, beatOf, CONCEPT_TITLE, LAST_BEAT, MADE_UP_NOTE, pictureAt, SIMULATION_LABEL, STILLS, STORY_MS, stillOf, type BeatId } from '../../core/concept';
 import { Column } from '../components/Column';
-import { Cue, CUE_OF_STATE } from '../components/Cue';
+import { StoryPicture } from '../components/StoryPicture';
 import { usePlayback, useStillsOnly } from '../lib/usePlayback';
 
 /** The beat a key moves to from the beat the story stands in; Home and End go to the first and the last. */
@@ -18,43 +18,8 @@ const KEY_BEAT: Record<string, (index: number) => number> = {
 /** The Play button takes only the keys that go sideways, so the page keeps the others. */
 const BUTTON_KEYS = ['ArrowLeft', 'ArrowRight'];
 
-const TURN_NUMBERS = [1, 2, 3, 4, 5, 6];
-
 function Label() {
   return <p className="simulation">{SIMULATION_LABEL}</p>;
-}
-
-/** The badge's colour class and its cue: a restoring card is working, a hibernated one reads as cold. */
-const STATE_STYLE = {
-  'agent working': { state: 'working', cue: CUE_OF_STATE.working },
-  restoring: { state: 'working', cue: CUE_OF_STATE.working },
-  'waiting for you': { state: 'waiting', cue: CUE_OF_STATE.waiting },
-  hibernated: { state: 'hibernated', cue: CUE_OF_STATE.cold },
-} as const satisfies Record<CardState, unknown>;
-
-function Session({ card }: { card: SessionCard }) {
-  const { state, cue } = STATE_STYLE[card.state];
-  const percent = Math.round(card.warmth * 100);
-  return (
-    <article className={`card session${card.state === 'hibernated' ? ' hibernated' : ''}`}>
-      <h3>
-        {card.name} <small>{card.model}</small>{' '}
-        <span className={`badge state-${state}`}>
-          <Cue kind={cue} /> {card.state}
-        </span>
-      </h3>
-      <div className="meter-row">
-        <div className="meter" role="meter" aria-label="cache warmth" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={card.place} style={{ '--warmth': card.warmth } as CSSProperties} />
-        <span>{card.place}</span>
-      </div>
-      <ul className="turns" aria-label="turns">
-        {TURN_NUMBERS.slice(0, card.turns).map((n) => (
-          <li key={n}>{n}</li>
-        ))}
-        {card.hasRestoredTurn && <li>restored</li>}
-      </ul>
-    </article>
-  );
 }
 
 /** The Concept walkthrough: a simulation of saves for local models, played from data in core. It asks the server for nothing. */
@@ -112,7 +77,7 @@ export function Concept({ beat }: { beat?: BeatId }) {
         <p>
           Clock <strong className="clock">{picture.clock}</strong>
         </p>
-        {picture.session && <Session card={picture.session} />}
+        <StoryPicture picture={picture} />
         <p className="simulation">
           {SIMULATION_LABEL}. {MADE_UP_NOTE}
         </p>
