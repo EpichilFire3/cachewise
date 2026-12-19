@@ -4,14 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildCharts, type Charts, type MedianPrefix } from '../core/replayCharts';
 import { LineChart } from '../ui/components/LineChart';
 import { CumulativeChart, HistogramChart } from '../ui/screens/ReplayCharts';
+import { NoCachingSentence } from '../ui/screens/ReplaySentences';
 import { inMode, someWorkingHolds, unshown, workingsIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 import { T0 } from './jsonl';
 import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, REPLAY_MODEL } from './replayFixtures';
+import { said } from './statementText';
 
-// Spec Behaviour 21 and 18: the Replay screen draws the cumulative cost per policy with the
-// "no caching" reference line, the away-gap histogram with non-busy and busy series, the
-// break-even curve from 0 to 8 hours with the non-busy away gaps marked, and the value of the
+// Spec Behaviour 21 and 18: the Replay screen draws a cumulative line per policy ("No chart draws no
+// caching", ticket #71 Behaviour 8: a sentence states it), the away-gap histogram with non-busy and busy
+// series, the break-even curve from 0 to 8 hours with the non-busy away gaps marked, and the value of the
 // next ping with its zero line. Spec 12: every displayed number has its inputs shown, among them the
 // price file's checked date. Behaviour 16: "In Regular, a figure's working ... open[s] in a popover ...
 // A popover opens on pointer hover and on keyboard focus of its trigger"; the ruling for charts: in
@@ -56,10 +58,18 @@ describe('Replay charts markup', () => {
     expect(result.policies.filter((p) => !markup.includes(p.label)).map((p) => p.id)).toEqual([]);
   });
 
-  it('draws the no caching reference line on the cumulative chart', () => {
+  it('draws no no-caching line on the cumulative chart', () => {
     const markup = renderToStaticMarkup(createElement(CumulativeChart, { replay: replay() }));
 
-    expect(markup.toLowerCase()).toContain('no caching');
+    expect({ drawn: markup.includes('<svg'), noCaching: markup.toLowerCase().includes('no caching') }).toEqual({ drawn: true, noCaching: false });
+  });
+
+  // 100,000 prompt tokens in each of the two requests, all at $1 per million input: 0.2.
+  it('states what the same requests would have cost with no caching', () => {
+    const text = said(renderToStaticMarkup(createElement(NoCachingSentence, { replay: replay() })));
+
+    expect(text).toContain('no caching');
+    expect(text).toMatch(/(?:200,000|200\.0k) tokens[^$]*\$0\.20(?:00)?(?!\d)/);
   });
 
   it('draws a non-busy series on the histogram', () => {

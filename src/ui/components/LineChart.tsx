@@ -13,7 +13,7 @@ interface ChartPoint {
   y: number;
   /** The inputs of this number, shown on hover. */
   tip: string;
-  /** What the point's figure reads as in the values table and in a reference line's label; the y axis's formatY when absent. */
+  /** What the point's figure reads as in the values table; the y axis's formatY when absent. */
   value?: string;
 }
 
@@ -50,17 +50,13 @@ interface LineChartProps {
   zeroLine?: boolean;
   /** A vertical line with a dot on the curve at one x, for a value the reader moves. */
   marker?: ChartMarker;
-  /** The id of a reference series the y axis does not fit: where it runs past the others it is clipped at the top edge and its top value is written there. */
-  reference?: string;
 }
 
-export function LineChart({ title, series, formatX, formatY, formatYAxis, marks = [], zeroLine = false, marker, reference }: LineChartProps) {
+export function LineChart({ title, series, formatX, formatY, formatYAxis, marks = [], zeroLine = false, marker }: LineChartProps) {
   const points = series.flatMap((s) => s.points);
   if (points.length === 0) return <ChartEmpty />;
   const xs = points.map((p) => p.x);
-  const ys = series.filter((s) => s.id !== reference).flatMap((s) => s.points.map((p) => p.y));
-  const referencePoints = series.filter((s) => s.id === reference).flatMap((s) => s.points);
-  const referenceTop = Math.max(...referencePoints.map((p) => p.y));
+  const ys = points.map((p) => p.y);
   const x0 = xs.reduce((min, x) => Math.min(min, x), Infinity);
   const x1 = xs.reduce((max, x) => Math.max(max, x), -Infinity);
   const y0 = ys.reduce((min, y) => Math.min(min, y), 0);
@@ -70,8 +66,6 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, marks 
   const ticks = Array.from({ length: TICKS + 1 }, (_, i) => i / TICKS);
   const formatTick = formatYAxis ? formatYAxis(Math.max(Math.abs(y0), Math.abs(y1))) : formatY;
   // The label turns to the left of the marker near the right edge, where it would run off the chart.
-  const isClipped = referenceTop > y1;
-  const top = referencePoints.find((p) => p.y === referenceTop);
   const isFarSide = marker !== undefined && marker.x - x0 > 0.75 * (x1 - x0);
 
   const rows = [
@@ -101,28 +95,18 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, marks 
                     </text>
                   </g>
                 ))}
-                {isClipped && (
-                  <clipPath id={`clip-${reference}`}>
-                    <rect x={PAD.left} y={PAD.top} width={W - PAD.left - PAD.right} height={H - PAD.top - PAD.bottom} />
-                  </clipPath>
-                )}
                 {zeroLine && <line className="zero" x1={PAD.left} x2={W - PAD.right} y1={sy(0)} y2={sy(0)} />}
                 {marks.map((m, i) => (
                   <line key={`${m.x}-${i}`} className="mark" x1={sx(m.x)} x2={sx(m.x)} y1={H - PAD.bottom} y2={H - PAD.bottom - 8} {...trigger(`mark-${i}`, 'Tick on the x axis')} />
                 ))}
                 {series.map((s, i) => (
-                  <g key={s.id} className={`series-${i}`} clipPath={isClipped && s.id === reference ? `url(#clip-${reference})` : undefined}>
+                  <g key={s.id} className={`series-${i}`}>
                     <polyline className="line" points={s.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />
                     {s.points.map((p, j) => (
                       <circle key={j} className="hit" cx={sx(p.x)} cy={sy(p.y)} r={4} {...trigger(`${s.id}-${j}`, s.label)} />
                     ))}
                   </g>
                 ))}
-                {isClipped && (
-                  <text className="axis" x={PAD.left + 6} y={PAD.top + 16}>
-                    {series.find((s) => s.id === reference)?.label} {top?.value ?? formatY(referenceTop)}
-                  </text>
-                )}
                 {marker && (
                   <>
                     <line className="marker" x1={sx(marker.x)} x2={sx(marker.x)} y1={PAD.top} y2={H - PAD.bottom} />

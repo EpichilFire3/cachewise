@@ -44,7 +44,7 @@ the second is the dark scheme's.
 | `--s2` | colour | #7281fb / #886de9 | chart series 2 |
 | `--s3` | colour | #5937af / #e7dd23 | chart series 3 |
 | `--s4` | colour | #d0750a / #eeaafe | chart series 4 |
-| `--s5` | colour | #8c8c8c / #e4e4e4 | chart series 5, the dashed reference line |
+| `--s5` | colour | #8c8c8c / #e4e4e4 | chart series 5 |
 | `--stroke` | stroke | 2px | chart lines and outlines of blocks |
 | `--grid-weight` | stroke | 1px | chart grid lines |
 
@@ -62,8 +62,11 @@ cells are semi-condensed (`font-stretch: 87.5%`). `themeType.test.ts` allows no 
 ### Layout
 
 The rail shows at 60rem (960px) and above; below that it is a strip across the top. At 40rem (640px) and below the
-Guide's glossary is one column instead of two. The content column is at most 70rem wide. A chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
-the panel is narrower; a table scrolls the same way.
+Guide's glossary is one column instead of two. The content column is at most 70rem wide. A line chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
+the panel is narrower; a table scrolls the same way. The ranked bars of Replay ("Which policy is cheapest?") are one drawing per row, as wide as
+the panel with positions as shares of its width, so they fit at any width with text at its normal size and never scroll sideways. A
+bar's direction carries cheaper or dearer (left of the centre line, an arrow cue), the series colour is only the mark's fill, and a ping
+policy's bar is an outline.
 
 ## Screens
 
@@ -77,7 +80,7 @@ ticking sessions.
 | `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
 | `/#/sessions` | All sessions: every past session with its cost, sortable, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
 | `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
-| `/#/replay` | past sessions priced again under other cache policies | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+| `/#/replay` | operate: a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/concept` | persuade: a simulation of saves for local models, in eight captioned beats, with what exists today and what the idea needs; not in the rail | default, walk-away, quicksave, hibernate, hours-pass, continue, restore, fork | walk-away: url /#/concept/walk-away; quicksave: url /#/concept/quicksave; hibernate: url /#/concept/hibernate; hours-pass: url /#/concept/hours-pass; continue: url /#/concept/continue; restore: url /#/concept/restore; fork: url /#/concept/fork |

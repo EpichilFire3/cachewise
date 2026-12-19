@@ -1,7 +1,7 @@
 // Pure: the words and numbers both the interface and the server show, so the Windows notification and the browser one read the same (Behaviour 17).
 import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
-import type { Money, Window } from './pricing';
+import { NO_MONEY, type Money, type Window } from './pricing';
 import type { AlertRewrite, Rewrite } from './rewrites';
 import { tokenTotal, type CostInputs, type RunTask, type TimelineView } from './sessions';
 
@@ -75,6 +75,48 @@ export function totalStatement({ cost, tokens, pricedTokens }: CostTotal, option
 /** What a sentence adds after the statement of a total that has priced and unpriced tokens; nothing when it has only one kind (Failure 26). */
 export const unpricedTokens = ({ tokens, pricedTokens }: CostTotal): string =>
   pricedTokens > 0 && tokens > pricedTokens ? `, and ${formatTokens(tokens - pricedTokens)} with no price` : '';
+
+/** The tokens a request or ping wrote to the cache, among the ones its dollars price (Behaviour 18). */
+export const writtenTokens = ({ pricedTokens: t }: CostInputs): number => t.write5m + t.write1h + t.writeUnsplit;
+
+/** A total with the requests and pings it sums, which the difference between two of them is read from. */
+export interface Priced {
+  total: Money;
+  inputs: CostInputs;
+}
+
+/** What a choice wrote and cost against what was paid: the tokens written less actual's, and each end of the dollar range less the same end of actual's. */
+export interface Difference {
+  tokens: number;
+  cost: Money;
+}
+
+export function difference(row: Priced, actual: Priced | undefined): Difference {
+  const [a, b] = [row.total, actual?.total ?? NO_MONEY];
+  return { tokens: writtenTokens(row.inputs) - (actual ? writtenTokens(actual.inputs) : 0), cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
+}
+
+/** The difference as a cell or a bar reads it: the tokens written, then the point dollars, each signed (Behaviour 17, 18). */
+export const shortDifference = ({ tokens, cost }: Difference): string =>
+  `${tokens === 0 ? '' : tokens < 0 ? '-' : '+'}${formatCompactTokens(Math.abs(tokens))} written, ${cost.point < 0 ? '-' : '+'}${usd(Math.abs(cost.point))}`;
+
+/** The two ends of a difference's dollars, the smaller first. */
+export const differenceEnds = ({ cost }: Difference): [number, number] => [Math.min(cost.low, cost.high), Math.max(cost.low, cost.high)];
+
+/**
+ * The difference worded to follow a name and precede "than what you did": "wrote 1,015,085 fewer tokens to the cache (about $2.11 to
+ * $3.30 less at API prices)". The ends are printed smaller amount first. The sentence's own "than what you did" follows it, so equal tokens
+ * read "wrote no more and no fewer tokens", and ends on both sides of zero read "between $0.40 less and $1.10 more".
+ */
+export function differenceSentence(diff: Difference): string {
+  const { tokens, cost } = diff;
+  const [low, high] = differenceEnds(diff);
+  const [near, far] = [Math.min(Math.abs(low), Math.abs(high)), Math.max(Math.abs(low), Math.abs(high))];
+  const decimals = far < 1 ? 4 : 2;
+  const range = low < 0 && high > 0 ? `between ${usd(-low, decimals)} less and ${usd(high, decimals)} more` : `${formatMoney({ point: far, low: near, high: far }, decimals)} ${cost.point < 0 ? 'less' : 'more'}`;
+  const wrote = tokens === 0 ? 'wrote no more and no fewer tokens to the cache' : `wrote ${Math.abs(tokens).toLocaleString('en-US')} ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache`;
+  return `${wrote} (about ${range} at API prices)`;
+}
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {

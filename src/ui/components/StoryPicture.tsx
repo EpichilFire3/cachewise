@@ -1,10 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { SIMULATION_LABEL, WAKE_SENTENCE, type Bar, type CardState, type Picture, type SaveCard, type SessionCard } from '../../core/concept';
-import { useDisplayMode } from '../lib/displayMode';
-import { WorkingContext, type Working } from '../lib/workingStore';
 import { Cue, CUE_OF_STATE } from './Cue';
 import { Tip } from './Tip';
-import { WorkingList } from './WorkingList';
+import { WithWorkings } from './WithWorkings';
 
 const TURN_NUMBERS = [1, 2, 3, 4, 5, 6];
 
@@ -77,23 +75,6 @@ function BarRow({ name, bar, kind }: { name: string; bar: Bar; kind: 'memory' | 
       <div className={`meter ${kind}`} role="meter" aria-label={name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(bar.fill * 100)} aria-valuetext={bar.text} style={{ '--warmth': bar.fill } as CSSProperties} />
     </div>
   );
-}
-
-/** Collects the workings of the figures inside it and prints them together under them in Accessible, as a table row does (TipRow); Regular leaves each in its popover. */
-function WithWorkings({ children }: { children: ReactNode }) {
-  if (useDisplayMode() === 'regular') return children;
-  // Filled while the children render, which React does before it reaches the sibling below.
-  const found = new Map<string, Working>();
-  return (
-    <WorkingContext value={found}>
-      {children}
-      <Printed found={found} />
-    </WorkingContext>
-  );
-}
-
-function Printed({ found }: { found: Map<string, Working> }) {
-  return found.size === 0 ? null : <WorkingList items={[...found.values()]} />;
 }
 
 function Save({ save }: { save: SaveCard }) {
