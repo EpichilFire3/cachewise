@@ -10,7 +10,7 @@ import { GuideHeading } from '../components/GuideHeading';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
 import { formatDuration, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
-import { formatMoney, WINDOW_NAMES } from '../../core/wording';
+import { costStatement, WINDOW_NAMES } from '../../core/wording';
 import { routeFragment } from '../lib/route';
 import { usePlayback } from '../lib/usePlayback';
 
@@ -57,7 +57,7 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
         </div>
         <p role="status">
           After {away} away the next message {isRead ? 'finds the cache warm and reads the prefix from it' : `finds the cache cold and writes the prefix again`}:{' '}
-          <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{formatMoney(cost, 2)}</Tip>.
+          <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{costStatement(how.tokens, cost, { form: 'full', decimals: 2 })}</Tip>.
         </p>
       </section>
       <section className="panel">
@@ -72,8 +72,8 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
         <RequestTimeline requests={how.requests} awayMinutes={minutes} />
       </section>
       <section className="panel">
-        <h2>Cost of the next message</h2>
-        <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} inputs={`${formatTokens(how.tokens)} of prefix\n${prices}`} />
+        <h2>Cost of the next message at API prices</h2>
+        <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} tokens={how.tokens} inputs={`${formatTokens(how.tokens)} of prefix\n${prices}`} />
       </section>
       <section className="panel">
         <h2>Why the start of the prefix matters</h2>

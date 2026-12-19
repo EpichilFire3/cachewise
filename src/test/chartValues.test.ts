@@ -104,7 +104,7 @@ const COST_INPUTS = 'cost inputs qe1';
 
 async function costGraph(): Promise<ReactElement> {
   const { CostGraph } = await import('../ui/components/CostGraph');
-  return createElement(CostGraph, { windowMinutes: 60, read: money(0.05), write: money(1), awayMinutes: 20, inputs: COST_INPUTS });
+  return createElement(CostGraph, { windowMinutes: 60, read: money(0.05), write: money(1), tokens: 100_000, awayMinutes: 20, inputs: COST_INPUTS });
 }
 
 /** Requests on the 1-hour window, 30 minutes apart. */
@@ -198,8 +198,9 @@ describe('cost graph', () => {
     expect(await accessibleTables(costGraph, [COST_INPUTS])).toEqual([]);
   });
 
+  // TF-03 Behaviours 1, 2, 4, 23 and 24: each cost is the short cost statement, its tokens before its dollars.
   it('reads the read and the write cost in a table', async () => {
-    expect(await accessibleTables(costGraph, ['$0.05', '$1.00'])).toEqual([]);
+    expect(await accessibleTables(costGraph, ['100.0k tokens, $0.05', '100.0k tokens, $1.00'])).toEqual([]);
   });
 });
 

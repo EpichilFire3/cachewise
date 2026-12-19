@@ -17,6 +17,8 @@ const GLOSSARY: [term: string, definition: string][] = [
   ['Break-even', "Where a ping pays for itself: the chance you come back, times the penalty it avoids, equals the ping's cost."],
   ['Ping', 'A keep-warm request: a read of the last cached prefix with a few output tokens, sent before the window runs out so the cache stays warm.'],
   ['Exposure', 'What a change that rewrites the cache would cost if made now: a model switch for the session it is made in, a tools or plugin change for every warm session at once. An upper bound, since some changes (deferred MCP tools) rewrite nothing.'],
+  ['At API prices', "What the same tokens would cost on Anthropic's pay-per-token API, from the price file. On a Pro or Max plan it is not a bill: it is a yardstick for comparing one choice with another."],
+  ['Price range', "A cost shown as two dollar figures, from 0.8x to 1.25x of a model's listed price, because that price is not verified. When both ends read the same at the decimals shown, it shows as one figure."],
 ];
 
 function Section({ id, children }: { id: GuideSection; children: ReactNode }) {
@@ -72,17 +74,22 @@ export function Guide({ section }: { section?: GuideSection }) {
           The state says what the session is doing: agent working (Claude is mid-turn), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out).
         </p>
         <p>
-          Wake cost now is what your next prompt costs if you send it while the cache is warm. Come back after expiry and it costs the penalty more, because the whole conversation is written
-          to the cache again. Worth returning before is the clock time the cache goes cold.
+          The cost line reads &quot;wake cost now: re-reads, after expiry: rewrites, last request&quot;, each with its tokens first and its dollars beside them, at API prices. Wake cost now re-reads the tokens your next
+          prompt sends if you send it while the cache is warm. After expiry it rewrites the same tokens and costs the penalty more, because the whole conversation is written to the cache again. Last request
+          is that request&apos;s tokens with its reply, output included. Worth returning before is the clock time the cache goes cold.
         </p>
         <p>
           Exposure is what a change that rewrites the cache would cost if made now: a model switch for this session, a tools or plugin change for every warm session at once.
         </p>
       </Section>
       <Section id="ranges">
+        <p>Every cost leads with its tokens, because tokens are what a subscription spends. The dollars beside them are the cost of those tokens at API prices.</p>
         <p>
-          Every figure comes from the price file. A model whose entry is not verified against the published prices is shown as a range, from 0.8x to 1.25x of its listed price, instead of a
-          single figure.
+          At API prices is what the same tokens would cost on Anthropic&apos;s pay-per-token API. On a Pro or Max plan it is a yardstick for comparing one choice with another, not a bill.
+        </p>
+        <p>
+          Every figure comes from the price file. A model whose entry is not verified against the published prices shows a range, from 0.8x to 1.25x of its listed price, instead of a single figure. A
+          range whose two ends read the same shows once.
         </p>
       </Section>
       <Section id="hooks">
