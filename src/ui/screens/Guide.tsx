@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { causeName } from '../../core/wording';
 import { Column } from '../components/Column';
 import { GuideHeading } from '../components/GuideHeading';
 import { GUIDE_SECTIONS, guideHeadingId, routeFragment, type GuideSection } from '../lib/route';
@@ -108,7 +109,7 @@ export function Guide({ section }: { section?: GuideSection }) {
           <li>Claude Code hook route lets a hook event make cachewise read the log early.</li>
           <li>Notify hook sends a notification the chosen number of minutes before a cache goes cold, with the wake cost.</li>
           <li>Notify channel picks the browser or Windows for that notification, and the other when it cannot deliver.</li>
-          <li>Rewrite alerts notify you when a new request rewrites 20,000 tokens or more for a model switch, an early prefix change or an unknown cause.</li>
+          <li>Rewrite alerts notify you when a new request rewrites 20,000 tokens or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}.</li>
         </ul>
       </Section>
       <Section id="glossary">
