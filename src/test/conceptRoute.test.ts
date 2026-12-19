@@ -116,10 +116,11 @@ describe('the rail on the walkthrough', () => {
   const screenLinks = (markup: string): string[] =>
     links(markup)
       .map((tag) => attrOf(tag, 'href') ?? '')
-      .filter((href) => ['#/live', '#/sessions', '#/replay', '#/settings', '#/guide', '#/concept'].includes(href));
+      .filter((href) => ['#/live', '#/continue', '#/sessions', '#/replay', '#/settings', '#/guide', '#/concept'].includes(href));
 
+  // Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay, Settings, Guide."
   it('keeps its five links in order', () => {
-    expect(screenLinks(at('#/concept')).slice(0, 5)).toEqual(['#/live', '#/sessions', '#/replay', '#/settings', '#/guide']);
+    expect(screenLinks(at('#/concept')).slice(0, 5)).toEqual(['#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
   });
 
   it('has no link to the walkthrough on another screen', () => {

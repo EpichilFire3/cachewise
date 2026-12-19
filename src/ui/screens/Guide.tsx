@@ -67,7 +67,8 @@ export function Guide({ section }: { section?: GuideSection }) {
       <Section id="first-visit">
         <p>
           Start on <a href={routeFragment({ name: 'live' })}>Live</a>: one card for each session running now, with how warm its cache is. Then open{' '}
-          <a href={routeFragment({ name: 'sessions' })}>Sessions</a>, every past session with its cost, and open one to see its requests, away gaps and rewrites. Finish on{' '}
+          <a href={routeFragment({ name: 'continue' })}>Continue</a>, a card for each past session you can pick up again, with what waking it costs and a button that copies the command that reopens it, or{' '}
+          <a href={routeFragment({ name: 'sessions' })}>All sessions</a>, every past session with its cost, and open one to see its requests, away gaps and rewrites. Finish on{' '}
           <a href={routeFragment({ name: 'replay' })}>Replay</a>: it prices your past sessions again as if another policy had been in force, such as always using the 1-hour cache window or
           sending keep-warm pings.
         </p>

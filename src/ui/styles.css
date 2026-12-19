@@ -239,3 +239,8 @@ div.bar .meter { cursor: default; }
 tr.row-target { outline: var(--stroke) solid var(--accent); outline-offset: calc(var(--stroke) * -1); }
 .advice-lines { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
 small.block { display: block; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: var(--gap); align-items: start; }
+.continue-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space); }
+.continue-head .working { flex-basis: 100%; }
+.context { font-size: var(--text-h2); font-weight: 600; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
+.continue-card textarea { box-sizing: border-box; inline-size: 100%; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: var(--radius); }

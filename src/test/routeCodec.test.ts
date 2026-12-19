@@ -75,10 +75,11 @@ describe('session id round trip', () => {
 });
 
 describe('routeTitle', () => {
-  // Behaviour 19 quotes "<Screen> - cachewise" and the six screen names.
+  // Behaviour 19 quotes "<Screen> - cachewise" and the screen names; ticket #75, Behaviour 2 titles the
+  // sessions table's screen "All sessions".
   const rows: { route: Route; title: string }[] = [
     { route: { name: 'live' }, title: 'Live - cachewise' },
-    { route: { name: 'sessions' }, title: 'Sessions - cachewise' },
+    { route: { name: 'sessions' }, title: 'All sessions - cachewise' },
     { route: { name: 'session', id: 'abc-123' }, title: 'Session detail - cachewise' },
     { route: { name: 'replay' }, title: 'Replay - cachewise' },
     { route: { name: 'settings' }, title: 'Settings - cachewise' },
