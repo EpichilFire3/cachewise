@@ -24,8 +24,8 @@ interface TickerSession {
 
 /** The two sessions the ticker alternates between, first one first. buildDemoLogs.ts writes their history. */
 export const TICKER_SESSIONS: readonly [TickerSession, TickerSession] = [
-  { file: '-home-demo-work-orchard-api/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01.jsonl', cwd: '/home/demo/work/orchard-api', model: 'claude-sonnet-5-5', context: 80_000 },
-  { file: '-home-demo-work-app/7a42d0c6-18e3-4f5b-b2c9-6e91a0d35f02.jsonl', cwd: '/home/demo/work/app', model: 'claude-sonnet-5-5', context: 60_000 },
+  { file: '-home-demo-work-orchard-api/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01.jsonl', cwd: '/home/demo/work/orchard-api', model: 'claude-sonnet-5-5', context: 177_000 },
+  { file: '-home-demo-work-app/7a42d0c6-18e3-4f5b-b2c9-6e91a0d35f02.jsonl', cwd: '/home/demo/work/app', model: 'claude-sonnet-5-5', context: 157_000 },
 ];
 
 const PROMPTS = ['Next, cover the empty case with a test.', 'Looks right, now tidy the naming.', 'Can you run it once more and show the output?', 'Good, add a short note to the changelog.'];
