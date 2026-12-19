@@ -75,6 +75,7 @@ ticking sessions.
 
 | Route | Purpose | States | How each state is reached |
 | --- | --- | --- | --- |
+| `/#/` | orient, then operate: what cachewise is, the time-away slider, the last 7 days of returns, three links | default, replay-loading, week-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading |
 | `/#/live` | one card per running session, and what a cache rewrite would cost now | default, loading, error | loading: intercept /api/live loading |
 | `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
 | `/#/sessions` | All sessions: every past session with its cost, sortable, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
@@ -83,7 +84,7 @@ ticking sessions.
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/concept` | persuade: a simulation of saves for local models, in eight captioned beats, with what exists today and what the idea needs; not in the rail | default, walk-away, quicksave, hibernate, hours-pass, continue, restore, fork | walk-away: url /#/concept/walk-away; quicksave: url /#/concept/quicksave; hibernate: url /#/concept/hibernate; hours-pass: url /#/concept/hours-pass; continue: url /#/concept/continue; restore: url /#/concept/restore; fork: url /#/concept/fork |
-| `/#/no-such-page` | the screen for a fragment that names no page: "No such page" and a link to Live | default | |
+| `/#/no-such-page` | the screen for a fragment that names no page: "No such page" and a link to Home | default | |
 
 `error` has no way on purpose. A failed request is retried after 1, 2 and 4 seconds, and the screen says loading
 until the last one fails. The audit takes its picture once the network has been quiet for half a second, so an
@@ -92,6 +93,10 @@ until the last one fails. The audit takes its picture once the network has been 
 States that exist but that the audit cannot reach, because it can answer a request only with `[]`, an error or
 silence:
 
+- Home's last 7 days with no logs ("No logs were found"), with no session in the period, with sessions but no return, and with returns that were all warm. The audit's `[]` is a shape the server never sends. The demo's own week, with cold returns and the costliest linked to its session, is the default state and the audit renders it.
+- Home's slider moved past the window: the sentence, the first row of blocks and the marker on the graph are all cold. The audit never moves the slider.
+- Home's cold returns with some or no price: the extra cost is only the priced part, and a return with no price says so. The demo's returns all have a price.
+- Home with the replay or the week failing: that section says what could not be loaded and the rest shows.
 - Live with no logs: a "No logs were found" panel. The audit's `[]` is a shape the server never sends, and the
   rail's Live now list fails on it, so the page goes blank.
 - Live with logs but no running session: a "No live session" panel and the five most recent sessions.
@@ -109,6 +114,7 @@ silence:
 | `details:not([open]) > :not(summary), details:not([open]) > :not(summary) *` | overlap | a folded section's content is not drawn, but the audit still measures its boxes; with every section open there is no overlap |
 | `details:not([open]) > :not(summary), details:not([open]) > :not(summary) *` | target-size | as above: not drawn, so nothing to press |
 | `.reveal` | contrast | the Copy button is transparent until its row is hovered or focused; on a touch screen and in Accessible it always shows |
+| `/#/` | not-reached | the error text shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/live` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/continue` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/sessions` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |

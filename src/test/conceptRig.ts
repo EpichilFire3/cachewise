@@ -19,7 +19,7 @@ import { screenData } from './shellScreens';
 const STORY = 40_000;
 
 /** One drawn frame. A play of the whole story is 800 of them. */
-const FRAME = 50;
+export const FRAME = 50;
 
 export interface StoryBeat {
   id: BeatId;
@@ -113,7 +113,7 @@ export interface Walkthrough {
 }
 
 /** matchMedia over one reduced motion setting; a change reaches each query's listeners with that query's own answer. */
-function stubMotion(start: boolean): (reduced: boolean) => void {
+export function stubMotion(start: boolean): (reduced: boolean) => void {
   let reduced = start;
   const queries: { media: string; events: EventTarget }[] = [];
   const matchesOf = (media: string): boolean => {
@@ -157,6 +157,72 @@ const RANGE_KEYS: Record<string, (value: number, step: number, min: number, max:
   End: (_value, _step, _min, max) => max,
 };
 
+/** The range slider on a mounted page. */
+export function sliderIn(page: ModePage): FakeElement {
+  const found = elementsIn(page.root).find((e) => e.nodeName === 'INPUT' && (e.type === 'range' || e.getAttribute('type') === 'range'));
+  if (found === undefined) throw new Error('the screen shows no slider');
+  return found;
+}
+
+/** The Play or Pause button on a mounted page. */
+export function playButtonIn(page: ModePage): FakeElement {
+  const found = elementsIn(page.root).find((e) => e.nodeName === 'BUTTON' && /\b(play|pause)\b/i.test(e.textContent));
+  if (found === undefined) throw new Error('the screen shows no Play or Pause button');
+  return found;
+}
+
+/** Fakes the clock and the frame callback: a frame is FRAME milliseconds of the faked clock. */
+export function fakeClockAndFrames(): void {
+  vi.useRealTimers();
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], now: NOW });
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), FRAME));
+  vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+}
+
+/** A key pressed with the focus on `target`; on a range input a key no handler cancels moves it as a browser does. */
+export async function pressKeyOn(target: FakeElement, key: string, range: boolean): Promise<void> {
+  focusOnto(target);
+  const down = target.fire('keydown', key);
+  const byDefault = RANGE_KEYS[key];
+  if (range && !down.defaultPrevented && byDefault !== undefined) {
+    const min = Number(target.getAttribute('min') ?? '0');
+    const max = Number(target.getAttribute('max') ?? '100');
+    const step = Number(target.getAttribute('step') ?? '1') || (max - min) / 100;
+    target.edit((value) => String(Math.min(max, Math.max(min, byDefault(Number(value), step, min, max)))));
+  }
+  target.fire('keyup', key);
+  await settle();
+}
+
+/** A drag of the slider to `value`, as the input counts it. */
+export async function dragSliderTo(input: FakeElement, value: number): Promise<void> {
+  input.fire('pointerdown');
+  focusOnto(input);
+  input.edit(() => String(value));
+  input.fire('pointerup');
+  input.fire('change');
+  await settle();
+}
+
+/** Clicks the Play or Pause button. */
+export async function clickPlay(page: ModePage): Promise<void> {
+  clickOn(playButtonIn(page));
+  await settle();
+}
+
+/** Runs the clock on frame by frame for `ms` and returns what `read` gave after each, given the frame's index. */
+export async function runFrames<T>(ms: number, read: (frame: number) => T): Promise<T[]> {
+  const { flushSync } = await import('react-dom');
+  const values = Array.from({ length: Math.ceil(ms / FRAME) }, (_, k) => {
+    flushSync(() => {
+      vi.advanceTimersByTime(FRAME);
+    });
+    return read(k);
+  });
+  await settle();
+  return values;
+}
+
 const LIVE_REGION = new Set(['polite', 'assertive']);
 
 async function mountStory(storage: StorageSetup, reduced: boolean, build: () => Promise<ReactElement>, data: Parameters<typeof openMode>[3]): Promise<Walkthrough> {
@@ -165,10 +231,7 @@ async function mountStory(storage: StorageSetup, reduced: boolean, build: () => 
   const page = await openMode(
     storage,
     () => {
-      vi.useRealTimers();
-      vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], now: NOW });
-      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), FRAME));
-      vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+      fakeClockAndFrames();
       vi.stubGlobal('fetch', (input: unknown) => {
         asked.push(String(input));
         return Promise.reject(new Error('no server answers in this test'));
@@ -179,18 +242,9 @@ async function mountStory(storage: StorageSetup, reduced: boolean, build: () => 
     NOW,
     data,
   );
-  const { flushSync } = await import('react-dom');
 
-  const slider = (): FakeElement => {
-    const found = elementsIn(page.root).find((e) => e.nodeName === 'INPUT' && (e.type === 'range' || e.getAttribute('type') === 'range'));
-    if (found === undefined) throw new Error('the screen shows no slider');
-    return found;
-  };
-  const playButton = (): FakeElement => {
-    const found = elementsIn(page.root).find((e) => e.nodeName === 'BUTTON' && /\b(play|pause)\b/i.test(e.textContent));
-    if (found === undefined) throw new Error('the screen shows no Play or Pause button');
-    return found;
-  };
+  const slider = (): FakeElement => sliderIn(page);
+  const playButton = (): FakeElement => playButtonIn(page);
   const at = (): number => {
     const input = slider();
     return storyMs(input.value, input.getAttribute('min'), input.getAttribute('max'));
@@ -208,45 +262,15 @@ async function mountStory(storage: StorageSetup, reduced: boolean, build: () => 
     state: () => ({ at: at(), spoken: spoken(), button: button() }),
     button,
     clock: () => clockIn(page.markup()),
-    run: async (ms) => {
-      const readings = Array.from({ length: Math.ceil(ms / FRAME) }, (_, k) => {
-        flushSync(() => {
-          vi.advanceTimersByTime(FRAME);
-        });
-        return { ms: (k + 1) * FRAME, at: at(), spoken: spoken(), announced: announced() };
-      });
-      await settle();
-      return readings;
-    },
-    pressPlay: async () => {
-      clickOn(playButton());
-      await settle();
-    },
+    run: (ms) => runFrames(ms, (k) => ({ ms: (k + 1) * FRAME, at: at(), spoken: spoken(), announced: announced() })),
+    pressPlay: () => clickPlay(page),
     drag: async (ms) => {
       const input = slider();
       const min = Number(input.getAttribute('min') ?? '0');
       const max = Number(input.getAttribute('max') ?? '100');
-      input.fire('pointerdown');
-      focusOnto(input);
-      input.edit(() => String(min + (ms * (max - min)) / STORY));
-      input.fire('pointerup');
-      input.fire('change');
-      await settle();
+      await dragSliderTo(input, min + (ms * (max - min)) / STORY);
     },
-    key: async (on, key) => {
-      const target = on === 'slider' ? slider() : playButton();
-      focusOnto(target);
-      const down = target.fire('keydown', key);
-      const byDefault = RANGE_KEYS[key];
-      if (on === 'slider' && !down.defaultPrevented && byDefault !== undefined) {
-        const min = Number(target.getAttribute('min') ?? '0');
-        const max = Number(target.getAttribute('max') ?? '100');
-        const step = Number(target.getAttribute('step') ?? '1') || (max - min) / 100;
-        target.edit((value) => String(Math.min(max, Math.max(min, byDefault(Number(value), step, min, max)))));
-      }
-      target.fire('keyup', key);
-      await settle();
-    },
+    key: (on, key) => pressKeyOn(on === 'slider' ? slider() : playButton(), key, on === 'slider'),
     setReduced: async (next) => {
       motion.set(next);
       await settle();

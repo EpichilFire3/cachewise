@@ -3,7 +3,7 @@ import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import type { TimelineRequest } from '../../core/howItWorks';
 import { formatDuration } from '../lib/format';
 import { formatTime } from '../../core/wording';
-import { heatColour } from '../lib/heat';
+import { readHeatColour } from '../lib/heat';
 import { ChartEmpty } from './ChartEmpty';
 import { ChartTips } from './ChartTips';
 import { ChartValues } from './ChartValues';
@@ -79,7 +79,7 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
                       width={Math.min(1, s.share) * BAR}
                       height={12}
                       rx={3}
-                      style={{ '--heat': heatColour(1 - s.share) } as CSSProperties}
+                      style={{ '--heat': readHeatColour(1 - s.share) } as CSSProperties}
                       {...trigger(`span-${s.key}`, `Time to the next request, ${s.label}`)}
                     />
                     <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 28} textAnchor="middle">

@@ -8,7 +8,7 @@ import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type 
 import { buttonInCell, detailMarkup, sessionsMarkup } from './themeScreens';
 
 // Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
-// link that is not in the rail takes the accent colour, the not-found page's "Go to Live" link among
+// link that is not in the rail takes the accent colour, the not-found page's "Go to Home" link among
 // them; a session name drawn as a button is left-aligned. Ticket #48 (ui-revision Behaviour 7 and 10)
 // supersedes the rest: a figure cell does not wrap, and Back to Sessions is a link.
 // The theme's stylesheet is read as text and matched against the markup the screens render.
@@ -51,7 +51,7 @@ function figureCells(markup: string): { text: string; el: El }[] {
 describe('links', () => {
   const targets: { name: string; el: () => El }[] = [
     { name: 'a plain link', el: () => ({ tag: 'a', classes: [], attrs: ['href'] }) },
-    { name: "the not-found page's Go to Live link", el: () => linkWith(notFoundMarkup(), 'go to live') },
+    { name: "the not-found page's Go to Home link", el: () => linkWith(notFoundMarkup(), 'go to home') },
   ];
 
   it.each(targets)('colours $name in the accent colour', ({ el }) => {
