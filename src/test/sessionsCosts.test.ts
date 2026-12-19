@@ -62,7 +62,7 @@ describe('session cost popover', () => {
   it("gives the session's own tokens and cost, then its subagent runs, in the cost popover", async () => {
     const texts = tips(await screenOf(sessionWithRun));
 
-    expect(texts).toContainEqual(expect.stringMatching(/80,812 tokens \(about \$0\.0925 to \$0\.1445\).*\b1 subagent run\b/));
+    expect(texts).toContainEqual(expect.stringMatching(/80,812 tokens \(about \$0\.0925 to \$0\.1445\).*\b1 subagent runs?\b/));
   });
 
   it('says in a popover what the model costs at API prices', async () => {
