@@ -168,6 +168,7 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 pre, code { font-family: ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; }
 pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(--line); background: var(--panel); }
 pre.snippet { white-space: pre-wrap; overflow-wrap: anywhere; }
+.panel p code { overflow-wrap: anywhere; }
 .meter { position: relative; height: 0.75rem; border: 1px solid var(--line); border-radius: 0.375rem; background: var(--head); overflow: hidden; cursor: help; }
 .meter::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to right, var(--heat-0), var(--heat-1), var(--heat-2), var(--heat-3), var(--heat-4)); clip-path: inset(0 calc((1 - var(--warmth, 0)) * 100%) 0 0); transition: clip-path 1s linear; }
 @media (prefers-reduced-motion: reduce) {
