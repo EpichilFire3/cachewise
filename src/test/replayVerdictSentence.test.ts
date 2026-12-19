@@ -80,6 +80,27 @@ describe('the verdict reads', () => {
     expect(verdictOf(costing({ all1h: { cost: 90, written: 4_000_000 }, mainOn1h: { cost: 91, written: 4_500_000 } }))).not.toContain('would have been');
   });
 
+  const ALL_1H_WINS = `${NAMES.all1h} would have been cheapest over your 40 breaks in 3 sessions: `;
+
+  // All 1-hour 90 is $72 to $112.50.
+  it('no more and no fewer tokens when the winner wrote as many as was written', () => {
+    const text = verdictOf(costing({ all1h: { cost: 90, written: 5_000_000 } }));
+
+    expect(text.slice(0, ALL_1H_WINS.length)).toBe(ALL_1H_WINS);
+    expect(text.slice(ALL_1H_WINS.length)).toMatch(/^wrote no more and no fewer tokens\b[^.]*\(about \$8\.00 to \$12\.50 less at api prices\) than what you did\./);
+  });
+
+  // $85 to $110 against $80 to $125: the low end is $5 more, the high end $15 less.
+  it('a range with one end below zero and one above as between the two, the lower first', () => {
+    const result = costing({ all1h: { cost: 90, written: 4_000_000 } });
+    const policies = result.policies.map((p) => (p.id === 'all1h' ? { ...p, total: { point: 90, low: 85, high: 110 } } : p));
+
+    const text = verdictOf({ ...result, policies });
+
+    expect(text.slice(0, ALL_1H_WINS.length)).toBe(ALL_1H_WINS);
+    expect(text.slice(ALL_1H_WINS.length)).toMatch(/^wrote 1,000,000 fewer tokens to the cache\b.*?\bbetween \$15\.00 less and \$5\.00 more\b.*? than what you did\./);
+  });
+
   // Failure 39 and 40.
   const counts: { breaks: number; sessions: number; reads: string }[] = [
     { breaks: 1, sessions: 1, reads: 'as cheap as any other policy over your 1 break in 1 session: none' },

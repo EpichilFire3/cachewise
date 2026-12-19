@@ -5,14 +5,14 @@ import type { ReplayResult } from '../core/replay';
 import { PolicyBars, type RankedBar } from '../ui/components/PolicyBars';
 import { Replay } from '../ui/screens/Replay';
 import { PolicyBarsChart } from '../ui/screens/ReplayCharts';
-import { inMode, someWorkingHolds, tableText, triggersIn, unread, unshown, workingsIn } from './chartTipsRig';
+import { hoverWorking, inMode, someWorkingHolds, tableText, triggersIn, unread, unshown, workingsIn } from './chartTipsRig';
 import { settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
-import { focusOnto } from './fakePage';
+import { elementsIn, type FakeElement, focusOnto } from './fakePage';
 import { renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 import { said } from './statementText';
-import { bothSheets, declared, elementAt, elementOf, firstOpenTag, openAncestors, rulesCovering } from './theme';
+import { bothSheets, declared, elementAt, elementOf, firstOpenTag, openAncestors, ownRules, rulesCovering } from './theme';
 import { costing, NAMES, replayed, responseOf, twoWrites, type ChoiceId } from './verdictFixtures';
 
 // Spec e4 Behaviour 6, 7, 34 and 35: "Which policy is cheapest?" as ranked bars. A bar's place is read from its
@@ -196,6 +196,12 @@ describe('a bar', () => {
   });
 });
 
+/** How wide the element's own attributes draw it, in whatever unit they use; 0 when they give no width. */
+function widthOf(element: FakeElement): number {
+  const read = (name: string): number => Number.parseFloat(element.getAttribute(name) ?? '0');
+  return Math.max(read('width'), Math.abs(read('x2') - read('x1')));
+}
+
 describe('the tips of the marks', () => {
   const bars = [bar('alpha qx', -14, { low: -17.5, high: -11.2 }), bar('beta qx', 5)];
   const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/PolicyBars')).PolicyBars, { title: 'Bars qx', bars });
@@ -217,6 +223,29 @@ describe('the tips of the marks', () => {
     });
 
     expect(unshown(opened, WORKINGS)).toEqual([]);
+  });
+
+  // A shape with no width has no interior for a pointer to be over, which the fake page does not know.
+  it('open from a shape with a width when the difference is exactly $0', async () => {
+    const level = async (): Promise<ReactElement> => createElement((await import('../ui/components/PolicyBars')).PolicyBars, { title: 'Bars qx', bars: [bar('alpha qx', 0), bar('beta qx', 10)] });
+
+    const widths = await inMode('regular', level, async (page) => {
+      const found: number[] = [];
+      for (const trigger of triggersIn(page.root)) {
+        if ((await hoverWorking(trigger))?.includes('alpha qx working') === true) found.push(...elementsIn(trigger.element).map(widthOf));
+      }
+      return found;
+    });
+
+    expect(Math.max(0, ...widths)).toBeGreaterThan(0);
+  });
+
+  // An unfilled shape takes the pointer on its stroke alone unless pointer-events says all.
+  it('open from the interior of an outlined bar', () => {
+    const markup = renderToStaticMarkup(createElement(PolicyBars, { title: 'Bars qx', bars: [bar('alpha qx', -14, { isOutline: true })] }));
+    const outlined = (markup.match(/<[a-zA-Z][\w-]*\b[^>]*>/g) ?? []).map(elementOf).filter((el) => ['bar', 'outline'].every((cls) => el.classes.includes(cls)));
+
+    expect(outlined.map((el) => declared(ownRules(el, 'outline'), ['pointer-events']))).toEqual([['all']]);
   });
 
   it('are in the values table in Accessible', async () => {

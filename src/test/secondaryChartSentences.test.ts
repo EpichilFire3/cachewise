@@ -6,9 +6,9 @@ import type { Charts } from '../core/replayCharts';
 import { BuildUpSentence, PingWorthSentence } from '../ui/screens/ReplaySentences';
 import { inMode } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
-import { chartsOf, nonBusyGaps, replay } from './replayFixtures';
+import { awaySession, chartsOf, MIN, nonBusyGaps, replay } from './replayFixtures';
 import { said, tableHeaded } from './statementText';
-import { costing, NAMES } from './verdictFixtures';
+import { costing, NAMES, replayed } from './verdictFixtures';
 
 // Spec e4 Behaviour 22 and 23: the sentences over "When did the difference build up?" and "How long were pings
 // worth sending?", and which way each line of the first runs. In a costing() history actual costs $100 ($80 to
@@ -63,6 +63,20 @@ describe('the build-up sentence', () => {
 
   it('names no ping policy that sent no ping', () => {
     expect(buildUpOf(costing({ smartKeepWarm: { cost: 80, written: 3_000_000, pings: 0 } }))).not.toContain(NAMES.smartKeepWarm);
+  });
+
+  // One break, so smart keep-warm sends no ping and costs what all 5-minute does. Actual 0.2 + 0.01 = 0.21. All
+  // 5-minute after 2 minutes 0.125 + 0.01 = 0.135; after 10 minutes 0.125 twice = 0.25.
+  const pingless: { side: string; minutes: number }[] = [
+    { side: 'lowest', minutes: 2 },
+    { side: 'highest', minutes: 10 },
+  ];
+
+  it.each(pingless)('names all 5-minute as among the $side, without the smart keep-warm that ties with it and sent no ping', ({ side, minutes }) => {
+    const text = buildUpOf(replayed(awaySession([minutes * MIN])));
+
+    expect([NAMES.all5m, `among the ${side}`].filter((part) => !text.includes(part))).toEqual([]);
+    expect(text).not.toContain(NAMES.smartKeepWarm);
   });
 
   it('names no settings row, which has no line on the chart', () => {
