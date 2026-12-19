@@ -18,6 +18,9 @@ export type GuideSection = (typeof GUIDE_SECTIONS)[number]['id'];
 /** The id of a section's title, which its jump link moves focus to. */
 export const guideHeadingId = (section: GuideSection): string => `guide-${section}`;
 
+/** The id of a request's row in the session page's Requests table, which a press on its mark in the turn strip moves focus to; the key is the mark's (core/turnStrip markKey). */
+export const requestRowId = (key: string): string => `request-${key}`;
+
 /** A screen the interface can be on and write a fragment for. */
 export type Page = { name: Screen } | { name: 'session'; id: string } | { name: 'guide'; section?: GuideSection } | { name: 'concept'; beat?: BeatId };
 export type Route = Page | { name: 'notFound' };

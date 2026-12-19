@@ -3,11 +3,11 @@ import { TipRow } from '../components/TipRow';
 import { inputTokensAt, type HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
 import { sessionSentences } from '../../core/sessionSentence';
-import { rowId, stripMarks, type StripMark } from '../../core/turnStrip';
+import { markKey, stripMarks, type StripMark } from '../../core/turnStrip';
 import { sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
-import { routeFragment } from '../lib/route';
+import { requestRowId, routeFragment } from '../lib/route';
 import { Capped } from '../components/Capped';
 import { CauseCell } from '../components/CauseCell';
 import { ExtraCostCell } from '../components/ExtraCostCell';
@@ -19,8 +19,8 @@ import { SessionSentences } from '../components/SessionSentences';
 import { TurnStrip } from '../components/TurnStrip';
 import { Cue } from '../components/Cue';
 import { Tip } from '../components/Tip';
-import { costTip, formatDuration, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
-import { costStatement, costTotal, formatHourMinute, formatMoney, formatTime, sessionName, totalStatement, unpricedTokens, windowHeading } from '../../core/wording';
+import { costTip, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
+import { costStatement, costTotal, formatDuration, formatHourMinute, formatMoney, formatTime, sessionName, totalStatement, unpricedTokens, windowHeading } from '../../core/wording';
 
 const ROW_LIMIT = 200;
 const RUN_LIMIT = 10;
@@ -34,11 +34,10 @@ function gapTip(r: RequestView): string {
   return lines.join('\n');
 }
 
-/** The request a press on the turn strip named; `press` counts the presses, so the same mark pressed twice moves the focus twice. */
+/** The request a press on the turn strip named; each press makes a new one, so the same mark pressed twice moves the focus twice. */
 interface Target {
   key: string;
   segment: number;
-  press: number;
 }
 
 interface TimelineProps {
@@ -74,9 +73,9 @@ function Timeline({ timeline, prices, target }: TimelineProps) {
                   <TipRow
                     cols={8}
                     key={`${r.ts}-${i}`}
-                    id={target === undefined ? undefined : rowId(`${timeline.segment}-${r.logIndex}`)}
+                    id={target === undefined ? undefined : requestRowId(markKey(timeline.segment, r.logIndex))}
                     tabIndex={target === undefined ? undefined : -1}
-                    className={isTargeted && target.key === `${timeline.segment}-${r.logIndex}` ? 'row-target' : undefined}
+                    className={isTargeted && target.key === markKey(timeline.segment, r.logIndex) ? 'row-target' : undefined}
                   >
                     <td>{formatTime(r.ts)}</td>
                     <td>{r.model}</td>
@@ -264,7 +263,7 @@ export function SessionDetail({ id }: { id: string }) {
   // The row exists once the press has rendered the list open; focus and scrolling are the DOM's, which only an effect can reach.
   useEffect(() => {
     if (!target) return;
-    const row = document.getElementById(rowId(target.key));
+    const row = document.getElementById(requestRowId(target.key));
     row?.focus();
     row?.scrollIntoView({ block: 'center' });
   }, [target]);
@@ -306,7 +305,7 @@ export function SessionDetail({ id }: { id: string }) {
       {sentences.length > 0 && (
         <section className="panel">
           <SessionSentences sentences={sentences} />
-          <TurnStrip marks={marks} onPress={(mark: StripMark) => setTarget((was) => ({ key: mark.key, segment: mark.segment, press: (was?.press ?? 0) + 1 }))} />
+          <TurnStrip marks={marks} onPress={(mark: StripMark) => setTarget({ key: mark.key, segment: mark.segment })} />
         </section>
       )}
       <section className="panel">

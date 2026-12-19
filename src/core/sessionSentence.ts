@@ -1,6 +1,6 @@
 // Pure: the sentences a session's page opens with, as words and the figures that carry a working (Behaviour 25, 26, Failure 41).
-import { addMoney, NO_MONEY } from './pricing';
-import type { RewriteCause } from './rewrites';
+import { MINUTE } from './keepWarm';
+import { totalRewrites, type RewriteCause } from './rewrites';
 import type { SessionView } from './sessions';
 import { stripMarks, type StripMark } from './turnStrip';
 import { causeName, formatDuration, formatMoney, formatTime, formatTokens } from './wording';
@@ -13,7 +13,7 @@ const times = (n: number): string => (n === 1 ? 'once' : `${n} times`);
 
 /** A length as it reads before "break" or "wait": 7-minute, 4 h, 1 h 20 min. */
 function lengthWords(ms: number): string {
-  const minutes = Math.round(ms / 60_000);
+  const minutes = Math.round(ms / MINUTE);
   if (minutes < 1) return `${Math.round(ms / 1000)}-second`;
   if (minutes < 60) return `${minutes}-minute`;
   return minutes % 60 === 0 ? `${minutes / 60} h` : formatDuration(ms);
@@ -29,16 +29,20 @@ function afterOf({ breakGap, gapMs, prevTs, request }: StripMark): Segment[] {
   return ['after a ', { figure: lengthWords(gapMs ?? 0), working }, ' wait between requests'];
 }
 
+/** The working under a count of one cause's requests: the cause is named as the page names it everywhere. */
+const countWorking = (cause: RewriteCause): string => `requests of this session's own conversation whose rewrite cause is ${causeName(cause)}`;
+
 function coldSentence(marks: StripMark[]): Sentence {
+  const { causes } = totalRewrites(
+    marks.map((m) => m.request),
+    [],
+  );
+  const total = causes.find((c) => c.cause === 'expiry');
+  if (!total || total.count === 0) return ['This session never went cold after it started.'];
+  const { count, tokens, pricedTokens, extra } = total;
   const cold = marks.filter((m) => m.request.rewrite?.cause === 'expiry');
-  if (cold.length === 0) return ['This session never went cold after it started.'];
-  const rewrites = cold.flatMap((m) => (m.request.rewrite ? [m.request.rewrite] : []));
   // The first of equals: a later one must have strictly more tokens to replace it.
   const worst = cold.reduce((best, m) => ((m.request.rewrite?.tokens ?? 0) > (best.request.rewrite?.tokens ?? 0) ? m : best));
-  const tokens = rewrites.reduce((sum, r) => sum + r.tokens, 0);
-  const pricedTokens = rewrites.reduce((sum, r) => (r.extra ? sum + r.tokens : sum), 0);
-  const extra = rewrites.reduce((sum, r) => (r.extra ? addMoney(sum, r.extra) : sum), NO_MONEY);
-  const count = { figure: times(cold.length), working: "requests of this session's own conversation whose rewrite cause is expiry" };
   const cost: Segment[] =
     pricedTokens === 0
       ? ['(no price for this model)']
@@ -52,11 +56,11 @@ function coldSentence(marks: StripMark[]): Sentence {
         ];
   return [
     'This session went cold ',
-    count,
-    cold.length === 1 ? ', ' : ', most expensively ',
+    { figure: times(count), working: countWorking('expiry') },
+    count === 1 ? ', ' : ', most expensively ',
     ...afterOf(worst),
     ', and re-read ',
-    { figure: formatTokens(tokens), working: `the tokens each expiry rewrite re-read, summed over ${cold.length}` },
+    { figure: formatTokens(tokens), working: `the tokens each expiry rewrite re-read, summed over ${count}` },
     ' from scratch ',
     ...cost,
     '.',
@@ -65,27 +69,23 @@ function coldSentence(marks: StripMark[]): Sentence {
 
 /** The other rewrites of the conversation, counted per cause with the cause's plain name. */
 function otherSentence(marks: StripMark[]): Sentence | null {
-  const counts = new Map<RewriteCause, number>();
-  for (const { request } of marks) {
-    if (request.rewrite && request.rewrite.cause !== 'expiry') counts.set(request.rewrite.cause, (counts.get(request.rewrite.cause) ?? 0) + 1);
-  }
-  if (counts.size === 0) return null;
-  const parts = [...counts].flatMap(([cause, n], i): Segment[] => [
-    i > 0 ? ', ' : '',
-    `${causeName(cause)} `,
-    { figure: times(n), working: `requests of this session's own conversation whose rewrite cause is ${cause}` },
-  ]);
+  const others = totalRewrites(
+    marks.map((m) => m.request),
+    [],
+  ).causes.filter((c) => c.cause !== 'expiry' && c.count > 0);
+  if (others.length === 0) return null;
+  const parts = others.flatMap(({ cause, count }, i): Segment[] => [i > 0 ? ', ' : '', `${causeName(cause)} `, { figure: times(count), working: countWorking(cause) }]);
   return ['Its other rewrites: ', ...parts, '.'];
 }
 
 function subagentSentence(session: Pick<SessionView, 'subagents'>): Sentence | null {
   const n = session.subagents.flatMap((run) => run.timelines.flatMap((t) => t.requests)).filter((r) => r.rewrite?.cause === 'expiry').length;
   if (n === 0) return null;
-  return ['Its subagent runs went cold ', { figure: times(n), working: "requests of this session's subagent runs whose rewrite cause is expiry" }, '.'];
+  return ['Its subagent runs went cold ', { figure: times(n), working: `requests of this session's subagent runs whose rewrite cause is ${causeName('expiry')}` }, '.'];
 }
 
 /** What the page says about the session's own conversation: when it went cold, its other rewrites and its subagent runs' cold starts. None for a session with no request. */
-export function sessionSentences(session: Pick<SessionView, 'timelines' | 'awayGaps' | 'subagents'>): Sentence[] {
+export function sessionSentences(session: Pick<SessionView, 'timelines' | 'awayGaps' | 'compactionCalls' | 'subagents'>): Sentence[] {
   const marks = stripMarks(session);
   if (marks.length === 0) return [];
   return [coldSentence(marks), otherSentence(marks), subagentSentence(session)].filter((s): s is Sentence => s !== null);

@@ -7,7 +7,7 @@ import { NO_FOLDER_TIP } from '../../core/projects';
 import { causeAdvice, formatDuration, formatMoney, formatTokens, perMillion, sessionName } from '../../core/wording';
 
 // These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
-export { causeLabel, formatCountdown, formatDuration, formatTokens, runName } from '../../core/wording';
+export { causeLabel, formatCountdown, formatTokens, runName } from '../../core/wording';
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
 

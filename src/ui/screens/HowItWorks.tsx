@@ -9,8 +9,8 @@ import { PrefixBlocks } from '../components/PrefixBlocks';
 import { GuideHeading } from '../components/GuideHeading';
 import { RequestTimeline } from '../components/RequestTimeline';
 import { Tip } from '../components/Tip';
-import { formatDuration, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
-import { costStatement, WINDOW_NAMES } from '../../core/wording';
+import { formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
+import { costStatement, formatDuration, WINDOW_NAMES } from '../../core/wording';
 import { routeFragment } from '../lib/route';
 import { usePlayback } from '../lib/usePlayback';
 

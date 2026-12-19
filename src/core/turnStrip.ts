@@ -15,13 +15,17 @@ export interface StripMark {
   breakGap: AwayGapView | null;
   /** The first request of a segment after the first: a compaction came before it. */
   isAfterCompaction: boolean;
+  /** How many compactions came between the request before it in log order and this one: more than one when compactions followed each other with no request between. */
+  compactionsBefore: number;
+  /** Compactions logged after the last request, none on any other mark. Only the calls that recorded numbers are known, as in the Rewrites table. */
+  compactionsAfter: number;
 }
 
-/** The DOM id of a request's row in the Requests table. */
-export const rowId = (key: string): string => `request-${key}`;
+/** Names a request's row in the Requests table: its segment and its place in that segment's log order. One spelling for the strip's marks and the rows they press. */
+export const markKey = (segment: number, logIndex: number): string => `${segment}-${logIndex}`;
 
 /** The requests of the session's own conversation in log order, the order request gaps are measured in. */
-export function stripMarks(session: Pick<SessionView, 'timelines' | 'awayGaps'>): StripMark[] {
+export function stripMarks(session: Pick<SessionView, 'timelines' | 'awayGaps' | 'compactionCalls'>): StripMark[] {
   const inLog = [...session.timelines]
     .sort((a, b) => a.segment - b.segment)
     .flatMap((t) => [...t.requests].sort((a, b) => a.logIndex - b.logIndex).map((request) => ({ request, segment: t.segment })));
@@ -34,16 +38,22 @@ export function stripMarks(session: Pick<SessionView, 'timelines' | 'awayGaps'>)
     const first = byTime.find((entry) => entry.ts >= end);
     if (first && !endedBy.has(first.at)) endedBy.set(first.at, gap);
   }
+  // A compaction no request follows is in the calls with no request time and a time after the last request.
+  const lastTs = inLog.at(-1)?.request.ts ?? 0;
+  const trailing = session.compactionCalls.filter((call) => call.requestTs === null && call.ts >= lastTs).length;
   return inLog.map(({ request, segment }, at) => {
     const prev = inLog[at - 1];
+    const compactionsBefore = prev ? segment - prev.segment : 0;
     return {
-      key: `${segment}-${request.logIndex}`,
+      key: markKey(segment, request.logIndex),
       request,
       segment,
       gapMs: prev ? Math.max(0, request.ts - prev.request.ts) : null,
       prevTs: prev?.request.ts ?? null,
       breakGap: endedBy.get(at) ?? null,
-      isAfterCompaction: prev !== undefined && prev.segment !== segment,
+      isAfterCompaction: compactionsBefore > 0,
+      compactionsBefore,
+      compactionsAfter: at === inLog.length - 1 ? trailing : 0,
     };
   });
 }
@@ -65,9 +75,11 @@ const [START, END] = [4, 96];
 const MINUTE_SHARE = 3;
 const MIN_MINUTES = 1;
 const MAX_MINUTES = 10;
-/** Label width: a share per character, worked out for the narrowest panel the page is drawn in (300px), so a label wider than its share could never overlap another at a wider one. */
+/** Label width: a share per character, worked out for the narrowest panel the page is drawn in (300px), so a label that fits its share there fits at any wider panel. */
 const CHAR_SHARE = 2.7;
 const LABEL_PAD = 2;
+/** Compactions that followed each other with no request between share one gap: their dividers stand this far apart. */
+const DIVIDER_STEP = 0.8;
 const MOST_LANES = 3;
 
 interface PlacedMark {
@@ -132,7 +144,10 @@ function fit(mark: StripMark, taken: PlacedLabel[], from: number, isRowStart: bo
     marks: [{ mark, x }],
     labels,
     breaks: long ? [{ from, to: from + slot }] : [],
-    dividers: mark.isAfterCompaction ? [x - MINUTE_SHARE / 2] : [],
+    dividers: [
+      ...Array.from({ length: mark.compactionsBefore }, (_, i) => Math.max(0, x - MINUTE_SHARE / 2 - i * DIVIDER_STEP)),
+      ...Array.from({ length: mark.compactionsAfter }, (_, i) => Math.min(100, x + MINUTE_SHARE / 2 + i * DIVIDER_STEP)),
+    ],
     next: x,
   };
 }
