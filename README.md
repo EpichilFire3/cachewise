@@ -62,6 +62,10 @@ The interface has five screens.
 
 The notify hook is the part that works while you are away. When a session's turn ends, a hook tells cachewise at once, and cachewise can send a notification a few minutes before that session's cache goes cold, with what waking it would cost. See [Paste the hook snippet](#paste-the-hook-snippet).
 
+## Where this is going
+
+The idea behind cachewise is to save a session the way a game saves, so a local model can wake from disk instead of reading the conversation again. The "Where this is going" screen plays that idea as a simulation: nothing in it is measured or running, and nothing is saved or restored. Open it from the last sentence of "Using cachewise" in the Guide, or at `#/concept`, with Play for the whole story or Left and Right to step through its eight beats.
+
 ## What it reads and writes
 
 It reads the Claude Code log folder (`~/.claude/projects` by default) and nothing else of yours. It writes only in its own home folder (`~/.cachewise` by default): a parse cache, its settings and a hook log. It never writes under Claude Code's configuration folder, so pasting a hook snippet into `settings.json` is always your step. It serves on 127.0.0.1 and does not open a browser.
