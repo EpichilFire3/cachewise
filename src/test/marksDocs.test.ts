@@ -10,11 +10,12 @@ const architecture = readRepoFile('../../docs/ARCHITECTURE.md');
 const design = readRepoFile('../../docs/DESIGN.md');
 
 describe('the marks file in the documents', () => {
-  // A list of the home folder's files is a block of lines naming both files that no other folder holds.
-  it("names marks.json in every README list of the home folder's files", () => {
-    const lists = readme.split(/\n[ \t]*\n/).filter((block) => block.includes('parse-cache.json') && block.includes('hook-log.jsonl'));
+  // A list of the home folder's files is a block of lines that names the parse cache and the hook log in the README's
+  // own words; each such list must name the marks file, as "marks file" or marks.json.
+  it('names the marks file in every README list of the home folder files (parse cache and hook log)', () => {
+    const lists = readme.split(/\n[ \t]*\n/).filter((block) => /parse cache/i.test(block) && /hook log/i.test(block));
 
-    expect({ found: lists.length > 0, without: lists.filter((block) => !block.includes('marks.json')) }).toEqual({ found: true, without: [] });
+    expect({ found: lists.length > 0, without: lists.filter((block) => !/marks file|marks\.json/i.test(block)) }).toEqual({ found: true, without: [] });
   });
 
   it('names marks.json in the architecture document', () => {
