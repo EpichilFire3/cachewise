@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type BeatId, type Picture, pictureAt, STILLS } from '../core/concept';
 import { StoryPicture } from '../ui/components/StoryPicture';
 import { Concept } from '../ui/screens/Concept';
+import { squash, triggersIn } from './chartTipsRig';
 import { clockIn, LABEL, openConcept, type StoryOptions, type Walkthrough } from './conceptRig';
 import { restoreStorage } from './displayModeRig';
-import { elementsIn, type FakeElement, focusOnto } from './fakePage';
+import { focusOnto } from './fakePage';
 import { popovers, renderSeeded, textIn, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 import { bothSheets, declared, elementAt, elementOf, rulesCovering } from './theme';
@@ -199,24 +200,12 @@ describe('the workings', () => {
     { what: "a save's re-read time", beat: 'continue', working: () => there(pictureAt(CONTINUE_STILL).saves?.[0]).rereadWorking },
   ];
 
-  /** Text with no whitespace, so lines drawn as separate elements compare with lines of one string. */
-  const squash = (text: string): string => text.replace(/\s+/g, '');
-
-  function figureOf(story: Walkthrough, working: string): { trigger: FakeElement; popover: FakeElement } {
-    const elements = elementsIn(story.page.root);
-    const popover = elements.find((e) => e.hasAttribute('popover') && squash(e.textContent).includes(squash(working)));
-    const id = popover?.getAttribute('id') ?? null;
-    const trigger = elements.find((e) => id !== null && (e.getAttribute('aria-describedby') ?? '').split(/\s+/).includes(id));
-    if (popover === undefined || trigger === undefined) throw new Error(`no figure is described by a popover holding "${working}"`);
-    return { trigger, popover };
-  }
-
   it.each(figures)('open on focus of $what', async ({ beat, working }) => {
     const story = await concept({ beat, storage: { kind: 'working', mode: 'regular' } });
-    const { trigger, popover } = figureOf(story, working());
+    const { element, popover } = there(triggersIn(story.page.root).find((trigger) => squash(trigger.popover.textContent).includes(squash(working()))));
     const before = popover.matches(':popover-open');
 
-    focusOnto(trigger);
+    focusOnto(element);
     await story.run(100);
 
     expect({ before, focused: popover.matches(':popover-open') }).toEqual({ before: false, focused: true });
