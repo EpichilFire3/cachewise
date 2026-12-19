@@ -68,6 +68,8 @@ export interface RunView {
   requestCount: number;
   cost: Money;
   unpriced: number;
+  /** The tokens of every request of the run, and of the priced ones alone, which are what `cost` prices. */
+  inputs: CostInputs;
 }
 
 /** The session a fork was copied from. `session` is what names it; null when the source is not in the log folder (Failure 36). */
@@ -99,6 +101,8 @@ export interface SessionView {
   /** Own cost plus every subagent run's. */
   cost: Money;
   unpriced: number;
+  /** The tokens of every request of the session and its runs, and of the priced ones alone, which are what `cost` prices. */
+  inputs: CostInputs;
   /** Prices of the models this session used, for the hover. */
   prices: PriceFile;
 }
@@ -110,48 +114,52 @@ export const tokenTotal = (t: RequestView['tokens']): number => t.input + t.read
 export const sessionRequests = (s: Pick<SessionView, 'timelines' | 'subagents'>): RequestView[] =>
   [...s.timelines, ...s.subagents.flatMap((run) => run.timelines)].flatMap((t) => t.requests);
 
+/** Every token of every request, and the tokens of the priced ones alone, which are what the dollars price (Behaviour 5). */
+export interface TokenSums {
+  tokens: RequestView['tokens'];
+  pricedTokens: RequestView['tokens'];
+}
+
 /** What a cost is made of, for its hover: the priced request count, the token totals and the prices used. */
-export interface CostInputs {
+export interface CostInputs extends TokenSums {
   priced: number;
   unpriced: number;
-  tokens: RequestView['tokens'];
+  /** The tokens of the requests the owner made itself, a session's own without its subagent runs'; the same as the totals where nothing is rolled up. */
+  own: TokenSums;
   prices: PriceFile;
 }
 
-export const NO_INPUTS: CostInputs = {
-  priced: 0,
-  unpriced: 0,
-  tokens: { input: 0, read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: 0 },
-  prices: {},
-};
+const NO_TOKENS: RequestView['tokens'] = { input: 0, read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: 0 };
 
-export function addCostInputs(a: CostInputs, b: CostInputs): CostInputs {
-  const [x, y] = [a.tokens, b.tokens];
-  return {
-    priced: a.priced + b.priced,
-    unpriced: a.unpriced + b.unpriced,
-    tokens: {
-      input: x.input + y.input,
-      read: x.read + y.read,
-      write5m: x.write5m + y.write5m,
-      write1h: x.write1h + y.write1h,
-      writeUnsplit: x.writeUnsplit + y.writeUnsplit,
-      output: x.output + y.output,
-    },
-    prices: { ...a.prices, ...b.prices },
-  };
-}
+const NO_SUMS: TokenSums = { tokens: NO_TOKENS, pricedTokens: NO_TOKENS };
+
+export const NO_INPUTS: CostInputs = { priced: 0, unpriced: 0, ...NO_SUMS, own: NO_SUMS, prices: {} };
+
+const addTokens = (x: RequestView['tokens'], y: RequestView['tokens']): RequestView['tokens'] => ({
+  input: x.input + y.input,
+  read: x.read + y.read,
+  write5m: x.write5m + y.write5m,
+  write1h: x.write1h + y.write1h,
+  writeUnsplit: x.writeUnsplit + y.writeUnsplit,
+  output: x.output + y.output,
+});
+
+const addSums = (a: TokenSums, b: TokenSums): TokenSums => ({ tokens: addTokens(a.tokens, b.tokens), pricedTokens: addTokens(a.pricedTokens, b.pricedTokens) });
+
+export const addCostInputs = (a: CostInputs, b: CostInputs): CostInputs => ({
+  priced: a.priced + b.priced,
+  unpriced: a.unpriced + b.unpriced,
+  ...addSums(a, b),
+  own: addSums(a.own, b.own),
+  prices: { ...a.prices, ...b.prices },
+});
 
 /** The inputs of the cost of these requests; only the prices of the models they used are kept. */
 export function costInputs(requests: Pick<RequestView, 'model' | 'tokens' | 'cost'>[], prices: PriceFile): CostInputs {
   return requests.reduce<CostInputs>((sum, r) => {
     const price = priceOf(prices, r.model);
-    return addCostInputs(sum, {
-      priced: r.cost ? 1 : 0,
-      unpriced: r.cost ? 0 : 1,
-      tokens: r.tokens,
-      prices: price ? { [r.model]: price } : {},
-    });
+    const sums = { tokens: r.tokens, pricedTokens: r.cost ? r.tokens : NO_TOKENS };
+    return addCostInputs(sum, { priced: r.cost ? 1 : 0, unpriced: r.cost ? 0 : 1, ...sums, own: sums, prices: price ? { [r.model]: price } : {} });
   }, NO_INPUTS);
 }
 
@@ -188,13 +196,14 @@ interface Built {
   compactionCalls: CompactionCallEntry[];
   cost: Money;
   unpriced: number;
+  inputs: CostInputs;
   count: number;
   negativeGaps: number;
 }
 
 function buildTimelines(parsed: ParsedFile, prices: PriceFile): Built {
   const { requests } = parsed;
-  const built: Built = { timelines: [], compactionCalls: [], cost: NO_MONEY, unpriced: 0, count: requests.length, negativeGaps: 0 };
+  const built: Built = { timelines: [], compactionCalls: [], cost: NO_MONEY, unpriced: 0, inputs: NO_INPUTS, count: requests.length, negativeGaps: 0 };
   // Gaps and the fallback window are worked out in log order: a timestamp that runs backwards gets gap 0 and is
   // counted in the parse report (Failure 44). Only then are the requests ordered by time for display (Behaviour 20).
   // A rewrite is compared with the request before it in the log even across a compaction.
@@ -243,6 +252,7 @@ function buildTimelines(parsed: ParsedFile, prices: PriceFile): Built {
   for (const [segment, group] of [...bySegment].sort((a, b) => a[0] - b[0])) {
     built.timelines.push({ segment, requests: group.sort((a, b) => a.ts - b.ts) });
   }
+  built.inputs = costInputs(built.timelines.flatMap((t) => t.requests), prices);
   built.compactionCalls = compactionCallsOf(parsed.compactions, requests, windows, (model) => priceOf(prices, model));
   return built;
 }
@@ -304,7 +314,7 @@ function buildAwayGaps(parsed: ParsedFile): AwayGapView[] {
 
 function buildRun(id: string, task: RunTask | null, parsed: ParsedFile, prices: PriceFile): RunView & { negativeGaps: number } {
   const b = buildTimelines(parsed, prices);
-  return { id, task, timelines: b.timelines, compactionCalls: b.compactionCalls, requestCount: b.count, cost: b.cost, unpriced: b.unpriced, negativeGaps: b.negativeGaps };
+  return { id, task, timelines: b.timelines, compactionCalls: b.compactionCalls, requestCount: b.count, cost: b.cost, unpriced: b.unpriced, inputs: b.inputs, negativeGaps: b.negativeGaps };
 }
 
 export function buildSession(
@@ -342,6 +352,7 @@ export function buildSession(
     awayGaps,
     cost: runs.reduce((sum, r) => addMoney(sum, r.cost), own.cost),
     unpriced: runs.reduce((sum, r) => sum + r.unpriced, own.unpriced),
+    inputs: { ...runs.reduce((sum, r) => addCostInputs(sum, r.inputs), own.inputs), own: { tokens: own.inputs.tokens, pricedTokens: own.inputs.pricedTokens } },
     prices: used,
   };
   const negativeGaps = runs.reduce((sum, r) => sum + r.negativeGaps, own.negativeGaps);

@@ -272,6 +272,7 @@ describe('sumExposure', () => {
     expect(sumExposure(mixedCards, NOW)).toEqual({
       warm: 2,
       tokens: 300_000,
+      pricedTokens: 300_000,
       extra: { point: expect.closeTo(1.26, 9), low: expect.closeTo(1.26, 9), high: expect.closeTo(1.26, 9) },
       unpriced: 0,
     });
@@ -282,6 +283,7 @@ describe('sumExposure', () => {
     expect(sumExposure(unpricedCards, CARD_NOW)).toEqual({
       warm: 3,
       tokens: 300_000,
+      pricedTokens: 100_000,
       extra: { point: expect.closeTo(0.57, 9), low: expect.closeTo(0.57, 9), high: expect.closeTo(0.57, 9) },
       unpriced: 2,
     });
@@ -304,6 +306,7 @@ describe('sumExposure', () => {
     expect(sumExposure(cards, NOW)).toEqual({
       warm: 0,
       tokens: 0,
+      pricedTokens: 0,
       extra: { point: expect.closeTo(0, 9), low: expect.closeTo(0, 9), high: expect.closeTo(0, 9) },
       unpriced: 0,
     });

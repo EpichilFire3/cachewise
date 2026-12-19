@@ -3,7 +3,7 @@ import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
 import type { Money, Window } from './pricing';
 import type { AlertRewrite, Rewrite } from './rewrites';
-import type { RunTask, TimelineView } from './sessions';
+import { tokenTotal, type CostInputs, type RunTask, type TimelineView } from './sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
 export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
@@ -11,11 +11,70 @@ export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `$
 /** Dollars for every tick of one axis, at the decimals `usd` gives the largest amount on it: $0.62 beside $3.10, not $0.6197. */
 export const usdScale = (extent: number) => (n: number): string => usd(n, Math.abs(extent) < 1 ? 4 : 2);
 
-export const formatMoney = (m: Money, decimals?: number): string =>
-  m.low === m.high ? usd(m.point, decimals) : `${usd(m.low, decimals)} to ${usd(m.high, decimals)}`;
+/** Both ends of a range carry the decimals the larger end calls for, and a range whose ends print the same shows once (Behaviour 2, 3). */
+export function formatMoney(m: Money, decimals = Math.max(Math.abs(m.low), Math.abs(m.high)) < 1 ? 4 : 2): string {
+  const [low, high] = [usd(m.low, decimals), usd(m.high, decimals)];
+  return low === high ? low : `${low} to ${high}`;
+}
 
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
+
+/** A token count in millions or thousands, for a cell or a tip that has little room: 80.8k tokens. A count that would round to 1000.0k reads 1.0M. */
+export function formatCompactTokens(n: number): string {
+  if (n < 1000) return formatTokens(n);
+  const thousands = (n / 1000).toFixed(1);
+  if (n >= 1_000_000 || thousands === '1000.0') return `${(n / 1_000_000).toFixed(1)}M tokens`;
+  return `${thousands}k tokens`;
+}
+
+/** A price per million tokens, wherever a rate is shown: $3 per 1M tokens. */
+export const perMillion = (dollars: number): string => `$${dollars} per 1M tokens`;
+
+export interface StatementOptions {
+  /** `plain` unless given: `full` ends in "at API prices", `short` fits a cell or a chart tip. */
+  form?: 'full' | 'plain' | 'short';
+  /** The figure is a difference between two prices. */
+  more?: boolean;
+  /** Added inside the brackets of the full and plain forms; the short form, a null cost and `more` ignore it. */
+  penalty?: Money;
+  /** Dollar decimals for both ends; left out, the larger end decides. */
+  decimals?: number;
+}
+
+/**
+ * A cost worded as the tokens it prices and then the dollars: "80,812 tokens (about $0.15 to $0.24 at API prices)". The tokens are
+ * exactly what the cost prices, and the statement holds no verb: the sentence around it supplies one. `cost` null: the model has no price.
+ */
+export function costStatement(tokens: number, cost: Money | null, { form = 'plain', more = false, penalty, decimals }: StatementOptions = {}): string {
+  if (form === 'short') return cost ? `${formatCompactTokens(tokens)}, ${formatMoney(cost, decimals)}${more ? ' more' : ''}` : `${formatCompactTokens(tokens)}, no price`;
+  if (!cost) return `${formatTokens(tokens)} (no price for this model)`;
+  const extra = !more && penalty ? `, a penalty of ${formatMoney(penalty, decimals)}` : '';
+  const suffix = form === 'full' ? `${extra ? ',' : ''} at API prices` : '';
+  return `${formatTokens(tokens)} (about ${formatMoney(cost, decimals)}${more ? ' more' : ''}${extra}${suffix})`;
+}
+
+/** A summed cost with all the tokens summed beside the priced ones, which are what the dollars price; they differ by the requests with no price (Behaviour 5). */
+export interface CostTotal {
+  cost: Money;
+  tokens: number;
+  pricedTokens: number;
+}
+
+export const costTotal = (cost: Money, inputs: Pick<CostInputs, 'tokens' | 'pricedTokens'>): CostTotal => ({
+  cost,
+  tokens: tokenTotal(inputs.tokens),
+  pricedTokens: tokenTotal(inputs.pricedTokens),
+});
+
+/** The statement of a total: the priced tokens beside the dollars, or with nothing priced all the tokens and no cost, never "0 tokens" (Behaviour 5). */
+export function totalStatement({ cost, tokens, pricedTokens }: CostTotal, options?: StatementOptions): string {
+  return pricedTokens === 0 && tokens > 0 ? costStatement(tokens, null, options) : costStatement(pricedTokens, cost, options);
+}
+
+/** What a sentence adds after the statement of a total that has priced and unpriced tokens; nothing when it has only one kind (Failure 26). */
+export const unpricedTokens = ({ tokens, pricedTokens }: CostTotal): string =>
+  pricedTokens > 0 && tokens > pricedTokens ? `, and ${formatTokens(tokens - pricedTokens)} with no price` : '';
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {

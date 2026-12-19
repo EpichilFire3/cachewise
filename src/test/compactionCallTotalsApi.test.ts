@@ -37,6 +37,15 @@ describe('compaction call totals', () => {
   });
 
   it('gives a history with no compaction zero compaction call totals', async () => {
-    expect(await callTotalsOf(noRewrites)).toEqual({ count: 0, cold: 0, auto: 0, contextTokens: 0, cost: NO_MONEY, unpriced: 0 });
+    expect(await callTotalsOf(noRewrites)).toEqual({
+      count: 0,
+      cold: 0,
+      auto: 0,
+      contextTokens: 0,
+      tokens: 0,
+      pricedTokens: 0,
+      cost: NO_MONEY,
+      unpriced: 0,
+    });
   });
 });

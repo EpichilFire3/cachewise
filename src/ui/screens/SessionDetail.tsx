@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
 import { TipRow } from '../components/TipRow';
-import type { HookRecord } from '../../core/live';
+import { inputTokensAt, type HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
-import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
+import { sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
 import { routeFragment } from '../lib/route';
@@ -16,7 +16,7 @@ import { RunName } from '../components/RunName';
 import { Cue } from '../components/Cue';
 import { Tip } from '../components/Tip';
 import { costTip, formatDuration, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
-import { formatHourMinute, formatMoney, formatTime, sessionName, windowHeading } from '../../core/wording';
+import { costStatement, costTotal, formatHourMinute, formatMoney, formatTime, sessionName, totalStatement, unpricedTokens, windowHeading } from '../../core/wording';
 
 const ROW_LIMIT = 200;
 const RUN_LIMIT = 10;
@@ -49,39 +49,44 @@ function Timeline({ timeline, prices }: TimelineProps) {
                 <th>Gap</th>
                 <th>Stop</th>
                 <th>Rewrite</th>
-                <th className="num">Cost</th>
                 <th className="num">Tokens</th>
+                <th className="num">Cost at API prices</th>
               </tr>
             </thead>
             <tbody>
-              {shown.map((r, i) => (
-                <TipRow cols={8} key={`${r.ts}-${i}`}>
-                  <td>{formatTime(r.ts)}</td>
-                  <td>{r.model}</td>
-                  <td>
-                    <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
-                      <span className={`badge ${r.badge}`}>
-                        <Cue kind={r.badge} /> {r.badge}
-                      </span>
-                    </Tip>
-                  </td>
-                  <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
-                  <td>{r.stop}</td>
-                  <td>
-                    {r.rewrite && (
-                      <>
-                        <CauseCell rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} />
-                      </>
-                    )}
-                  </td>
-                  <td className="num">
-                    <Tip tip={requestTip(r, priceOf(prices, r.model))}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
-                  </td>
-                  <td className="num">
-                    <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
-                  </td>
-                </TipRow>
-              ))}
+              {shown.map((r, i) => {
+                const cost = costStatement(tokenTotal(r.tokens), r.cost, { form: 'short' });
+                return (
+                  <TipRow cols={8} key={`${r.ts}-${i}`}>
+                    <td>{formatTime(r.ts)}</td>
+                    <td>{r.model}</td>
+                    <td>
+                      <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
+                        <span className={`badge ${r.badge}`}>
+                          <Cue kind={r.badge} /> {r.badge}
+                        </span>
+                      </Tip>
+                    </td>
+                    <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
+                    <td>{r.stop}</td>
+                    <td>
+                      {r.rewrite && (
+                        <>
+                          <CauseCell rewrite={r.rewrite} /> <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} more />
+                        </>
+                      )}
+                    </td>
+                    <td className="num">
+                      <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
+                    </td>
+                    <td className="num">
+                      <Tip tip={requestTip(r, priceOf(prices, r.model))}>
+                        {r.cost ? cost : <span className="warn">{cost}</span>}
+                      </Tip>
+                    </td>
+                  </TipRow>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -183,8 +188,16 @@ function reasonLine({ reasons, tabOpen }: HookRecord): string {
   return [reasons.browser, reasons.windows && `Windows: ${reasons.windows}`].filter(Boolean).join('; ');
 }
 
-function Notify({ record }: { record: HookRecord }) {
-  const costs = record.wakeNow === null || record.wakeCold === null ? '' : `, wake cost now ${formatMoney(record.wakeNow, 2)}, after expiry ${formatMoney(record.wakeCold, 2)}`;
+/** The two costs of a fired notify, with the input side of the session's latest request then: the tokens both price (Behaviour 16, Failure 27). */
+function wakeLine(record: HookRecord, tokens: number | null): string {
+  const { wakeNow, wakeCold } = record;
+  if (wakeNow === null || wakeCold === null) return '';
+  if (tokens === null) return `, token count not in the log: wake cost now about ${formatMoney(wakeNow, 2)}, after expiry about ${formatMoney(wakeCold, 2)}`;
+  return `, wake cost now: re-reads ${costStatement(tokens, wakeNow, { decimals: 2 })}, after expiry: rewrites ${costStatement(tokens, wakeCold, { decimals: 2 })}`;
+}
+
+function Notify({ record, tokens }: { record: HookRecord; tokens: number | null }) {
+  const costs = wakeLine(record, tokens);
   const outcome = record.kind === 'missed' ? 'missed: server not running' : record.delivered ? `notified${channelLine(record)}` : `not delivered: ${reasonLine(record)}`;
   return (
     <li>
@@ -198,13 +211,14 @@ function Notify({ record }: { record: HookRecord }) {
 
 function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice> }) {
   const requests = run.timelines.flatMap((t) => t.requests);
-  const inputs = costInputs(requests, prices);
+  const { inputs } = run;
+  const total = costTotal(run.cost, inputs);
   return (
     <details>
       <summary>
         <RunName task={run.task} />: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
-        <Tip tip={costTip("sum of this run's priced requests", inputs)}>{formatMoney(run.cost)}</Tip>,{' '}
-        <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
+        <Tip tip={costTip("sum of this run's priced requests", inputs)}>{totalStatement(total)}</Tip>
+        {unpricedTokens(total)}
         {run.unpriced > 0 && (
           <span className="warn">
             {' '}
@@ -249,7 +263,8 @@ export function SessionDetail({ id }: { id: string }) {
   if (error) return <Column title="Session"><section className="panel"><p role="alert">Could not load session: {error.message}</p></section></Column>;
 
   const allRequests = sessionRequests(data);
-  const inputs = costInputs(allRequests, data.prices);
+  const { inputs } = data;
+  const total = costTotal(data.cost, inputs);
   const byCost = [...data.subagents].sort((a, b) => b.cost.point - a.cost.point);
 
   return (
@@ -260,9 +275,9 @@ export function SessionDetail({ id }: { id: string }) {
       <section className="panel">
         <BackLink />
         <p>
-          project <Tip tip={projectTip(data)}>{data.project}</Tip>, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
-          <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{formatMoney(data.cost)}</Tip>,{' '}
-          <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
+          project <Tip tip={projectTip(data)}>{data.project}</Tip>, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests,{' '}
+          <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{totalStatement(total, { form: 'full' })}</Tip>
+          {unpricedTokens(total)}
           {data.unpriced > 0 && (
             <span className="warn">
               {' '}
@@ -292,7 +307,10 @@ export function SessionDetail({ id }: { id: string }) {
         {data.notifies.length === 0 ? (
           <p>No notifications.</p>
         ) : (
-          <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} />)}</ul>
+          <>
+            <p>Costs are at API prices.</p>
+            <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} tokens={inputTokensAt(data, r.at)} />)}</ul>
+          </>
         )}
       </section>
       <section className="panel">
@@ -300,9 +318,12 @@ export function SessionDetail({ id }: { id: string }) {
         {data.subagents.length === 0 ? (
           <p>No subagent runs.</p>
         ) : (
-          <Capped items={byCost} cap={RUN_LIMIT}>
-            {(shown) => shown.map((run) => <Run key={run.id} run={run} prices={data.prices} />)}
-          </Capped>
+          <>
+            <p>Costs are at API prices.</p>
+            <Capped items={byCost} cap={RUN_LIMIT}>
+              {(shown) => shown.map((run) => <Run key={run.id} run={run} prices={data.prices} />)}
+            </Capped>
+          </>
         )}
       </section>
     </section>

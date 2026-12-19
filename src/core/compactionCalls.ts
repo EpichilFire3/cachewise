@@ -77,10 +77,17 @@ export interface CompactionCallTotals {
   /** Started by Claude Code and not by the person. */
   auto: number;
   contextTokens: number;
+  /** The context and the summary of every call together, since the estimate prices both. */
+  tokens: number;
+  /** The same for the priced calls alone: what `cost` prices. */
+  pricedTokens: number;
   /** The estimated cost of the priced calls; the unpriced ones add nothing. */
   cost: Money;
   unpriced: number;
 }
+
+/** The tokens a call's estimate prices: the context and the summary. */
+export const callTokens = (c: Pick<CompactionCall, 'contextTokens' | 'summaryTokens'>): number => c.contextTokens + c.summaryTokens;
 
 export function totalCompactionCalls(calls: CompactionCall[]): CompactionCallTotals {
   return {
@@ -88,6 +95,8 @@ export function totalCompactionCalls(calls: CompactionCall[]): CompactionCallTot
     cold: calls.filter((c) => !c.isWarm).length,
     auto: calls.filter((c) => c.trigger === 'auto').length,
     contextTokens: calls.reduce((sum, c) => sum + c.contextTokens, 0),
+    tokens: calls.reduce((sum, c) => sum + callTokens(c), 0),
+    pricedTokens: calls.reduce((sum, c) => (c.cost ? sum + callTokens(c) : sum), 0),
     cost: calls.reduce((sum, c) => (c.cost ? addMoney(sum, c.cost) : sum), NO_MONEY),
     unpriced: calls.filter((c) => !c.cost).length,
   };

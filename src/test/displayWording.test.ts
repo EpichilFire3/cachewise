@@ -28,8 +28,8 @@ function hookOf(patch: Partial<HookRow>): Hook {
     current: true,
     notifies: 5,
     perDay: 5,
-    nearMisses: { count: 2, money: exact(17.75), tokens: 2_300_000 },
-    ceiling: { count: 3, money: exact(45.93), tokens: 5_100_000 },
+    nearMisses: { count: 2, money: exact(17.75), tokens: 2_300_000, pricedTokens: 2_300_000 },
+    ceiling: { count: 3, money: exact(45.93), tokens: 5_100_000, pricedTokens: 5_100_000 },
     backInTime: 1,
     neverResumed: 1,
     ...patch,
@@ -42,7 +42,7 @@ const render = (screen: ReactElement): string => renderSeeded([], screen, NOW);
 const lineText = (hook: Hook): string => textOf(render(createElement(HookLine, { hook })));
 
 /** The ticket's near-miss figure, "$14.20 to $22.19". */
-const RANGE = hookOf({ nearMisses: { count: 2, money: { point: 17.75, low: 14.2, high: 22.19 }, tokens: 2_300_000 } });
+const RANGE = hookOf({ nearMisses: { count: 2, money: { point: 17.75, low: 14.2, high: 22.19 }, tokens: 2_300_000, pricedTokens: 2_300_000 } });
 
 describe('HookLine over a near-miss range', () => {
   it('does not put "up to" in front of two amounts', () => {

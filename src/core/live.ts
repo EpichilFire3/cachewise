@@ -158,6 +158,12 @@ export function coldSince(session: Pick<SessionView, 'timelines'>): number | nul
 /** Uncached input plus reads plus writes: what waking the cache has to carry. */
 export const inputTotal = (t: Tokens): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
 
+/** The input side of the session's latest request at or before `at`, which is what a notify fired then priced; null: no request is that early (Behaviour 16). */
+export function inputTokensAt(session: Pick<SessionView, 'timelines'>, at: number): number | null {
+  const last = lastOf(session.timelines.map((t) => ({ ...t, requests: t.requests.filter((r) => r.ts <= at) })));
+  return last ? inputTotal(last.tokens) : null;
+}
+
 /** Whether the card is cold at `now`: the server's state can be older than the clock a tab ticks from. */
 export const isColdAt = (card: LiveCard, now: number): boolean => card.state === 'cold' || card.expiresAt < now;
 
@@ -166,6 +172,8 @@ export interface Exposure {
   warm: number;
   /** Every warm card's last request, priced or not. */
   tokens: number;
+  /** The tokens of the warm cards that have a price, which `extra` prices (Behaviour 5). */
+  pricedTokens: number;
   /** The extra cost of the warm cards that have a price. */
   extra: Money;
   /** Warm cards whose model has no price-file entry; their tokens are in `tokens` and their cost is not in `extra`. */
@@ -177,6 +185,7 @@ export function sumExposure(cards: LiveCard[], now: number): Exposure {
   return {
     warm: warm.length,
     tokens: warm.reduce((sum, c) => sum + inputTotal(c.lastTokens), 0),
+    pricedTokens: warm.reduce((sum, c) => (c.wake ? sum + c.wake.tokens : sum), 0),
     extra: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.penalty) : sum), NO_MONEY),
     unpriced: warm.filter((c) => !c.wake).length,
   };

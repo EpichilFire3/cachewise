@@ -59,7 +59,7 @@ export function Rewrites({ session }: { session: SessionView }) {
             <th>Conversation</th>
             <th>Rewrite cause</th>
             <th className="num">Rewritten tokens</th>
-            <th className="num">Extra cost</th>
+            <th className="num">Extra cost at API prices</th>
             <th>Copy</th>
           </tr>
         </thead>
