@@ -71,7 +71,7 @@ describe('LiveCard costs', () => {
     {
       what: 'worth returning before',
       gate: gateOf(true, 3),
-      text: /worth returning before 11:00(?::00)?: after that it rewrites 100,000 tokens \(about \$0\.61 to \$0\.95 more\)/,
+      text: /worth returning before 11:00(?::00)?(?:\s?[aApP]\.?[mM]\.?)?: after that it rewrites 100,000 tokens \(about \$0\.61 to \$0\.95 more\)/,
     },
     { what: 'fine to let it cool', gate: gateOf(true, 2), text: /fine to let it cool: waking it then rewrites 100,000 tokens \(about \$0\.64 to \$1\.00\)/ },
   ];
