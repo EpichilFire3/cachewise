@@ -5,6 +5,7 @@ import { Cue, CUE_OF_STATE } from './components/Cue';
 import { DisplayModeSwitch } from './components/DisplayModeSwitch';
 import { NameTip } from './components/SessionTips';
 import { Concept } from './screens/Concept';
+import { Continue } from './screens/Continue';
 import { Guide } from './screens/Guide';
 import { Home } from './screens/Home';
 import { Live } from './screens/Live';
@@ -20,12 +21,14 @@ import { navigate } from './lib/useRoute';
 const LINKS = [
   { name: 'home', label: 'Home' },
   { name: 'live', label: 'Live' },
-  { name: 'sessions', label: 'Sessions' },
+  { name: 'continue', label: 'Continue' },
   { name: 'replay', label: 'Replay' },
   { name: 'settings', label: 'Settings' },
   { name: 'guide', label: 'Guide' },
 ] as const;
 const RAIL_LIVE_LIMIT = 8;
+/** The screens that belong to Continue: its own, the table it links to and a session's page. */
+const CONTINUE_SCREENS: readonly Route['name'][] = ['continue', 'sessions', 'session'];
 
 /** Reads the live state the Live screen reads; with none yet, or none readable (a failed refetch keeps the last data), the group is absent and says nothing of it. */
 function LiveNow() {
@@ -64,6 +67,8 @@ function Screen({ route }: { route: Route }) {
       return <Home />;
     case 'live':
       return <Live />;
+    case 'continue':
+      return <Continue />;
     case 'sessions':
       return <Sessions onOpen={(id) => navigate({ name: 'session', id })} />;
     case 'session':
@@ -113,7 +118,7 @@ export function Shell({ route }: { route: Route }) {
         <DemoLabel />
         <nav aria-label="Screens">
           {LINKS.map(({ name, label }) => (
-            <a key={name} href={routeFragment({ name })} aria-current={route.name === name || (name === 'sessions' && route.name === 'session') ? 'page' : undefined}>
+            <a key={name} href={routeFragment({ name })} aria-current={(name === 'continue' ? CONTINUE_SCREENS.includes(route.name) : route.name === name) ? 'page' : undefined}>
               {label}
             </a>
           ))}

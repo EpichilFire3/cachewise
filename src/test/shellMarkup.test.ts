@@ -16,10 +16,10 @@ import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { cardAt, live, liveResponse, NOW, THREE, WAITING } from './shellFixtures';
 
-// Spec Behaviour 20 (the rail: the name "cachewise", the four screens as links in the order Live,
-// Sessions, Replay, Settings, each addressed to its fragment, and a group headed "Live now"), 21 (the
-// current screen's link alone carries aria-current="page"; Sessions on a session detail; none on not
-// found), 22 (the group lists at most the first 8 live sessions in the live view's order, each by the
+// Spec Behaviour 20 (the rail: the name "cachewise", the screens as links, each addressed to its
+// fragment, and a group headed "Live now"; ticket #75 sets the order Live, Continue, Replay, Settings,
+// Guide), 21 (the current screen's link alone carries aria-current="page"; ticket #75 marks Continue on
+// All sessions and on a session detail; none on not found), 22 (the group lists at most the first 8 live sessions in the live view's order, each by the
 // name the Live screen shows, linked to "#/sessions/<id>", after a dot marked by its state; the same on
 // every screen), 24 (the shell gives up the class name the header shared with the histogram's bars),
 // Failure 29 ("No such page." and a link to "#/live"; the rail still shown), 30 (an id not in the
@@ -103,18 +103,22 @@ describe('Shell links', () => {
     expect(shell(new QueryClient(), { name: 'replay' })).toContain('cachewise');
   });
 
-  // Behaviour 20: the order Live, Sessions, Replay, Settings, each addressed to its fragment; Behaviour 21
-  // (spec L1): the Guide link is last. LPS-01 spec item 2: Home is the first link of the rail, labelled "Home".
-  it('links the screens home, live, sessions, replay, settings in order, and a sixth link to #/guide', () => {
-    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/', '#/live', '#/sessions', '#/replay', '#/settings', '#/guide']);
+  // Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay, Settings,
+  // Guide. Continue opens `#/continue`." LPS-01 spec item 2: Home is the first link of the rail, labelled
+  // "Home". Together: Home, Live, Continue, Replay, Settings, Guide.
+  it('links the screens home, live, continue, replay, settings in order, and a sixth link to #/guide', () => {
+    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/', '#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
   });
 
-  // Behaviour 21: the link of the screen being shown, and no other.
+  // Behaviour 21: the link of the screen being shown, and no other. Ticket #75, Behaviour 3: Continue is the
+  // current page on "#/continue", on "#/sessions" and on "#/sessions/<id>".
   const currentRows: { what: string; route: Route; current: string[] }[] = [
     { what: 'the Replay route', route: { name: 'replay' }, current: ['#/replay'] },
     { what: 'the Live route', route: { name: 'live' }, current: ['#/live'] },
     { what: 'the Settings route', route: { name: 'settings' }, current: ['#/settings'] },
-    { what: 'a session detail route', route: { name: 'session', id: 'sess-1' }, current: ['#/sessions'] },
+    { what: 'the Continue route', route: { name: 'continue' }, current: ['#/continue'] },
+    { what: 'the All sessions route', route: { name: 'sessions' }, current: ['#/continue'] },
+    { what: 'a session detail route', route: { name: 'session', id: 'sess-1' }, current: ['#/continue'] },
     { what: 'the not-found route', route: { name: 'notFound' }, current: [] },
   ];
 
@@ -139,7 +143,8 @@ describe('Shell screen', () => {
     expect(shell(new QueryClient(), { name: 'notFound' })).toContain('No such page.');
   });
 
-  // LPS-01 spec item 4: "Go to Home" links to "#/" in the main column; the rail's six links stay shown.
+  // LPS-01 spec item 4: "Go to Home" links to "#/" in the main column; the rail's six links (LPS-01 item 2,
+  // ticket #75 Behaviour 1) stay shown.
   it('keeps the rail six screen links and adds a Go to Home link to #/ from the not-found route', () => {
     const markup = shell(new QueryClient(), { name: 'notFound' });
     const links = screenLinks(markup);
@@ -148,7 +153,7 @@ describe('Shell screen', () => {
       .map((m) => m[1]);
 
     expect({ links: [...links].sort(), goHome }).toEqual({
-      links: ['#/', '#/', '#/guide', '#/live', '#/replay', '#/sessions', '#/settings'],
+      links: ['#/', '#/', '#/continue', '#/guide', '#/live', '#/replay', '#/settings'],
       goHome: ['#/'],
     });
   });

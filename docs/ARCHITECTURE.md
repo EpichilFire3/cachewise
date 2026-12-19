@@ -39,14 +39,14 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
   session-focus helper's address. `projects.ts` derives every project's name and full path from the
-  working folders its sessions record, resolving projects that share a last folder. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the money and time formatting, the cost statement (the tokens a cost prices, then the dollars, in three forms, which Sessions, Session detail, Live, Replay, the Settings notify line and price table, and the notification text and rewrite alert on both channels use; the Guide's worked example, prefix drawings and cost graph use it too), a timeline's
+  working folders its sessions record, resolving projects that share a last folder. `continue.ts` builds the Continue screen's card of a session from its last request (its context size, window and wake costs) and holds the sort, the age wording, the wake sentence and the resume command's rule, all pure functions of a session and a time. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the money and time formatting, the cost statement (the tokens a cost prices, then the dollars, in three forms, which Sessions, Session detail, Live, Continue, Replay, the Settings notify line and price table, and the notification text and rewrite alert on both channels use; the Guide's worked example, prefix drawings and cost graph use it too), a timeline's
   cache window heading and the session name, notify text and rewrite alert text the screens and the server's Windows
   notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.
   `prices.json` is the shipped price file. `app.ts` is the Hono app with the
-  read-only API (`/api/week` answers Home's week summary from the current history and the present time). `start.ts` serves the API and the built UI; `main.ts` is the
+  read-only API (`/api/week` answers Home's week summary from the current history and the present time; `GET /api/continue` serves the Continue cards, one per session with a request of its own). `start.ts` serves the API and the built UI; `main.ts` is the
   start command and `dev.ts` the development command with reload.
   `config.ts` reads the port, log folder and home folder, and the command line (`--port`, `--demo`).
   `demo.ts` serves `--demo`: it copies the shipped sample (`demoLogs.json`, a map of log-folder paths to text,
@@ -72,7 +72,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   notification when the away gap closes. `homeFolder.ts` holds the
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
-- `src/ui/`: the React app. `screens/` holds Home (the first screen, at `#/` and the empty fragment: the opening, the time-away slider, the last 7 days and three links; the slider is one component, `components/TimeAway.tsx`, which the Guide's How it works section shows too), Live, Sessions, Session detail,
+- `src/ui/`: the React app. `screens/` holds Home (the first screen, at `#/` and the empty fragment: the opening, the time-away slider, the last 7 days and three links; the slider is one component, `components/TimeAway.tsx`, which the Guide's How it works section shows too), Live, Continue (a card for each session to pick up, with the button that copies its resume command), Sessions (titled All sessions, reached from Continue), Session detail,
   Replay, Settings and the Guide (usage first, then the How it works theory), and the concept walkthrough (`screens/Concept.tsx`, at `#/concept`, reached from one Guide sentence and not in the rail, which asks the server for nothing); `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
   the figure in Accessible mode), the display mode kept in browser storage under one key

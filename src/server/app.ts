@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { addMoney, NO_MONEY, type Money, type PriceFile } from '../core/pricing';
+import { continueSessionOf, type ContinueSession } from '../core/continue';
 import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
 import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
@@ -40,6 +41,13 @@ export interface SessionsResponse {
   found: boolean;
   sessions: SessionSummary[];
   totals: { cost: Money; unpriced: number; inputs: CostInputs; rewrites: RewriteTotals };
+}
+
+/** The cards of Continue: every session with a request of its own, in no order; the browser sorts them against its own clock. */
+export interface ContinueResponse {
+  logDir: string;
+  found: boolean;
+  sessions: ContinueSession[];
 }
 
 /** A session with the fired and missed notifies of its timeline (Behaviour 31). */
@@ -115,6 +123,12 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
       rewrites: totalRewrites(current().sessions.flatMap(sessionRequests), current().sessions.flatMap((s) => [...s.compactionCalls, ...s.subagents.flatMap((run) => run.compactionCalls)]).map((e) => e.call)),
     };
     const body: SessionsResponse = { logDir: current().logDir, found: current().found, sessions, totals };
+    return c.json(body);
+  });
+
+  app.get('/api/continue', (c) => {
+    const history = current();
+    const body: ContinueResponse = { logDir: history.logDir, found: history.found, sessions: history.sessions.flatMap((s) => continueSessionOf(s) ?? []) };
     return c.json(body);
   });
 

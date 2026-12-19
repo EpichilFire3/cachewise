@@ -144,10 +144,10 @@ interface LiveContext {
   reports?: ReadonlyMap<string, StatusLineReport>;
 }
 
-const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
+export const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
   timelines.flatMap((t) => t.requests).reduce<RequestView | undefined>((last, r) => (!last || r.ts >= last.ts ? r : last), undefined);
 
-const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
+export const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
 
 /** When the session's last request's window ended, so its cache went cold; null: the session has no request. */
 export function coldSince(session: Pick<SessionView, 'timelines'>): number | null {

@@ -1,7 +1,7 @@
 import { BEAT_IDS, CONCEPT_TITLE, type BeatId } from '../../core/concept';
 import { sessionFragment } from '../../core/focus';
 
-type Screen = 'home' | 'live' | 'sessions' | 'replay' | 'settings';
+type Screen = 'home' | 'live' | 'continue' | 'sessions' | 'replay' | 'settings';
 
 /** The Guide's sections in the order it lists them; a section's id is the last part of its fragment. */
 export const GUIDE_SECTIONS = [
@@ -22,11 +22,12 @@ export const guideHeadingId = (section: GuideSection): string => `guide-${sectio
 export type Page = { name: Screen } | { name: 'session'; id: string } | { name: 'guide'; section?: GuideSection } | { name: 'concept'; beat?: BeatId };
 export type Route = Page | { name: 'notFound' };
 
-const FRAGMENTS: Record<Screen, string> = { home: '#/', live: '#/live', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
+const FRAGMENTS: Record<Screen, string> = { home: '#/', live: '#/live', continue: '#/continue', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
 const TITLES: Record<Route['name'], string> = {
   home: 'Home',
   live: 'Live',
-  sessions: 'Sessions',
+  continue: 'Continue',
+  sessions: 'All sessions',
   session: 'Session detail',
   replay: 'Replay',
   settings: 'Settings',
