@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { SIMULATION_LABEL, type Bar, type CardState, type Picture, type SaveCard, type SessionCard } from '../../core/concept';
+import { SIMULATION_LABEL, WAKE_SENTENCE, type Bar, type CardState, type Picture, type SaveCard, type SessionCard } from '../../core/concept';
 import { useDisplayMode } from '../lib/displayMode';
 import { WorkingContext, type Working } from '../lib/workingStore';
 import { Cue, CUE_OF_STATE } from './Cue';
@@ -101,7 +101,7 @@ function Save({ save }: { save: SaveCard }) {
     <article className="card save">
       <WithWorkings>
         <h3 className="wake">
-          Wake in <Tip tip={save.restoreWorking}>{save.restore}</Tip>, or <Tip tip={save.rereadWorking}>{save.reread}</Tip> to read it all again
+          {WAKE_SENTENCE.lead}<Tip tip={save.restoreWorking}>{save.restore}</Tip>{WAKE_SENTENCE.between}<Tip tip={save.rereadWorking}>{save.reread}</Tip>{WAKE_SENTENCE.tail}
         </h3>
         <p>
           <strong>{save.kind}</strong>, {save.name}
