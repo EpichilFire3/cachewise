@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import type { ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../../server/app';
+import type { ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse, WeekResponse } from '../../server/app';
 import { apiGet, isNotFound } from '../lib/api';
 
 const keys = {
   sessions: ['sessions'] as const,
   session: (id: string) => ['sessions', id] as const,
   replay: ['replay'] as const,
+  week: ['week'] as const,
   settings: ['settings'] as const,
 };
 
@@ -23,6 +24,8 @@ export const useSession = (id: string) =>
   });
 
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => apiGet<SettingsResponse>('/api/settings') });
+
+export const useWeek = () => useQuery({ queryKey: keys.week, queryFn: () => apiGet<WeekResponse>('/api/week') });
 
 export const useReplay = () => useQuery({ queryKey: keys.replay, queryFn: () => apiGet<ReplayResponse>('/api/replay') });
 
