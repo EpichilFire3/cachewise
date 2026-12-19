@@ -3,28 +3,31 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Histogram } from '../ui/components/Histogram';
 import { LineChart } from '../ui/components/LineChart';
-import { declared, lastCompound, rules, sheetRules, type Rule } from './theme';
+import { declared, elementOf, ownRules, sheetRules } from './theme';
 
 // Ticket #58: layout faults the visual audit does not measure. The browser's layout is absent here, so each is
 // read as the rule, or the markup, that prevents it.
 
-const ending = (from: Rule[], compound: string): Rule[] => from.filter((rule) => rule.media === null && rule.selectors.some((s) => lastCompound(s) === compound));
+const SCROLL = elementOf('<div class="scroll">');
+const BADGE = elementOf('<span class="badge">');
+const PREFIX_PAIR = elementOf('<div class="prefix-pair">');
+const CHART = elementOf('<svg class="chart">');
 
 describe('layout on a narrow screen', () => {
   it('positions the scrolling wrapper, so hidden text inside it cannot widen the page', () => {
-    expect(declared(ending(rules, '.scroll'), ['position'])).toContain('relative');
+    expect(declared(ownRules(SCROLL, 'scroll'), ['position'])).toContain('relative');
   });
 
   it('keeps a badge on one line', () => {
-    expect(declared(ending(rules, '.badge'), ['white-space'])).toEqual(['nowrap']);
+    expect(declared(ownRules(BADGE, 'badge'), ['white-space'])).toEqual(['nowrap']);
   });
 
   it('lets a prefix box be as narrow as its panel', () => {
-    expect(declared(ending(rules, '.prefix-pair'), ['grid-template-columns']).join()).toMatch(/minmax\(\s*min\([^)]*100%\s*\)/);
+    expect(declared(ownRules(PREFIX_PAIR, 'prefix-pair'), ['grid-template-columns']).join()).toMatch(/minmax\(\s*min\([^)]*100%\s*\)/);
   });
 
   it('gives a chart a least width', () => {
-    expect(declared(ending(rules, '.chart'), ['min-width'])).toEqual(['50rem']);
+    expect(declared(ownRules(CHART, 'chart'), ['min-width'])).toEqual(['50rem']);
   });
 
   it.each([

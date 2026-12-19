@@ -13,8 +13,8 @@ import { screenData, SCREENS } from './shellScreens';
 import { attrOf } from './theme';
 
 // Ticket #53, spec Behaviour 26: in demo mode the rail shows a "Demo data" label on every screen, and Settings
-// shows the hook route, notify and rewrite alert switches off and unchangeable, each with the words "Off in demo
-// mode". The Shell is drawn with every screen's query seeded (shellScreens.ts); the live query carries the demo
+// shows the hook route, notify and rewrite alert switches off and unchangeable, each with the words "(off in demo
+// mode)". The Shell is drawn with every screen's query seeded (shellScreens.ts); the live query carries the demo
 // flag and the switches off, as the demo server serves them (demoMode.test.ts). Ledger Rulings 5 and 6.
 
 const pages: ModePage[] = [];
@@ -87,7 +87,7 @@ describe('demo rail', () => {
 });
 
 describe('demo Settings', () => {
-  it('says Off in demo mode once for each of the three switches', async () => {
+  it('says (off in demo mode) once for each of the three switches', async () => {
     const markup = await screen({ name: 'settings' }, true);
 
     expect(occurrences(textOf(markup), OFF_IN_DEMO)).toBe(3);
