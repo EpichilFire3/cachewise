@@ -17,6 +17,12 @@ export const formatMoney = (m: Money, decimals?: number): string =>
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
+/** Minutes and seconds, as a countdown reads. */
+export function formatCountdown(ms: number): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

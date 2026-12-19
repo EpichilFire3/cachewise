@@ -1,5 +1,5 @@
 // Pure: the concept walkthrough's story as data, and the whole picture at any moment of it (spec Behaviour 7 to 13).
-import { formatTokens } from './wording';
+import { formatCountdown, formatTokens } from './wording';
 
 export const CONCEPT_TITLE = 'Where this is going: saves for local models';
 export const SIMULATION_LABEL = 'Simulation: nothing here is measured or running';
@@ -104,6 +104,7 @@ export interface Bar {
 export interface SaveCard {
   kind: string;
   name: string;
+  model: string;
   /** When the session was left, as a clock time. */
   left: string;
   size: string;
@@ -156,7 +157,6 @@ export function formatSeconds(seconds: number): string {
 }
 
 const formatClock = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-const formatFuse = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 function saveCard({ kind, name, left, tokens, what }: (typeof SAVES)[number]): SaveCard {
   const restore = formatSeconds(restoreSeconds(tokens));
@@ -164,6 +164,7 @@ function saveCard({ kind, name, left, tokens, what }: (typeof SAVES)[number]): S
   return {
     kind,
     name,
+    model: MODEL,
     left: formatClock(left),
     size: formatTokens(tokens),
     sizeWorking: `${formatTokens(tokens)} is made up for this story\n${ILLUSTRATIVE}`,
@@ -206,8 +207,8 @@ export function pictureAt(ms: number): Picture {
       return { ...picture, session: { ...held, state: 'agent working', turns: 3 + Math.floor(3 * p) }, memory: memoryBar(1, 1), disk: olderSaves };
     case 'walk-away': {
       const secondsLeft = Math.round(FUSE_SECONDS * (1 - p));
-      const text = `quicksave, then hibernate in ${formatFuse(secondsLeft)}`;
-      const working = [`${formatFuse(secondsLeft)} of the 5:00 fuse left`, 'the idea document\'s example waits 5 minutes before it saves', ILLUSTRATIVE].join('\n');
+      const text = `quicksave, then hibernate in ${formatCountdown(secondsLeft * SECOND)}`;
+      const working = [`${formatCountdown(secondsLeft * SECOND)} of the 5:00 fuse left`, 'the idea document\'s example waits 5 minutes before it saves', ILLUSTRATIVE].join('\n');
       return { ...picture, session: held, memory: memoryBar(1, 1), disk: olderSaves, fuse: { secondsLeft, text, share: 1 - p, working } };
     }
     case 'quicksave': {
