@@ -13,7 +13,7 @@ export function CompactionCallCell({ call, prices }: { call: CompactionCall | un
       compaction call: {call.isWarm ? 'warm' : 'cold'}, started by {call.trigger === 'manual' ? 'you' : 'Claude Code'}, {formatTokens(call.contextTokens)} summarised,{' '}
       {formatTokens(call.summaryTokens)} written,{' '}
       <Tip tip={compactionCallTip(call, priceOf(prices, call.model))}>
-        {call.cost ? `estimated ${costStatement(callTokens(call), call.cost)}` : <span className="warn">{costStatement(callTokens(call), null)}</span>}
+        estimated {call.cost ? costStatement(callTokens(call), call.cost) : <span className="warn">{costStatement(callTokens(call), null)}</span>}
       </Tip>
     </small>
   );
