@@ -40,7 +40,8 @@ function Returns({ week }: { week: Week }) {
       </p>
       {costliest && (
         <p>
-          The costliest was <a href={routeFragment({ name: 'session', id: costliest.sessionId })}>{sessionName(costliest)}</a>: you came back {formatTime(costliest.at)}, after {formatDuration(costliest.awayMs)} away, and{' '}
+          The costliest was <a href={routeFragment({ name: 'session', id: costliest.sessionId })}>{sessionName(costliest)}</a>: you came back {formatTime(costliest.at)}, after{' '}
+          <Tip tip={`from the end-of-turn request at ${formatTime(costliest.at - costliest.awayMs)} to the human prompt at ${formatTime(costliest.at)}`}>{formatDuration(costliest.awayMs)}</Tip> away, and{' '}
           <Tip tip={costliestTip}>{costStatement(costliest.tokens, costliest.extra, { form: 'full', more: true, decimals: 2 })}</Tip> had to be read from scratch.
         </p>
       )}
