@@ -2,7 +2,7 @@ import { sessionFragment } from '../../core/focus';
 import type { Notice, RewriteAlert } from '../../core/live';
 import { noticeText } from '../../core/wording';
 
-type Permission = NotificationPermission | 'unsupported';
+export type Permission = NotificationPermission | 'unsupported';
 
 export const currentPermission = (): Permission => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission);
 

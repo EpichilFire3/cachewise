@@ -5,6 +5,7 @@ import { receiptLine, type Receipt } from '../../core/statusLine';
 import { formatHourMinute } from '../../core/wording';
 import { useSettings } from '../api/history';
 import { useLive, useUpdateLiveSettings, useWindowsStatus } from '../api/live';
+import { Snippet } from '../components/Snippet';
 import { askPermission, currentPermission } from '../lib/notify';
 import { routeFragment } from '../lib/route';
 import { HookLine } from './HookReplay';
@@ -168,9 +169,9 @@ export function LiveSettings() {
         command gives up after a second and always exits 0, so a stopped server never blocks Claude Code.
       </p>
       <h4>macOS, Linux, WSL, Git Bash</h4>
-      <pre>{data.hookSnippet}</pre>
+      <Snippet text={data.hookSnippet} label="hook snippet" canCopy={!demo} />
       <h4>Windows PowerShell</h4>
-      <pre>{data.hookSnippetPowerShell}</pre>
+      <Snippet text={data.hookSnippetPowerShell} label="Windows PowerShell hook snippet" canCopy={!demo} />
       <h3>Status line snippet</h3>
       <p>
         Paste this into Claude Code's settings to show Claude Code's own reading of the cache on each live card, beside cachewise's. It prints a short cache
@@ -184,7 +185,7 @@ export function LiveSettings() {
         <li>Checked in the terminal CLI. The VS Code extension's panel has not been checked.</li>
         <li>Claude Code takes one status line per settings file, so pasting this replaces a status line already there.</li>
       </ul>
-      <pre>{data.statusLineSnippet}</pre>
+      <Snippet text={data.statusLineSnippet} label="status line snippet" canCopy={!demo} />
       <ReceiptLine kind="statusLine" receipt={receipts.statusLine} startedAt={receipts.startedAt} />
     </section>
   );
