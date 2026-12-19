@@ -1,0 +1,342 @@
+import type { QueryKey } from '@tanstack/react-query';
+import { createElement, type ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { layoutStrip, markTip, stripMarks, type StripMark } from '../core/turnStrip';
+import type { SessionDetailResponse, SessionsResponse } from '../server/app';
+import { TurnStrip } from '../ui/components/TurnStrip';
+import { inMode, type Mode, squash, tableText, triggersIn, unread, workingsIn } from './chartTipsRig';
+import { installedPage } from './copyRewriteFixtures';
+import { elOf, settle } from './detailsRig';
+import { type ModePage, restoreStorage } from './displayModeRig';
+import { clickOn, elementsIn, FakeElement, focusOnto, pressKey } from './fakePage';
+import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, MODEL, oneSession, onlyId, removeTempDirs, T0, type Files, type Usage } from './jsonl';
+import { MIN, req, session, times, workingSession } from './replayFixtures';
+import { PRICED, requestLine } from './rewriteTotalsFixtures';
+import { detailMarkup, renderSeeded } from './screens';
+import { said } from './statementText';
+import { attrOf, bothSheets, declared, elementOf, rulesCovering, unconditional } from './theme';
+import { customTitle } from './titles';
+
+// Spec e4-replay-and-session-pages Behaviour 25, 27 to 30, 34 and 35 and Failure 44, on the strip's markup and on
+// the session page, in both display modes. A mark is an element with data-tip, what ChartTips spreads onto each
+// mark (ledger Ruling S1). Pages are mounted on the fake page of displayModeRig.ts. That page has no
+// scrollIntoView and no animation frame, which a browser has, so both are added here (Ruling S2).
+
+beforeEach(() => {
+  Object.assign(FakeElement.prototype, { scrollIntoView: () => undefined });
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    setImmediate(() => callback(0));
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+});
+
+afterEach(async () => {
+  Reflect.deleteProperty(FakeElement.prototype, 'scrollIntoView');
+  restoreStorage();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  await removeTempDirs();
+});
+
+const NOW = T0 + 48 * HOUR;
+
+const stripMarkup = (marks: StripMark[]): string => renderSeeded([], createElement(TurnStrip, { marks, onPress: () => undefined }), NOW);
+
+const markCount = (markup: string): number => [...markup.matchAll(/\sdata-tip="/g)].length;
+
+const marksIn = (page: ModePage): FakeElement[] => elementsIn(page.root).filter((element) => element.hasAttribute('data-tip'));
+
+/** The strip loaded with the page's modules, as inMode needs. */
+const strip = (marks: StripMark[]) => async (): Promise<ReactElement> => {
+  const { TurnStrip: Loaded } = await import('../ui/components/TurnStrip');
+  return createElement(Loaded, { marks, onPress: () => undefined });
+};
+
+/** A first write, an expiry rewrite 7 minutes later and a warm read. */
+const threeMarks = (): StripMark[] =>
+  stripMarks(session([req('msg_1', T0, { write5m: 40_000 }), req('msg_2', T0 + 7 * MIN, { write5m: 40_000 }), req('msg_3', T0 + 8 * MIN, { read: 40_000 })]));
+
+describe('the drawn strip', () => {
+  it('draws one mark per request', () => {
+    expect(markCount(stripMarkup(threeMarks()))).toBe(3);
+  });
+
+  it('draws one mark for a session with one request', () => {
+    expect(markCount(stripMarkup(stripMarks(session([req('msg_1', T0, { write5m: 40_000 })]))))).toBe(1);
+  });
+
+  it('draws nothing for no marks', () => {
+    expect(stripMarkup([])).toBe('');
+  });
+
+  // Each strip is one request with no gap, so only its badge can change what is drawn. Classes, colours and
+  // positions along the strip are left out: what is compared is the shape.
+  it('gives a warm, a cold and an uncached mark three different shapes', () => {
+    const usages: Usage[] = [{ read: 40_000 }, { write5m: 40_000 }, { input: 10 }];
+    const strips = usages.map((usage) => stripMarks(session([req('msg_1', T0, usage)])));
+
+    const shapes = strips.map((marks) =>
+      [...stripMarkup(marks).matchAll(/<(?:rect|circle|ellipse|line|path|polygon|polyline|use|g|svg)\b[^>]*>/g)]
+        .map(([tag]) => [elementOf(tag).tag, ...['width', 'height', 'r', 'rx', 'ry', 'y', 'y1', 'y2', 'cy', 'd', 'points', 'href'].map((name) => attrOf(tag, name) ?? '')].join(' '))
+        .join('\n'),
+    );
+
+    expect({ badges: strips.map((marks) => marks[0]?.request.badge), shapes: new Set(shapes).size }).toEqual({ badges: ['warm', 'cold', 'uncached'], shapes: 3 });
+  });
+
+  it('writes the length of a gap longer than 10 minutes', () => {
+    expect(said(stripMarkup(stripMarks(workingSession([MIN, 25 * MIN]))))).toMatch(/\b25[ -]?min/);
+  });
+
+  it('writes the tokens of a rewrite in the compact form', () => {
+    expect(said(stripMarkup(threeMarks()))).toContain('40.0k');
+  });
+
+  it('says in its caption that gaps are drawn from 1 to 10 minutes', () => {
+    const text = said(stripMarkup(threeMarks()));
+
+    expect({ least: /\b(?:1|one|a)[ -]min/.test(text), most: /\b(?:10|ten)[ -]min/.test(text) }).toEqual({ least: true, most: true });
+  });
+
+  // Behaviour 35, as far as markup and stylesheet show it: no scrolling wrapper, no least width, no wide drawing.
+  it('has no scrolling wrapper and no drawing wider than a panel of 390', () => {
+    const markup = stripMarkup(stripMarks(workingSession(times(40, 10 * MIN))));
+
+    const drawings = markup.match(/<svg\b[^>]*>/g) ?? [];
+    const leastWidths = drawings.map((tag) => declared(rulesCovering(elementOf(tag), undefined, unconditional, bothSheets), ['min-width']).at(-1) ?? '0');
+    expect({
+      drawn: drawings.length > 0,
+      scrolls: /class="(?:[^"]*\s)?scroll(?:\s[^"]*)?"/.test(markup),
+      least: leastWidths.filter((width) => !['0', 'auto', '0px'].includes(width)),
+      wide: drawings.map((tag) => attrOf(tag, 'width') ?? '100%').filter((width) => !width.endsWith('%') && Number.parseFloat(width) > 390),
+    }).toEqual({ drawn: true, scrolls: false, least: [], wide: [] });
+  });
+});
+
+describe('a strip of many rows', () => {
+  const long = (): StripMark[] => stripMarks(workingSession(times(250, 10 * MIN)));
+
+  /** How many marks the first 8 rows of the strip hold. */
+  const inEight = (marks: StripMark[]): number =>
+    layoutStrip(marks)
+      .slice(0, 8)
+      .reduce((sum, row) => sum + row.marks.length, 0);
+
+  it('shows 8 rows, then the Show all control', () => {
+    const marks = long();
+
+    const markup = stripMarkup(marks);
+
+    expect({ longer: layoutStrip(marks).length > 8, shown: markCount(markup), control: said(markup).includes('show all') }).toEqual({ longer: true, shown: inEight(marks), control: true });
+  });
+
+  const bounds: { what: string; extra: number; rows: number; control: boolean }[] = [
+    { what: 'no control for 8 rows', extra: 0, rows: 8, control: false },
+    { what: 'the control for one mark on a ninth row', extra: 1, rows: 9, control: true },
+  ];
+
+  it.each(bounds)('shows $what', ({ extra, rows, control }) => {
+    const marks = long();
+    const cut = marks.slice(0, inEight(marks) + extra);
+
+    const markup = stripMarkup(cut);
+
+    expect({ rows: layoutStrip(cut).length, shown: markCount(markup), control: said(markup).includes('show all') }).toEqual({ rows, shown: inEight(marks), control });
+  });
+
+  it('shows every mark after Show all is pressed', async () => {
+    const drawn = await inMode('regular', strip(long()), async (page) => {
+      await page.pressSaying('show all');
+      return marksIn(page).length;
+    });
+
+    expect(drawn).toBe(251);
+  });
+});
+
+describe('what a mark shows', () => {
+  it('opens on hover of every mark in Regular', async () => {
+    const marks = threeMarks();
+
+    const workings = await inMode('regular', strip(marks), (page) => workingsIn(page.root));
+
+    expect(workings.map((working) => squash(working ?? ''))).toEqual(marks.map((mark) => expect.stringContaining(squash(markTip(mark)))));
+  });
+
+  it('opens on keyboard focus in Regular', async () => {
+    const marks = threeMarks();
+
+    const shown = await inMode('regular', strip(marks), async (page) => {
+      const trigger = triggersIn(page.root)[1];
+      if (trigger === undefined) throw new Error('the strip has no second mark tied to a popover');
+      focusOnto(trigger.element);
+      await settle();
+      return { open: trigger.popover.matches(':popover-open'), text: squash(trigger.popover.textContent) };
+    });
+
+    expect(shown).toEqual({ open: true, text: expect.stringContaining(squash(marks.map(markTip)[1] ?? 'no second mark')) });
+  });
+
+  it("prints in the chart's values table in Accessible", async () => {
+    const lines = threeMarks().flatMap((mark) => markTip(mark).split('\n'));
+
+    expect(await inMode('accessible', strip(threeMarks()), (page) => unread(page.root, lines))).toEqual([]);
+  });
+});
+
+const pageFiles = (title: string, ...lines: string[]): Files => ({ 'proj-a/sess-1.jsonl': jsonl(customTitle(title, 'sess-1'), ...lines) });
+
+describe('the session page', () => {
+  async function markupOf(files: Files): Promise<string> {
+    const loaded = await loadFixture(files);
+    return detailMarkup(loaded, onlyId(loaded), NOW);
+  }
+
+  const coldOnce = (): Files =>
+    pageFiles(
+      'Cold study qx',
+      assistant({ id: 'msg_1', at: T0, stop: 'end_turn', model: PRICED, usage: { write5m: 38_355 } }),
+      humanPrompt(T0 + 7 * MIN),
+      requestLine('msg_2', T0 + 8 * MIN, { write5m: 38_355 }, PRICED),
+    );
+
+  // The shipped price is not verified, so the cost is a range.
+  it('says when the session went cold, what it re-read and the range it cost', async () => {
+    expect(said(await markupOf(coldOnce()))).toMatch(
+      /this session went cold once, after a 7-minute break, and re-read 38,355 tokens from scratch \(about \$[\d.]+ to \$[\d.]+ more at api prices\)\./,
+    );
+  });
+
+  it('opens under its title with the sentence, then the strip, then its tables', async () => {
+    const markup = await markupOf(coldOnce());
+
+    const places = [/<h[1-6]\b[^>]*>(?:(?!<\/h[1-6]>)[\s\S])*Cold study qx/, /This session went cold/, /\sdata-tip="/, /<table\b/].map((marker) => markup.search(marker));
+    expect({ found: places.every((place) => place >= 0), ordered: [...places].sort((a, b) => a - b) }).toEqual({ found: true, ordered: places });
+  });
+
+  it('draws no strip and no sentence for a session with no request', async () => {
+    const markup = await markupOf(pageFiles('Notes only', humanPrompt(T0)));
+
+    expect({ marks: markCount(markup), sentence: /this session (?:never )?went cold/.test(said(markup)) }).toEqual({ marks: 0, sentence: false });
+  });
+});
+
+// Every request after the first reads 100,000 and has k uncached tokens over 1,000, so request k (0 first) totals
+// 101,000 + k tokens, a count its row in the Requests table alone holds.
+const totalOf = (k: number): string => `101,${String(k).padStart(3, '0')}`;
+
+const working = (count: number): Files =>
+  oneSession(
+    ...Array.from({ length: count }, (_, k) => requestLine(`msg_${k}`, T0 + k * 10 * MIN, k === 0 ? { write1h: 100_000, input: 1_000 } : { read: 100_000, input: 1_000 + k }, MODEL)),
+  );
+
+const ADDRESS = 'http://127.0.0.1:4179/#/sessions/sess-1';
+
+/** The page's address, held as a browser holds it: a new hash or a history call changes it. */
+function fakeAddress(): { hash: string; href: string } {
+  const address = { hash: '#/sessions/sess-1', href: ADDRESS, origin: 'http://127.0.0.1:4179', pathname: '/', search: '' };
+  const move = (_state: unknown, _title: string, url?: string | URL | null): void => {
+    if (url !== undefined && url !== null) address.href = String(url);
+  };
+  vi.stubGlobal('location', address);
+  vi.stubGlobal('history', { state: null, length: 1, pushState: move, replaceState: move });
+  return address;
+}
+
+/** The session page of the files mounted in the mode, read and unmounted. */
+async function onPage<T>(files: Files, mode: Mode, read: (page: ModePage) => Promise<T>): Promise<T> {
+  const loaded = await loadFixture(files);
+  const id = onlyId(loaded);
+  const data: [QueryKey, unknown][] = [
+    [['sessions'], await getJson<SessionsResponse>(loaded.app, '/api/sessions')],
+    [['sessions', id], await getJson<SessionDetailResponse>(loaded.app, detailPath(id))],
+  ];
+  const build = async (): Promise<ReactElement> => {
+    const { SessionDetail } = await import('../ui/screens/SessionDetail');
+    return createElement(SessionDetail, { id });
+  };
+  return inMode(mode, build, read, data);
+}
+
+function markAt(page: ModePage, index: number): FakeElement {
+  const mark = marksIn(page)[index];
+  if (mark === undefined) throw new Error(`the page has no mark number ${index + 1}`);
+  return mark;
+}
+
+type Press = (mark: FakeElement) => void;
+
+const byKey =
+  (key: string): Press =>
+  (mark) => {
+    focusOnto(mark);
+    pressKey(installedPage(), key);
+  };
+
+const click: Press = (mark) => clickOn(mark);
+
+/** The element with the focus: its tag and whether its text holds the request's total. */
+function focused(total: string): { tag: string; holds: boolean } {
+  const element = installedPage().activeElement;
+  return { tag: element.nodeName, holds: element.textContent.includes(total) };
+}
+
+/** A compound selector with no state, or with :focus alone: what holds for a focused row however it was focused. */
+const whenFocused = (compound: string): boolean => !compound.replace(/:focus(?![\w-])/g, '').includes(':');
+
+describe('a pressed mark', () => {
+  const presses: { how: string; press: Press }[] = [
+    { how: 'a click', press: click },
+    { how: 'Enter', press: byKey('Enter') },
+    { how: 'Space', press: byKey(' ') },
+  ];
+
+  // 210 requests 10 minutes apart are more than 8 rows, so the strip is opened first; request 204 is the 205th.
+  it.each(presses)('opens the Requests list past the 200th and focuses the row on $how', async ({ press }) => {
+    const seen = await onPage(working(210), 'regular', async (page) => {
+      await page.pressSaying('show all');
+      const before = tableText(page.root).includes(totalOf(204));
+      press(markAt(page, 204));
+      await settle();
+      return { before, after: tableText(page.root).includes(totalOf(204)), focus: focused(totalOf(204)) };
+    });
+
+    expect(seen).toEqual({ before: false, after: true, focus: { tag: 'TR', holds: true } });
+  }, 20_000);
+
+  const modes: { mode: Mode }[] = [{ mode: 'regular' }, { mode: 'accessible' }];
+
+  it.each(modes)('focuses the row of a request already listed in $mode', async ({ mode }) => {
+    const focus = await onPage(working(5), mode, async (page) => {
+      clickOn(markAt(page, 3));
+      await settle();
+      return focused(totalOf(3));
+    });
+
+    expect(focus).toEqual({ tag: 'TR', holds: true });
+  });
+
+  it('outlines the row it focuses, whether the press was by pointer or keyboard', async () => {
+    const outlines = await onPage(working(5), 'regular', async (page) => {
+      clickOn(markAt(page, 3));
+      await settle();
+      const row = installedPage().activeElement;
+      return row instanceof FakeElement && row.nodeName === 'TR' ? declared(rulesCovering(elOf(row), whenFocused, unconditional, bothSheets), ['outline', 'outline-style']) : [];
+    });
+
+    expect(outlines.filter((value) => !/^(?:none|0)\b/.test(value))).not.toEqual([]);
+  });
+
+  it("leaves the page's address as it was", async () => {
+    const address = fakeAddress();
+
+    const focus = await onPage(working(5), 'regular', async (page) => {
+      clickOn(markAt(page, 3));
+      await settle();
+      return focused(totalOf(3)).tag;
+    });
+
+    expect({ focus, hash: address.hash, href: address.href }).toEqual({ focus: 'TR', hash: '#/sessions/sess-1', href: ADDRESS });
+  });
+});
