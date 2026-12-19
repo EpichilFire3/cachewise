@@ -66,33 +66,35 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
       <ChartTips tipOf={tipOf}>
         {({ role, trigger }) => (
           <figure>
-            <svg viewBox={`0 0 ${W} ${H}`} role={role} aria-label={TITLE} className="chart timeline">
-              {spans.map((s, i) => (
-                <g key={s.key}>
-                  <circle className={i === spans.length - 1 ? 'node median' : 'node'} cx={s.x} cy={NODE_Y} r={6} {...trigger(`node-${s.key}`, 'Request')} />
-                  <rect className="track" x={s.x + 10} y={BAR_Y} width={BAR} height={12} rx={3} />
-                  <rect
-                    className={s.isCold ? 'span cold' : 'span'}
-                    x={s.x + 10}
-                    y={BAR_Y}
-                    width={Math.min(1, s.share) * BAR}
-                    height={12}
-                    rx={3}
-                    style={{ '--heat': heatColour(1 - s.share) } as CSSProperties}
-                    {...trigger(`span-${s.key}`, `Time to the next request, ${s.label}`)}
-                  />
-                  <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 28} textAnchor="middle">
-                    {s.label}
-                  </text>
-                  <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 48} textAnchor="middle">
-                    {s.isCold ? 'cold' : `${Math.round(s.share * 100)}%`}
-                  </text>
-                </g>
-              ))}
-              <text className="axis" x={isCaptionRight ? x(shown.length - 1) + 10 + BAR : x(shown.length - 1) - 8} y={H - 14} textAnchor={isCaptionRight ? 'end' : 'start'}>
-                this request, then the time away
-              </text>
-            </svg>
+            <div className="scroll">
+              <svg viewBox={`0 0 ${W} ${H}`} role={role} aria-label={TITLE} className="chart timeline">
+                {spans.map((s, i) => (
+                  <g key={s.key}>
+                    <circle className={i === spans.length - 1 ? 'node median' : 'node'} cx={s.x} cy={NODE_Y} r={6} {...trigger(`node-${s.key}`, 'Request')} />
+                    <rect className="track" x={s.x + 10} y={BAR_Y} width={BAR} height={12} rx={3} />
+                    <rect
+                      className={s.isCold ? 'span cold' : 'span'}
+                      x={s.x + 10}
+                      y={BAR_Y}
+                      width={Math.min(1, s.share) * BAR}
+                      height={12}
+                      rx={3}
+                      style={{ '--heat': heatColour(1 - s.share) } as CSSProperties}
+                      {...trigger(`span-${s.key}`, `Time to the next request, ${s.label}`)}
+                    />
+                    <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 28} textAnchor="middle">
+                      {s.label}
+                    </text>
+                    <text className="axis" x={s.x + 10 + BAR / 2} y={NODE_Y + 48} textAnchor="middle">
+                      {s.isCold ? 'cold' : `${Math.round(s.share * 100)}%`}
+                    </text>
+                  </g>
+                ))}
+                <text className="axis" x={isCaptionRight ? x(shown.length - 1) + 10 + BAR : x(shown.length - 1) - 8} y={H - 14} textAnchor={isCaptionRight ? 'end' : 'start'}>
+                  this request, then the time away
+                </text>
+              </svg>
+            </div>
             <figcaption>
               Each bar is one window. Its filled part is how much of it had run out when the next request came; a gap longer than the window is cold.
               {skipped > 0 && ` ${skipped} earlier requests do not fit and are left out.`}

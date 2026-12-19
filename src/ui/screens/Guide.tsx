@@ -97,7 +97,7 @@ export function Guide({ section }: { section?: GuideSection }) {
         </ul>
       </Section>
       <Section id="glossary">
-        <dl className="report">
+        <dl className="report glossary">
           {GLOSSARY.map(([term, definition]) => (
             <div key={term} className="row">
               <dt>{term}</dt>
