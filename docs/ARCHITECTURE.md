@@ -50,7 +50,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   start command and `dev.ts` the development command with reload.
   `config.ts` reads the port, log folder and home folder, and the command line (`--port`, `--demo`).
   `demo.ts` serves `--demo`: it copies the shipped sample (`demoLogs.json`, a map of log-folder paths to text,
-  rebuilt by `buildDemoLogs.ts` from the test suite's log builders, which the ticker also uses) into new temp
+  rebuilt by `buildDemoLogs.ts` from the test suite's log builders, which the ticker also uses; it holds a working
+  week of eight sessions with 66 away gaps, three live at 150,000 to 200,000 tokens, three idle for two days or more,
+  and one rewrite of every cause, so Live's advice and Replay's smart keep-warm have a history to read) into new temp
   folders, moves every timestamp by one offset, and runs the ticker that appends a request to one of two demo sessions every 4 minutes. `live.ts` re-reads
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
   timers, sends a rewrite alert for each new request that rewrites enough of the cache
