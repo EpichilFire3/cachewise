@@ -116,21 +116,25 @@ describe('PrefixBlocks', () => {
 });
 
 function graph(awayMinutes: number): string {
-  return renderToStaticMarkup(createElement(CostGraph, { windowMinutes: 60, read: READ, write: WRITE, awayMinutes }));
+  return renderToStaticMarkup(createElement(CostGraph, { windowMinutes: 60, read: READ, write: WRITE, tokens: 100_000, awayMinutes }));
 }
 
 describe('CostGraph', () => {
-  // Both prices may stand on the axis; the one the marker reads is written once more than at the far side.
+  // The marker states its price as the short cost statement, tokens then dollars (TF-03 Behaviours 1, 4 and
+  // 23). Both statements may stand elsewhere in the graph; the one the marker reads is written more often
+  // than at the far side.
+  const READ_COST = '100.0k tokens, $0.05';
+  const WRITE_COST = '100.0k tokens, $1.00';
   const readRows: { away: number }[] = [{ away: 0 }, { away: 59 }, { away: 60 }];
 
   it.each(readRows)('reads the read price at $away minutes on the 60-minute window', ({ away }) => {
-    expect(count(graph(away), '$0.05')).toBeGreaterThan(count(graph(61), '$0.05'));
+    expect(count(graph(away), READ_COST)).toBeGreaterThan(count(graph(61), READ_COST));
   });
 
   const writeRows: { away: number }[] = [{ away: 61 }, { away: 120 }];
 
   it.each(writeRows)('reads the write price at $away minutes on the 60-minute window', ({ away }) => {
-    expect(count(graph(away), '$1.00')).toBeGreaterThan(count(graph(59), '$1.00'));
+    expect(count(graph(away), WRITE_COST)).toBeGreaterThan(count(graph(59), WRITE_COST));
   });
 
   it('moves its marker with the time away', () => {

@@ -1,6 +1,6 @@
 import type { Money } from '../../core/pricing';
-import { formatTokens, PREFIX_TIP, prefixCostTip } from '../lib/format';
-import { formatMoney } from '../../core/wording';
+import { PREFIX_TIP, prefixCostTip } from '../lib/format';
+import { costStatement } from '../../core/wording';
 import { heatColour } from '../lib/heat';
 import { Blocks, BLOCKS } from './Blocks';
 import { Tip } from './Tip';
@@ -24,7 +24,7 @@ function Row({ heading, tokens, isRead, warmth, cost, inputs }: RowProps) {
       <figcaption>
         <strong>{heading}</strong>
         <br />
-        {state}: <Tip tip={PREFIX_TIP}>{formatTokens(tokens)}</Tip>, <Tip tip={prefixCostTip(tokens, isRead, cost, inputs)}>{formatMoney(cost, 2)}</Tip>
+        {state}: <Tip tip={`${PREFIX_TIP}\n${prefixCostTip(tokens, isRead, cost, inputs)}`}>{costStatement(tokens, cost, { form: 'short', decimals: 2 })}</Tip>
       </figcaption>
     </figure>
   );
