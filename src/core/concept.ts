@@ -158,6 +158,9 @@ export function formatSeconds(seconds: number): string {
 
 const formatClock = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
+/** The sentence round a save's two times, in parts so the screen can put each time's working on it; `SaveCard.wake` joins them. */
+export const WAKE_SENTENCE = { lead: 'Wake in ', between: ', or ', tail: ' to read it all again' };
+
 function saveCard({ kind, name, left, tokens, what }: (typeof SAVES)[number]): SaveCard {
   const restore = formatSeconds(restoreSeconds(tokens));
   const reread = formatSeconds(rereadSeconds(tokens));
@@ -169,7 +172,7 @@ function saveCard({ kind, name, left, tokens, what }: (typeof SAVES)[number]): S
     size: formatTokens(tokens),
     sizeWorking: `${formatTokens(tokens)} is made up for this story\n${ILLUSTRATIVE}`,
     what,
-    wake: `Wake in ${restore}, or ${reread} to read it all again`,
+    wake: `${WAKE_SENTENCE.lead}${restore}${WAKE_SENTENCE.between}${reread}${WAKE_SENTENCE.tail}`,
     restore,
     reread,
     restoreWorking: [
