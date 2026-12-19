@@ -74,7 +74,7 @@ describe('requests table', () => {
   it("gives a request's rewrite its cause, then its tokens and extra cost with more", async () => {
     const cells = tableHeaded(await pageOf(pricedRewrite), COST_HEADING).rows.flat();
 
-    expect(cells).toContainEqual(expect.stringMatching(/unknown: the log lacks the detail.*100\.0k tokens, \$0\.3120 to \$0\.4875 more/));
+    expect(cells).toContainEqual(expect.stringMatching(/cause not found: the log lacks the detail.*100\.0k tokens, \$0\.3120 to \$0\.4875 more/));
   });
 
   it('says in a popover what the model costs at API prices', async () => {

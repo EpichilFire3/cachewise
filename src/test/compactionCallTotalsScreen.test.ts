@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RewriteCause } from '../core/rewrites';
 import { fourCalls } from './compactionCallFixtures';
 import { HOUR, loadFixture, removeTempDirs, T0 } from './jsonl';
 import { textOf } from './liveFixtures';
@@ -25,7 +24,8 @@ const SCREEN_NOW = T0 + 6 * HOUR;
 
 const LINE = /compaction calls\s*\(estimated\)/;
 
-const CAUSES: RewriteCause[] = ['compaction', 'expiry', 'model switch', 'early prefix change', 'unknown'];
+// Ticket #73, Behaviour 32 and 33: the plain name each cause's row begins with, lower case as textOf gives it.
+const CAUSE_NAMES = ['conversation compacted', 'cache timed out', 'model changed', 'start of the prompt changed', 'cause not found'];
 
 async function screen(): Promise<string> {
   return sessionsMarkup(await loadFixture(fourCalls), SCREEN_NOW);
@@ -47,7 +47,7 @@ function lineText(markup: string): string {
 /** Start of the last totals row: a <tr> whose text begins with a cause, as rewriteTotalsScreen.test.ts finds it. */
 function lastCauseRow(markup: string): number {
   const rows = [...markup.matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => ({ text: textOf(m[0]).trim(), index: m.index ?? -1 }));
-  const starts = CAUSES.map((cause) => rows.find((r) => r.text.startsWith(cause))?.index ?? -1);
+  const starts = CAUSE_NAMES.map((name) => rows.find((r) => r.text.startsWith(name))?.index ?? -1);
   if (starts.some((index) => index < 0)) throw new Error('the screen lacks a cause row');
   return Math.max(...starts);
 }
