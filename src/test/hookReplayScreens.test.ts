@@ -75,7 +75,10 @@ function dataRows(markup: string): string[] {
   return [...tableOf(markup).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => m[0]).filter((row) => row.includes('<td'));
 }
 
-const EXAMPLE = '10 minutes before cold: 6.0 notifies a day, up to $17.75 in near misses (2.3m tokens), ceiling $45.93';
+// Spec e2-tokens-first Behaviour 20: near misses as a full statement with more, the ceiling as a plain one with
+// more. lineOf lower-cases "API".
+const EXAMPLE =
+  '10 minutes before cold: 6.0 notifies a day, near misses at most 2,300,000 tokens (about $17.75 more at api prices), ceiling 5,100,000 tokens (about $45.93 more)';
 
 describe('HookReplay', () => {
   it('draws one row per M', () => {
@@ -123,7 +126,10 @@ describe('HookReplay', () => {
 describe('HookLine', () => {
   const rows: { current: number; line: string }[] = [
     { current: 10, line: EXAMPLE },
-    { current: 20, line: '20 minutes before cold: 7.6 notifies a day, up to $15.25 in near misses (1.9m tokens), ceiling $43.21' },
+    {
+      current: 20,
+      line: '20 minutes before cold: 7.6 notifies a day, near misses at most 1,900,000 tokens (about $15.25 more at api prices), ceiling 4,700,000 tokens (about $43.21 more)',
+    },
   ];
 
   it.each(rows)('reads the row of the current M, $current', ({ current, line }) => {
