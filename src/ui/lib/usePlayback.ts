@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDisplayMode } from './displayMode';
 import { useReducedMotion } from './useReducedMotion';
 
 const PLAY_MS = 8000;
 /** Reduced motion visits these shares of the slider's range, which is twice the window: so from 0 one stop is before the cache goes cold and one after. */
 const STILL_SHARES = [0.25, 0.5, 0.75, 1];
-const STILL_MS = PLAY_MS / STILL_SHARES.length;
 /** Fewest still positions a reduced-motion play visits. */
 const MIN_STOPS = 3;
 
@@ -16,54 +15,78 @@ function stillStops(from: number, max: number): number[] {
   return [...new Set(Array.from({ length: MIN_STOPS }, (_, i) => Math.round(from + ((max - from) * (i + 1)) / MIN_STOPS)))];
 }
 
+/**
+ * How long a play takes and where its stills are. With no `stills` (the default, the Guide's time away) a play takes `length` from wherever the
+ * value stands, and the stills are shares of the range. With `stills`, a story: `length` is the time the whole range takes, a play runs at that
+ * pace from wherever it stands, and each still stays up for an equal share of it.
+ */
+export interface PlaybackShape {
+  length: number;
+  stills?: readonly number[];
+}
+
+const TIME_AWAY: PlaybackShape = { length: PLAY_MS };
+
 interface Playback {
   playing: boolean;
   toggle: () => void;
   pause: () => void;
 }
 
-/**
- * Moves a value from where it is to `max` in about eight seconds, once. With reduced motion, or in Accessible, it steps through three to six
- * still positions instead. Nothing starts until `toggle` is called.
- */
-export function usePlayback(value: number, max: number, setValue: (value: number) => void): Playback {
-  // Accessible turns animation off whatever the operating system asks (Behaviour 18), so it plays as reduced motion does.
+/** Whether pictures are stills only: reduced motion is asked for, or Accessible, which turns animation off whatever the operating system asks (Behaviour 18). */
+export function useStillsOnly(): boolean {
   const asksReduced = useReducedMotion();
-  const reduced = useDisplayMode() === 'accessible' || asksReduced;
-  const [from, setFrom] = useState<number | null>(null);
+  return useDisplayMode() === 'accessible' || asksReduced;
+}
+
+/**
+ * Moves a value from where it is to `max` in the shape's time, once. With stills only it steps through the still positions instead.
+ * Nothing starts until `toggle` is called. Switching between the two while it plays carries on from where the value stands.
+ */
+export function usePlayback(value: number, max: number, setValue: (value: number) => void, shape: PlaybackShape = TIME_AWAY): Playback {
+  const reduced = useStillsOnly();
+  const [playing, setPlaying] = useState(false);
+  const { length, stills } = shape;
+  // Read when a play starts or its kind changes, so the frames that move the value do not restart it.
+  const standing = useRef(value);
+  useEffect(() => {
+    standing.current = value;
+  });
 
   useEffect(() => {
-    if (from === null) return;
-    const done = () => setFrom(null);
+    if (!playing) return;
+    const from = standing.current;
+    const done = () => setPlaying(false);
     if (reduced) {
-      const stops = stillStops(from, max);
+      const stops = stills ? stills.filter((stop) => stop > from) : stillStops(from, max);
+      const stepMs = length / (stills?.length ?? STILL_SHARES.length);
       const timers = stops.map((stop, i) =>
         setTimeout(() => {
           setValue(stop);
           if (i === stops.length - 1) done();
-        }, (i + 1) * STILL_MS),
+        }, (i + 1) * stepMs),
       );
       return () => timers.forEach(clearTimeout);
     }
+    const duration = stills ? (length * (max - from)) / max : length;
     const started = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      const progress = Math.min(1, Math.max(0, (now - started) / PLAY_MS));
-      setValue(Math.round(from + (max - from) * progress));
-      if (progress < 1) frame = requestAnimationFrame(tick);
+      const share = Math.min(1, Math.max(0, (now - started) / duration));
+      setValue(Math.round(from + (max - from) * share));
+      if (share < 1) frame = requestAnimationFrame(tick);
       else done();
     });
     return () => cancelAnimationFrame(frame);
-  }, [from, max, reduced, setValue]);
+  }, [playing, max, reduced, setValue, length, stills]);
 
   function toggle() {
-    if (from !== null) {
-      setFrom(null);
+    if (playing) {
+      setPlaying(false);
       return;
     }
-    const start = value >= max ? 0 : value;
-    setValue(start);
-    setFrom(start);
+    if (value >= max) setValue(0);
+    setPlaying(true);
   }
 
-  return { playing: from !== null, toggle, pause: () => setFrom(null) };
+  return { playing, toggle, pause: () => setPlaying(false) };
 }
