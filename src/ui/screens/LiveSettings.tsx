@@ -58,7 +58,7 @@ function MinutesField({ saved, save }: MinutesFieldProps) {
 }
 
 /** The reason a switch cannot be changed in the demo, which holds the hook route and every notification off. */
-const OffInDemo = () => <> Off in demo mode</>;
+const OffInDemo = () => <> (off in demo mode)</>;
 
 /** The line for the last post of one route; with none it says what that means and links to the Guide's hook section. */
 function ReceiptLine({ kind, receipt, startedAt }: { kind: 'hook' | 'statusLine'; receipt: Receipt<string> | null; startedAt: number }) {

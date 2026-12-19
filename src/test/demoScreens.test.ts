@@ -65,7 +65,8 @@ async function demoSettings(): Promise<ModePage> {
   return page;
 }
 
-const OFF_IN_DEMO = 'off in demo mode';
+// In brackets, so it does not run on from the switch's own sentence (#58).
+const OFF_IN_DEMO = '(off in demo mode)';
 
 const occurrences = (text: string, words: string): number => text.split(words).length - 1;
 
