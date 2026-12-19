@@ -1,38 +1,68 @@
 import type { ComponentProps } from 'react';
 import { pingTokens } from '../../core/keepWarm';
 import type { Money } from '../../core/pricing';
-import { POLICY_LABELS, type LineId, type ReplayResult } from '../../core/replay';
+import { POLICY_LABELS, type ReplayResult } from '../../core/replay';
 import type { Charts, MedianPrefix } from '../../core/replayCharts';
 import { tokenTotal } from '../../core/sessions';
+import { policyChoices, settingChoices } from '../../core/verdict';
 import { Histogram } from '../components/Histogram';
 import { LineChart } from '../components/LineChart';
-import { costTip, formatMinutes, priceTip } from '../lib/format';
-import { costStatement, costTotal, formatCompactTokens, formatDayTime, formatTime, perMillion, totalStatement, usd, usdScale } from '../../core/wording';
+import { PolicyBars, type RankedBar } from '../components/PolicyBars';
+import { costTip, differenceTip, formatMinutes, priceTip } from '../lib/format';
+import { costStatement, difference, differenceEnds, differenceSentence, formatCompactTokens, formatDayTime, formatTime, perMillion, shortDifference, usd, usdScale } from '../../core/wording';
 
 type ChartSeries = ComponentProps<typeof LineChart>['series'][number];
 
 /** A chart's y values are point figures, so their statements show one dollar figure. */
 const pointMoney = (n: number): Money => ({ point: n, low: n, high: n });
 
+/** Each policy's cumulative cost less actual's at the sampled times, actual being the zero line (Behaviour 22). */
 export function CumulativeChart({ replay }: { replay: ReplayResult }) {
-  const lines: { id: LineId; label: string }[] = [...replay.policies, { id: 'noCaching', label: replay.noCaching.label }];
-  const series: ChartSeries[] = lines.map(({ id, label }) => ({
+  const series: ChartSeries[] = replay.policies.map(({ id, label }) => ({
     id,
-    label,
+    label: id === 'actual' ? `${label} (zero line)` : label,
     points: replay.cumulative.map((p) => {
-      const value = totalStatement(costTotal(pointMoney(p.costs[id]), p.inputs[id]), { form: 'short' });
+      const [row, actual] = [{ total: pointMoney(p.costs[id]), inputs: p.inputs[id] }, { total: pointMoney(p.costs.actual), inputs: p.inputs.actual }];
+      const diff = difference(row, actual);
+      const value = shortDifference(diff);
       return {
         x: p.ts,
-        y: p.costs[id],
+        y: diff.cost.point,
         value,
         tip: costTip(
-          `${label}: ${value} cumulative by ${formatTime(p.ts)}\nthe sum of its priced requests${id === 'noCaching' ? ' with every prompt token as uncached input' : ' and pings, re-priced under the policy'}, up to this time`,
+          `${label}: ${value}, its cumulative cost less actual's, by ${formatTime(p.ts)}\n${usd(p.costs[id])} less actual's ${usd(p.costs.actual)}: the sum of its priced requests${id === 'actual' ? '' : ' and pings, re-priced under the policy'}, up to this time`,
           p.inputs[id],
         ),
       };
     }),
   }));
-  return <LineChart title="Cumulative cost per policy" series={series} formatX={formatDayTime} formatY={usd} formatYAxis={usdScale} reference="noCaching" />;
+  return <LineChart title="Cumulative cost less actual's per policy" series={series} formatX={formatDayTime} formatY={usd} formatYAxis={usdScale} />;
+}
+
+/** Every choice but actual as a ranked bar, cheapest first, from the same differences the Totals table prints (Behaviour 6, 7). */
+export function PolicyBarsChart({ replay }: { replay: ReplayResult }) {
+  const actual = replay.policies.find((p) => p.id === 'actual');
+  const bars = [...policyChoices(replay), ...settingChoices(replay)]
+    .map((c) => ({ c, diff: difference(c, actual) }))
+    .sort((a, b) => a.diff.cost.point - b.diff.cost.point)
+    .map(({ c, diff }): RankedBar => {
+      const [low, high] = differenceEnds(diff);
+      const tip = differenceTip(c.label, c, actual, diff);
+      return {
+        key: c.id,
+        name: c.label,
+        note: c.isPing ? 'needs pings, which cachewise does not send' : null,
+        isOutline: c.isPing,
+        text: shortDifference(diff),
+        value: diff.cost.point,
+        low,
+        high,
+        rangeText: differenceSentence(diff),
+        tip,
+        rangeTip: `the range of the difference, from the low ends of the two totals to their high ends\n${tip}`,
+      };
+    });
+  return <PolicyBars title="Difference from what you did, by policy" bars={bars} />;
 }
 
 export function HistogramChart({ charts }: { charts: Charts }) {
