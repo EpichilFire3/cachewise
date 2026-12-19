@@ -39,7 +39,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
   session-focus helper's address. `projects.ts` derives every project's name and full path from the
-  working folders its sessions record, resolving projects that share a last folder. `wording.ts` holds the money and time formatting, a timeline's
+  working folders its sessions record, resolving projects that share a last folder. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the money and time formatting, a timeline's
   cache window heading and the session name, notify text and rewrite alert text the screens and the server's Windows
   notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
@@ -73,7 +73,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
 - `src/ui/`: the React app. `screens/` holds Live, Sessions, Session detail,
-  Replay, Settings and the Guide (usage first, then the How it works theory); `api/` the query hooks; `components/` and `lib/` the shared
+  Replay, Settings and the Guide (usage first, then the How it works theory), and the concept walkthrough (`screens/Concept.tsx`, at `#/concept`, reached from one Guide sentence and not in the rail, which asks the server for nothing); `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
   the figure in Accessible mode), the display mode kept in browser storage under one key
   (`lib/displayMode.ts`, switched by `DisplayModeSwitch.tsx`) and the Copy button that

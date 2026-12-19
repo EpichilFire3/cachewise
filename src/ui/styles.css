@@ -175,6 +175,15 @@ pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(
 .slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
 .slider input { flex: 1 1 16rem; margin: 0; font: inherit; background: none; accent-color: var(--accent); }
 .slider output { min-width: 6rem; font-variant-numeric: tabular-nums; }
+.simulation { font-weight: 600; }
+.clock { font-variant-numeric: tabular-nums; }
+.meter-row { display: flex; align-items: center; gap: var(--space); }
+.meter-row .meter { flex: 1 1 8rem; cursor: default; }
+.stage .meter::before { transition: none; }
+.turns { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; padding: 0; }
+.turns li { padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--text-small); }
+.card.hibernated { background: var(--head); }
+.badge.state-hibernated { color: var(--muted); }
 .prefix-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--space); }
 .prefix-row, .early { margin: 0; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .blocks { display: block; width: 100%; height: auto; }
