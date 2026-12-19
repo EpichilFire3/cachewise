@@ -4,14 +4,14 @@ import { type BeatId, type Picture, pictureAt, STILLS } from '../core/concept';
 import { StoryPicture } from '../ui/components/StoryPicture';
 import { Concept } from '../ui/screens/Concept';
 import { squash, triggersIn } from './chartTipsRig';
-import { clockIn, LABEL, openConcept, type StoryOptions, type Walkthrough } from './conceptRig';
+import { clockIn, LABEL, openConcept, STORY_BEATS, type StoryOptions, type Walkthrough } from './conceptRig';
 import { restoreStorage } from './displayModeRig';
 import { focusOnto } from './fakePage';
 import { popovers, renderSeeded, textIn, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 import { bothSheets, declared, elementAt, elementOf, rulesCovering } from './theme';
 
-// Spec e7-concept-walkthrough Behaviour 10 to 13, 19 and 22 as the screen draws them. The stage is the first
+// Spec e7-concept-walkthrough Behaviour 10 to 13, 19, 22 and 35 as the screen draws them. The stage is the first
 // element with the class panel, as in conceptScreen.test.ts, and its picture starts with the story's clock
 // (Behaviour 8), so what stands before the clock (the slider, the button, the caption) is left out. The fake
 // page keeps attributes and no inline styles, so lengths, turns and the line are read from StoryPicture
@@ -171,6 +171,21 @@ describe('the save cards', () => {
     const text = pictureText(still('continue'));
 
     expect(['in memory', 'on disk only', 'hibernated', '3 saves'].filter((words) => text.includes(words))).toEqual([]);
+  });
+});
+
+describe('the panel "What this needs"', () => {
+  // Item 35 (Addendum 1): it also ends with the label, as its last line, in every beat and in both display
+  // modes. The panel opens with the label too (Behaviour 5), so it holds the label twice.
+  const drawn = (['regular', 'accessible'] as const).flatMap((mode) => STORY_BEATS.map(({ id }) => ({ mode, id })));
+
+  it.each(drawn)('ends with the simulation label on $id in $mode', async ({ mode, id }) => {
+    const story = await concept({ beat: id, storage: { kind: 'working', mode } });
+    const shown = withoutPopovers(story.page.markup());
+    const panels = [...shown.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)].filter((m) => elementOf(m[0]).classes.includes('panel')).map((m) => textIn(elementAt(shown, m.index ?? 0)));
+    const text = panels.find((panel) => panel.includes('What this needs')) ?? '';
+
+    expect({ end: text.slice(-LABEL.length), labels: text.split(LABEL).length - 1 }).toEqual({ end: LABEL, labels: 2 });
   });
 });
 
