@@ -12,6 +12,9 @@ const GLOSSARY: [term: string, definition: string][] = [
   ['Wakeup', 'A request inside an away gap that none of your prompts caused. Its cause is a task notification, a subagent hand-back, a scheduled wakeup or other.'],
   ['Rewrite', 'Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least 2,000 tokens.'],
   ['Rewrite cause', "Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. Recorded when Claude Code's log names it, worked out otherwise. Not the cause of a wakeup."],
+  ['Return', 'The human prompt that ends an away gap: the moment you come back to a waiting session. Home counts the returns of the last 7 days.'],
+  ['Cold return', 'A return whose first request made a rewrite because the cache window had run out: you came back after the cache had gone cold. A return after a compaction or a wakeup is judged by the same request.'],
+  ['Read from scratch', 'What Home and the time-away slider say when a cold return makes Claude Code read the whole conversation again. The technical word is rewrite; "re-read" is the cheap read of a warm cache.'],
   ['Policy', 'A rule for what happens to a cache timeline across gaps, such as always the 5-minute window, always the 1-hour window, or keep-warm pings. Replays compare policies.'],
   ['Replay', 'Pricing past cache timelines again as if a given policy had been in force.'],
   ['Break-even', "Where a ping pays for itself: the chance you come back, times the penalty it avoids, equals the ping's cost."],
@@ -62,7 +65,7 @@ export function Guide({ section }: { section?: GuideSection }) {
       </Section>
       <Section id="first-visit">
         <p>
-          Start on <a href={routeFragment({ name: 'live' })}>Live</a>: one card for each session running now, with how warm its cache is. Then open{' '}
+          Start on <a href={routeFragment({ name: 'home' })}>Home</a>: what cachewise is, a slider that shows what a break costs, and what the breaks of the last 7 days cost you. Next, <a href={routeFragment({ name: 'live' })}>Live</a>: one card for each session running now, with how warm its cache is. Then open{' '}
           <a href={routeFragment({ name: 'continue' })}>Continue</a>, a card for each past session you can pick up again, with what waking it costs and a button that copies the command that reopens it, or{' '}
           <a href={routeFragment({ name: 'sessions' })}>All sessions</a>, every past session with its cost, and open one to see its requests, away gaps and rewrites. Finish on{' '}
           <a href={routeFragment({ name: 'replay' })}>Replay</a>: it prices your past sessions again as if another policy had been in force, such as always using the 1-hour cache window or

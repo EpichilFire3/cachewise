@@ -11,7 +11,7 @@ import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { T0 } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { classesIn, compoundCovers, declared, elementAt, elementOf, firstOpenTag, inMedia, lastCompound, rules, type El } from './theme';
+import { classesIn, compoundCovers, declared, elementAt, elementOf, firstOpenTag, inMedia, lastCompound, rules, rulesCovering, type El } from './theme';
 
 // Spec Behaviour 24 (drawing 1, the prefix as the next message finds it and cold), 25 (the cost graph),
 // 26 (drawing 2, the requests in order), 27 (drawing 3, an early change) and 29 (drawing 3 by keyboard,
@@ -98,13 +98,27 @@ describe('PrefixBlocks', () => {
     expect({ drawn: (cold ?? []).length > 0, found }).toEqual({ drawn: true, found: cold });
   });
 
-  const ends: { end: string; warmth: number; stop: RegExp }[] = [
-    { end: 'warm', warmth: 1, stop: /--heat-4|#f6c443|rgb\(246[, ]+196[, ]+67\)/i },
-    { end: 'cold', warmth: 0, stop: /--heat-0|#2b2a6b|rgb\(43[, ]+42[, ]+107\)/i },
-  ];
+  const HOTTEST = /--heat-4|#f6c443|rgb\(246[, ]+196[, ]+67\)/i;
+  const COLDEST = /--heat-0|#2b2a6b|rgb\(43[, ]+42[, ]+107\)/i;
 
-  it.each(ends)("colours the row at the heat ramp's $end end at warmth $warmth", ({ warmth, stop }) => {
-    expect(blockRows(prefix(warmth))[0]).toMatch(stop);
+  it("colours the row read from cache at the heat ramp's hottest stop at warmth 1", () => {
+    expect(blockRows(prefix(1))[0]).toMatch(HOTTEST);
+  });
+
+  // LPS-01 spec item 15: a block read from cache runs from the hottest stop (0 minutes away) to the
+  // second-coldest (the end of the window); the coldest stop is only for blocks written again.
+  it("never colours the row read from cache at the heat ramp's coldest stop at warmth 0", () => {
+    expect(blockRows(prefix(0))[0]).not.toMatch(COLDEST);
+  });
+
+  // The colour is on the stylesheet rule that covers a block carrying the class written, not in the markup.
+  it("colours the row written again at the heat ramp's coldest stop", () => {
+    const written = [...(blockRows(prefix(0))[1] ?? '').matchAll(/<[a-zA-Z][^>]*>/g)]
+      .map((m) => elementOf(m[0]))
+      .filter((el) => el.classes.includes('block') && el.classes.includes('written'));
+    const fills = declared(rulesCovering({ tag: written[0]?.tag ?? '', classes: ['block', 'written'], attrs: [] }), ['fill']);
+
+    expect({ writtenBlocks: written.length > 0, coldest: fills.some((fill) => COLDEST.test(fill)) }).toEqual({ writtenBlocks: true, coldest: true });
   });
 
   it('keeps the cold row the same while warmth falls', () => {

@@ -104,9 +104,10 @@ describe('Shell links', () => {
   });
 
   // Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay, Settings,
-  // Guide. Continue opens `#/continue`."
-  it('links the screens live, continue, replay, settings in order, and a fifth link to #/guide', () => {
-    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
+  // Guide. Continue opens `#/continue`." LPS-01 spec item 2: Home is the first link of the rail, labelled
+  // "Home". Together: Home, Live, Continue, Replay, Settings, Guide.
+  it('links the screens home, live, continue, replay, settings in order, and a sixth link to #/guide', () => {
+    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/', '#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
   });
 
   // Behaviour 21: the link of the screen being shown, and no other. Ticket #75, Behaviour 3: Continue is the
@@ -142,11 +143,19 @@ describe('Shell screen', () => {
     expect(shell(new QueryClient(), { name: 'notFound' })).toContain('No such page.');
   });
 
-  // Failure 29: a link to "#/live" in the main column, and the rail's five links (ticket #75, Behaviour 1) still shown.
-  it('keeps the rail five screen links and adds a link to #/live from the not-found route', () => {
-    const links = screenLinks(shell(new QueryClient(), { name: 'notFound' }));
+  // LPS-01 spec item 4: "Go to Home" links to "#/" in the main column; the rail's six links (LPS-01 item 2,
+  // ticket #75 Behaviour 1) stay shown.
+  it('keeps the rail six screen links and adds a Go to Home link to #/ from the not-found route', () => {
+    const markup = shell(new QueryClient(), { name: 'notFound' });
+    const links = screenLinks(markup);
+    const goHome = [...markup.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]
+      .filter((m) => textOf(m[2] ?? '').trim() === 'go to home')
+      .map((m) => m[1]);
 
-    expect([...links].sort()).toEqual(['#/continue', '#/guide', '#/live', '#/live', '#/replay', '#/settings']);
+    expect({ links: [...links].sort(), goHome }).toEqual({
+      links: ['#/', '#/', '#/continue', '#/guide', '#/live', '#/replay', '#/settings'],
+      goHome: ['#/'],
+    });
   });
 
   // Failure 30: the session detail's existing not-found message, not the shell's "No such page.". The

@@ -32,7 +32,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   5-minute, all 1-hour, fixed pings, smart keep-warm) and under the two Claude Code settings that move part
   of the history to the 1-hour window (shown as text, never read or written), and `replayCharts.ts`
   builds the histogram and the two curves; `howItWorks.ts` holds the numbers of the
-  How it works section of the Guide (the median request, its timeline, the cost at a time away); `keepWarm.ts` holds their shared
+  time-away slider (the median request, its timeline, the cost at a time away and the cold-to-warm price multiple); `week.ts` is the pure function behind Home's "Your last 7 days": from the away gaps that a human prompt ended in the 7 days before a given time (each a return) and the rewrite already worked out for the session's first own request after it, it counts the returns and the cold ones (cause expiry), their tokens, priced tokens and extra cost, and names the costliest; `keepWarm.ts` holds their shared
   ping arithmetic. `planUsage.ts` reads the session and week lines of Claude Code's `/usage` output and drops the rest. `live.ts` builds a live session's card (state, countdown,
   wake costs, recommendation), the exposure summed over the cards that are not cold, the replay gate behind the advice and the hook
   snippet. `hook.ts` holds the notify hook's due-time rule (shared by the server's
@@ -46,7 +46,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.
   `prices.json` is the shipped price file. `app.ts` is the Hono app with the
-  read-only API (`GET /api/continue` serves the Continue cards, one per session with a request of its own). `start.ts` serves the API and the built UI; `main.ts` is the
+  read-only API (`/api/week` answers Home's week summary from the current history and the present time; `GET /api/continue` serves the Continue cards, one per session with a request of its own). `start.ts` serves the API and the built UI; `main.ts` is the
   start command and `dev.ts` the development command with reload.
   `config.ts` reads the port, log folder and home folder, and the command line (`--port`, `--demo`).
   `demo.ts` serves `--demo`: it copies the shipped sample (`demoLogs.json`, a map of log-folder paths to text,
@@ -72,7 +72,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   notification when the away gap closes. `homeFolder.ts` holds the
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
-- `src/ui/`: the React app. `screens/` holds Live, Continue (a card for each session to pick up, with the button that copies its resume command), Sessions (titled All sessions, reached from Continue), Session detail,
+- `src/ui/`: the React app. `screens/` holds Home (the first screen, at `#/` and the empty fragment: the opening, the time-away slider, the last 7 days and three links; the slider is one component, `components/TimeAway.tsx`, which the Guide's How it works section shows too), Live, Continue (a card for each session to pick up, with the button that copies its resume command), Sessions (titled All sessions, reached from Continue), Session detail,
   Replay, Settings and the Guide (usage first, then the How it works theory), and the concept walkthrough (`screens/Concept.tsx`, at `#/concept`, reached from one Guide sentence and not in the rail, which asks the server for nothing); `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
   the figure in Accessible mode), the display mode kept in browser storage under one key
