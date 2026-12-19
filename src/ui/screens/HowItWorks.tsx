@@ -2,7 +2,7 @@ import { EarlyChange } from '../components/EarlyChange';
 import { GuideHeading } from '../components/GuideHeading';
 import { NoLogs } from '../components/NoLogs';
 import { RequestTimeline } from '../components/RequestTimeline';
-import { TimeAway } from '../components/TimeAway';
+import { isExampleReplay, TimeAway } from '../components/TimeAway';
 import { useReplay } from '../api/history';
 import { routeFragment } from '../lib/route';
 
@@ -14,7 +14,7 @@ export function HowItWorks() {
 
   if (isPending) return <section className="panel"><GuideHeading section="how" /><p role="status">Loading...</p></section>;
   if (error) return <section className="panel"><GuideHeading section="how" /><p role="alert">Could not load the replay numbers: {error.message}</p></section>;
-  const isExample = !data.found || !data.replay.howItWorks;
+  const isExample = isExampleReplay(data);
 
   return (
     <>
