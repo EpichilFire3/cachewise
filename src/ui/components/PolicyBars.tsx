@@ -32,6 +32,8 @@ interface PolicyBarsProps {
 const HEIGHT = '1.5rem';
 // Room at both ends so a bar or whisker cap never touches the edge: positions are shares of the width, so the first render needs no measurement.
 const EDGE = 2;
+// A difference of exactly zero has no width to hover, so its target is this share of the width across the centre line.
+const ZERO_HIT = 3;
 
 /** Ranked horizontal bars from one centre line, each row its own drawing as wide as the panel, so text keeps its size at any width and nothing scrolls sideways. */
 export function PolicyBars({ title, bars }: PolicyBarsProps) {
@@ -84,9 +86,9 @@ export function PolicyBars({ title, bars }: PolicyBarsProps) {
                       />
                     )}
                     <rect
-                      className={b.isOutline ? 'bar outline' : 'bar'}
-                      x={percent(Math.min(0, b.value))}
-                      width={`${at(Math.max(0, b.value)) - at(Math.min(0, b.value))}%`}
+                      className={b.value === 0 ? 'hit' : b.isOutline ? 'bar outline' : 'bar'}
+                      x={b.value === 0 ? `${centre - ZERO_HIT / 2}%` : percent(Math.min(0, b.value))}
+                      width={`${b.value === 0 ? ZERO_HIT : at(Math.max(0, b.value)) - at(Math.min(0, b.value))}%`}
                       y="25%"
                       height="50%"
                       {...trigger(`bar-${b.key}`, `${b.name}, difference from what you did`)}

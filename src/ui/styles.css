@@ -229,7 +229,7 @@ div.bar .meter { cursor: default; }
 .rank li > svg, .rank-axis { display: block; width: 100%; }
 .rank .centre { stroke: var(--fg); stroke-width: var(--grid-weight); stroke-dasharray: 4 3; }
 .rank .bar { fill: var(--s0); }
-.rank .bar.outline { fill: none; stroke: var(--s0); stroke-width: var(--stroke); }
+.rank .bar.outline { fill: none; stroke: var(--s0); stroke-width: var(--stroke); pointer-events: all; }
 .rank .hit { fill: transparent; }
 .rank .hit:hover, .rank .hit:focus, .rank .bar:hover, .rank .bar:focus { stroke: var(--fg); stroke-width: var(--stroke); }
 .rank .whisker { stroke: var(--fg); stroke-width: var(--stroke); pointer-events: none; }
