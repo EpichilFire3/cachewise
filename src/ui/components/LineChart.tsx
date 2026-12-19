@@ -13,6 +13,8 @@ interface ChartPoint {
   y: number;
   /** The inputs of this number, shown on hover. */
   tip: string;
+  /** What the point's figure reads as in the values table and in a reference line's label; the y axis's formatY when absent. */
+  value?: string;
 }
 
 interface ChartSeries {
@@ -57,7 +59,8 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, marks 
   if (points.length === 0) return <ChartEmpty />;
   const xs = points.map((p) => p.x);
   const ys = series.filter((s) => s.id !== reference).flatMap((s) => s.points.map((p) => p.y));
-  const referenceTop = Math.max(...series.filter((s) => s.id === reference).flatMap((s) => s.points.map((p) => p.y)));
+  const referencePoints = series.filter((s) => s.id === reference).flatMap((s) => s.points);
+  const referenceTop = Math.max(...referencePoints.map((p) => p.y));
   const x0 = xs.reduce((min, x) => Math.min(min, x), Infinity);
   const x1 = xs.reduce((max, x) => Math.max(max, x), -Infinity);
   const y0 = ys.reduce((min, y) => Math.min(min, y), 0);
@@ -68,10 +71,11 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, marks 
   const formatTick = formatYAxis ? formatYAxis(Math.max(Math.abs(y0), Math.abs(y1))) : formatY;
   // The label turns to the left of the marker near the right edge, where it would run off the chart.
   const isClipped = referenceTop > y1;
+  const top = referencePoints.find((p) => p.y === referenceTop);
   const isFarSide = marker !== undefined && marker.x - x0 > 0.75 * (x1 - x0);
 
   const rows = [
-    ...series.flatMap((s) => s.points.map((p, j) => ({ key: `${s.id}-${j}`, cells: [s.label, formatX(p.x), formatY(p.y), p.tip] }))),
+    ...series.flatMap((s) => s.points.map((p, j) => ({ key: `${s.id}-${j}`, cells: [s.label, formatX(p.x), p.value ?? formatY(p.y), p.tip] }))),
     ...marks.map((m, i) => ({ key: `mark-${i}`, cells: ['Tick on the x axis', formatX(m.x), '', m.tip] })),
     ...(marker ? [{ key: 'marker', cells: ['Marker', formatX(marker.x), marker.label, marker.tip] }] : []),
   ];
@@ -116,7 +120,7 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, marks 
                 ))}
                 {isClipped && (
                   <text className="axis" x={PAD.left + 6} y={PAD.top + 16}>
-                    {series.find((s) => s.id === reference)?.label} {formatY(referenceTop)}
+                    {series.find((s) => s.id === reference)?.label} {top?.value ?? formatY(referenceTop)}
                   </text>
                 )}
                 {marker && (
