@@ -89,7 +89,9 @@ until the last one fails. The audit takes its picture once the network has been 
 States that exist but that the audit cannot reach, because it can answer a request only with `[]`, an error or
 silence:
 
-- Home's last 7 days with no logs ("No logs were found"), with no session in the period, with sessions but no return, with returns that were all warm, and with cold returns (the costliest linked to its session). The audit's `[]` is a shape the server never sends.
+- Home's last 7 days with no logs ("No logs were found"), with no session in the period, with sessions but no return, and with returns that were all warm. The audit's `[]` is a shape the server never sends. The demo's own week, with cold returns and the costliest linked to its session, is the default state and the audit renders it.
+- Home's slider moved past the window: the sentence, the first row of blocks and the marker on the graph are all cold. The audit never moves the slider.
+- Home's cold returns with some or no price: the extra cost is only the priced part, and a return with no price says so. The demo's returns all have a price.
 - Home with the replay or the week failing: that section says what could not be loaded and the rest shows.
 - Live with no logs: a "No logs were found" panel. The audit's `[]` is a shape the server never sends, and the
   rail's Live now list fails on it, so the page goes blank.
