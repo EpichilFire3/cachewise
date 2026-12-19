@@ -1,3 +1,4 @@
+import { BEAT_IDS, CONCEPT_TITLE, type BeatId } from '../../core/concept';
 import { sessionFragment } from '../../core/focus';
 
 type Screen = 'live' | 'sessions' | 'replay' | 'settings';
@@ -18,7 +19,7 @@ export type GuideSection = (typeof GUIDE_SECTIONS)[number]['id'];
 export const guideHeadingId = (section: GuideSection): string => `guide-${section}`;
 
 /** A screen the interface can be on and write a fragment for. */
-export type Page = { name: Screen } | { name: 'session'; id: string } | { name: 'guide'; section?: GuideSection };
+export type Page = { name: Screen } | { name: 'session'; id: string } | { name: 'guide'; section?: GuideSection } | { name: 'concept'; beat?: BeatId };
 export type Route = Page | { name: 'notFound' };
 
 const FRAGMENTS: Record<Screen, string> = { live: '#/live', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
@@ -29,6 +30,7 @@ const TITLES: Record<Route['name'], string> = {
   replay: 'Replay',
   settings: 'Settings',
   guide: 'Guide',
+  concept: CONCEPT_TITLE,
   notFound: 'Not found',
 };
 const NOT_FOUND: Route = { name: 'notFound' };
@@ -53,6 +55,11 @@ export function parseRoute(fragment: string): Route {
     const section = GUIDE_SECTIONS.find((s) => s.id === id);
     return section ? { name: 'guide', section: section.id } : NOT_FOUND;
   }
+  if (screen === 'concept') {
+    if (id === undefined) return { name: 'concept' };
+    const beat = BEAT_IDS.find((b) => b === id);
+    return beat ? { name: 'concept', beat } : NOT_FOUND;
+  }
   const match = (Object.keys(FRAGMENTS) as Screen[]).find((name) => name === screen);
   return match && id === undefined ? { name: match } : NOT_FOUND;
 }
@@ -60,6 +67,7 @@ export function parseRoute(fragment: string): Route {
 export function routeFragment(page: Page): string {
   if (page.name === 'session') return sessionFragment(page.id);
   if (page.name === 'guide') return page.section ? `#/guide/${page.section}` : '#/guide';
+  if (page.name === 'concept') return page.beat ? `#/concept/${page.beat}` : '#/concept';
   return FRAGMENTS[page.name];
 }
 
