@@ -47,15 +47,17 @@ export function usePlayback(value: number, max: number, setValue: (value: number
   const reduced = useStillsOnly();
   const [playing, setPlaying] = useState(false);
   const { length, stills } = shape;
-  // Read when a play starts or its kind changes, so the frames that move the value do not restart it.
+  // Where the value stands, read when a play starts or its kind changes, so the frames that move the value do not restart it.
   const standing = useRef(value);
   useEffect(() => {
     standing.current = value;
   });
+  // Where the play began: the default shape starts over from here when the effect reruns, as it always did.
+  const origin = useRef(value);
 
   useEffect(() => {
     if (!playing) return;
-    const from = standing.current;
+    const from = stills ? standing.current : origin.current;
     const done = () => setPlaying(false);
     if (reduced) {
       const stops = stills ? stills.filter((stop) => stop > from) : stillStops(from, max);
@@ -84,6 +86,7 @@ export function usePlayback(value: number, max: number, setValue: (value: number
       setPlaying(false);
       return;
     }
+    origin.current = value >= max ? 0 : value;
     if (value >= max) setValue(0);
     setPlaying(true);
   }
