@@ -91,7 +91,7 @@ export function TurnStrip({ marks, onPress }: TurnStripProps) {
       </Capped>
       <figcaption>
         <ul className="legend">
-          {(['warm', 'cold', 'uncached'] as const).map((kind) => (
+          {(['warm', 'cold', 'uncached'] as const).filter((kind) => marks.some((m) => m.request.badge === kind)).map((kind) => (
             <li key={kind}>
               <svg className="strip-key" width="1rem" height="1.5rem" viewBox="-8 -12 16 24" aria-hidden="true">
                 <path className={`mark ${kind}`} d={SHAPES[kind]} />
