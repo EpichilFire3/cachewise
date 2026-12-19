@@ -25,6 +25,30 @@ const glossary = readRepoFile('../../docs/CONTEXT.md');
 
 const tableRows = (text: string): string[] => text.split('\n').filter((line) => line.trim().startsWith('|'));
 
+// The text under the first heading that names `title`, up to the next heading of the same or a higher level.
+const sectionOf = (text: string, title: RegExp): string => {
+  const lines = text.split('\n');
+  const levelOf = (line: string): number => /^(#{1,6})[ \t]+/.exec(line)?.[1].length ?? 0;
+  const start = lines.findIndex((line) => levelOf(line) > 0 && title.test(line));
+  if (start < 0) return '';
+  const level = levelOf(lines[start]);
+  const body: string[] = [];
+  for (const line of lines.slice(start + 1)) {
+    const next = levelOf(line);
+    if (next > 0 && next <= level) break;
+    body.push(line);
+  }
+  return body.join('\n');
+};
+
+// The cells of a table row, without the backticks around a code span.
+const cellsOf = (row: string): string[] =>
+  row
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split('|')
+    .map((cell) => cell.trim().replace(/`/g, '').trim());
+
 const SCREENS: { name: string; marker: RegExp }[] = [
   { name: 'Continue', marker: /\bContinue\b/ },
   { name: 'All sessions', marker: /\bAll sessions\b/ },
@@ -32,7 +56,6 @@ const SCREENS: { name: string; marker: RegExp }[] = [
 
 describe('the design document', () => {
   const rows: { name: string; marker: RegExp }[] = [
-    { name: 'Continue with its address', marker: /^(?=.*\bContinue\b)(?=.*#\/continue)/ },
     { name: 'All sessions with its address', marker: /^(?=.*\bAll sessions\b)(?=.*#\/sessions)/ },
   ];
 
@@ -40,11 +63,21 @@ describe('the design document', () => {
     expect(tableRows(design)).toContainEqual(expect.stringMatching(marker));
   });
 
-  // Ledger Ruling R5: the item does not say which exception belongs to which screen.
-  it('names Continue or All sessions in a table row under Audit exceptions', () => {
-    const section = /^#{1,6}[ \t]+[^\n]*Audit exceptions[^\n]*\n([\s\S]*?)(?=^#{1,6}[ \t]|(?![\s\S]))/im.exec(design)?.[1] ?? '';
+  // The Screens table is "Route | Purpose | States | How each state is reached": the row is found by its route cell.
+  it('has a table row for Continue with its address', () => {
+    const rowsOfScreens = tableRows(sectionOf(design, /\bScreens\b/i)).map(cellsOf);
+    const row = rowsOfScreens.find((cells) => cells[0]?.includes('/#/continue'));
 
-    expect(tableRows(section)).toContainEqual(expect.stringMatching(/\bContinue\b|\bAll sessions\b/));
+    expect(row).toBeDefined();
+    expect(row?.[1] ?? '').not.toBe('');
+  });
+
+  // Ledger Ruling R5: the item does not say which exception belongs to which screen. The Audit exceptions table is
+  // "Selector | Check | Reason" and names a screen by its route in the Selector cell; /#/sessions/<id> is the session page.
+  it('names Continue or All sessions in a table row under Audit exceptions', () => {
+    const selectors = tableRows(sectionOf(design, /\bAudit exceptions\b/i)).map((row) => cellsOf(row)[0] ?? '');
+
+    expect(selectors.some((selector) => selector.includes('/#/continue') || selector === '/#/sessions')).toBe(true);
   });
 });
 

@@ -55,7 +55,7 @@ function pathOf(input: unknown): string {
 /** The snapshot a 'live' event carries: a live response without its three snippets. */
 function snapshotOf(cards: LiveCard[]): string {
   const { logDir, found, settings, receipts } = liveResponse(cards);
-  return JSON.stringify({ logDir, found, now: Date.now(), cards, settings, receipts });
+  return JSON.stringify({ logDir, found, now: NOW, cards, settings, receipts });
 }
 
 export async function openContinue(sessions: ContinueSession[], mode: 'regular' | 'accessible' = 'regular'): Promise<ContinuePage> {
