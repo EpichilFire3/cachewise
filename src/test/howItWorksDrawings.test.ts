@@ -11,7 +11,7 @@ import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { T0 } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { classesIn, compoundCovers, declared, elementAt, elementOf, firstOpenTag, inMedia, lastCompound, rules, type El } from './theme';
+import { classesIn, compoundCovers, declared, elementAt, elementOf, firstOpenTag, inMedia, lastCompound, rules, rulesCovering, type El } from './theme';
 
 // Spec Behaviour 24 (drawing 1, the prefix as the next message finds it and cold), 25 (the cost graph),
 // 26 (drawing 2, the requests in order), 27 (drawing 3, an early change) and 29 (drawing 3 by keyboard,
@@ -111,8 +111,14 @@ describe('PrefixBlocks', () => {
     expect(blockRows(prefix(0))[0]).not.toMatch(COLDEST);
   });
 
+  // The colour is on the stylesheet rule that covers a block carrying the class written, not in the markup.
   it("colours the row written again at the heat ramp's coldest stop", () => {
-    expect(blockRows(prefix(0))[1]).toMatch(COLDEST);
+    const written = [...(blockRows(prefix(0))[1] ?? '').matchAll(/<[a-zA-Z][^>]*>/g)]
+      .map((m) => elementOf(m[0]))
+      .filter((el) => el.classes.includes('block') && el.classes.includes('written'));
+    const fills = declared(rulesCovering({ tag: written[0]?.tag ?? '', classes: ['block', 'written'], attrs: [] }), ['fill']);
+
+    expect({ writtenBlocks: written.length > 0, coldest: fills.some((fill) => COLDEST.test(fill)) }).toEqual({ writtenBlocks: true, coldest: true });
   });
 
   it('keeps the cold row the same while warmth falls', () => {

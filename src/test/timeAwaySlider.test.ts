@@ -274,11 +274,12 @@ describe('Play', () => {
     await home.pressPlay();
     const playing = home.button().toLowerCase();
     await home.run(2_000);
-    await home.dragTo(30);
+    // The play stands near 30 after 2000 ms of a 0 to 120 range over 8000 ms; 90 is a clear move from there.
+    await home.dragTo(90);
 
     const after = await home.run(3_000);
 
-    expect({ playing, stood: [...new Set(after)], button: home.button().toLowerCase() }).toEqual({ playing: 'pause', stood: [30], button: 'play' });
+    expect({ playing, stood: [...new Set(after)], button: home.button().toLowerCase() }).toEqual({ playing: 'pause', stood: [90], button: 'play' });
   }, LONG);
 });
 

@@ -29,11 +29,18 @@ describe('the Guide', () => {
 
 describe('the design document', () => {
   it('has a table row for Home at #/', () => {
-    const rows = readRepoFile('../../docs/DESIGN.md')
+    // Only the Screens table: a second table, the audit exceptions, also has a row for #/. The row is found by
+    // its route, the first column, as the table names screens by route.
+    const text = readRepoFile('../../docs/DESIGN.md');
+    const start = text.search(/^#{1,6}[ \t]+Screens\b.*$/m);
+    const after = text.slice(start < 0 ? text.length : start).replace(/^.*\n/, '');
+    const section = after.slice(0, after.search(/^#{1,6}[ \t]/m) < 0 ? after.length : after.search(/^#{1,6}[ \t]/m));
+    const routes = section
       .split('\n')
-      .filter((line) => line.trim().startsWith('|'));
+      .filter((line) => line.trim().startsWith('|'))
+      .map((line) => line.trim().split('|')[1] ?? '');
 
-    expect(rows.filter((row) => /\bHome\b/.test(row) && /#\/(?![\w-])/.test(row))).not.toEqual([]);
+    expect(routes.filter((cell) => /(?:^|[\s`])#\/(?![\w-])/.test(cell))).not.toEqual([]);
   });
 });
 
