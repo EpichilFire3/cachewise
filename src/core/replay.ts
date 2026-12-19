@@ -18,7 +18,6 @@ import { buildCharts, pickMedian, type Charts, type ClosedAway, type MedianPrefi
 import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView, type SessionView } from './sessions';
 
 export type PolicyId = 'actual' | 'all5m' | 'all1h' | 'fixedPings' | 'smartKeepWarm';
-export type LineId = PolicyId | 'noCaching';
 
 const NO_CACHING_LABEL = 'No caching (reference)';
 
@@ -57,16 +56,16 @@ export interface SettingResult {
 export interface CumulativePoint {
   ts: number;
   /** Point figures, money only. */
-  costs: Record<LineId, number>;
+  costs: Record<PolicyId, number>;
   /** The requests and pings each cost sums up to this time, for its hover. */
-  inputs: Record<LineId, CostInputs>;
+  inputs: Record<PolicyId, CostInputs>;
 }
 
 export interface ReplayResult {
   policies: PolicyResult[];
   /** The two settings rows, shown beside the policies. */
   settings: SettingResult[];
-  /** Every prompt token priced as uncached input: a reference line, not a policy. */
+  /** Every prompt token priced as uncached input, for the no-caching sentence and the Totals row: not a policy. */
   noCaching: { label: string; total: Money; inputs: CostInputs };
   cumulative: CumulativePoint[];
   charts: Charts;
@@ -244,19 +243,18 @@ function howItWorksOf(median: MedianPrefix, request: RequestView, line: Line): H
 const sumCost = (charges: Charge[]): Money => charges.reduce((sum, c) => (c.cost ? addMoney(sum, c.cost) : sum), NO_MONEY);
 
 const SAMPLES = 240;
-const ZERO_COSTS: Record<LineId, number> = { actual: 0, all5m: 0, all1h: 0, fixedPings: 0, smartKeepWarm: 0, noCaching: 0 };
-const ZERO_INPUTS: Record<LineId, CostInputs> = {
+const ZERO_COSTS: Record<PolicyId, number> = { actual: 0, all5m: 0, all1h: 0, fixedPings: 0, smartKeepWarm: 0 };
+const ZERO_INPUTS: Record<PolicyId, CostInputs> = {
   actual: NO_INPUTS,
   all5m: NO_INPUTS,
   all1h: NO_INPUTS,
   fixedPings: NO_INPUTS,
   smartKeepWarm: NO_INPUTS,
-  noCaching: NO_INPUTS,
 };
 
 /** Each line's running total at evenly spaced times, so the chart stays small however long the history is. */
-function sampleCumulative(bills: Record<LineId, Charge[]>, prices: PriceFile): CumulativePoint[] {
-  const ids = Object.keys(bills) as LineId[];
+function sampleCumulative(bills: Record<PolicyId, Charge[]>, prices: PriceFile): CumulativePoint[] {
+  const ids = Object.keys(bills) as PolicyId[];
   const all = ids.flatMap((id) => bills[id]);
   if (all.length === 0) return [];
   // Not Math.min(...array): spreading tens of thousands of charges overflows the call stack.
@@ -287,7 +285,7 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
   planSmartKeepWarm(lines, closed, prices);
   const requests = lines.flatMap((l) => l.requests);
 
-  const bills = {} as Record<LineId, Charge[]>;
+  const bills = {} as Record<PolicyId, Charge[]>;
   const pings = {} as Record<PolicyId, number>;
   // Actual sums the costs the pricing already attached to the logged tokens; it is never re-derived.
   bills.actual = actualCharges(requests);
@@ -296,7 +294,7 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
     bills[id] = [];
     pings[id] = lines.reduce((sum, line) => sum + replayLine(line, spec, prices, bills[id]), 0);
   }
-  bills.noCaching = requests.map((r) => {
+  const noCachingBill = requests.map((r) => {
     const t = r.tokens;
     return charge(r.ts, r.model, { input: t.input + prefixOf(t), read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: t.output }, '5m', prices);
   });
@@ -316,7 +314,7 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
   return {
     settings,
     policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
-    noCaching: { label: NO_CACHING_LABEL, total: sumCost(bills.noCaching), inputs: costInputs(bills.noCaching, prices) },
+    noCaching: { label: NO_CACHING_LABEL, total: sumCost(noCachingBill), inputs: costInputs(noCachingBill, prices) },
     cumulative: sampleCumulative(bills, prices),
     charts,
     counts: { breaks: closed.length, sessions: sessions.length },

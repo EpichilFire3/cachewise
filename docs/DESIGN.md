@@ -44,7 +44,7 @@ the second is the dark scheme's.
 | `--s2` | colour | #7281fb / #886de9 | chart series 2 |
 | `--s3` | colour | #5937af / #e7dd23 | chart series 3 |
 | `--s4` | colour | #d0750a / #eeaafe | chart series 4 |
-| `--s5` | colour | #8c8c8c / #e4e4e4 | chart series 5, the dashed reference line |
+| `--s5` | colour | #8c8c8c / #e4e4e4 | chart series 5 |
 | `--stroke` | stroke | 2px | chart lines and outlines of blocks |
 | `--grid-weight` | stroke | 1px | chart grid lines |
 

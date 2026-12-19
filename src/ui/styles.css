@@ -157,7 +157,6 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 .series-4 { --series: var(--s4); color: var(--series); }
 .series-5 { --series: var(--s5); color: var(--series); }
 .chart .bar { fill: currentcolor; }
-.series-5 .line { stroke-dasharray: 6 4; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space); list-style: none; padding: 0; margin: 0; }
 .legend li { color: var(--fg); }
 .legend .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; background: var(--series); vertical-align: middle; }
