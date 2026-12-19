@@ -77,3 +77,11 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 **Concept walkthrough.** The screen that plays a simulation of saves for local models. Nothing in it is measured or running.
 
 **Beat.** One step of the concept walkthrough, with its own caption and its own address.
+
+**Return.** The human prompt that ends an away gap: the moment the person comes back to a waiting session.
+
+**Cold return.** A return whose first request, in the session's own conversation, made a rewrite with the cause expiry: the person came back after the cache had gone cold. A return that a compaction or a wakeup came before is judged by the same request, so it is cold only when that request's own rewrite is an expiry.
+
+**Read from scratch.** How Home and the time-away slider say, in plain words, what a cold return does to the conversation. The technical term is rewrite. Not "re-read", which Live uses for the cheap read of a warm cache.
+
+**Connected.** What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Held in memory, so a restart waits for the next post.
