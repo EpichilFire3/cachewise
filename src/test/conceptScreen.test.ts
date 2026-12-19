@@ -50,7 +50,8 @@ const MODES: { mode: string; storage: StorageSetup }[] = [
 ];
 
 describe('the simulation label', () => {
-  // Behaviour 5: "It is visible text in every beat and in both display modes."
+  // Behaviour 5: "It is visible text in every beat and in both display modes." Five places at least: the first
+  // line of each panel, the foot of the stage, and the end of "What this needs" (item 35, Addendum 1).
   const drawn = MODES.flatMap(({ mode, storage }) => STORY_BEATS.map(({ id }) => ({ mode, storage, id })));
 
   it.each(drawn)('is the first line of all three panels and stands at the foot of the stage on $id in $mode', async ({ id, storage }) => {
@@ -62,7 +63,7 @@ describe('the simulation label', () => {
     expect({
       first: panels.map((text) => text.slice(0, LABEL.length)),
       foot: foot.replace(LABEL, '').replace(/^[\s.]+/, ''),
-      shown: story.page.text().split(LABEL.toLowerCase()).length - 1 >= 4,
+      shown: story.page.text().split(LABEL.toLowerCase()).length - 1 >= 5,
     }).toEqual({ first: [LABEL, LABEL, LABEL], foot: NOTE, shown: true });
   });
 });
