@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { BEAT_IDS, BEATS, beatIndexAt, beatOf, CONCEPT_TITLE, LAST_BEAT, MADE_UP_NOTE, pictureAt, SIMULATION_LABEL, STILLS, STORY_MS, stillOf, type BeatId, type SessionCard } from '../../core/concept';
+import { BEAT_IDS, BEATS, beatIndexAt, beatOf, CONCEPT_TITLE, LAST_BEAT, MADE_UP_NOTE, pictureAt, SIMULATION_LABEL, STILLS, STORY_MS, stillOf, type BeatId, type CardState, type SessionCard } from '../../core/concept';
 import { Column } from '../components/Column';
+import { Cue, CUE_OF_STATE } from '../components/Cue';
 import { usePlayback, useStillsOnly } from '../lib/usePlayback';
 
 /** The beat a key moves to from the beat the story stands in; Home and End go to the first and the last. */
@@ -23,13 +24,24 @@ function Label() {
   return <p className="simulation">{SIMULATION_LABEL}</p>;
 }
 
+/** The badge's colour class and its cue: a restoring card is working, a hibernated one reads as cold. */
+const STATE_STYLE = {
+  'agent working': { state: 'working', cue: CUE_OF_STATE.working },
+  restoring: { state: 'working', cue: CUE_OF_STATE.working },
+  'waiting for you': { state: 'waiting', cue: CUE_OF_STATE.waiting },
+  hibernated: { state: 'hibernated', cue: CUE_OF_STATE.cold },
+} as const satisfies Record<CardState, unknown>;
+
 function Session({ card }: { card: SessionCard }) {
+  const { state, cue } = STATE_STYLE[card.state];
   const percent = Math.round(card.warmth * 100);
   return (
     <article className={`card session${card.state === 'hibernated' ? ' hibernated' : ''}`}>
       <h3>
         {card.name} <small>{card.model}</small>{' '}
-        <span className={`badge state-${card.state === 'waiting for you' ? 'waiting' : card.state === 'hibernated' ? 'hibernated' : 'working'}`}>{card.state}</span>
+        <span className={`badge state-${state}`}>
+          <Cue kind={cue} /> {card.state}
+        </span>
       </h3>
       <div className="meter-row">
         <div className="meter" role="meter" aria-label="cache warmth" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={card.place} style={{ '--warmth': card.warmth } as CSSProperties} />
@@ -49,12 +61,13 @@ function Session({ card }: { card: SessionCard }) {
 export function Concept({ beat }: { beat?: BeatId }) {
   const [moment, setMoment] = useState(beat ? stillOf(BEAT_IDS.indexOf(beat)) : 0);
   const isStills = useStillsOnly();
-  // Stills only: the picture is the still of the beat the story stands in, whichever moment of it that is.
-  const position = isStills ? stillOf(beatIndexAt(moment)) : moment;
-  const playback = usePlayback(position, STORY_MS, setMoment, { length: STORY_MS, stills: STILLS });
-  const index = beatIndexAt(position);
+  // Stills only: the moment held is the still of the beat the story stands in, so switching the mode off leaves the picture where it was.
+  const still = stillOf(beatIndexAt(moment));
+  if (isStills && moment !== still) setMoment(still);
+  const playback = usePlayback(moment, STORY_MS, setMoment, { length: STORY_MS, stills: STILLS });
+  const index = beatIndexAt(moment);
   const current = beatOf(index);
-  const picture = pictureAt(position);
+  const picture = pictureAt(moment);
   const where = `Beat ${index + 1} of ${BEATS.length}: ${current.name}`;
 
   function onKey(e: KeyboardEvent<HTMLElement>, keys?: string[]) {
@@ -78,7 +91,7 @@ export function Concept({ beat }: { beat?: BeatId }) {
             min={0}
             max={STORY_MS}
             step={50}
-            value={position}
+            value={moment}
             aria-valuetext={where}
             onChange={(e) => {
               playback.pause();
