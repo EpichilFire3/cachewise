@@ -1,4 +1,5 @@
 import { MIN_HISTORY } from '../../core/keepWarm';
+import { NO_MONEY } from '../../core/pricing';
 import type { ReplayResult } from '../../core/replay';
 import type { Charts } from '../../core/replayCharts';
 import { buildUp, pingWorth, policyChoices, replayVerdict, settingChoices, TIE, type BuildUpSide, type Choice } from '../../core/verdict';
@@ -111,7 +112,7 @@ function Side({ side, word, replay }: { side: BuildUpSide; word: string; replay:
 /** Which policies ended furthest from actual on the cumulative chart (Behaviour 22). */
 export function BuildUpSentence({ replay }: { replay: ReplayResult }) {
   const actual = actualOf(replay);
-  const { lowest, highest } = buildUp(policyChoices(replay), actual?.total ?? { point: 0, low: 0, high: 0 });
+  const { lowest, highest } = buildUp(policyChoices(replay), actual?.total ?? NO_MONEY);
   const isPingNamed = [lowest, highest].some((side) => side?.named.some((c) => c.isPing));
   return (
     <Sentence>

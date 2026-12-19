@@ -1,7 +1,7 @@
 // Pure: the words and numbers both the interface and the server show, so the Windows notification and the browser one read the same (Behaviour 17).
 import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
-import type { Money, Window } from './pricing';
+import { NO_MONEY, type Money, type Window } from './pricing';
 import type { AlertRewrite, Rewrite } from './rewrites';
 import { tokenTotal, type CostInputs, type RunTask, type TimelineView } from './sessions';
 
@@ -91,10 +91,8 @@ export interface Difference {
   cost: Money;
 }
 
-const NO_COST: Money = { point: 0, low: 0, high: 0 };
-
 export function difference(row: Priced, actual: Priced | undefined): Difference {
-  const [a, b] = [row.total, actual?.total ?? NO_COST];
+  const [a, b] = [row.total, actual?.total ?? NO_MONEY];
   return { tokens: writtenTokens(row.inputs) - (actual ? writtenTokens(actual.inputs) : 0), cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
 }
 
