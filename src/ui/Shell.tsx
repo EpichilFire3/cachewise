@@ -6,6 +6,7 @@ import { DisplayModeSwitch } from './components/DisplayModeSwitch';
 import { NameTip } from './components/SessionTips';
 import { Concept } from './screens/Concept';
 import { Guide } from './screens/Guide';
+import { Home } from './screens/Home';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
@@ -17,6 +18,7 @@ import { useDisplayMode } from './lib/displayMode';
 import { navigate } from './lib/useRoute';
 
 const LINKS = [
+  { name: 'home', label: 'Home' },
   { name: 'live', label: 'Live' },
   { name: 'sessions', label: 'Sessions' },
   { name: 'replay', label: 'Replay' },
@@ -58,6 +60,8 @@ function DemoLabel() {
 
 function Screen({ route }: { route: Route }) {
   switch (route.name) {
+    case 'home':
+      return <Home />;
     case 'live':
       return <Live />;
     case 'sessions':
@@ -78,7 +82,7 @@ function Screen({ route }: { route: Route }) {
         <Column title="Not found">
           <section className="panel">
             <p className="empty">
-              No such page. <a href={routeFragment({ name: 'live' })}>Go to Live</a>
+              No such page. <a href={routeFragment({ name: 'home' })}>Go to Home</a>
             </p>
           </section>
         </Column>

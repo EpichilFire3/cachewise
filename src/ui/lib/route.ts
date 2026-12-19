@@ -1,7 +1,7 @@
 import { BEAT_IDS, CONCEPT_TITLE, type BeatId } from '../../core/concept';
 import { sessionFragment } from '../../core/focus';
 
-type Screen = 'live' | 'sessions' | 'replay' | 'settings';
+type Screen = 'home' | 'live' | 'sessions' | 'replay' | 'settings';
 
 /** The Guide's sections in the order it lists them; a section's id is the last part of its fragment. */
 export const GUIDE_SECTIONS = [
@@ -22,8 +22,9 @@ export const guideHeadingId = (section: GuideSection): string => `guide-${sectio
 export type Page = { name: Screen } | { name: 'session'; id: string } | { name: 'guide'; section?: GuideSection } | { name: 'concept'; beat?: BeatId };
 export type Route = Page | { name: 'notFound' };
 
-const FRAGMENTS: Record<Screen, string> = { live: '#/live', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
+const FRAGMENTS: Record<Screen, string> = { home: '#/', live: '#/live', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
 const TITLES: Record<Route['name'], string> = {
+  home: 'Home',
   live: 'Live',
   sessions: 'Sessions',
   session: 'Session detail',
@@ -38,7 +39,7 @@ const NOT_FOUND: Route = { name: 'notFound' };
 /** Splits before decoding, so an encoded slash stays inside its id; a malformed escape is not a route. */
 export function parseRoute(fragment: string): Route {
   const path = fragment.replace(/^#/, '');
-  if (path === '' || path === '/') return { name: 'live' };
+  if (path === '' || path === '/') return { name: 'home' };
   const [, screen, id, ...rest] = path.split('/');
   if (!path.startsWith('/') || rest.length > 0) return NOT_FOUND;
   if (screen === 'sessions' && id !== undefined) {
@@ -60,7 +61,8 @@ export function parseRoute(fragment: string): Route {
     const beat = BEAT_IDS.find((b) => b === id);
     return beat ? { name: 'concept', beat } : NOT_FOUND;
   }
-  const match = (Object.keys(FRAGMENTS) as Screen[]).find((name) => name === screen);
+  // Home's own fragment is the empty one, so `#/home` names nothing.
+  const match = (Object.keys(FRAGMENTS) as Screen[]).find((name) => FRAGMENTS[name] === `#/${screen}`);
   return match && id === undefined ? { name: match } : NOT_FOUND;
 }
 
