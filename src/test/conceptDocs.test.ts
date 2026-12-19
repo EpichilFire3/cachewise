@@ -62,6 +62,6 @@ describe('the glossary', () => {
 
   // An entry is a line that opens with the term, as a heading, in bold, in a list or in a table.
   it.each(terms)('has an entry for $term', ({ term }) => {
-    expect(glossary).toMatch(new RegExp(`^[#|*\\s-]*${term}(?:\\*\\*|\\s*[:|(]|\\s+-|\\s*$)`, 'im'));
+    expect(glossary).toMatch(new RegExp(`^[#|*\\s-]*${term}(?:\\.?\\*\\*|\\s*[:|(]|\\s+-|\\s*$)`, 'im'));
   });
 });
