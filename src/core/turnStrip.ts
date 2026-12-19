@@ -71,8 +71,8 @@ export function markTip(mark: StripMark): string {
 
 // A row is 100 wide and every horizontal position is a share of it, so the first render needs no measurement.
 const [START, END] = [4, 96];
-/** The width of one minute on the strip: a gap is drawn from 1 to 10 minutes. Marks are 8px wide whatever the width, so this is worked out for the narrowest panel (300px): 4.5% is 13.5px, which leaves marks one minute apart 4px clear of each other. */
-const MINUTE_SHARE = 4.5;
+/** The width of one minute on the strip: a gap is drawn from 1 to 10 minutes. Marks are at most 8px wide with their stroke whatever the width, so this is worked out for the narrowest panel (300px): 3.6% is 10.8px, which leaves marks one minute apart 2.8px clear of each other. Wider and 200 requests a minute apart would not fit the 8 rows the strip opens with. */
+const MINUTE_SHARE = 3.6;
 const MIN_MINUTES = 1;
 const MAX_MINUTES = 10;
 /** Label width: a share per character, worked out for the narrowest panel the page is drawn in (300px), so a label that fits its share there fits at any wider panel. */

@@ -7,14 +7,14 @@ import { ChartValues } from './ChartValues';
 const ROW_LIMIT = 8;
 const TITLE = "The requests of this session's own conversation in log order";
 const [LANE_HEIGHT, MARK_HEIGHT] = [18, 28];
-/** What a mark receives the pointer over: at least 24px square, however small the drawn shape, so a press or hover anywhere near it reaches it. */
-const HIT_WIDTH = 24;
+/** What a mark receives the pointer over, as wide as the shortest gap on the narrowest panel (10.8px at 300px) so that marks one minute apart never share a pointer area and each keeps the pointer over its whole drawn shape. */
+const HIT_WIDTH = 10;
 
 /** Warm, cold and uncached differ in height and shape as well as fill: a round dot, a tall diamond, a flat hollow bar. */
 const SHAPES = {
-  warm: 'M-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0Z',
-  cold: 'M0,-12 L4,0 L0,12 L-4,0Z',
-  uncached: 'M-4,-2 H4 V2 H-4Z',
+  warm: 'M-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0Z',
+  cold: 'M0,-12 L3,0 L0,12 L-3,0Z',
+  uncached: 'M-3,-2 H3 V2 H-3Z',
 } as const;
 
 function Row({ row, index, total, trigger, role }: { row: StripRow; index: number; total: number; trigger: Trigger; role: 'img' | 'group' }) {
