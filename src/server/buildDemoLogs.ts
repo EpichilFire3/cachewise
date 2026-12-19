@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encode } from '../core/projects';
 import { assistant, compaction, humanPrompt, jsonl, SEC } from '../test/jsonl';
 import { withOrigin } from '../test/origins';
+import { withMissReason } from '../test/requestRecords';
 import { aiTitle, metaJson, runPaths } from '../test/titles';
 import { TICKER_SESSIONS } from './demo';
 
@@ -250,12 +251,6 @@ const stepOf = (n: number): number => (10 + ((n * 17) % 36)) * SEC;
 
 /** The turn's request count: the reads turn has two more than its file reads, any other three to eight. */
 const requestsIn = (spec: Spec, t: number): number => (t === spec.readsTurn ? spec.reads + 2 : 3 + ((t * 5) % 6));
-
-/** The line with the cache miss reason Claude Code records on a response, in the shape the app reads. */
-function withMissReason(line: string, type: string): string {
-  const entry = JSON.parse(line) as { message: Record<string, unknown> };
-  return JSON.stringify({ ...entry, message: { ...entry.message, diagnostics: { cache_miss_reason: { type } } } });
-}
 
 interface Built {
   main: string[];
