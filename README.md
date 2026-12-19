@@ -41,7 +41,8 @@ Then open <http://127.0.0.1:4178>. Demo mode serves a made-up sample, never read
 The interface has five screens.
 
 - **Live** (the live view): one card for each session running now, with its cache countdown, what the next prompt costs warm and cold, and, once there is enough history for it, whether it is worth returning before the cache goes cold.
-- **Sessions** (the history dashboard): every past session with its cost, and for each one its requests, cache timelines, away gaps and rewrites.
+- **Continue**: one card for each past session that made a request of its own, with how long ago you left it, how much context it holds, whether its cache is warm or cold, what waking it costs, and a button that copies the command that reopens it (`claude --resume` and the session's id). cachewise never runs that command.
+- **All sessions** (the history dashboard, reached from Continue): every past session with its cost, and for each one its requests, cache timelines, away gaps and rewrites.
 - **Replay**: every session priced again under each keep-warm policy, against what you actually paid.
 - **Settings**: the price file, the hook and status line snippets, notifications and the home folder.
 - **Guide**: how to read a Live card, a glossary, and a screen that shows what a cold cache does to the next message.

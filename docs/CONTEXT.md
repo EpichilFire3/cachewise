@@ -68,6 +68,18 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Demo data.** The made-up sample log folder committed with cachewise and opened by `--demo`. Its timestamps are moved to the present at startup and a ticker adds made-up requests while it runs, all in a temporary copy; it contains no real project, title or prompt, and it never reads the person's own logs.
 
+**Wake cost.** What the next request of a session has to carry: every input token of its last request, priced as a cache read while the cache is warm and as a cache write once it is cold. Worded as a cost statement.
+
+**Resume command.** The line that reopens a session in a terminal: `claude --resume <session id>`.
+
+**Mark.** What the person has set on a session in cachewise: a **name** of their own, a **pin**, a **drop**. Kept in cachewise's home folder, never in Claude Code's files.
+
+**Pin.** A mark that keeps a session off the Stale shelf and ahead of the others on Continue.
+
+**Drop.** A mark that hides a session from Continue until it is undone. The session, its log and its row in All sessions stay.
+
+**Stale.** Said of a session whose own last request was 48 hours ago or more and which is not pinned. Not the same as cold, which happens when the cache window ends, minutes or an hour after the last request.
+
 **Save.** What a session's model has already read, kept as a file on disk so a local model server can load it again instead of reading the conversation from the start. An idea only: cachewise makes no saves, and the one place it shows them is the concept walkthrough. A **quicksave** overwrites the last one, a **named save** is labelled by the person, and a **checkpoint before risk** is made just before something hard to undo.
 
 **Hibernate.** Save a session, then free the memory it held. An idea only, shown in the concept walkthrough.
