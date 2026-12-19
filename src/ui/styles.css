@@ -184,6 +184,22 @@ pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(
 .turns li { padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--text-small); }
 .card.hibernated { background: var(--head); }
 .badge.state-hibernated { color: var(--muted); }
+.picture { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--gap); align-items: start; }
+.session-stack, .bar, .fork { display: grid; grid-template-columns: minmax(0, 1fr); }
+.bar { gap: var(--space-1); }
+.bar-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space); }
+.bar .meter { cursor: default; }
+.meter.disk::before { background: var(--muted); }
+.fuse-row { display: grid; gap: var(--space-1); }
+.fuse { position: relative; height: var(--space-2); border-radius: var(--radius); background: var(--head); overflow: hidden; }
+.fuse::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: calc(var(--share, 0) * 100%); background: linear-gradient(to right, var(--muted), var(--heat-3), var(--heat-4)); }
+.saving { display: flex; align-items: center; gap: var(--space-2); }
+.save-icon { inline-size: 1.5rem; block-size: 1.5rem; fill: none; stroke: currentcolor; stroke-width: var(--stroke); stroke-linejoin: round; transform: rotate(var(--turn, 0deg)); }
+.fork { opacity: var(--progress, 1); }
+.fork-link { block-size: var(--gap); margin-inline-start: var(--pad); border-inline-start: var(--stroke) solid var(--muted); }
+.save-block { justify-self: start; margin: 0; padding: var(--space-1) var(--space); border: 1px solid var(--line); border-radius: var(--radius); background: var(--head); }
+.saves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: var(--space); }
+.wake { font-weight: 600; }
 .prefix-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--space); }
 .prefix-row, .early { margin: 0; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .blocks { display: block; width: 100%; height: auto; }
