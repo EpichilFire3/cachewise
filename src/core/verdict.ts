@@ -26,7 +26,7 @@ export const policyChoices = ({ policies }: Pick<ReplayResult, 'policies'>): Cho
 
 export const settingChoices = ({ settings }: Pick<ReplayResult, 'settings'>): Choice[] => settings.map((s) => ({ ...s, isPing: false, pings: 0 }));
 
-/** A ping policy that sent no ping takes no part in a sentence. */
+/** A ping policy that sent no ping takes no part in the verdict and is never named, though its line is still drawn and can tie. */
 const isSent = (c: Choice): boolean => !c.isPing || c.pings > 0;
 
 interface Extreme {
@@ -40,7 +40,7 @@ interface Extreme {
 function furthest(pool: Choice[], actual: number, below: boolean): Extreme {
   const tie = TIE * actual;
   const gain = (c: Choice): number => (below ? actual - c.total.point : c.total.point - actual);
-  const sorted = pool.filter(isSent).sort((a, b) => gain(b) - gain(a));
+  const sorted = [...pool].sort((a, b) => gain(b) - gain(a));
   const [first] = sorted;
   if (!first || gain(first) <= tie) return { group: [], winners: [] };
   const group = sorted.filter((c) => gain(first) - gain(c) <= tie);
@@ -61,12 +61,13 @@ export interface Verdict {
 
 /** The verdict over every choice but actual, by point cost (Behaviour 3, 4). */
 export function replayVerdict(choices: Choice[], actual: Money): Verdict {
-  const { group, winners } = furthest(choices, actual.point, true);
+  const sent = choices.filter(isSent);
+  const { group, winners } = furthest(sent, actual.point, true);
   if (group.length === 0) return { kind: 'as-cheap', named: [], lead: null, windows: null };
   const settable = winners.filter((c) => !c.isPing);
   const named = settable.length > 0 ? settable : winners;
   const kind = group.length === 1 ? 'cheapest' : named.length === 1 ? 'as-cheap-as-any' : 'tie';
-  const windows = named.every((c) => c.isPing) ? furthest(choices.filter((c) => !c.isPing), actual.point, true).winners : null;
+  const windows = named.every((c) => c.isPing) ? furthest(sent.filter((c) => !c.isPing), actual.point, true).winners : null;
   return { kind, named, lead: named[0] ?? null, windows };
 }
 
@@ -79,8 +80,10 @@ export interface BuildUpSide {
 /** The policies furthest below and above actual at the end of the cumulative lines, each side null when none is more than a tie away (Behaviour 22). */
 export function buildUp(policies: Choice[], actual: Money): { lowest: BuildUpSide | null; highest: BuildUpSide | null } {
   const side = (below: boolean): BuildUpSide | null => {
+    // Ties are worked over every line the chart draws, the unsent ping policy's included; only the names leave it out.
     const { group, winners } = furthest(policies, actual.point, below);
-    return group.length === 0 ? null : { isAmong: group.length > 1, named: winners };
+    const named = winners.filter(isSent);
+    return named.length === 0 ? null : { isAmong: group.length > 1, named };
   };
   return { lowest: side(true), highest: side(false) };
 }
