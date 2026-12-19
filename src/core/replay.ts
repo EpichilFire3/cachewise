@@ -19,8 +19,6 @@ import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView
 
 export type PolicyId = 'actual' | 'all5m' | 'all1h' | 'fixedPings' | 'smartKeepWarm';
 
-const NO_CACHING_LABEL = 'No caching (reference)';
-
 export const POLICY_LABELS: Record<PolicyId, string> = {
   actual: 'Actual',
   all5m: 'All 5-minute',
@@ -66,7 +64,7 @@ export interface ReplayResult {
   /** The two settings rows, shown beside the policies. */
   settings: SettingResult[];
   /** Every prompt token priced as uncached input, for the no-caching sentence and the Totals row: not a policy. */
-  noCaching: { label: string; total: Money; inputs: CostInputs };
+  noCaching: { total: Money; inputs: CostInputs };
   cumulative: CumulativePoint[];
   charts: Charts;
   /** What a verdict says it rests on: the breaks (away gaps that have ended, busy ones included) and the sessions of the loaded history. */
@@ -314,7 +312,7 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
   return {
     settings,
     policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
-    noCaching: { label: NO_CACHING_LABEL, total: sumCost(noCachingBill), inputs: costInputs(noCachingBill, prices) },
+    noCaching: { total: sumCost(noCachingBill), inputs: costInputs(noCachingBill, prices) },
     cumulative: sampleCumulative(bills, prices),
     charts,
     counts: { breaks: closed.length, sessions: sessions.length },
