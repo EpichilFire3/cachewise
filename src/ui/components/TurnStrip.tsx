@@ -7,6 +7,8 @@ import { ChartValues } from './ChartValues';
 const ROW_LIMIT = 8;
 const TITLE = "The requests of this session's own conversation in log order";
 const [LANE_HEIGHT, MARK_HEIGHT] = [18, 28];
+/** What a mark receives the pointer over: at least 24px square, however small the drawn shape, so a press or hover anywhere near it reaches it. */
+const HIT_WIDTH = 24;
 
 /** Warm, cold and uncached differ in height and shape as well as fill: a round dot, a tall diamond, a flat hollow bar. */
 const SHAPES = {
@@ -22,8 +24,8 @@ function Row({ row, index, total, trigger, role }: { row: StripRow; index: numbe
   return (
     <svg className="strip" width="100%" height={lanes + MARK_HEIGHT} role={role} aria-label={`${TITLE}, row ${index + 1} of ${total}`}>
       <line className="rule" x1="0%" x2={`${last}%`} y1={middle} y2={middle} />
-      {row.dividers.map((x) => (
-        <line key={x} className="divider" x1={`${x}%`} x2={`${x}%`} y1={lanes} y2={lanes + MARK_HEIGHT} />
+      {row.dividers.map((x, i) => (
+        <line key={i} className="divider" x1={`${x}%`} x2={`${x}%`} y1={lanes} y2={lanes + MARK_HEIGHT} />
       ))}
       {row.breaks.map((b) => (
         <svg key={b.from} x={`${(b.from + b.to) / 2}%`} y={middle} overflow="visible">
@@ -37,7 +39,8 @@ function Row({ row, index, total, trigger, role }: { row: StripRow; index: numbe
       ))}
       {row.marks.map(({ mark, x }) => (
         <svg key={mark.key} x={`${x}%`} y={middle} overflow="visible">
-          <path className={`mark ${mark.request.badge}`} d={SHAPES[mark.request.badge]} {...trigger(mark.key, `${formatTime(mark.request.ts)}, ${mark.request.badge}`)} />
+          <path className={`mark ${mark.request.badge}`} d={SHAPES[mark.request.badge]} aria-hidden="true" />
+          <rect className="hit" x={-HIT_WIDTH / 2} y={-MARK_HEIGHT / 2} width={HIT_WIDTH} height={MARK_HEIGHT} {...trigger(mark.key, `${formatTime(mark.request.ts)}, ${mark.request.badge}`)} />
         </svg>
       ))}
     </svg>

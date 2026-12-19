@@ -5,7 +5,7 @@ import { useTipPopover } from '../lib/useTipPopover';
 /** What a chart spreads onto one bar, point, mark or marker: it names the working to show and ties the element to the chart's popover. */
 interface TriggerAttrs {
   'data-tip'?: string;
-  role?: 'img';
+  role?: 'img' | 'button';
   'aria-label'?: string;
   'aria-describedby'?: string;
   tabIndex?: number;
@@ -37,7 +37,9 @@ export function ChartTips({ tipOf, onPress, children }: ChartTipsProps) {
   // One element is the chart's tab stop and the arrow keys move between the others, so a keyboard crosses a chart of any size in a few presses.
   let isFirst = true;
   const trigger: Trigger = (key, name) => {
-    const attrs: TriggerAttrs = { 'data-tip': key, role: 'img', 'aria-label': name, 'aria-describedby': id, tabIndex: -1 };
+    // An element that goes somewhere when pressed says so to a screen reader; one that only shows its working is a picture. No popover in Accessible, so nothing to describe it.
+    const attrs: TriggerAttrs = { 'data-tip': key, role: onPress ? 'button' : 'img', 'aria-label': name, tabIndex: -1 };
+    if (!isAccessible) attrs['aria-describedby'] = id;
     if (!isFirst) return attrs;
     isFirst = false;
     return { ...attrs, tabIndex: 0, ref: (el) => (stop.current = el) };

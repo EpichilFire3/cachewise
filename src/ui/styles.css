@@ -230,6 +230,8 @@ div.bar .meter { cursor: default; }
 .strip .divider { stroke: var(--fg); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
 .strip .break { fill: none; stroke: var(--muted); stroke-width: var(--stroke); }
 .mark { stroke-width: var(--grid-weight); }
+.strip .mark { pointer-events: none; }
+.strip .hit { fill: none; pointer-events: all; }
 .mark.warm { fill: var(--heat-3); stroke: var(--fg); }
 .mark.cold { fill: var(--heat-0); stroke: var(--fg); }
 .mark.uncached { fill: none; stroke: var(--muted); stroke-width: var(--stroke); }
