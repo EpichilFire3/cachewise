@@ -1,0 +1,111 @@
+# Design
+
+The values the interface is drawn with, the screens it has, and the states each screen can be in. The
+visual audit (`visual-audit.py` in epf3-skills) reads the first table under Tokens and the tables under Screens
+and Audit exceptions; the rest is for people. The values live in `src/ui/styles.css`; change them there first,
+then here.
+
+## Tokens
+
+Custom properties on `:root`. Lengths are in px at the default 16px root size. Where a colour has two values,
+the second is the dark scheme's.
+
+| Name | Axis | Value | Role |
+| --- | --- | --- | --- |
+| `--space-1` | space | 4px | tight stacks: lists in the rail, a figure's working, above and below a quiet button |
+| `--space-2` | space | 8px | table cells (top and bottom), controls (top and bottom), badge sides, a chart and its legend |
+| `--space` | space | 12px | the base step: gaps inside a panel, cell and control sides, the rail |
+| `--pad` | space | 20px | padding of a panel or card |
+| `--gap` | space | 24px (2 x `--space`) | gap between panels, and the indent of a list |
+| `--radius` | radius | 6px | corners of panels, controls, badges and charts |
+| `--text-small` | type | 14px | captions, badges, popovers, axis labels |
+| `--text` | type | 16px | body, line height 1.5 |
+| `--text-h3` | type | 18px | h3 |
+| `--text-h2` | type | 24px | h2 |
+| `--text-h1` | type | 36px | h1 |
+| `--bg` | colour | #eceef3 / #14161f | page canvas |
+| `--panel` | colour | #f9fafc / #1c1f2b | panels, cards, tables, controls |
+| `--head` | colour | #e0e4ec / #242838 | table headers, the rail, the empty part of the meter |
+| `--line` | colour | #c5cad6 / #363b4d | hairline borders and grid lines |
+| `--fg` | colour | #1b1e2b / #e6e8ef | text, and the fill of the primary button |
+| `--muted` | colour | #5b6275 / #9aa1b5 | captions, control borders |
+| `--accent` | colour | #0e6b74 / #5fc4cf | links, the current page, focus rings, advice |
+| `--warm` | colour | #b4470c / #f6a04a | text that says a cache is warm |
+| `--cold` | colour | #3b3a98 / #9d9bf0 | text that says a cache is cold |
+| `--warn` | colour | #8f1d1d / #ff6f6f | warnings, and figures that cost more |
+| `--uncached` | colour | #5b6275 / #9aa1b5 | text for uncached or still working |
+| `--heat-0` | colour | #2b2a6b | heat ramp, coldest |
+| `--heat-1` | colour | #7a2a8f | heat ramp |
+| `--heat-2` | colour | #c43a6e | heat ramp |
+| `--heat-3` | colour | #ec7a2c | heat ramp |
+| `--heat-4` | colour | #f6c443 | heat ramp, hottest |
+| `--s0` | colour | #026058 / #3c9b90 | chart series 0 |
+| `--s1` | colour | #803100 / #cd632d | chart series 1 |
+| `--s2` | colour | #7281fb / #886de9 | chart series 2 |
+| `--s3` | colour | #5937af / #e7dd23 | chart series 3 |
+| `--s4` | colour | #d0750a / #eeaafe | chart series 4 |
+| `--s5` | colour | #8c8c8c / #e4e4e4 | chart series 5, the dashed reference line |
+| `--stroke` | stroke | 2px | chart lines and outlines of blocks |
+| `--grid-weight` | stroke | 1px | chart grid lines |
+
+Series colours are for marks and swatches. They are held to 3:1 against the panel, not to the 4.5:1 that text
+needs, so text beside a series is in `--fg`.
+
+`shell.css` may read only ten named properties (`shellStylesheet.test.ts`), so a spacing step or the radius is a
+bare value there, equal to the property.
+
+### Type
+
+The family is Archivo, then the system sans-serif stack. Code uses the ui-monospace stack. Headings and numeric
+cells are semi-condensed (`font-stretch: 87.5%`). `themeType.test.ts` allows no size outside the five above.
+
+### Layout
+
+The rail shows at 60rem (960px) and above; below that it is a strip across the top. The content column is at most
+70rem wide. A chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
+the panel is narrower; a table scrolls the same way.
+
+## Screens
+
+Routes are fragments, so the audit opens them as `/#/live` and so on. The session is one of the demo's two
+ticking sessions.
+
+| Route | Purpose | States | How each state is reached |
+| --- | --- | --- | --- |
+| `/#/live` | one card per running session, and what a cache rewrite would cost now | default, loading, error | loading: intercept /api/live loading |
+| `/#/sessions` | every past session with its cost, sortable | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
+| `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
+| `/#/replay` | past sessions priced again under other cache policies | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+| `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
+| `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+
+`error` has no way on purpose. A failed request is retried after 1, 2 and 4 seconds, and the screen says loading
+until the last one fails. The audit takes its picture once the network has been quiet for half a second, so an
+`intercept ... error` rule would give a picture of the loading state under the name error.
+
+States that exist but that the audit cannot reach, because it can answer a request only with `[]`, an error or
+silence:
+
+- Live with no logs: a "No logs were found" panel. The audit's `[]` is a shape the server never sends, and the
+  rail's Live now list fails on it, so the page goes blank.
+- Live with logs but no running session: a "No live session" panel and the five most recent sessions.
+- Sessions with a log folder that holds no session.
+- Session detail when there are no logs at all.
+- Settings with no logs: the usual panels under a "No logs were found" panel.
+- Replay and Guide charts with nothing to draw: each chart is replaced by one sentence.
+- The Accessible display mode, which prints every figure's working and enlarges the controls.
+
+## Audit exceptions
+
+| Selector | Check | Reason |
+| --- | --- | --- |
+| `details:not([open]) > :not(summary), details:not([open]) > :not(summary) *` | overlap | a folded section's content is not drawn, but the audit still measures its boxes; with every section open there is no overlap |
+| `details:not([open]) > :not(summary), details:not([open]) > :not(summary) *` | target-size | as above: not drawn, so nothing to press |
+| `.reveal` | contrast | the Copy button is transparent until its row is hovered or focused; on a touch screen and in Accessible it always shows |
+| `/#/live` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
+| `/#/sessions` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
+| `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
+| `/#/replay` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
+| `/#/settings` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
+| `/#/guide` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
+| `.sr-only` | clipping | text for screen readers, clipped to one pixel on purpose |
