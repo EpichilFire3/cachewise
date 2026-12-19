@@ -1,0 +1,159 @@
+// Pure: the marks of a session's turn strip, where each sits on its row, and what each says. The screen draws what this returns and measures nothing.
+import { MINUTE } from './keepWarm';
+import type { AwayGapView, RequestView, SessionView } from './sessions';
+import { causeLabel, compactCount, formatDuration, formatTime, formatTokens } from './wording';
+
+export interface StripMark {
+  /** Names the request's row in the Requests table: its segment and its place in that segment's log order. */
+  key: string;
+  request: RequestView;
+  segment: number;
+  /** The time since the request before it in log order, across a compaction; 0 when the log runs backwards; null for the first. */
+  gapMs: number | null;
+  prevTs: number | null;
+  /** The break this request is the first at or after the end of; null for any other, a wakeup inside an away gap among them. */
+  breakGap: AwayGapView | null;
+  /** The first request of a segment after the first: a compaction came before it. */
+  isAfterCompaction: boolean;
+}
+
+/** The DOM id of a request's row in the Requests table. */
+export const rowId = (key: string): string => `request-${key}`;
+
+/** The requests of the session's own conversation in log order, the order request gaps are measured in. */
+export function stripMarks(session: Pick<SessionView, 'timelines' | 'awayGaps'>): StripMark[] {
+  const inLog = [...session.timelines]
+    .sort((a, b) => a.segment - b.segment)
+    .flatMap((t) => [...t.requests].sort((a, b) => a.logIndex - b.logIndex).map((request) => ({ request, segment: t.segment })));
+  const byTime = inLog.map((entry, at) => ({ ts: entry.request.ts, at })).sort((a, b) => a.ts - b.ts || a.at - b.at);
+  // Each closed away gap names the first request at or after its end.
+  const endedBy = new Map<number, AwayGapView>();
+  for (const gap of session.awayGaps) {
+    if (gap.end === null) continue;
+    const end = gap.end;
+    const first = byTime.find((entry) => entry.ts >= end);
+    if (first && !endedBy.has(first.at)) endedBy.set(first.at, gap);
+  }
+  return inLog.map(({ request, segment }, at) => {
+    const prev = inLog[at - 1];
+    return {
+      key: `${segment}-${request.logIndex}`,
+      request,
+      segment,
+      gapMs: prev ? Math.max(0, request.ts - prev.request.ts) : null,
+      prevTs: prev?.request.ts ?? null,
+      breakGap: endedBy.get(at) ?? null,
+      isAfterCompaction: prev !== undefined && prev.segment !== segment,
+    };
+  });
+}
+
+/** What a mark's hover and the chart's values table say about its request (Behaviour 30). */
+export function markTip(mark: StripMark): string {
+  const { request: r } = mark;
+  const lines = [`${formatTime(r.ts)}, ${r.model}, ${r.badge}`];
+  lines.push(mark.gapMs === null ? 'the first request' : `${formatDuration(mark.gapMs)} since the request before it`);
+  if (mark.breakGap?.end != null) lines.push(`the first request after a ${formatDuration(mark.breakGap.end - mark.breakGap.start)} break`);
+  if (mark.isAfterCompaction) lines.push('the first request after a compaction');
+  if (r.rewrite) lines.push(`${causeLabel(r.rewrite)}, rewrote ${formatTokens(r.rewrite.tokens)}`);
+  return lines.join('\n');
+}
+
+// A row is 100 wide and every horizontal position is a share of it, so the first render needs no measurement.
+const [START, END] = [4, 96];
+/** The width of one minute on the strip: a gap is drawn from 1 to 10 minutes. */
+const MINUTE_SHARE = 3;
+const MIN_MINUTES = 1;
+const MAX_MINUTES = 10;
+/** Label width: a share per character, worked out for the narrowest panel the page is drawn in (300px), so a label wider than its share could never overlap another at a wider one. */
+const CHAR_SHARE = 2.7;
+const LABEL_PAD = 2;
+const MOST_LANES = 3;
+
+interface PlacedMark {
+  mark: StripMark;
+  x: number;
+}
+
+interface PlacedLabel {
+  /** The centre of the label's box. */
+  x: number;
+  /** 0 is the lane nearest the marks. */
+  lane: number;
+  text: string;
+}
+
+interface PlacedBreak {
+  /** The gap's own space on the strip, where the break mark sits at the centre. */
+  from: number;
+  to: number;
+}
+
+export interface StripRow {
+  marks: PlacedMark[];
+  labels: PlacedLabel[];
+  breaks: PlacedBreak[];
+  /** Where a compaction divider stands. */
+  dividers: number[];
+  lanes: number;
+}
+
+interface Fit {
+  marks: PlacedMark[];
+  labels: PlacedLabel[];
+  breaks: PlacedBreak[];
+  dividers: number[];
+  next: number;
+}
+
+const widthOf = (text: string): number => text.length * CHAR_SHARE + LABEL_PAD;
+
+/** Where a mark would go from `from` on a row whose labels are `taken`, or null when it does not fit: the space runs out of the row, or a label has no free lane. A mark that starts a row has no space before it to draw, unless a break is written there. */
+function fit(mark: StripMark, taken: PlacedLabel[], from: number, isRowStart: boolean): Fit | null {
+  const long = mark.gapMs !== null && mark.gapMs > MAX_MINUTES * MINUTE;
+  const space = mark.gapMs === null ? 0 : Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, mark.gapMs / MINUTE)) * MINUTE_SHARE;
+  const slot = isRowStart && !long ? 0 : space;
+  const x = from + slot;
+  if (x > END) return null;
+  const wanted: { x: number; text: string }[] = [];
+  if (long && mark.gapMs !== null) wanted.push({ x: from + slot / 2, text: formatDuration(mark.gapMs) });
+  if (mark.request.rewrite) wanted.push({ x, text: compactCount(mark.request.rewrite.tokens) });
+  const labels: PlacedLabel[] = [];
+  for (const { x: at, text } of wanted) {
+    const width = widthOf(text);
+    const left = Math.min(100 - width, Math.max(0, at - width / 2));
+    const lane = Array.from({ length: MOST_LANES }, (_, i) => i).find((i) =>
+      [...taken, ...labels].every((l) => l.lane !== i || left >= l.x + widthOf(l.text) / 2 + 1 || left + width + 1 <= l.x - widthOf(l.text) / 2),
+    );
+    if (lane === undefined) return null;
+    labels.push({ x: left + width / 2, lane, text });
+  }
+  return {
+    marks: [{ mark, x }],
+    labels,
+    breaks: long ? [{ from, to: from + slot }] : [],
+    dividers: mark.isAfterCompaction ? [x - MINUTE_SHARE / 2] : [],
+    next: x,
+  };
+}
+
+/** The strip cut into rows: marks in log order at their share of the row's width, a gap drawn from 1 to 10 minutes wide, a longer one at 10 with a break mark and its length written, labels in lanes where none covers another, and a new row where the next mark or label does not fit (Behaviour 27, 28, Failure 45). */
+export function layoutStrip(marks: StripMark[]): StripRow[] {
+  const rows: StripRow[] = [];
+  let x = START;
+  for (const mark of marks) {
+    const last = rows.at(-1);
+    const fitted = last ? fit(mark, last.labels, x, false) : null;
+    const placed = fitted ?? fit(mark, [], START, true);
+    if (!placed) continue;
+    const row = fitted && last ? last : { marks: [], labels: [], breaks: [], dividers: [], lanes: 0 };
+    if (row !== last) rows.push(row);
+    row.marks.push(...placed.marks);
+    row.labels.push(...placed.labels);
+    row.breaks.push(...placed.breaks);
+    row.dividers.push(...placed.dividers);
+    row.lanes = Math.max(0, ...row.labels.map((l) => l.lane + 1));
+    x = placed.next;
+  }
+  return rows;
+}

@@ -23,7 +23,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   one pure function that says whether a request rewrote what the request before
   it had cached and why (its rewrite cause), shared by the session view and the
   totals, which it also sums per cause for the Sessions screen, and it picks the
-  rewrites that send a rewrite alert. `compactionCalls.ts`
+  rewrites that send a rewrite alert. `turnStrip.ts` and `sessionSentence.ts` are the session page's opening: the marks of its own conversation in log order, their rows and labels (every position a share of the row's width), and the sentences about when it went cold. `compactionCalls.ts`
   estimates the cost of each compaction's own call (warm or cold, from the numbers Claude Code
   records with the compaction) and sums those, never into a measured cost. `pricing.ts`
   prices a request from a price-file entry as a point figure or a 0.8x to 1.25x band. `sessions.ts`
@@ -39,7 +39,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
   session-focus helper's address. `projects.ts` derives every project's name and full path from the
-  working folders its sessions record, resolving projects that share a last folder. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the money and time formatting, the cost statement (the tokens a cost prices, then the dollars, in three forms, which Sessions, Session detail, Live, Replay, the Settings notify line and price table, and the notification text and rewrite alert on both channels use; the Guide's worked example, prefix drawings and cost graph use it too), a timeline's
+  working folders its sessions record, resolving projects that share a last folder. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the plain names of the five rewrite causes and the line saying what to do about each (the glossary's term stays in stored and copied data), the money and time formatting, the cost statement (the tokens a cost prices, then the dollars, in three forms, which Sessions, Session detail, Live, Replay, the Settings notify line and price table, and the notification text and rewrite alert on both channels use; the Guide's worked example, prefix drawings and cost graph use it too), a timeline's
   cache window heading and the session name, notify text and rewrite alert text the screens and the server's Windows
   notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
@@ -77,7 +77,8 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
   the figure in Accessible mode), the display mode kept in browser storage under one key
   (`lib/displayMode.ts`, switched by `DisplayModeSwitch.tsx`) and the Copy button that
-  turns a rewrite into a Markdown table (`lib/rewriteTable.ts`), and the one
+  turns a rewrite into a Markdown table (`lib/rewriteTable.ts`), the
+  turn strip (`TurnStrip.tsx`, SVG whose positions are percentages, so it needs no measuring and never scrolls sideways; a press on a mark goes to its row in the Requests table through `ChartTips`' `onPress`), and the one
   capped-list control that every long list ends with (`Capped.tsx`: the first items,
   then a quiet "Show all N" that opens the rest in place). The screen is
   chosen by the URL fragment, and the shell has its own stylesheet. The theme

@@ -63,7 +63,7 @@ cells are semi-condensed (`font-stretch: 87.5%`). `themeType.test.ts` allows no 
 
 The rail shows at 60rem (960px) and above; below that it is a strip across the top. At 40rem (640px) and below the
 Guide's glossary is one column instead of two. The content column is at most 70rem wide. A chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
-the panel is narrower; a table scrolls the same way.
+the panel is narrower; a table scrolls the same way. The session's turn strip is the exception: its positions are shares of its panel's width, its labels sit in lanes so none covers another, and it never scrolls sideways, at 390px included.
 
 ## Screens
 
@@ -74,7 +74,7 @@ ticking sessions.
 | --- | --- | --- | --- |
 | `/#/live` | one card per running session, and what a cache rewrite would cost now | default, loading, error | loading: intercept /api/live loading |
 | `/#/sessions` | every past session with its cost, sortable | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
-| `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
+| `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: when it went cold, the turn strip, rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
 | `/#/replay` | past sessions priced again under other cache policies | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
