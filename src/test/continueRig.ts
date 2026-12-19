@@ -20,7 +20,7 @@ export interface ContinuePage {
   text: () => string;
   /** How many times the list was asked for. */
   asked: () => number;
-  /** What the server answers from now on. */
+  /** The sessions the server answers with from now on, whatever its first answer was. */
   serve: (sessions: ContinueSession[]) => void;
   /** Sends a live snapshot holding these cards down the event stream. */
   push: (cards: LiveCard[]) => Promise<void>;
@@ -58,8 +58,20 @@ function snapshotOf(cards: LiveCard[]): string {
   return JSON.stringify({ logDir, found, now: NOW, cards, settings, receipts });
 }
 
-export async function openContinue(sessions: ContinueSession[], mode: 'regular' | 'accessible' = 'regular'): Promise<ContinuePage> {
-  const server = { sessions, asked: 0 };
+/** What the server answers until `serve` is called: the sessions, that no logs were found, or a server error. */
+export type FirstAnswer = 'sessions' | 'noLogs' | 'error';
+
+function answerOf(kind: FirstAnswer, sessions: ContinueSession[]): Response {
+  if (kind === 'error') return new Response('Internal Server Error', { status: 500 });
+  return Response.json(kind === 'noLogs' ? { ...responseOf([]), found: false } : responseOf(sessions));
+}
+
+export async function openContinue(
+  sessions: ContinueSession[],
+  mode: 'regular' | 'accessible' = 'regular',
+  first: FirstAnswer = 'sessions',
+): Promise<ContinuePage> {
+  const server = { sessions, kind: first, asked: 0 };
   const streams: EventTarget[] = [];
   const screen: { show: (open: boolean) => void } = { show: () => undefined };
   const cache: { clear: () => void } = { clear: () => undefined };
@@ -96,7 +108,7 @@ export async function openContinue(sessions: ContinueSession[], mode: 'regular' 
       const path = pathOf(input);
       if (path !== '/api/continue') return Promise.reject(new Error(`unhandled request: ${path}`));
       server.asked += 1;
-      return Promise.resolve(Response.json(responseOf(server.sessions)));
+      return Promise.resolve(answerOf(server.kind, server.sessions));
     });
     const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
     const { setDisplayMode } = await import('../ui/lib/displayMode');
@@ -127,6 +139,7 @@ export async function openContinue(sessions: ContinueSession[], mode: 'regular' 
     asked: () => server.asked,
     serve: (next) => {
       server.sessions = next;
+      server.kind = 'sessions';
     },
     push: async (cards) => {
       const stream = streams[0];
