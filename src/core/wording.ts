@@ -186,11 +186,13 @@ const ADVICE: Record<Exclude<RewriteCause, 'unknown'>, string> = {
 
 const MISSING_DETAIL = 'A request record is missing, so a change could not be seen. Newer Claude Code versions write them.';
 const NO_CHANGE = 'Both request records show no change, so there is nothing to change on your side.';
+/** The two reasons of an unknown cause given as alternatives, for a total over many rewrites. */
+const EITHER_REASON = 'either a request record is missing, so a change could not be seen, or both records show no change.';
 
-/** The line saying what to do about a cause; an unknown one gives the explanation of its reason, or of both when the reason is not known (a total over many rewrites). */
+/** The line saying what to do about a cause; an unknown one gives the explanation of its reason, or, when the reason is not known (a total over many rewrites), the two as alternatives. */
 export function causeAdvice(cause: RewriteCause, isDetailMissing?: boolean): string {
   if (cause !== 'unknown') return ADVICE[cause];
-  return `Nothing to do: ${isDetailMissing === undefined ? `${MISSING_DETAIL} ${NO_CHANGE}` : isDetailMissing ? MISSING_DETAIL : NO_CHANGE}`;
+  return `Nothing to do: ${isDetailMissing === undefined ? EITHER_REASON : isDetailMissing ? MISSING_DETAIL : NO_CHANGE}`;
 }
 
 /** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs as cost statements (Behaviour 17, 21). */
