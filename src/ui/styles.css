@@ -189,6 +189,7 @@ pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(
 div.bar { gap: var(--space-1); }
 .bar-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space); }
 div.bar .meter { cursor: default; }
+.meter.memory::before { background: var(--heat-4); }
 .meter.disk::before { background: var(--muted); }
 .fuse-row { display: grid; gap: var(--space-1); }
 .fuse { position: relative; height: var(--space-2); border-radius: var(--radius); background: var(--head); overflow: hidden; }
