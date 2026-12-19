@@ -13,7 +13,7 @@ import { HowItWorks } from '../ui/screens/HowItWorks';
 import { inMode } from './chartTipsRig';
 import { settle } from './detailsRig';
 import { type ModePage, restoreStorage } from './displayModeRig';
-import { elementsIn, focusOnto } from './fakePage';
+import { elementsIn, FakeElement, type FakeNode, focusOnto } from './fakePage';
 import { jsonl, T0 } from './jsonl';
 import { tipsOn } from './moneyScan';
 import { PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
@@ -63,6 +63,24 @@ async function dragTo(page: ModePage, minutes: number): Promise<void> {
   await settle();
 }
 
+/** The text under a node with every popover left out, a tag read as a space. */
+function seenIn(node: FakeNode): string {
+  if (node.nodeType === 3) return node.nodeValue ?? '';
+  if (node instanceof FakeElement && node.hasAttribute('popover')) return '';
+  return ` ${node.childNodes.map(seenIn).join('')} `;
+}
+
+/** What a reader sees of the panel whose heading starts with the words: the smallest element that holds the heading and every caption. */
+function panelOf(page: ModePage, heading: string, captions: string[]): string {
+  const start = elementsIn(page.root).findLast((e) => said(seenIn(e)).startsWith(heading));
+  if (start === undefined) throw new Error(`no heading starts with "${heading}"`);
+  for (let node: FakeNode | null = start; node !== null; node = node.parentNode) {
+    const text = said(seenIn(node));
+    if (captions.every((caption) => text.includes(caption))) return text;
+  }
+  throw new Error(`no panel under "${heading}" holds the captions ${captions.join(' and ')}`);
+}
+
 describe('the worked example', () => {
   const READ = '100,000 tokens (about $0.01 at api prices)';
   const WRITTEN = '100,000 tokens (about $0.16 to $0.25 at api prices)';
@@ -98,6 +116,22 @@ describe('the worked example', () => {
   // Behaviour 7 quotes the phrase of the graph's panel.
   it('says "Cost of the next message at API prices"', () => {
     expect(said(renderSeeded(replayOf([oneWrite()]), createElement(HowItWorks), NOW))).toContain('cost of the next message at api prices');
+  });
+
+  // Behaviour 7 and 23: the panel's heading or a sentence above the drawings says it, so the captions, in the short form, do not.
+  it('says at API prices once in the panel of the warm and cold drawings, before their captions', async () => {
+    const panel = await inMode(
+      'regular',
+      howItWorks,
+      async (page) => {
+        await dragTo(page, 60);
+        return panelOf(page, 'the prefix, warm and cold', [READ_SHORT, WRITE_SHORT]);
+      },
+      replayOf([oneWrite()]),
+    );
+    const aboveCaptions = panel.slice(0, Math.min(panel.indexOf(READ_SHORT), panel.indexOf(WRITE_SHORT)));
+
+    expect({ inPanel: count(panel, 'at api prices'), aboveCaptions: count(aboveCaptions, 'at api prices') }).toEqual({ inPanel: 1, aboveCaptions: 1 });
   });
 });
 
