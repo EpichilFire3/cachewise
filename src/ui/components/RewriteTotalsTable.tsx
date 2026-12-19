@@ -1,5 +1,5 @@
 import type { RewriteTotals } from '../../core/rewrites';
-import { formatTime, totalStatement, unpricedTokens, type CostTotal } from '../../core/wording';
+import { causeAdvice, causeName, formatTime, totalStatement, unpricedTokens, type CostTotal } from '../../core/wording';
 import { COMPACTION_NOTE, formatTokens } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { Tip } from './Tip';
@@ -35,7 +35,8 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
                 {causes.map((c) => (
                   <TipRow cols={4} key={c.cause}>
                     <td>
-                      {c.cause}
+                      {causeName(c.cause)}
+                      {c.count > 0 && <small className="block">{causeAdvice(c.cause)}</small>}
                       {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
                       {c.cause === 'expiry' && (
                         <>

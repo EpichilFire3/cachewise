@@ -2,7 +2,7 @@
 import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
 import type { Money, Window } from './pricing';
-import type { AlertRewrite, Rewrite } from './rewrites';
+import type { AlertRewrite, Rewrite, RewriteCause } from './rewrites';
 import { tokenTotal, type CostInputs, type RunTask, type TimelineView } from './sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
@@ -158,10 +158,39 @@ export function windowHeading(timeline: Pick<TimelineView, 'requests'>): string 
   return timeline.requests.some((r) => r.tokens.writeUnsplit > 0) ? `window ${NOT_IN_LOG}` : 'no cache write';
 }
 
-/** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
+/** What each rewrite cause is called wherever a person reads it; the glossary's term stays in stored and copied data (Behaviour 32, 33). */
+const CAUSE_NAMES: Record<RewriteCause, string> = {
+  compaction: 'Conversation compacted',
+  expiry: 'Cache timed out',
+  'model switch': 'Model changed',
+  'early prefix change': 'Start of the prompt changed',
+  unknown: 'Cause not found',
+};
+
+/** The plain name of a cause alone, for a count of rewrites that have no one change to name. */
+export const causeName = (cause: RewriteCause): string => CAUSE_NAMES[cause];
+
+/** The rewrite cause as the page words it; an early prefix change names what changed and an unknown one says which of its two reasons applies. */
 export function causeLabel(r: Rewrite): string {
-  if (r.cause === 'unknown') return r.isDetailMissing ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
-  return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
+  const name = CAUSE_NAMES[r.cause];
+  if (r.cause === 'unknown') return `${name}: ${r.isDetailMissing ? 'the log lacks the detail' : 'nothing in the request changed'}`;
+  return r.cause === 'early prefix change' ? `${name}: ${r.changed.join(', ')}` : name;
+}
+
+const ADVICE: Record<Exclude<RewriteCause, 'unknown'>, string> = {
+  compaction: 'Nothing to fix: a summary is a new start. Compacting just before a break, while the cache is warm, costs less than compacting after it.',
+  expiry: 'Come back inside the cache window, or use the 1-hour window. Notify before cold, in Settings, can call you back in time.',
+  'model switch': 'Pick the model at the start: each model keeps a cache of its own.',
+  'early prefix change': 'Change tools, MCP servers, the system prompt and settings between sessions, not during one.',
+};
+
+const MISSING_DETAIL = 'A request record is missing, so a change could not be seen. Newer Claude Code versions write them.';
+const NO_CHANGE = 'Both request records show no change, so there is nothing to change on your side.';
+
+/** The line saying what to do about a cause; an unknown one gives the explanation of its reason, or of both when the reason is not known (a total over many rewrites). */
+export function causeAdvice(cause: RewriteCause, isDetailMissing?: boolean): string {
+  if (cause !== 'unknown') return ADVICE[cause];
+  return `Nothing to do: ${isDetailMissing === undefined ? `${MISSING_DETAIL} ${NO_CHANGE}` : isDetailMissing ? MISSING_DETAIL : NO_CHANGE}`;
 }
 
 /** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs as cost statements (Behaviour 17, 21). */
