@@ -2,7 +2,7 @@ import { createElement, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { vi } from 'vitest';
-import { usePlayback } from '../ui/lib/usePlayback';
+import { type PlaybackShape, usePlayback } from '../ui/lib/usePlayback';
 
 // Runs usePlayback in a mounted component that draws nothing. The suite has no browser, so the parts of
 // one React and the hook reach for are faked here: the window, a container that takes listeners and no
@@ -70,12 +70,13 @@ export interface Rig {
   unmount: () => void;
 }
 
-export function mountPlayback({ start, max, reduced = false }: { start: number; max: number; reduced?: boolean }): Rig {
+/** Without a `shape`, the hook's own default: the Guide's time away. */
+export function mountPlayback({ start, max, reduced = false, shape }: { start: number; max: number; reduced?: boolean; shape?: PlaybackShape }): Rig {
   const root = createRoot(fakeBrowser(reduced));
   const seen: { value: number; playback: ReturnType<typeof usePlayback> }[] = [];
   function Probe(): null {
     const [value, setValue] = useState(start);
-    seen.push({ value, playback: usePlayback(value, max, setValue) });
+    seen.push({ value, playback: usePlayback(value, max, setValue, shape) });
     return null;
   }
   const latest = () => {
