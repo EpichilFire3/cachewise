@@ -6,7 +6,7 @@ import { MIN_HISTORY } from '../core/keepWarm';
 import { inputTotal, type LiveCard } from '../core/live';
 import { closedAwayGaps } from '../core/replay';
 import type { RewriteCause } from '../core/rewrites';
-import { sessionRequests as allRequests, tokenTotal, type RequestView, type SessionView } from '../core/sessions';
+import { sessionRequests as allRequests, type RequestView, type SessionView } from '../core/sessions';
 import type { ReplayResponse, SessionsResponse } from '../server/app';
 import { sampleText } from '../server/buildDemoLogs';
 import { TICKER_SESSIONS } from '../server/demo';
@@ -91,9 +91,6 @@ function sampleRequests(view: SessionView, startedAt: number): RequestView[] {
 
 /** The requests after an instant, by time. */
 const after = (requests: RequestView[], at: number): RequestView[] => requests.filter((r) => r.ts > at);
-
-/** Tokens a request carries in: uncached input, reads and writes, its output left out (ledger Ruling 9). */
-const contextOf = (r: RequestView): number => tokenTotal(r.tokens) - r.tokens.output;
 
 function lastOf(requests: RequestView[]): RequestView {
   const last = requests.at(-1);
@@ -266,7 +263,7 @@ describe('the sample sessions', () => {
             Math.max(
               ...allRequests(s)
                 .filter((r) => r.ts < start)
-                .map(contextOf),
+                .map((r) => inputTotal(r.tokens)),
             ) > 200_000,
         )
         .map((s) => s.id),
@@ -301,7 +298,7 @@ describe('the stories', () => {
     const view = viewOf(rig, S1);
     const gapStart = view.awayGaps.find((g) => g.end === lunch)?.start ?? NaN;
 
-    const context = contextOf(lastOf(sampleRequests(view, start).filter((r) => r.ts <= gapStart)));
+    const context = inputTotal(lastOf(sampleRequests(view, start).filter((r) => r.ts <= gapStart)).tokens);
 
     expect(context).toBeGreaterThanOrEqual(135_000);
     expect(context).toBeLessThanOrEqual(165_000);
@@ -559,7 +556,7 @@ describe('the ticker', () => {
   it.each(ticked)("gives the ticker about $key's final context", async ({ index, id }) => {
     const rig = await demoApp(start);
 
-    const final = contextOf(lastOf(sampleRequests(viewOf(rig, id), start)));
+    const final = inputTotal(lastOf(sampleRequests(viewOf(rig, id), start)).tokens);
 
     expect(TICKER_SESSIONS[index].context).toBeGreaterThanOrEqual(final * 0.98);
     expect(TICKER_SESSIONS[index].context).toBeLessThanOrEqual(final * 1.02);
