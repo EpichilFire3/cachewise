@@ -28,12 +28,14 @@ const tableRows = (text: string): string[] => text.split('\n').filter((line) => 
 // The text under the first heading that names `title`, up to the next heading of the same or a higher level.
 const sectionOf = (text: string, title: RegExp): string => {
   const lines = text.split('\n');
-  const levelOf = (line: string): number => /^(#{1,6})[ \t]+/.exec(line)?.[1].length ?? 0;
+  const levelOf = (line: string): number => /^(#{1,6})[ \t]+/.exec(line)?.[1]?.length ?? 0;
   const start = lines.findIndex((line) => levelOf(line) > 0 && title.test(line));
   if (start < 0) return '';
-  const level = levelOf(lines[start]);
+  const [heading, ...following] = lines.slice(start);
+  if (heading === undefined) return '';
+  const level = levelOf(heading);
   const body: string[] = [];
-  for (const line of lines.slice(start + 1)) {
+  for (const line of following) {
     const next = levelOf(line);
     if (next > 0 && next <= level) break;
     body.push(line);
