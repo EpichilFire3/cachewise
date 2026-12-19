@@ -10,7 +10,7 @@ import { Shell } from '../ui/Shell';
 import { getJson, loadFixture, removeTempDirs } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN, PRICES, workingSession } from './replayFixtures';
-import { renderSeeded } from './screens';
+import { renderSeeded, withoutPopovers } from './screens';
 import { liveResponse, NOW } from './shellFixtures';
 
 // Spec Behaviour 9 and 10, Failure 38 and 39: the table that ends the Replay screen and the one line
@@ -45,6 +45,13 @@ const TWENTY: HookRow = {
   ceiling: { count: 65, money: point(43.21), tokens: 4_700_000, pricedTokens: 4_700_000 },
   backInTime: 77,
   neverResumed: 14,
+};
+
+/** TEN with no price for any near miss: the ceiling's money is on its 31 later returns alone, 2,800,000 of its 5,100,000 tokens. */
+const UNPRICED_NEAR_MISSES: HookRow = {
+  ...TEN,
+  nearMisses: { count: 41, money: point(0), tokens: 2_300_000, pricedTokens: 0 },
+  ceiling: { count: 72, money: point(28.18), tokens: 5_100_000, pricedTokens: 2_800_000 },
 };
 
 function hookAt(current: number, unpricedGaps = 0): Hook {
@@ -134,6 +141,19 @@ describe('HookLine', () => {
 
   it.each(rows)('reads the row of the current M, $current', ({ current, line }) => {
     expect(lineOf(render(createElement(HookLine, { hook: hookAt(current) })))).toContain(line);
+  });
+
+  // Spec e2-tokens-first Behaviour 7 and 20: "at API prices" comes once, with the first dollar figure, which is the ceiling's here.
+  it('says at API prices on the ceiling when no near miss has a price', () => {
+    const line = lineOf(withoutPopovers(render(createElement(HookLine, { hook: { ...hookAt(10, 41), rows: [UNPRICED_NEAR_MISSES] } }))));
+
+    expect(line).toContain(
+      '10 minutes before cold: 6.0 notifies a day, near misses at most 2,300,000 tokens (no price for this model), ceiling 2,800,000 tokens (about $28.18 more at api prices)',
+    );
+    expect({ times: line.split('at api prices').length - 1, firstDollar: line.indexOf('$') === line.indexOf('$28.18') }).toEqual({
+      times: 1,
+      firstDollar: true,
+    });
   });
 });
 
