@@ -15,6 +15,7 @@
 .shell-live li .working { flex-basis: 100%; }
 .shell-live a { flex: 1 1 0; min-width: 0; display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
 .shell-live a:hover { text-decoration: underline; }
+.shell-live .icon-label > span:not(.icon) { color: var(--fg); }
 .shell-foot { display: none; margin-top: auto; padding-top: var(--space); border-top: 1px solid var(--line); }
 
 @media (min-width: 60rem) {
