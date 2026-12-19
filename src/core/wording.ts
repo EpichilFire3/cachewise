@@ -157,17 +157,20 @@ export function causeLabel(r: Rewrite): string {
   return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
 }
 
-/** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs (Behaviour 17). */
+/** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs as cost statements (Behaviour 17, 21). */
 export function noticeText(notice: Notice): { title: string; body: string } {
   const left = notice.expiresAt - notice.at;
   const warmth = left > 0 ? `${Math.ceil(left / MINUTE)} min left before cold` : `cold since ${formatDayTime(notice.expiresAt)}`;
-  const wake = notice.wake ? `wake now ${formatMoney(notice.wake.now, 2)}, after expiry ${formatMoney(notice.wake.cold, 2)}` : 'no price for this model';
-  return { title: sessionName(notice), body: `${warmth}\n${wake}` };
+  const { wake } = notice;
+  const costs = wake
+    ? `wake now re-reads ${costStatement(wake.tokens, wake.now, { form: 'full', decimals: 2 })}, after expiry rewrites ${costStatement(wake.tokens, wake.cold, { decimals: 2 })}`
+    : 'no price for this model';
+  return { title: sessionName(notice), body: `${warmth}\n${costs}` };
 }
 
-/** The words of a rewrite alert, the same on both channels: the session, the conversation, the cause and what changed, the rewritten tokens and the extra cost. */
+/** The words of a rewrite alert, the same on both channels: the session, the conversation, the cause and what changed, then the rewritten tokens with the extra cost they price. */
 export function alertText({ session, run, rewrite }: AlertRewrite): { title: string; body: string } {
   const conversation = run ? runName(run.task, session) : 'the session';
-  const cost = rewrite.extra ? formatMoney(rewrite.extra) : 'no price';
-  return { title: `Rewrite alert: ${sessionName(session)}`, body: `${conversation}: ${causeLabel(rewrite)}\n${formatTokens(rewrite.tokens)} rewritten, extra cost ${cost}` };
+  const rewrote = costStatement(rewrite.tokens, rewrite.extra, { form: 'full', more: true, decimals: 2 });
+  return { title: `Rewrite alert: ${sessionName(session)}`, body: `${conversation}: ${causeLabel(rewrite)}\nrewrote ${rewrote}` };
 }
