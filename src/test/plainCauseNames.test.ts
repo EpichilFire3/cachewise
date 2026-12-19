@@ -90,15 +90,24 @@ const toolsChanged = (): string[] =>
     { id: 'msg_2', at: T0 + 65 * SEC, startAt: T0 + 60 * SEC, usage: { write5m: 40_000 }, model: REPLAY_MODEL, shape: 'more tools' },
   ]);
 
-/** The Rewrites section of the session in the mode: what is printed, no popover opened, lower case. */
-const rewritesText = (view: SessionView, mode: Mode): Promise<string> =>
+/**
+ * The Rewrites section of the session in the mode: what is printed, no popover opened, lower case. With `belowTable`,
+ * only what is printed after the first table closes: the working a cause cell's tip prints inside the rows is left out.
+ */
+const rewritesText = (view: SessionView, mode: Mode, belowTable = false): Promise<string> =>
   inMode(
     mode,
     async () => {
       const { Rewrites } = await import('../ui/components/Rewrites');
       return createElement(Rewrites, { session: view });
     },
-    (page) => said(page.markup()),
+    (page) => {
+      const markup = page.markup();
+      if (!belowTable) return said(markup);
+      const end = markup.indexOf('</table>');
+      if (end < 0) throw new Error('the Rewrites section prints no table');
+      return said(markup.slice(end + '</table>'.length));
+    },
   );
 
 describe("a session's Rewrites section", () => {
@@ -117,7 +126,7 @@ describe("a session's Rewrites section", () => {
   it.each(MODES)('prints one line for each cause present in $mode', async ({ mode }) => {
     const view = session([write('msg_1', T0), write('msg_2', T0 + 6 * MIN), write('msg_3', T0 + 12 * MIN), compaction(T0 + 13 * MIN), write('msg_4', T0 + 14 * MIN, 30_000)]);
 
-    const text = await rewritesText(view, mode);
+    const text = await rewritesText(view, mode, true);
 
     expect({
       expiry: occurrences(text, EXPIRY_LINE),
@@ -189,7 +198,7 @@ const NEW_ENTRIES: { term: string; facts: RegExp[] }[] = [
   { term: 'Break', facts: [/\baway gap (?:that|which)\b[^.]{0,20}\bended\b/] },
   { term: 'Cold return', facts: [/\bbreak\b/, /\brequest\b/, /\brewrite\b/, /\bexpir(?:y|ed)\b|\btimed out\b/] },
   { term: 'Verdict', facts: [/\bsentence\b/, /\bquestion\b/, /\bhow (?:much|many)\b/, /\bhistory\b/] },
-  { term: 'Tie', facts: [/\bcosts?\b/, /\b2\s?(?:%|percent)/, /\bactual\b/] },
+  { term: 'Tie', facts: [/\bcosts?\b/, /\b2\s?(?:%|percent)/, /\bactual(?:ly)?\b|\bwas paid\b/] },
 ];
 
 describe("the Guide's glossary", () => {

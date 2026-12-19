@@ -172,7 +172,10 @@ describe('expiry rewrites with no price', () => {
   it('gives all the tokens, the cost of the priced ones and how many have no price', () => {
     const text = first(session([req('msg_1', T0, write(40_000)), req('msg_2', T0 + 6 * MIN, write(40_000)), unpriced('msg_3', T0 + 12 * MIN, write(30_000))]));
 
-    expect(['went cold 2 times', '70,000 tokens', '$0.0460 more', '30,000 tokens', 'no price'].filter((part) => !text.includes(part))).toEqual([]);
+    // The 30,000 without a price is tied to "no price" in the sentence; no wording is quoted, so within 60 characters either way.
+    const unpricedTied = /30,000[\s\S]{0,60}no price|no price[\s\S]{0,60}30,000/.test(text);
+
+    expect({ missing: ['went cold 2 times', '70,000 tokens', '$0.0460 more'].filter((part) => !text.includes(part)), unpricedTied }).toEqual({ missing: [], unpricedTied: true });
   });
 });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionView } from '../core/sessions';
 import { layoutStrip, markTip, stripMarks, type StripMark, type StripRow } from '../core/turnStrip';
 import { compaction, humanPrompt, SEC, T0, taskNotification } from './jsonl';
@@ -179,6 +179,15 @@ describe('the rows of the strip', () => {
 });
 
 describe('what a mark says', () => {
+  // A time is shown in the machine's zone (fullTimestamps.test.ts); pinned to UTC so the clock reads off the instant.
+  beforeEach(() => {
+    vi.stubEnv('TZ', 'UTC');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   /** The second request comes 9 minutes after the first, 2 minutes after a 7-minute break ended; the third a minute on. */
   const tips = (): string[] =>
     stripMarks(
@@ -190,9 +199,9 @@ describe('what a mark says', () => {
       ]),
     ).map((mark) => markTip(mark).toLowerCase());
 
-  // T0 is on the hour, so the second request's clock time ends in :09.
+  // In UTC the second request's clock time is 10:09:00.
   const facts: { fact: string; marker: RegExp }[] = [
-    { fact: 'its time', marker: /:09\b/ },
+    { fact: 'its time', marker: /\b10:09:00\b/ },
     { fact: 'its model', marker: /model-r/ },
     { fact: 'that it was cold', marker: /\bcold\b/ },
     { fact: 'the time since the request before it', marker: /\b9[ -]?min/ },
