@@ -25,8 +25,8 @@ export function useRefreshContinue(): (cards: LiveCard[]) => void {
   return useCallback(
     (cards) => {
       const held = queryClient.getQueryData<ContinueResponse>(keys.continue);
-      // With no list yet its own first fetch is under way, and asking again would restart it.
-      if (!held) return;
+      // With no list yet its own first fetch is under way, and asking again would restart it; with no logs there is nothing to compare.
+      if (!held?.found) return;
       const lastOf = new Map(held.sessions.map((s) => [s.id, s.lastTs]));
       if (cards.some((card) => lastOf.get(card.sessionId) !== card.lastTs)) void queryClient.invalidateQueries({ queryKey: keys.continue });
     },
