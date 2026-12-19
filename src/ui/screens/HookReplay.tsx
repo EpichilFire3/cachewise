@@ -17,12 +17,14 @@ export function HookLine({ hook }: { hook: Hook }) {
   const row = hook.rows.find((r) => r.current);
   if (!row) return <p className="empty">{NO_GAPS}</p>;
   const [near, ceiling] = [stakeTotal(row.nearMisses), stakeTotal(row.ceiling)];
+  // Near misses with nothing priced state no dollars, so "at API prices" is first met in the ceiling (Behaviour 7).
+  const ceilingForm = near.pricedTokens === 0 && near.tokens > 0 ? 'full' : 'plain';
   return (
     <p>
       <Tip tip={`the hook replay's row for ${formatMinuteCount(row.minutes)}: every away gap of the loaded history, ${MOST_SAVED}`}>
         {formatMinuteCount(row.minutes)} before cold: {row.perDay.toFixed(1)} notifies a day, near misses at most{' '}
         {totalStatement(near, { form: 'full', more: true, decimals: 2 })}
-        {unpricedTokens(near)}, ceiling {totalStatement(ceiling, { more: true, decimals: 2 })}
+        {unpricedTokens(near)}, ceiling {totalStatement(ceiling, { form: ceilingForm, more: true, decimals: 2 })}
         {unpricedTokens(ceiling)}
       </Tip>
     </p>
