@@ -44,7 +44,7 @@ the second is the dark scheme's.
 | `--s2` | colour | #7281fb / #886de9 | chart series 2 |
 | `--s3` | colour | #5937af / #e7dd23 | chart series 3 |
 | `--s4` | colour | #d0750a / #eeaafe | chart series 4 |
-| `--s5` | colour | #8c8c8c / #e4e4e4 | chart series 5, the dashed reference line |
+| `--s5` | colour | #8c8c8c / #e4e4e4 | chart series 5 |
 | `--stroke` | stroke | 2px | chart lines and outlines of blocks |
 | `--grid-weight` | stroke | 1px | chart grid lines |
 
@@ -62,8 +62,11 @@ cells are semi-condensed (`font-stretch: 87.5%`). `themeType.test.ts` allows no 
 ### Layout
 
 The rail shows at 60rem (960px) and above; below that it is a strip across the top. At 40rem (640px) and below the
-Guide's glossary is one column instead of two. The content column is at most 70rem wide. A chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
-the panel is narrower; a table scrolls the same way.
+Guide's glossary is one column instead of two. The content column is at most 70rem wide. A line chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
+the panel is narrower; a table scrolls the same way. The ranked bars of Replay ("Which policy is cheapest?") are one drawing per row, as wide as
+the panel with positions as shares of its width, so they fit at any width with text at its normal size and never scroll sideways. A
+bar's direction carries cheaper or dearer (left of the centre line, an arrow cue), the series colour is only the mark's fill, and a ping
+policy's bar is an outline.
 
 ## Screens
 
@@ -72,15 +75,16 @@ ticking sessions.
 
 | Route | Purpose | States | How each state is reached |
 | --- | --- | --- | --- |
+| `/#/` | orient, then operate: what cachewise is, the time-away slider, the last 7 days of returns, three links | default, replay-loading, week-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading |
 | `/#/live` | one card per running session, and what a cache rewrite would cost now | default, loading, error | loading: intercept /api/live loading |
 | `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it, buttons to name, pin or drop it, and below the list a Stale shelf of sessions idle for two days or more that asks "Keep or drop?" | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
 | `/#/sessions` | All sessions: every past session with its cost, sortable, showing the names you gave and a dropped mark with Undo, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
 | `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
-| `/#/replay` | past sessions priced again under other cache policies | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+| `/#/replay` | operate: a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/concept` | persuade: a simulation of saves for local models, in eight captioned beats, with what exists today and what the idea needs; not in the rail | default, walk-away, quicksave, hibernate, hours-pass, continue, restore, fork | walk-away: url /#/concept/walk-away; quicksave: url /#/concept/quicksave; hibernate: url /#/concept/hibernate; hours-pass: url /#/concept/hours-pass; continue: url /#/concept/continue; restore: url /#/concept/restore; fork: url /#/concept/fork |
-| `/#/no-such-page` | the screen for a fragment that names no page: "No such page" and a link to Live | default | |
+| `/#/no-such-page` | the screen for a fragment that names no page: "No such page" and a link to Home | default | |
 
 `error` has no way on purpose. A failed request is retried after 1, 2 and 4 seconds, and the screen says loading
 until the last one fails. The audit takes its picture once the network has been quiet for half a second, so an
@@ -89,6 +93,10 @@ until the last one fails. The audit takes its picture once the network has been 
 States that exist but that the audit cannot reach, because it can answer a request only with `[]`, an error or
 silence:
 
+- Home's last 7 days with no logs ("No logs were found"), with no session in the period, with sessions but no return, and with returns that were all warm. The audit's `[]` is a shape the server never sends. The demo's own week, with cold returns and the costliest linked to its session, is the default state and the audit renders it.
+- Home's slider moved past the window: the sentence, the first row of blocks and the marker on the graph are all cold. The audit never moves the slider.
+- Home's cold returns with some or no price: the extra cost is only the priced part, and a return with no price says so. The demo's returns all have a price.
+- Home with the replay or the week failing: that section says what could not be loaded and the rest shows.
 - Live with no logs: a "No logs were found" panel. The audit's `[]` is a shape the server never sends, and the
   rail's Live now list fails on it, so the page goes blank.
 - Live with logs but no running session: a "No live session" panel and the five most recent sessions.
@@ -107,6 +115,7 @@ silence:
 | `details:not([open]) > :not(summary), details:not([open]) > :not(summary) *` | overlap | a folded section's content is not drawn, but the audit still measures its boxes; with every section open there is no overlap |
 | `details:not([open]) > :not(summary), details:not([open]) > :not(summary) *` | target-size | as above: not drawn, so nothing to press |
 | `.reveal` | contrast | the Copy button is transparent until its row is hovered or focused; on a touch screen and in Accessible it always shows |
+| `/#/` | not-reached | the error text shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/live` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/continue` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/sessions` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |

@@ -159,8 +159,9 @@ describe('Against actual', () => {
 });
 
 describe('chart panels', () => {
-  // Behaviour 7 quotes each phrase. Forty away gaps, so the next-ping chart is drawn.
-  const phrases = [{ phrase: 'Cumulative cost at API prices' }, { phrase: 'Cost of one gap at API prices' }, { phrase: 'Value of the next ping at API prices' }];
+  // Behaviour 7 quotes the middle phrase; ticket #71 Behaviour 22 and 23 quote the headings of the other two
+  // charts. Forty away gaps, so the next-ping chart is drawn.
+  const phrases = [{ phrase: 'When did the difference build up?' }, { phrase: 'Cost of one gap at API prices' }, { phrase: 'How long were pings worth sending?' }];
 
   it.each(phrases)('says "$phrase"', ({ phrase }) => {
     const text = said(screenOf({ ...replay(), charts: chartsOf(nonBusyGaps()).charts }));

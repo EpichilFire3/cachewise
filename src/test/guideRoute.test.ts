@@ -85,9 +85,11 @@ describe('Guide route', () => {
 });
 
 describe('Guide in the rail', () => {
-  // Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay, Settings, Guide."
-  it('links live, continue, replay, settings and guide in that order', () => {
-    expect(screenLinks(shell({ name: 'replay' }))).toEqual(['#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
+  // LPS-01 spec item 2: "Home is the first link of the rail, labelled "Home", and is marked as the current
+  // page on Home." Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay,
+  // Settings, Guide." Together: Home, Live, Continue, Replay, Settings, Guide.
+  it('links home, live, continue, replay, settings and guide in that order', () => {
+    expect(screenLinks(shell({ name: 'replay' }))).toEqual(['#/', '#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
   });
 
   it('names the link to #/guide Guide', () => {

@@ -6,6 +6,7 @@ import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
 import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
 import { coldSince, type HookRecord } from '../core/live';
+import { weekOf, type Week } from '../core/week';
 import { addCostInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 import type { Live } from './live';
@@ -62,6 +63,12 @@ export interface ReplayResponse {
   replay: ReplayResult;
   /** The hook replay, which ends the Replay screen. */
   hook: HookReplay;
+}
+
+export interface WeekResponse {
+  logDir: string;
+  found: boolean;
+  week: Week;
 }
 
 export interface SettingsResponse {
@@ -159,6 +166,12 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
     const history = current();
     if (replay?.of !== history) replay = { of: history, result: replayHistory(history.sessions, history.prices) };
     const body: ReplayResponse = { logDir: history.logDir, found: history.found, replay: replay.result, hook: hookReplay(history) };
+    return c.json(body);
+  });
+
+  app.get('/api/week', (c) => {
+    const history = current();
+    const body: WeekResponse = { logDir: history.logDir, found: history.found, week: weekOf(history.sessions, Date.now()) };
     return c.json(body);
   });
 

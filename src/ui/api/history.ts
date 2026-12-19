@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 import type { LiveCard } from '../../core/live';
 import type { MarksRequest, MarksResponse } from '../../core/marks';
-import type { ContinueResponse, ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../../server/app';
+import type { ContinueResponse, ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse, WeekResponse } from '../../server/app';
 import { apiGet, apiSend, isNotFound } from '../lib/api';
 
 const keys = {
@@ -10,6 +10,7 @@ const keys = {
   continue: ['continue'] as const,
   session: (id: string) => ['sessions', id] as const,
   replay: ['replay'] as const,
+  week: ['week'] as const,
   settings: ['settings'] as const,
 };
 
@@ -61,6 +62,8 @@ export const useSession = (id: string) =>
   });
 
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => apiGet<SettingsResponse>('/api/settings') });
+
+export const useWeek = () => useQuery({ queryKey: keys.week, queryFn: () => apiGet<WeekResponse>('/api/week') });
 
 export const useReplay = () => useQuery({ queryKey: keys.replay, queryFn: () => apiGet<ReplayResponse>('/api/replay') });
 

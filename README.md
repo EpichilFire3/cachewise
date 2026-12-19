@@ -38,8 +38,9 @@ Then open <http://127.0.0.1:4178>. Demo mode serves a made-up sample, never read
 
 ## What you get
 
-The interface has five screens.
+The interface has six screens, and opens on Home.
 
+- **Home**: what cachewise is, a time-away slider that shows what a break costs at any length, and what the returns of the last 7 days found: how many times you came back to a cold cache, how many tokens that read from scratch, and the costliest one. New here? To set up the status line and the notification, see [Paste the hook snippet](#paste-the-hook-snippet).
 - **Live** (the live view): one card for each session running now, with its cache countdown, what the next prompt costs warm and cold, and, once there is enough history for it, whether it is worth returning before the cache goes cold.
 - **Continue**: one card for each past session that made a request of its own, with how long ago you left it, how much context it holds, whether its cache is warm or cold, what waking it costs, and a button that copies the command that reopens it (`claude --resume` and the session's id). cachewise never runs that command. A card can be given a name of your own, pinned or dropped, and a drop can be undone; a session whose last request is 48 hours old or more, and that is not pinned, moves to a Stale shelf below the list that asks "Keep or drop?" on each card and offers Drop all. The names, pins and drops are kept in the marks file in cachewise's home folder (`marks.json`), never in Claude Code's folder; in the demo they are kept in memory only.
 - **All sessions** (the history dashboard, reached from Continue): every past session with its cost, and for each one its requests, cache timelines, away gaps and rewrites. It shows the names you gave, and marks each dropped session with an Undo.

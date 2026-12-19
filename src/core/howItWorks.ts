@@ -36,5 +36,12 @@ export function prefixCost(how: HowItWorks, awayMinutes: number): Money {
   return priceRequest(prefixTokens(field, how.tokens), how.window, how.price);
 }
 
+/** What a cold start costs against a warm one for this model and window: the write multiplier over the read multiplier, to one decimal. */
+export function coldTimes(how: HowItWorks): { write: number; read: number; times: number } {
+  const { write5mMult, write1hMult, readMult } = how.price;
+  const write = how.window === '5m' ? write5mMult : write1hMult;
+  return { write, read: readMult, times: Math.round((write / readMult) * 10) / 10 };
+}
+
 /** The share of the window still left after this many minutes away: 1 at once, 0 at the end and after. */
 export const warmthAfter = (window: Window, awayMinutes: number): number => computeWarmth(0, WINDOW_MS[window], awayMinutes * MINUTE);

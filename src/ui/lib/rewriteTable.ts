@@ -3,7 +3,8 @@ import type { RequestView } from '../../core/sessions';
 import { formatTime, NOT_IN_LOG } from '../../core/wording';
 import { formatDuration } from './format';
 
-const WINDOWS = { '5m': '5 minutes', '1h': '1 hour' } as const;
+/** A cache window's length as a sentence or a cell says it: 5 minutes, 1 hour. */
+export const WINDOWS = { '5m': '5 minutes', '1h': '1 hour' } as const;
 const COLUMNS = [
   'time',
   'request gap',
