@@ -91,28 +91,25 @@ describe('LiveCard markup', () => {
     expect(popovers(render(card, WORKING_NOW)).some((h) => h.toLowerCase().includes('output'))).toBe(true);
   });
 
-  // Behaviour 33 quotes "worth returning before <expiry time> (saves about $X)", X = the penalty.
+  // Spec e2-tokens-first Behaviour 11 quotes "worth returning before <clock time>: after that it rewrites <plain
+  // statement of the penalty, with more>". Its item 3 prints cents as two or four decimals, as the caller asks.
   it('advises worth returning before the expiry time with the penalty as the saving', () => {
     const card = cardAt('end_turn', WORKING_NOW, gateOf(true, 3));
 
     const text = textOf(render(card, WORKING_NOW));
 
-    expect({ advice: text.includes('worth returning before'), saving: text.includes('(saves about $0.57)') }).toEqual({
-      advice: true,
-      saving: true,
-    });
+    expect(text).toMatch(
+      /worth returning before \d{1,2}:\d{2}(?::\d{2})?(?: ?[ap]m)?\s*: after that it rewrites 100,000 tokens \(about \$0\.57(?:00)? more\)/,
+    );
   });
 
-  // Behaviour 33 quotes "fine to let it cool (waking costs about $X)", X = the wake cost after expiry.
+  // Spec e2-tokens-first Behaviour 11 quotes "fine to let it cool: waking it then rewrites <plain statement of the cold cost>".
   it('advises fine to let it cool with the cold wake cost', () => {
     const card = cardAt('end_turn', WORKING_NOW, gateOf(true, 2));
 
     const text = textOf(render(card, WORKING_NOW));
 
-    expect({ advice: text.includes('fine to let it cool'), cost: text.includes('(waking costs about $0.60)') }).toEqual({
-      advice: true,
-      cost: true,
-    });
+    expect(text).toMatch(/fine to let it cool\s*: waking it then rewrites 100,000 tokens \(about \$0\.60(?:00)?\)/);
   });
 
   // Behaviour 34 quotes "calculator only".

@@ -53,6 +53,9 @@ describe('Exposure over the event stream', () => {
     };
     // The line as read before any popover opens (Behaviour 16, ticket #49): a figure's working is in a popover.
     const text = textOf(withoutPopovers(renderSeeded([[['live'], response]], createElement(Live), REPLY_AT + SEC))).replace(/\s+([,:])/g, '$1');
-    expect(text).toMatch(/a tools or plugin change now would re-cache 150,000 tokens across 1 warm/);
+    // Spec e2-tokens-first Behaviour 10, then the count of warm sessions. The fixture's model has no price: the null-cost form of item 1.
+    expect(text).toMatch(
+      /exposure: a tools or plugin change now would rewrite 150,000 tokens \(no price for this model\)[^()]*?(?<![\d,.])1 warm session/,
+    );
   }, 15_000);
 });

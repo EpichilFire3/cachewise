@@ -5,22 +5,27 @@ import { WorkingList } from '../components/WorkingList';
 import { useDisplayMode } from '../lib/displayMode';
 import type { Working } from '../lib/workingStore';
 import { formatMinuteCount, formatTokens, priceTip } from '../lib/format';
-import { formatCompactTokens, formatMoney } from '../../core/wording';
+import { totalStatement, unpricedTokens, type CostTotal } from '../../core/wording';
 
 const NO_GAPS = 'There are no away gaps to replay. An away gap ends when you send a prompt after a reply that ended the turn, so they appear as sessions are used.';
 const MOST_SAVED = 'the most the hook could have saved: no log records why a person came back';
+
+const stakeTotal = (stake: Stake): CostTotal => ({ cost: stake.money, tokens: stake.tokens, pricedTokens: stake.pricedTokens });
 
 /** The one line Settings shows under the hook's timing, from the row of the current M (Behaviour 10). */
 export function HookLine({ hook }: { hook: Hook }) {
   const row = hook.rows.find((r) => r.current);
   if (!row) return <p className="empty">{NO_GAPS}</p>;
-  const isRange = row.nearMisses.money.low !== row.nearMisses.money.high;
+  const [near, ceiling] = [stakeTotal(row.nearMisses), stakeTotal(row.ceiling)];
+  // Near misses with nothing priced state no dollars, so "at API prices" is first met in the ceiling (Behaviour 7).
+  const ceilingForm = near.pricedTokens === 0 && near.tokens > 0 ? 'full' : 'plain';
   return (
     <p>
       <Tip tip={`the hook replay's row for ${formatMinuteCount(row.minutes)}: every away gap of the loaded history, ${MOST_SAVED}`}>
-        {formatMinuteCount(row.minutes)} before cold: {row.perDay.toFixed(1)} notifies a day, {isRange ? '' : 'up to '}
-        {formatMoney(row.nearMisses.money, 2)} in near misses{isRange ? ', at most' : ''} (
-        {formatCompactTokens(row.nearMisses.tokens)}), ceiling {formatMoney(row.ceiling.money, 2)}
+        {formatMinuteCount(row.minutes)} before cold: {row.perDay.toFixed(1)} notifies a day, near misses at most{' '}
+        {totalStatement(near, { form: 'full', more: true, decimals: 2 })}
+        {unpricedTokens(near)}, ceiling {totalStatement(ceiling, { form: ceilingForm, more: true, decimals: 2 })}
+        {unpricedTokens(ceiling)}
       </Tip>
     </p>
   );
@@ -47,12 +52,12 @@ function StakeCells({ stake, what, inputs }: { stake: Stake; what: string; input
         <Tip tip={`${what}: ${count(stake.count)} away gaps`}>{stake.count}</Tip>
       </td>
       <td className="num">
-        <Tip tip={money.join('\n')}>{formatMoney(stake.money, 2)}</Tip>
-      </td>
-      <td className="num">
         <Tip tip={`${what}: the input tokens (uncached input, cache reads and cache writes) of the last request before each return, ${count(stake.tokens)} in all`}>
           {formatTokens(stake.tokens)}
         </Tip>
+      </td>
+      <td className="num">
+        <Tip tip={money.join('\n')}>{totalStatement(stakeTotal(stake), { form: 'short', more: true, decimals: 2 })}</Tip>
       </td>
     </>
   );
@@ -95,7 +100,7 @@ export function HookReplay({ hook }: { hook: Hook }) {
       ) : (
         <>
           <p>
-            Every away gap of the loaded history, busy ones included, under each timing of the hook. Near-miss and ceiling money and tokens are{' '}
+            Every away gap of the loaded history, busy ones included, under each timing of the hook. Near-miss and ceiling tokens and costs are{' '}
             {MOST_SAVED}.
           </p>
           <div className="scroll">
@@ -119,11 +124,11 @@ export function HookReplay({ hook }: { hook: Hook }) {
                   <th className="num">Total</th>
                   <th className="num">A day</th>
                   <th className="num">Count</th>
-                  <th className="num">Money</th>
                   <th className="num">Tokens</th>
+                  <th className="num">Cost at API prices</th>
                   <th className="num">Count</th>
-                  <th className="num">Money</th>
                   <th className="num">Tokens</th>
+                  <th className="num">Cost at API prices</th>
                 </tr>
               </thead>
               <tbody>

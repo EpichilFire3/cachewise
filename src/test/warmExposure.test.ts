@@ -13,11 +13,12 @@ import { ctxAt, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 
-// Spec Behaviour 19 to 22, Failure 27 and 28: the exposure of warm sessions on Live. The top line reads
-// "a tools or plugin change now would re-cache N tokens across K warm sessions, about $X" over the cards
-// that are not cold; each such card reads "switching model here now: N tokens, about $X". N is the last
-// request's input, read and written tokens; $X is those tokens at the write price of the card's window
-// less their read price. Price model-w (liveFixtures): $3 per million, 5m x1.25, 1h x2, read x0.1, verified.
+// Spec Behaviour 19 to 22, Failure 27 and 28: the exposure of warm sessions on Live. The wording is that of
+// spec e2-tokens-first, Behaviour 10 and Failure 26: the top line reads "Exposure: a tools or plugin change now
+// would rewrite N tokens (about $X more at API prices)", then the count of warm sessions, over the cards that are
+// not cold, N counting the priced cards; each such card reads "switching model here now: rewrites N tokens (about
+// $X more)". A card's N is the last request's input, read and written tokens; $X is those tokens at the write price
+// of the card's window less their read price. Price model-w (liveFixtures): $3 per million, 5m x1.25, 1h x2, read x0.1, verified.
 //   100,000 tokens, 1h: 0.30 x (2 - 0.1) = $0.57.   200,000 tokens, 5m: 0.60 x (1.25 - 0.1) = $0.69.
 // Price model-u below, unverified: $2 per million, 1h x2.1, read x0.1:
 //   100,000 tokens, 1h: 0.20 x (2.1 - 0.1) = $0.40, band 0.8x to 1.25x = $0.32 to $0.50 (Behaviour 11).
@@ -110,7 +111,7 @@ function cardMarkup(card: Card, now: number): string {
 }
 
 const SWITCH = 'switching model here now';
-const LINE = 'a tools or plugin change now would re-cache';
+const LINE = 'a tools or plugin change now would rewrite';
 
 function switchFigures(text: string): number {
   return text.split(SWITCH).length - 1;
@@ -154,28 +155,28 @@ describe('LiveCard switch figure', () => {
   it('shows 100,000 tokens about $0.57 on a working card with a 1-hour window', () => {
     const card = cardOf(sessionAt('sess-1', T0, WAKE_1H, 'tool_use'), CARD_NOW);
 
-    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: 100,000 tokens, about \$0\.57(?:00)?(?!\d)/);
+    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: rewrites 100,000 tokens \(about \$0\.57(?:00)? more\)/);
   });
 
   // Behaviour 21: the write price of the card's own window.
   it('shows 200,000 tokens about $0.69 on a waiting card with a 5-minute window', () => {
     const card = cardOf(sessionAt('sess-1', T0, WIDE_5M, 'end_turn'), CARD_NOW);
 
-    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: 200,000 tokens, about \$0\.69(?:00)?(?!\d)/);
+    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: rewrites 200,000 tokens \(about \$0\.69(?:00)? more\)/);
   });
 
   // Behaviour 21: the band when the price entry is unverified.
   it('shows the band $0.32 to $0.50 on a card priced from an unverified entry', () => {
     const card = cardOf(unverifiedAt('sess-1', T0), CARD_NOW);
 
-    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: 100,000 tokens, about \$0\.32(?:00)?(?!\d)\D{1,12}0\.50(?:00)?(?!\d)/);
+    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: rewrites 100,000 tokens \(about (?:\$0\.32 to \$0\.50|\$0\.3200 to \$0\.5000) more\)/);
   });
 
-  // Failure 27: tokens and "no price" instead of money.
+  // Failure 27: tokens and "no price" instead of money, in the null-cost form of the plain statement.
   it('shows 100,000 tokens and no price on a card whose model has no price entry', () => {
     const card = cardOf(sessionAt('sess-1', T0, WAKE_1H, 'end_turn', UNPRICED_MODEL), CARD_NOW);
 
-    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: 100,000 tokens\W{0,3}(?:about )?no price/);
+    expect(said(cardMarkup(card, CARD_NOW))).toContain('switching model here now: rewrites 100,000 tokens (no price for this model)');
   });
 
   // Failure 28: a cold card shows no switch figure.
@@ -191,7 +192,9 @@ describe('Live exposure line', () => {
   it('counts the two warm sessions and sums their tokens and cost, leaving the cold card out', () => {
     const text = said(liveMarkup(mixedCards, NOW));
 
-    expect(text).toMatch(/a tools or plugin change now would re-cache 300,000 tokens across 2 warm sessions, about \$1\.26(?:00)?(?!\d)/);
+    expect(text).toMatch(
+      /exposure: a tools or plugin change now would rewrite 300,000 tokens \(about \$1\.26(?:00)? more at api prices\)[^()]*?(?<![\d,.])2 warm sessions/,
+    );
   });
 
   // AC1 and Behaviour 20: each card that is not cold shows the figure; the cold card does not.
@@ -201,18 +204,23 @@ describe('Live exposure line', () => {
     expect(switchFigures(text)).toBe(2);
   });
 
-  // Failure 27: the line sums the tokens of all three warm cards and prices only the one with a price.
+  // Spec e2-tokens-first Failure 26: the statement covers the one priced card's 100,000 tokens, the sentence adds the
+  // 2 x 100,000 with no price, and the count is of all three warm cards.
   it('sums the tokens of unpriced cards and prices only the priced card', () => {
-    const text = said(liveMarkup(unpricedCards, CARD_NOW));
+    const line = lineOf(said(liveMarkup(unpricedCards, CARD_NOW)));
 
-    expect(text).toMatch(/a tools or plugin change now would re-cache 300,000 tokens across 3 warm sessions, about \$0\.57(?:00)?(?!\d)/);
+    expect({
+      priced: /^a tools or plugin change now would rewrite 100,000 tokens \(about \$0\.57(?:00)? more at api prices\)/.test(line),
+      unpriced: line.includes('200,000 tokens with no price'),
+      warm: /(?<![\d,.])3 warm sessions/.test(line),
+    }).toEqual({ priced: true, unpriced: true, warm: true });
   });
 
-  // Failure 27: "saying how many it could not price"; two of the three (Ruling 2).
+  // Spec e2-tokens-first Failure 26 quotes ", and <N tokens> with no price": how much it could not price is said in tokens.
   it('says how many warm cards it could not price', () => {
     const line = lineOf(said(liveMarkup(unpricedCards, CARD_NOW)));
 
-    expect(line).toMatch(/(?<![\d,.])2(?![\d,.])/);
+    expect(line).toContain(', and 200,000 tokens with no price');
   });
 
   // Failure 28 quotes "no warm sessions".

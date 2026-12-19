@@ -1,5 +1,5 @@
 import { sumExposure, type LiveCard as Card } from '../../core/live';
-import { formatDayTime, formatMoney, formatTokens, sessionName } from '../../core/wording';
+import { formatDayTime, formatTokens, sessionName, totalStatement, unpricedTokens } from '../../core/wording';
 import { useSessions } from '../api/history';
 import { useLive } from '../api/live';
 import { CheckPlanUsage } from '../components/CheckPlanUsage';
@@ -14,7 +14,7 @@ import { useNow } from '../lib/useNow';
 
 /** The open sessions' exposure to a change that rewrites every cache; the cards that are cold have nothing left to rewrite. */
 function ExposureLine({ cards }: { cards: Card[] }) {
-  const { warm, tokens, extra, unpriced } = sumExposure(cards, useNow());
+  const { warm, tokens, pricedTokens, extra, unpriced } = sumExposure(cards, useNow());
   if (warm === 0) {
     return (
       <p>
@@ -23,11 +23,13 @@ function ExposureLine({ cards }: { cards: Card[] }) {
     );
   }
   const priced = warm - unpriced;
-  const tip = `${formatTokens(tokens)}: the last request's uncached input, reads and writes of each warm session; the extra cost is those tokens at the write price of each session's cache window less their read price, for the ${priced} priced`;
+  const total = { cost: extra, tokens, pricedTokens };
+  const tip = `${formatTokens(tokens)}: the last request's uncached input, reads and writes of each warm session; the extra cost is the ${formatTokens(pricedTokens)} of the ${priced} priced at the write price of each session's cache window less their read price`;
   return (
     <p>
-      Exposure: a tools or plugin change now would re-cache <Tip tip={tip}>{formatTokens(tokens)}</Tip> across {warm} warm {warm === 1 ? 'session' : 'sessions'}
-      {priced > 0 && <>, about <Tip tip={tip}>{formatMoney(extra, 2)}</Tip></>}
+      Exposure: a tools or plugin change now would rewrite{' '}
+      <Tip tip={tip}>{totalStatement(total, { form: 'full', more: true, decimals: 2 })}</Tip>
+      {unpricedTokens(total)} across {warm} warm {warm === 1 ? 'session' : 'sessions'}
       {unpriced > 0 && <span className="warn"> ({unpriced} could not be priced: no price for its model)</span>}. <small>This {EXPOSURE_NOTE}.</small>
     </p>
   );
@@ -45,6 +47,7 @@ function RecentSessions() {
 
   return (
     <section className="panel">
+      <p>Costs are at API prices.</p>
       <ul>
         {recent.map((s) => (
           <li key={s.id}>
@@ -55,7 +58,7 @@ function RecentSessions() {
               <Tip tip={projectTip(s)}>{s.project}</Tip>
             </small>
             {', '}
-            <SessionCost session={s} />
+            <SessionCost session={s} form="plain" />
             {s.coldSince !== null && <>, cold since {formatDayTime(s.coldSince)}</>}
           </li>
         ))}
