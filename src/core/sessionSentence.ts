@@ -60,7 +60,7 @@ function coldSentence(marks: StripMark[]): Sentence {
     count === 1 ? ', ' : ', most expensively ',
     ...afterOf(worst),
     ', and re-read ',
-    { figure: formatTokens(tokens), working: `the tokens each expiry rewrite re-read, summed over ${count}` },
+    { figure: formatTokens(tokens), working: `the tokens re-read by each rewrite whose cause is ${causeName('expiry')}, summed over ${count}` },
     ' from scratch ',
     ...cost,
     '.',
