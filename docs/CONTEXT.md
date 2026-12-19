@@ -20,6 +20,10 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Away gap.** Wall time from an agent reply that ends its turn (it is waiting for the user) to the next human prompt in that session. Not ended by wakeups.
 
+**Break.** The interface's plain word for an away gap that has ended. An away gap still open is not a break yet.
+
+**Cold return.** A break whose next request in that session is a rewrite caused by expiry: the cache ran out while the person was away, so the conversation was read again from scratch. A break longer than the cache window is not always one: a wakeup can keep the cache warm or take the rewrite itself.
+
 **Human prompt.** A user entry typed by the person, as opposed to one the harness injected.
 
 **Wakeup.** A request inside an away gap that no human prompt caused. Its **cause** is one of: task notification, subagent hand-back, scheduled wakeup, other.
@@ -38,7 +42,7 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Rewrite.** Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least 2,000 tokens.
 
-**Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup.
+**Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup. The interface words them plainly: conversation compacted, cache timed out, model changed, start of the prompt changed, cause not found.
 
 **Compaction call.** The request Claude Code sends to summarise a conversation when it compacts. The log records its context and summary sizes but not its usage, so cachewise can only estimate its cost: warm when it started inside the window of the last request before it, cold otherwise. Started by the person (manual) or by Claude Code (auto).
 
@@ -55,6 +59,10 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 **Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 
 **Replay.** Re-pricing a set of past cache timelines as if a given policy had been in force.
+
+**Verdict.** One sentence that answers a screen's question from the loaded history and names how much history it rests on. It says what happened or what would have happened, never what will.
+
+**Tie.** Two policies whose costs over the loaded history differ by no more than 2% of what was actually paid. A verdict never names a winner inside a tie.
 
 **Price file.** The dated, editable table of per-model prices and cache multipliers that every cost figure is computed from.
 
