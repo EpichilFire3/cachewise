@@ -61,8 +61,8 @@ cells are semi-condensed (`font-stretch: 87.5%`). `themeType.test.ts` allows no 
 
 ### Layout
 
-The rail shows at 60rem (960px) and above; below that it is a strip across the top. The content column is at most
-70rem wide. A chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
+The rail shows at 60rem (960px) and above; below that it is a strip across the top. At 40rem (640px) and below the
+Guide's glossary is one column instead of two. The content column is at most 70rem wide. A chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
 the panel is narrower; a table scrolls the same way.
 
 ## Screens
@@ -78,6 +78,7 @@ ticking sessions.
 | `/#/replay` | past sessions priced again under other cache policies | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+| `/#/no-such-page` | the screen for a fragment that names no page: "No such page" and a link to Live | default | |
 
 `error` has no way on purpose. A failed request is retried after 1, 2 and 4 seconds, and the screen says loading
 until the last one fails. The audit takes its picture once the network has been quiet for half a second, so an
