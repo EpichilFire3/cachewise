@@ -161,6 +161,69 @@ describe('Guide Glossary', () => {
   });
 });
 
+// Spec e2-tokens-first Behaviour 7, 9, 22 and 23 and Failure 30. Facts are read through the words the spec and
+// ticket #67 use, in lower case; the build may word the sentences around them.
+describe('Guide on API prices', () => {
+  // Behaviour 22: "says, in this order". Each marker is looked for after the one before it.
+  it('says in order why tokens lead, what at API prices means and when a range shows once', () => {
+    const steps: { what: string; marker: RegExp }[] = [
+      { what: 'tokens are what a subscription spends', marker: /\btokens?\b[^.]*\bsubscription|\bsubscription[^.]*\btokens?\b/ },
+      { what: 'at API prices', marker: /\bat api prices\b/ },
+      { what: 'a yardstick', marker: /\byardstick\b/ },
+      { what: '0.8x to 1.25x', marker: /0\.8\D{1,8}1\.25/ },
+      { what: 'shows once', marker: /\bonce\b/ },
+    ];
+    let rest = sectionTexts(guide())[3] ?? '';
+
+    const missing = steps.filter(({ marker }) => {
+      const match = marker.exec(rest);
+      if (match !== null) rest = rest.slice(match.index + match[0].length);
+      return match === null;
+    });
+
+    expect(missing.map((step) => step.what)).toEqual([]);
+  });
+
+  const rangeFacts: { fact: string; marker: RegExp }[] = [
+    { fact: "Anthropic's pay-per-token API", marker: /\banthropic[^.]*pay-per-token/ },
+    { fact: 'a Pro or Max plan', marker: /\bpro\b[^.]{0,12}\bmax\b/ },
+    { fact: 'that it is not a bill', marker: /\b(?:not|never|isn't)\b[^.]{0,20}\bbill\b/ },
+    { fact: 'a price that is not verified', marker: /\b(?:not|isn't)\b[^.]{0,20}\bverified\b|\bunverified\b/ },
+  ];
+
+  it.each(rangeFacts)('names $fact in Why some costs are ranges', ({ marker }) => {
+    expect(sectionTexts(guide())[3] ?? '').toMatch(marker);
+  });
+
+  // The spec gives the terms and, in Behaviour 22, what each means.
+  const terms: { term: string; definition: RegExp }[] = [
+    { term: 'At API prices', definition: /\bat api prices\b.{0,300}(?:pay-per-token|yardstick|\bbill\b)/ },
+    { term: 'Price range', definition: /\bprice range\b.{0,300}(?:0\.8\D{1,8}1\.25|verified)/ },
+  ];
+
+  it.each(terms)('defines $term in the Glossary', ({ definition }) => {
+    expect(sectionTexts(guide())[5] ?? '').toMatch(definition);
+  });
+
+  // Behaviour 9's cost line.
+  it('uses the words of the cost line in Reading a Live card', () => {
+    const text = sectionTexts(guide())[2] ?? '';
+    const words = ['wake cost now', 're-reads', 'at api prices', 'after expiry', 'rewrites', 'penalty', 'last request', 'with its reply'];
+
+    expect(words.filter((word) => !text.includes(word))).toEqual([]);
+  });
+
+  const sentences = (): string[] => textOf(guide()).split(/(?<=[.!?])\s+/);
+
+  it('states no waiting time in seconds', () => {
+    expect(sentences().filter((sentence) => /\bwait/.test(sentence) && /\d\s?(?:s|secs?|seconds?)\b/.test(sentence))).toEqual([]);
+  });
+
+  it('states no share of a plan limit', () => {
+    expect(sentences().filter((sentence) => /\d\s?(?:%|percent)/.test(sentence) && /\b(?:plan|quota|allowance)\b/.test(sentence))).toEqual([]);
+  });
+});
+
 /** The opening tags of the sliders. */
 function sliders(markup: string): string[] {
   return [...markup.matchAll(/<input\b[^>]*>/g)].map((m) => m[0]).filter((tag) => attrOf(tag, 'type') === 'range');
