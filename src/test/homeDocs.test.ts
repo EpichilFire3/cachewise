@@ -40,7 +40,7 @@ describe('the design document', () => {
       .filter((line) => line.trim().startsWith('|'))
       .map((line) => line.trim().split('|')[1] ?? '');
 
-    expect(routes.filter((cell) => /(?:^|[\s`])#\/(?![\w-])/.test(cell))).not.toEqual([]);
+    expect(routes.filter((cell) => /^`\/#\/`$/.test(cell.trim()))).not.toEqual([]);
   });
 });
 
