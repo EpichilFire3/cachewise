@@ -77,9 +77,9 @@ export function ContinueCard({ session }: { session: ContinueSession }) {
   return (
     <article className="card continue-card">
       <div className="continue-head">
-        <h2>
+        <h3>
           <a href={routeFragment({ name: 'session', id: session.id })}>{sessionName(session)}</a>
-        </h2>
+        </h3>
         <NameTip session={session} />
         {isWarm ? (
           <a className="badge state-waiting" href={routeFragment({ name: 'live' })}>

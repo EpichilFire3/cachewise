@@ -224,7 +224,6 @@ div.bar .meter { cursor: default; }
 .chart .marker-dot { fill: var(--accent); }
 .chart .marker-label { fill: var(--fg); }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: var(--gap); align-items: start; }
-.continue-card h2 { font-size: var(--text-h3); }
 .continue-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space); }
 .continue-head .working { flex-basis: 100%; }
 .context { font-size: var(--text-h2); font-weight: 600; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
