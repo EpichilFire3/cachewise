@@ -158,6 +158,12 @@ export function coldSince(session: Pick<SessionView, 'timelines'>): number | nul
 /** Uncached input plus reads plus writes: what waking the cache has to carry. */
 export const inputTotal = (t: Tokens): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
 
+/** The input side of the session's latest request at or before `at`, which is what a notify fired then priced; null: no request is that early (Behaviour 16). */
+export function inputTokensAt(session: Pick<SessionView, 'timelines'>, at: number): number | null {
+  const last = lastOf(session.timelines.map((t) => ({ ...t, requests: t.requests.filter((r) => r.ts <= at) })));
+  return last ? inputTotal(last.tokens) : null;
+}
+
 /** Whether the card is cold at `now`: the server's state can be older than the clock a tab ticks from. */
 export const isColdAt = (card: LiveCard, now: number): boolean => card.state === 'cold' || card.expiresAt < now;
 

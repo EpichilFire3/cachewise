@@ -91,6 +91,8 @@ export interface CauseTotal {
   cause: RewriteCause;
   count: number;
   tokens: number;
+  /** The tokens of the priced rewrites alone: what `extra` prices. */
+  pricedTokens: number;
   /** The extra cost of the priced rewrites; the unpriced ones add nothing. */
   extra: Money;
 }
@@ -117,6 +119,7 @@ export function totalRewrites(requests: { ts: number; rewrite: Rewrite | null }[
         cause,
         count: own.length,
         tokens: own.reduce((sum, r) => sum + r.tokens, 0),
+        pricedTokens: own.reduce((sum, r) => (r.extra ? sum + r.tokens : sum), 0),
         extra: own.reduce((sum, r) => (r.extra ? addMoney(sum, r.extra) : sum), NO_MONEY),
       };
     }),

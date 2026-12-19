@@ -32,6 +32,8 @@ export interface SessionSummary {
   checkedDates: string[];
   /** The priced request count, token totals and prices behind the cost, for its hover. */
   inputs: CostInputs;
+  /** The same for the session's own requests alone, for the roll-up in the hover. */
+  ownInputs: CostInputs;
 }
 
 export interface SessionsResponse {
@@ -84,7 +86,8 @@ function summarise(s: SessionView): SessionSummary {
     unpriced: s.unpriced,
     ownCost: { point: own('point'), low: own('low'), high: own('high') },
     checkedDates: [...new Set(Object.values(s.prices).map((p) => p.checked))].sort(),
-    inputs: costInputs(sessionRequests(s), s.prices),
+    inputs: s.inputs,
+    ownInputs: costInputs(s.timelines.flatMap((t) => t.requests), s.prices),
   };
 }
 

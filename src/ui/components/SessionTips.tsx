@@ -1,4 +1,4 @@
-import { formatMoney, sessionName, type Named } from '../../core/wording';
+import { costTotal, sessionName, totalStatement, type Named } from '../../core/wording';
 import type { SessionSummary } from '../../server/app';
 import { costTip, nameTip } from '../lib/format';
 import { Icon } from './Icon';
@@ -18,7 +18,9 @@ export function NameTip({ session }: { session: Named & Parameters<typeof nameTi
 export function SessionCost({ session: s }: { session: SessionSummary }) {
   return (
     <>
-      <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
+      <Tip tip={costTip(`session ${totalStatement(costTotal(s.ownCost, s.ownInputs))} plus ${s.subagentCount} subagent runs`, s.inputs)}>
+        {totalStatement(costTotal(s.cost, s.inputs), { form: 'short' })}
+      </Tip>
       {s.unpriced > 0 && (
         <span className="warn">
           {' '}

@@ -1,6 +1,6 @@
-import type { CompactionCall } from '../../core/compactionCalls';
+import { callTokens, type CompactionCall } from '../../core/compactionCalls';
 import { priceOf, type ModelPrice } from '../../core/pricing';
-import { formatMoney } from '../../core/wording';
+import { costStatement } from '../../core/wording';
 import { compactionCallTip, formatTokens } from '../lib/format';
 import { Tip } from './Tip';
 
@@ -13,7 +13,7 @@ export function CompactionCallCell({ call, prices }: { call: CompactionCall | un
       compaction call: {call.isWarm ? 'warm' : 'cold'}, started by {call.trigger === 'manual' ? 'you' : 'Claude Code'}, {formatTokens(call.contextTokens)} summarised,{' '}
       {formatTokens(call.summaryTokens)} written,{' '}
       <Tip tip={compactionCallTip(call, priceOf(prices, call.model))}>
-        {call.cost ? `estimated ${formatMoney(call.cost)}` : <span className="warn">no price</span>}
+        {call.cost ? `estimated ${costStatement(callTokens(call), call.cost)}` : <span className="warn">{costStatement(callTokens(call), null)}</span>}
       </Tip>
     </small>
   );

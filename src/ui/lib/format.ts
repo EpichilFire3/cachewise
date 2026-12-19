@@ -4,18 +4,12 @@ import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
 import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
 import { NO_FOLDER_TIP } from '../../core/projects';
-import { formatMoney, formatTokens, sessionName } from '../../core/wording';
+import { formatMoney, formatTokens, perMillion, sessionName } from '../../core/wording';
 
 // These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
 export { causeLabel, formatTokens, runName } from '../../core/wording';
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
-
-/** A token count in millions or thousands, for a line that has little room: 2.3M tokens. */
-export function formatCompactTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M tokens`;
-  return n >= 1000 ? `${(n / 1000).toFixed(1)}k tokens` : formatTokens(n);
-}
 
 /** What the prefix token count on the How it works screen is, for its hover. */
 export const PREFIX_TIP = "the request's prefix: its uncached input, cache reads and cache writes added up; output tokens are not part of it";
@@ -63,20 +57,20 @@ const checkedLine = (price: ModelPrice): string =>
 
 /** One model's prices and multipliers, for a hover. */
 export const priceTip = (model: string, p: ModelPrice): string =>
-  `${model}: input $${p.inputPerM}/M, output $${p.outputPerM}/M, 5-minute writes x${p.write5mMult}, 1-hour writes x${p.write1hMult}, reads x${p.readMult}, ${checkedLine(p)}`;
+  `${model} at API prices: input ${perMillion(p.inputPerM)}, output ${perMillion(p.outputPerM)}, 5-minute writes x${p.write5mMult}, 1-hour writes x${p.write1hMult}, reads x${p.readMult}, ${checkedLine(p)}`;
 
 /** The inputs of one request's cost, for its hover. */
 export function requestTip(r: RequestView, price: ModelPrice | undefined): string {
   if (!price) return `${r.model} has no price-file entry, so this request is left out of totals.`;
   const t = r.tokens;
-  const base = `$${price.inputPerM}/M`;
+  const base = perMillion(price.inputPerM);
   return [
     `uncached input ${t.input} x ${base}`,
     `5-minute writes ${t.write5m} x ${base} x ${price.write5mMult}`,
     `1-hour writes ${t.write1h} x ${base} x ${price.write1hMult}`,
     t.writeUnsplit > 0 ? `writes without a TTL split ${t.writeUnsplit} priced on the ${r.window} window` : '',
     `reads ${t.read} x ${base} x ${price.readMult}`,
-    `output ${t.output} x $${price.outputPerM}/M`,
+    `output ${t.output} x ${perMillion(price.outputPerM)}`,
     checkedLine(price),
   ]
     .filter(Boolean)
@@ -136,7 +130,7 @@ export function rewriteTip(r: Rewrite): string {
 /** The inputs of a rewrite's extra cost, for its hover. */
 export function rewriteCostTip(r: Rewrite, price: ModelPrice | undefined): string {
   if (!price) return "this request's model has no price-file entry, so there is no extra cost to show";
-  return `${formatTokens(r.tokens)} rewritten, priced at the cache write price less the cache read price (reads x${price.readMult} of $${price.inputPerM}/M)\n${checkedLine(price)}`;
+  return `${formatTokens(r.tokens)} rewritten, priced at the cache write price less the cache read price (reads x${price.readMult} of ${perMillion(price.inputPerM)})\n${checkedLine(price)}`;
 }
 
 /** The inputs of a compaction call's estimate, for its hover; a cold one says what compacting while warm would have done. */
@@ -146,10 +140,10 @@ export function compactionCallTip(call: CompactionCall, price: ModelPrice | unde
   return [
     estimated,
     call.isWarm
-      ? `ran warm, inside the window of the last request before it: ${formatTokens(call.cachedTokens)} read from cache, reads x${price.readMult} of $${price.inputPerM}/M`
+      ? `ran warm, inside the window of the last request before it: ${formatTokens(call.cachedTokens)} read from cache, reads x${price.readMult} of ${perMillion(price.inputPerM)}`
       : 'ran cold, after the window of the last request before it had run out',
-    `${formatTokens(call.contextTokens - call.cachedTokens)} at the input price $${price.inputPerM}/M`,
-    `${formatTokens(call.summaryTokens)} summary at the output price $${price.outputPerM}/M`,
+    `${formatTokens(call.contextTokens - call.cachedTokens)} at the input price ${perMillion(price.inputPerM)}`,
+    `${formatTokens(call.summaryTokens)} summary at the output price ${perMillion(price.outputPerM)}`,
     call.isWarm ? '' : 'Compacting before a break, while the cache is warm, reads the context at the cache read price instead.',
     checkedLine(price),
   ]
