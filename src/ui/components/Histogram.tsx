@@ -36,30 +36,32 @@ export function Histogram({ title, bars }: HistogramProps) {
       <ChartTips tipOf={tipOf}>
         {({ role, trigger }) => (
           <figure>
-            <svg viewBox={`0 0 ${W} ${H}`} role={role} aria-label={title} className="chart">
-              <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={H - PAD.bottom} y2={H - PAD.bottom} />
-              <text className="axis" x={PAD.left - 6} y={PAD.top} textAnchor="end" dominantBaseline="middle">
-                {top}
-              </text>
-              {bars.map((b, i) => (
-                <g key={b.label} transform={`translate(${PAD.left + i * slot}, 0)`}>
-                  {([['nonBusy', b.nonBusy], ['busy', b.busy]] as const).map(([kind, bar], j) => (
-                    <rect
-                      key={kind}
-                      className={`bar series-${j}`}
-                      x={slot * 0.1 + j * slot * 0.4}
-                      width={slot * 0.4}
-                      y={H - PAD.bottom - height(bar.value)}
-                      height={height(bar.value)}
-                      {...trigger(`${b.label}-${kind}`, `${b.label} minutes, ${kind === 'busy' ? 'busy' : 'non-busy'} away gaps`)}
-                    />
-                  ))}
-                  <text className="axis" x={slot / 2} y={H - PAD.bottom + 16 + (i % 2) * LABEL_ROW} textAnchor="middle">
-                    {b.label}
-                  </text>
-                </g>
-              ))}
-            </svg>
+            <div className="scroll">
+              <svg viewBox={`0 0 ${W} ${H}`} role={role} aria-label={title} className="chart">
+                <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={H - PAD.bottom} y2={H - PAD.bottom} />
+                <text className="axis" x={PAD.left - 6} y={PAD.top} textAnchor="end" dominantBaseline="middle">
+                  {top}
+                </text>
+                {bars.map((b, i) => (
+                  <g key={b.label} transform={`translate(${PAD.left + i * slot}, 0)`}>
+                    {([['nonBusy', b.nonBusy], ['busy', b.busy]] as const).map(([kind, bar], j) => (
+                      <rect
+                        key={kind}
+                        className={`bar series-${j}`}
+                        x={slot * 0.1 + j * slot * 0.4}
+                        width={slot * 0.4}
+                        y={H - PAD.bottom - height(bar.value)}
+                        height={height(bar.value)}
+                        {...trigger(`${b.label}-${kind}`, `${b.label} minutes, ${kind === 'busy' ? 'busy' : 'non-busy'} away gaps`)}
+                      />
+                    ))}
+                    <text className="axis" x={slot / 2} y={H - PAD.bottom + 16 + (i % 2) * LABEL_ROW} textAnchor="middle">
+                      {b.label}
+                    </text>
+                  </g>
+                ))}
+              </svg>
+            </div>
             <figcaption>
               <ul className="legend">
                 <li className="series-0">

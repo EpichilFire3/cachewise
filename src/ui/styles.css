@@ -84,7 +84,7 @@ h3 { font-size: var(--text-h3); margin: 0; }
 figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; }
 ul, ol { margin: 0; padding-left: var(--gap); }
 table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); }
-.scroll { overflow-x: auto; background: linear-gradient(to right, var(--panel), var(--panel)) left / 1rem 100% no-repeat local, linear-gradient(to left, var(--panel), var(--panel)) right / 1rem 100% no-repeat local, linear-gradient(to right, var(--muted), transparent) left / 0.75rem 100% no-repeat scroll, linear-gradient(to left, var(--muted), transparent) right / 0.75rem 100% no-repeat scroll; }
+.scroll { position: relative; overflow-x: auto; background: linear-gradient(to right, var(--panel), var(--panel)) left / 1rem 100% no-repeat local, linear-gradient(to left, var(--panel), var(--panel)) right / 1rem 100% no-repeat local, linear-gradient(to right, var(--line), transparent) left / 0.75rem 100% no-repeat scroll, linear-gradient(to left, var(--line), transparent) right / 0.75rem 100% no-repeat scroll; }
 .scroll table { background: none; }
 th, td { text-align: left; padding: var(--space-2) var(--space); border-bottom: 1px solid var(--line); }
 th { background: var(--head); font-weight: 600; }
@@ -128,7 +128,7 @@ input[type='checkbox'] { appearance: none; display: inline-grid; place-content: 
 input[type='checkbox']:checked::before { content: ''; width: 0.875rem; height: 0.875rem; background: var(--accent); clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%); }
 input[type='number'], select { box-sizing: border-box; min-height: 1.5rem; }
 .warn { color: var(--warn); }
-.badge { padding: 0 var(--space-2); border-radius: var(--radius); border: 1px solid currentcolor; font-size: var(--text-small); }
+.badge { padding: 0 var(--space-2); white-space: nowrap; border-radius: var(--radius); border: 1px solid currentcolor; font-size: var(--text-small); }
 .badge.warm { color: var(--warm); }
 .badge.cold { color: var(--cold); }
 .badge.uncached { color: var(--uncached); }
@@ -136,8 +136,13 @@ input[type='number'], select { box-sizing: border-box; min-height: 1.5rem; }
 .report { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--gap); }
 .report dd { margin: 0; }
 .report .row { display: contents; }
+@media (max-width: 40rem) {
+  .glossary { grid-template-columns: minmax(0, 1fr); }
+  .glossary dt { font-weight: 600; }
+  .glossary dd { margin-bottom: var(--space-2); }
+}
 small, figcaption { font-size: var(--text-small); color: var(--muted); font-weight: 400; }
-.chart { display: block; width: 100%; height: auto; box-sizing: border-box; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.chart { display: block; width: 100%; min-width: 50rem; height: auto; box-sizing: border-box; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .chart .grid { stroke: var(--line); stroke-width: var(--grid-weight); }
 .chart .zero { stroke: var(--fg); stroke-dasharray: 4 3; }
 .chart .mark { stroke: var(--accent); stroke-width: var(--stroke); }
@@ -170,7 +175,7 @@ pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(
 .slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
 .slider input { flex: 1 1 16rem; margin: 0; font: inherit; background: none; accent-color: var(--accent); }
 .slider output { min-width: 6rem; font-variant-numeric: tabular-nums; }
-.prefix-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--space); }
+.prefix-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--space); }
 .prefix-row, .early { margin: 0; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .blocks { display: block; width: 100%; height: auto; }
 .block.read { fill: var(--heat, var(--heat-4)); }
