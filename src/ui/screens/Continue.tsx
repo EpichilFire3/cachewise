@@ -1,19 +1,26 @@
-import { useState } from 'react';
-import { isWarmAt, SORTS, sortSessions, type ContinueSort } from '../../core/continue';
+import { useRef, useState } from 'react';
+import { groupSessions, isDropped, isWarmAt, SORTS, type ContinueSession, type ContinueSort } from '../../core/continue';
+import { markedName } from '../../core/marks';
 import { useContinue } from '../api/history';
-import { Capped } from '../components/Capped';
 import { Column } from '../components/Column';
-import { ContinueCard } from '../components/ContinueCard';
+import { ContinueGroup, type DropLine, type GroupControl, type Landed } from '../components/ContinueGroup';
 import { NoLogs } from '../components/NoLogs';
+import { StaleShelf } from '../components/StaleShelf';
 import { routeFragment } from '../lib/route';
 import { useNow } from '../lib/useNow';
 
 const CARD_LIMIT = 50;
 
-/** The sessions a person can pick up again, one card each, newest first unless sorted otherwise; the sort is not kept after leaving the screen (Behaviour 6). */
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The sessions a person can pick up again, one card each, newest first unless sorted otherwise; the sort and the undo lines are not kept after leaving the screen (Behaviour 6, 20). */
 export function Continue() {
   const { data, isPending, error } = useContinue();
   const [sort, setSort] = useState<ContinueSort>('recent');
+  const [lines, setLines] = useState<DropLine[]>([]);
+  const [landed, setLanded] = useState<Landed | null>(null);
+  const shelfHeading = useRef<HTMLHeadingElement>(null);
+  const bulkCount = useRef(0);
   const now = useNow();
 
   if (isPending) return <Column title="Continue"><section className="panel"><p role="status">Loading sessions...</p></section></Column>;
@@ -33,8 +40,26 @@ export function Continue() {
     );
   }
 
-  const sessions = sortSessions(data.sessions, sort, now);
-  const warm = sessions.filter((s) => isWarmAt(s, now)).length;
+  const held = new Set(lines.filter((l) => !l.isBulk).flatMap((l) => l.ids));
+  const { list, shelf } = groupSessions(data.sessions, sort, now, held);
+  const cards = (sessions: ContinueSession[]) => sessions.filter((s) => !held.has(s.id));
+  const listCards = cards(list).length;
+  const shelfCards = cards(shelf).length;
+  const warm = cards(list).filter((s) => isWarmAt(s, now)).length;
+  const hasShelf = shelf.length > 0 || lines.some((l) => l.isBulk);
+
+  const control: GroupControl = {
+    lines,
+    landed,
+    setLanded,
+    onDropped: (s) => setLines((all) => [...all, { key: s.id, ids: [s.id], text: `Dropped ${markedName(s)}.`, isBulk: false }]),
+    onUndone: (line) => {
+      setLines((all) => all.filter((l) => l !== line));
+      setLanded(line.isBulk ? { shelfAtLeast: line.ids.length } : { id: line.ids[0] as string, focus: { button: 'drop', pinned: null } });
+    },
+  };
+  const onDroppedAll = (ids: string[]) =>
+    setLines((all) => [...all, { key: `all-${bulkCount.current++}`, ids, text: `Dropped ${plural(ids.length, 'session')}.`, isBulk: true }]);
 
   return (
     <Column title="Continue">
@@ -44,8 +69,16 @@ export function Continue() {
           ended, so waking it writes the whole context to the cache again, at the dearer cache write price. The wake cost is what that next request has to carry.
         </p>
         <p>
-          {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'} in the list, {warm} still warm.
+          {plural(listCards, 'session')} in the list, {warm} still warm.
         </p>
+        {shelfCards > 0 && (
+          <p>
+            {plural(shelfCards, 'session')} on the Stale shelf, left out of the list.{' '}
+            <button type="button" onClick={() => shelfHeading.current?.focus()}>
+              Go to the Stale shelf
+            </button>
+          </p>
+        )}
         <p>
           <label>
             Sort by{' '}
@@ -66,15 +99,18 @@ export function Continue() {
           {allSessions}
         </p>
       </section>
-      <Capped items={sessions} cap={CARD_LIMIT}>
-        {(shown) => (
-          <div className="cards">
-            {shown.map((s) => (
-              <ContinueCard key={s.id} session={s} />
-            ))}
-          </div>
-        )}
-      </Capped>
+      {listCards === 0 && shelfCards > 0 && (
+        <p className="empty" role="status">
+          There is nothing recent to pick up.
+        </p>
+      )}
+      {listCards === 0 && shelfCards === 0 && !data.sessions.some((s) => !isDropped(s)) && (
+        <p className="empty" role="status">
+          Every session is dropped. {allSessions} lists them, and each can be undone there.
+        </p>
+      )}
+      <ContinueGroup sessions={list} isStale={false} cap={CARD_LIMIT} control={control} />
+      {hasShelf && <StaleShelf sessions={shelf} control={control} headingRef={shelfHeading} onDroppedAll={onDroppedAll} />}
     </Column>
   );
 }

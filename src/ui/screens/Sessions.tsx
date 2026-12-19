@@ -7,11 +7,13 @@ import { NoLogs } from '../components/NoLogs';
 import { RewriteTotalsTable } from '../components/RewriteTotalsTable';
 import { Column } from '../components/Column';
 import { Tip } from '../components/Tip';
-import { NameTip, SessionCost } from '../components/SessionTips';
+import { SessionNameCell } from '../components/SessionNameCell';
+import { SessionCost } from '../components/SessionTips';
 import { TipRow } from '../components/TipRow';
 import { costTip, formatTokens, projectTip, tokensTip } from '../lib/format';
 import { routeFragment } from '../lib/route';
-import { costTotal, formatTime, sessionName, totalStatement } from '../../core/wording';
+import { markedName } from '../../core/marks';
+import { costTotal, formatTime, totalStatement } from '../../core/wording';
 
 const ROW_LIMIT = 50;
 
@@ -29,7 +31,7 @@ const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
 
 /** null: a session with no start sorts after every dated one, in either direction (Failure 55). */
 function sortValue(s: SessionSummary, key: SortKey): number | string | null {
-  if (key === 'name') return sessionName(s);
+  if (key === 'name') return markedName(s);
   if (key === 'cost') return s.cost.point;
   return key === 'tokens' ? tokenTotal(s.inputs.tokens) : s[key];
 }
@@ -87,13 +89,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 <tbody>
                   {shown.map((s) => (
                     <TipRow cols={COLUMNS.length} key={s.id}>
-                      <td>
-                        <button type="button" className="quiet link" onClick={() => onOpen(s.id)}>
-                          {sessionName(s)}
-                        </button>
-                        {' '}
-                        <NameTip session={s} />
-                      </td>
+                      <SessionNameCell session={s} onOpen={onOpen} />
                       <td>
                         <Tip tip={projectTip(s)}>{s.project}</Tip>
                       </td>

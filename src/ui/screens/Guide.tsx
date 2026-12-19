@@ -53,7 +53,7 @@ export function Guide({ section }: { section?: GuideSection }) {
       <Section id="using">
         <p>
           cachewise reads the logs Claude Code keeps on this computer and shows what prompt caching saved you and what it cost. It only reads them: it changes nothing in Claude Code&apos;s folder,
-          sends nothing off this machine, and writes only to its own home folder (its settings and a parse cache).
+          sends nothing off this machine, and writes only to its own home folder (its settings, a parse cache and your marks).
         </p>
         <p>cachewise is an independent project, not affiliated with or endorsed by Anthropic.</p>
         <p>
