@@ -41,8 +41,16 @@ describe('the README', () => {
     expect(section).toMatch(marker);
   });
 
-  it('still says the interface has five screens', () => {
-    expect(readme).toMatch(/\bfive\s+screens\b/i);
+  // LPS-01 spec item 36: the README says the interface has six screens and describes Home first.
+  it('says the interface has six screens and describes Home before Live', () => {
+    const home = readme.search(/\bHome\b/);
+    const live = readme.search(/\bLive\b/);
+
+    expect({ six: /\bsix\s+screens\b/i.test(readme), five: /\bfive\s+screens\b/i.test(readme), homeFirst: home >= 0 && (live < 0 || home < live) }).toEqual({
+      six: true,
+      five: false,
+      homeFirst: true,
+    });
   });
 });
 

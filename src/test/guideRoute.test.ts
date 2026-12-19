@@ -85,8 +85,9 @@ describe('Guide route', () => {
 });
 
 describe('Guide in the rail', () => {
-  it('links live, sessions, replay, settings and guide in that order', () => {
-    expect(screenLinks(shell({ name: 'replay' }))).toEqual(['#/live', '#/sessions', '#/replay', '#/settings', '#/guide']);
+  // LPS-01 spec item 2: Home is the first link of the rail.
+  it('links home, live, sessions, replay, settings and guide in that order', () => {
+    expect(screenLinks(shell({ name: 'replay' }))).toEqual(['#/', '#/live', '#/sessions', '#/replay', '#/settings', '#/guide']);
   });
 
   it('names the link to #/guide Guide', () => {
