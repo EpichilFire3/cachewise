@@ -31,7 +31,7 @@ function Delta({ row, actual }: { row: Priced; actual: Priced | undefined }) {
   );
 }
 
-/** One side of "Against actual", for its popover: what it wrote to the cache and what that cost. */
+/** One side of "Against actual", for its popover: the tokens it wrote to the cache beside the row's total cost (all of it, not only the writes). */
 const sideTip = (label: string, row: Priced | undefined): string => `${label}: ${formatTokens(row ? writtenTokens(row.inputs) : 0)} written, ${usd(row?.total.point ?? 0)}`;
 
 /** A cost cell of the Totals table: the priced tokens and the dollars, short (Behaviour 8). */
