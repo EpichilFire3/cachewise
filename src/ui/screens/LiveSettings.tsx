@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { isMinutes, MAX_MINUTES } from '../../core/hook';
 import { CHANNELS } from '../../core/live';
 import { receiptLine, type Receipt } from '../../core/statusLine';
-import { formatHourMinute } from '../../core/wording';
+import { causeName, formatHourMinute } from '../../core/wording';
 import { useSettings } from '../api/history';
 import { useLive, useUpdateLiveSettings, useWindowsStatus } from '../api/live';
 import { askPermission, currentPermission } from '../lib/notify';
@@ -132,7 +132,7 @@ export function LiveSettings() {
       <p>
         <label>
           <input type="checkbox" checked={settings.rewriteAlerts} disabled={demo} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify
-          when a new request rewrites 20,000 tokens or more for a model switch, an early prefix change or an unknown cause
+          when a new request rewrites 20,000 tokens or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}
         </label>
         {demo && <OffInDemo />}
       </p>

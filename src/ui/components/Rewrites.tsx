@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { CompactionCall, CompactionCallEntry } from '../../core/compactionCalls';
 import type { Rewrite } from '../../core/rewrites';
 import type { RequestView, SessionView, TimelineView } from '../../core/sessions';
-import { formatTime } from '../../core/wording';
+import { causeAdvice, causeName, formatTime } from '../../core/wording';
 import { formatTokens } from '../lib/format';
 import { CauseCell } from './CauseCell';
 import { CompactionCallCell } from './CompactionCallCell';
@@ -47,44 +47,67 @@ function rewriteRows(session: SessionView): RewriteRow[] {
   ].sort((a, b) => a.ts - b.ts);
 }
 
+/** One line for each cause present, as a person is told what to do about it: an unknown cause has one for each of its two reasons (Behaviour 33). */
+function adviceLines(rows: RewriteRow[]): { key: string; name: string; advice: string }[] {
+  const lines = new Map<string, { key: string; name: string; advice: string }>();
+  for (const { rewrite } of rows) {
+    if (!rewrite) continue;
+    const advice = causeAdvice(rewrite.cause, rewrite.isDetailMissing);
+    lines.set(advice, { key: advice, name: causeName(rewrite.cause), advice });
+  }
+  return [...lines.values()];
+}
+
 export function Rewrites({ session }: { session: SessionView }) {
   const rows = rewriteRows(session);
   if (rows.length === 0) return <p>No rewrites in this session.</p>;
+  const lines = adviceLines(rows);
   return (
-    <div className="scroll">
-      <table>
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Conversation</th>
-            <th>Rewrite cause</th>
-            <th className="num">Rewritten tokens</th>
-            <th className="num">Extra cost at API prices</th>
-            <th>Copy</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, i) => (
-            <TipRow cols={6} key={`${row.ts}-${i}`}>
-              <td>{formatTime(row.ts)}</td>
-              <td>{row.conversation}</td>
-              <td>
-                {row.rewrite ? (
-                  <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} prices={session.prices} />} />
-                ) : (
-                  <>
-                    compaction
-                    <CompactionCallCell call={row.call} prices={session.prices} />
-                  </>
-                )}
-              </td>
-              <td className="num">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
-              <td className="num">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
-              <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
-            </TipRow>
+    <>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Conversation</th>
+              <th>Rewrite cause</th>
+              <th className="num">Rewritten tokens</th>
+              <th className="num">Extra cost at API prices</th>
+              <th>Copy</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <TipRow cols={6} key={`${row.ts}-${i}`}>
+                <td>{formatTime(row.ts)}</td>
+                <td>{row.conversation}</td>
+                <td>
+                  {row.rewrite ? (
+                    <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} prices={session.prices} />} />
+                  ) : (
+                    <>
+                      {causeName('compaction')}
+                      <CompactionCallCell call={row.call} prices={session.prices} />
+                    </>
+                  )}
+                </td>
+                <td className="num">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
+                <td className="num">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
+                <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
+              </TipRow>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {lines.length > 0 && (
+        <ul className="advice-lines">
+          {lines.map((line) => (
+            <li key={line.key}>
+              <strong>{line.name}.</strong> {line.advice}
+            </li>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+      )}
+    </>
   );
 }

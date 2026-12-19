@@ -222,6 +222,22 @@ div.bar .meter { cursor: default; }
 .chart .marker { stroke: var(--accent); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
 .chart .marker-dot { fill: var(--accent); }
 .chart .marker-label { fill: var(--fg); }
+.strip-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.strip { display: block; overflow: visible; }
+.strip text { fill: var(--muted); font-size: var(--text-small); }
+.strip .rule { stroke: var(--line); stroke-width: var(--grid-weight); }
+.strip .divider { stroke: var(--fg); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
+.strip .break { fill: none; stroke: var(--muted); stroke-width: var(--stroke); }
+.mark { stroke-width: var(--grid-weight); }
+.strip .mark { pointer-events: none; }
+.strip .hit { fill: none; pointer-events: all; }
+.mark.warm { fill: var(--heat-3); stroke: var(--fg); }
+.mark.cold { fill: var(--heat-0); stroke: var(--fg); }
+.mark.uncached { fill: none; stroke: var(--muted); stroke-width: var(--stroke); }
+.strip-key { vertical-align: middle; }
+tr.row-target { outline: var(--stroke) solid var(--accent); outline-offset: calc(var(--stroke) * -1); }
+.advice-lines { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
+small.block { display: block; }
 .verdict { font-size: var(--text-h3); font-weight: 600; }
 .rank { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .rank-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--space); }

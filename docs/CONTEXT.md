@@ -42,7 +42,11 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Rewrite.** Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least 2,000 tokens.
 
-**Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup. The interface words them plainly: conversation compacted, cache timed out, model changed, start of the prompt changed, cause not found.
+**Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown (each with a plain name, below). It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup.
+
+**Plain cause name.** What a rewrite cause is called wherever a person reads it: Conversation compacted (compaction), Cache timed out (expiry), Model changed (model switch), Start of the prompt changed (early prefix change), Cause not found (unknown). The glossary's term stays in stored data and in the copied Markdown table.
+
+**Turn strip.** The row of marks at the top of a session's page, one for each request of its own conversation in log order, warm, cold or uncached, with the gaps between them to scale from 1 to 10 minutes.
 
 **Compaction call.** The request Claude Code sends to summarise a conversation when it compacts. The log records its context and summary sizes but not its usage, so cachewise can only estimate its cost: warm when it started inside the window of the last request before it, cold otherwise. Started by the person (manual) or by Claude Code (auto).
 

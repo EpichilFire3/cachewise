@@ -52,7 +52,8 @@ const listFixture: Files = {
 /** One session, one rewrite of 79,000 tokens a minute after the first request. */
 const oneRewrite: Files = oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { read: 21_000, write5m: 79_000 }));
 
-const LACKS_DETAIL = 'unknown: the log lacks the detail';
+// Ticket #73, Behaviour 32: an unknown cause reads "Cause not found: <the reason>".
+const LACKS_DETAIL = 'cause not found: the log lacks the detail';
 
 describe('Rewrites list', () => {
   it('lists the rewrites of the session and its subagent run earliest first', async () => {

@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { coldTimes, EXAMPLE, maxAway, prefixCost, warmthAfter, type HowItWorks } from '../../core/howItWorks';
 import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
-import { costStatement, WINDOW_LENGTHS } from '../../core/wording';
+import { costStatement, formatDuration, WINDOW_LENGTHS } from '../../core/wording';
 import type { ReplayResponse } from '../../server/app';
-import { formatDuration, formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
+import { formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
 import { WINDOWS } from '../lib/rewriteTable';
 import { usePlayback } from '../lib/usePlayback';
 import { CostGraph } from './CostGraph';
