@@ -99,6 +99,7 @@ export function Concept({ beat }: { beat?: BeatId }) {
           <li>A local model server that can save a session to disk and restore it.</li>
           <li>A measurement on your machine showing that restoring is faster than reading again.</li>
         </ul>
+        <Label />
       </section>
     </Column>
   );
