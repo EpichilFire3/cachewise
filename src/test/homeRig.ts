@@ -7,8 +7,8 @@ import { parseTranscript } from '../core/transcript';
 import type { Week } from '../core/week';
 import type { ReplayResponse, WeekResponse } from '../server/app';
 import { settle } from './detailsRig';
+import { clickPlay, dragSliderTo, fakeClockAndFrames, playButtonIn, pressKeyOn, runFrames, sliderIn, stubMotion } from './conceptRig';
 import { type ModePage, openMode, type StorageSetup } from './displayModeRig';
-import { clickOn, elementsIn, type FakeElement, focusOnto } from './fakePage';
 import { jsonl, T0, type Usage } from './jsonl';
 import { PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
 import { NOW } from './shellFixtures';
@@ -65,56 +65,29 @@ export interface HomePage {
   run: (ms: number) => Promise<number[]>;
 }
 
-const FRAME = 50;
-
 function answerOf(answer: Answer<unknown>): Promise<Response> {
   if (answer === 'waits') return new Promise(() => undefined);
   if (answer === 'fails') return Promise.resolve(Response.json({ error: 'qx7' }, { status: 500 }));
   return Promise.resolve(Response.json(answer));
 }
 
-/** What a browser's own handling of a key does to a range input when no handler cancels it. */
-const RANGE_KEYS: Record<string, (value: number, step: number, min: number, max: number) => number> = {
-  ArrowRight: (value, step) => value + step,
-  ArrowUp: (value, step) => value + step,
-  ArrowLeft: (value, step) => value - step,
-  ArrowDown: (value, step) => value - step,
-  PageUp: (value, _step, min, max) => value + (max - min) / 10,
-  PageDown: (value, _step, min, max) => value - (max - min) / 10,
-  Home: (_value, _step, min) => min,
-  End: (_value, _step, _min, max) => max,
-};
-
 export async function openHome({ screen = 'home', replay = replayOf(), week = weekOfHome(), storage = { kind: 'working' }, reduced = false }: HomeOptions = {}): Promise<HomePage> {
   const page = await openMode(
     storage,
     async () => {
-      vi.useRealTimers();
-      vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'], now: NOW });
-      vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => setTimeout(() => callback(performance.now()), FRAME));
-      vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+      fakeClockAndFrames();
       vi.stubGlobal('fetch', (input: unknown) => {
         const path = String(input);
         if (path.endsWith('/api/week')) return answerOf(week);
         if (path.endsWith('/api/replay')) return answerOf(replay);
         return Promise.reject(new Error(`the stand-in server has no answer for ${path}`));
       });
-      vi.stubGlobal('matchMedia', (media: string) => ({
-        media,
-        matches: /prefers-reduced-motion\s*:\s*no-preference/.test(media) ? !reduced : /prefers-reduced-motion/.test(media) ? reduced : /hover\s*:\s*hover|pointer\s*:\s*fine/.test(media),
-        onchange: null,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-        dispatchEvent: () => true,
-      }));
+      stubMotion(reduced);
       if (screen === 'home') return createElement((await import('../ui/screens/Home')).Home);
       return createElement((await import('../ui/screens/HowItWorks')).HowItWorks);
     },
     NOW,
   );
-  const { flushSync } = await import('react-dom');
 
   // An answer passes through the faked clock: React Query tells its readers on a timeout of 0.
   for (let turn = 0; turn < 5; turn++) {
@@ -122,58 +95,15 @@ export async function openHome({ screen = 'home', replay = replayOf(), week = we
     await settle();
   }
 
-  const slider = (): FakeElement => {
-    const found = elementsIn(page.root).find((e) => e.nodeName === 'INPUT' && (e.type === 'range' || e.getAttribute('type') === 'range'));
-    if (found === undefined) throw new Error('the screen shows no slider');
-    return found;
-  };
-  const playButton = (): FakeElement => {
-    const found = elementsIn(page.root).find((e) => e.nodeName === 'BUTTON' && /\b(play|pause)\b/i.test(e.textContent));
-    if (found === undefined) throw new Error('the screen shows no Play or Pause button');
-    return found;
-  };
-  const minutes = (): number => Number(slider().value);
+  const minutes = (): number => Number(sliderIn(page).value);
 
   return {
     page,
     minutes,
-    button: () => /\b(play|pause)\b/i.exec(playButton().textContent)?.[0] ?? '',
-    dragTo: async (to) => {
-      const input = slider();
-      input.fire('pointerdown');
-      focusOnto(input);
-      input.edit(() => String(to));
-      input.fire('pointerup');
-      input.fire('change');
-      await settle();
-    },
-    key: async (key) => {
-      const input = slider();
-      focusOnto(input);
-      const down = input.fire('keydown', key);
-      const byDefault = RANGE_KEYS[key];
-      if (!down.defaultPrevented && byDefault !== undefined) {
-        const min = Number(input.getAttribute('min') ?? '0');
-        const max = Number(input.getAttribute('max') ?? '100');
-        const step = Number(input.getAttribute('step') ?? '1') || 1;
-        input.edit((value) => String(Math.min(max, Math.max(min, byDefault(Number(value), step, min, max)))));
-      }
-      input.fire('keyup', key);
-      await settle();
-    },
-    pressPlay: async () => {
-      clickOn(playButton());
-      await settle();
-    },
-    run: async (ms) => {
-      const values = Array.from({ length: Math.ceil(ms / FRAME) }, () => {
-        flushSync(() => {
-          vi.advanceTimersByTime(FRAME);
-        });
-        return minutes();
-      });
-      await settle();
-      return values;
-    },
+    button: () => /\b(play|pause)\b/i.exec(playButtonIn(page).textContent)?.[0] ?? '',
+    dragTo: (to) => dragSliderTo(sliderIn(page), to),
+    key: (key) => pressKeyOn(sliderIn(page), key, true),
+    pressPlay: () => clickPlay(page),
+    run: (ms) => runFrames(ms, minutes),
   };
 }
