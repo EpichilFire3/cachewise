@@ -61,6 +61,10 @@ export function usePlayback(value: number, max: number, setValue: (value: number
     const done = () => setPlaying(false);
     if (reduced) {
       const stops = stills ? stills.filter((stop) => stop > from) : stillStops(from, max);
+      if (stops.length === 0) {
+        done();
+        return;
+      }
       const stepMs = length / (stills?.length ?? STILL_SHARES.length);
       const timers = stops.map((stop, i) =>
         setTimeout(() => {
