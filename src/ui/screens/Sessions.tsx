@@ -38,13 +38,13 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
-  if (isPending) return <Column title="Sessions"><section className="panel"><p role="status">Loading sessions...</p></section></Column>;
-  if (error) return <Column title="Sessions"><section className="panel"><p role="alert">Could not load sessions: {error.message}</p></section></Column>;
-  if (!data.found) return <Column title="Sessions"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
+  if (isPending) return <Column title="All sessions"><section className="panel"><p role="status">Loading sessions...</p></section></Column>;
+  if (error) return <Column title="All sessions"><section className="panel"><p role="alert">Could not load sessions: {error.message}</p></section></Column>;
+  if (!data.found) return <Column title="All sessions"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   if (data.sessions.length === 0) {
     return (
-      <Column title="Sessions">
+      <Column title="All sessions">
         <section className="panel">
           <p className="empty" role="status">
             No sessions in the log folder yet. A session appears here once Claude Code has run one; the <a href={routeFragment({ name: 'guide', section: 'first-visit' })}>Guide</a> shows what to do first.
@@ -63,8 +63,11 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
   });
 
   return (
-    <Column title="Sessions">
+    <Column title="All sessions">
       <section className="panel">
+        <p>
+          Every session in the log folder, whether or not it made a request of its own. <a href={routeFragment({ name: 'continue' })}>Continue</a> has the ones you can pick up again.
+        </p>
         <Capped items={rows} cap={ROW_LIMIT}>
           {(shown) => (
             <div className="scroll">

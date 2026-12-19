@@ -16,10 +16,10 @@ import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { cardAt, live, liveResponse, NOW, THREE, WAITING } from './shellFixtures';
 
-// Spec Behaviour 20 (the rail: the name "cachewise", the four screens as links in the order Live,
-// Sessions, Replay, Settings, each addressed to its fragment, and a group headed "Live now"), 21 (the
-// current screen's link alone carries aria-current="page"; Sessions on a session detail; none on not
-// found), 22 (the group lists at most the first 8 live sessions in the live view's order, each by the
+// Spec Behaviour 20 (the rail: the name "cachewise", the screens as links, each addressed to its
+// fragment, and a group headed "Live now"; ticket #75 sets the order Live, Continue, Replay, Settings,
+// Guide), 21 (the current screen's link alone carries aria-current="page"; ticket #75 marks Continue on
+// All sessions and on a session detail; none on not found), 22 (the group lists at most the first 8 live sessions in the live view's order, each by the
 // name the Live screen shows, linked to "#/sessions/<id>", after a dot marked by its state; the same on
 // every screen), 24 (the shell gives up the class name the header shared with the histogram's bars),
 // Failure 29 ("No such page." and a link to "#/live"; the rail still shown), 30 (an id not in the
@@ -103,18 +103,21 @@ describe('Shell links', () => {
     expect(shell(new QueryClient(), { name: 'replay' })).toContain('cachewise');
   });
 
-  // Behaviour 20: the order Live, Sessions, Replay, Settings, each addressed to its fragment; Behaviour 21
-  // (spec L1): "The rail lists Live, Sessions, Replay, Settings and Guide", so the fifth link is "#/guide", last.
-  it('links the screens live, sessions, replay, settings in order, and a fifth link to #/guide', () => {
-    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/live', '#/sessions', '#/replay', '#/settings', '#/guide']);
+  // Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay, Settings,
+  // Guide. Continue opens `#/continue`."
+  it('links the screens live, continue, replay, settings in order, and a fifth link to #/guide', () => {
+    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
   });
 
-  // Behaviour 21: the link of the screen being shown, and no other.
+  // Behaviour 21: the link of the screen being shown, and no other. Ticket #75, Behaviour 3: Continue is the
+  // current page on "#/continue", on "#/sessions" and on "#/sessions/<id>".
   const currentRows: { what: string; route: Route; current: string[] }[] = [
     { what: 'the Replay route', route: { name: 'replay' }, current: ['#/replay'] },
     { what: 'the Live route', route: { name: 'live' }, current: ['#/live'] },
     { what: 'the Settings route', route: { name: 'settings' }, current: ['#/settings'] },
-    { what: 'a session detail route', route: { name: 'session', id: 'sess-1' }, current: ['#/sessions'] },
+    { what: 'the Continue route', route: { name: 'continue' }, current: ['#/continue'] },
+    { what: 'the All sessions route', route: { name: 'sessions' }, current: ['#/continue'] },
+    { what: 'a session detail route', route: { name: 'session', id: 'sess-1' }, current: ['#/continue'] },
     { what: 'the not-found route', route: { name: 'notFound' }, current: [] },
   ];
 
@@ -139,11 +142,11 @@ describe('Shell screen', () => {
     expect(shell(new QueryClient(), { name: 'notFound' })).toContain('No such page.');
   });
 
-  // Failure 29: a link to "#/live" in the main column, and the rail's five links (Behaviour 21) still shown.
+  // Failure 29: a link to "#/live" in the main column, and the rail's five links (ticket #75, Behaviour 1) still shown.
   it('keeps the rail five screen links and adds a link to #/live from the not-found route', () => {
     const links = screenLinks(shell(new QueryClient(), { name: 'notFound' }));
 
-    expect([...links].sort()).toEqual(['#/guide', '#/live', '#/live', '#/replay', '#/sessions', '#/settings']);
+    expect([...links].sort()).toEqual(['#/continue', '#/guide', '#/live', '#/live', '#/replay', '#/settings']);
   });
 
   // Failure 30: the session detail's existing not-found message, not the shell's "No such page.". The
