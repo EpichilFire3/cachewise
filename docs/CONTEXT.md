@@ -67,3 +67,13 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 **Display mode.** How the interface presents the same information, chosen by one switch and kept per browser. **Regular** may carry information by icon, hover-revealed action, colour paired with a shape, and a popover holding a figure's working. **Accessible** carries the same information as visible text: icons with labels, actions always shown, colour cues with their word, working printed under its figure. Neither mode hides information the other shows.
 
 **Demo data.** The made-up sample log folder committed with cachewise and opened by `--demo`. Its timestamps are moved to the present at startup and a ticker adds made-up requests while it runs, all in a temporary copy; it contains no real project, title or prompt, and it never reads the person's own logs.
+
+**Save.** What a session's model has already read, kept as a file on disk so a local model server can load it again instead of reading the conversation from the start. An idea only: cachewise makes no saves, and the one place it shows them is the concept walkthrough. A **quicksave** overwrites the last one, a **named save** is labelled by the person, and a **checkpoint before risk** is made just before something hard to undo.
+
+**Hibernate.** Save a session, then free the memory it held. An idea only, shown in the concept walkthrough.
+
+**Fork from a save.** A second session started from a save, so both share what was read up to it. An idea only, shown in the concept walkthrough. Not a fork, which is a copy Claude Code makes.
+
+**Concept walkthrough.** The screen that plays a simulation of saves for local models. Nothing in it is measured or running.
+
+**Beat.** One step of the concept walkthrough, with its own caption and its own address.

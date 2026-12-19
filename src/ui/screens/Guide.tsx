@@ -54,6 +54,9 @@ export function Guide({ section }: { section?: GuideSection }) {
           sends nothing off this machine, and writes only to its own home folder (its settings and a parse cache).
         </p>
         <p>cachewise is an independent project, not affiliated with or endorsed by Anthropic.</p>
+        <p>
+          Where this is going: <a href={routeFragment({ name: 'concept' })}>a simulation of saves for local models</a>.
+        </p>
       </Section>
       <Section id="first-visit">
         <p>

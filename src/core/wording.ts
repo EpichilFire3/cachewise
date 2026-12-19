@@ -76,6 +76,12 @@ export function totalStatement({ cost, tokens, pricedTokens }: CostTotal, option
 export const unpricedTokens = ({ tokens, pricedTokens }: CostTotal): string =>
   pricedTokens > 0 && tokens > pricedTokens ? `, and ${formatTokens(tokens - pricedTokens)} with no price` : '';
 
+/** Minutes and seconds, as a countdown reads. */
+export function formatCountdown(ms: number): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

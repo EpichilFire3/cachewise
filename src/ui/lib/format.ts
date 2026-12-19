@@ -7,7 +7,7 @@ import { NO_FOLDER_TIP } from '../../core/projects';
 import { formatMoney, formatTokens, perMillion, sessionName } from '../../core/wording';
 
 // These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
-export { causeLabel, formatTokens, runName } from '../../core/wording';
+export { causeLabel, formatCountdown, formatTokens, runName } from '../../core/wording';
 
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
 
@@ -34,12 +34,6 @@ export const projectTip = (project: { projectPath: string | null }): string => p
 /** A session name's hover: the project's folder when the name carries the project (no title), then where a fork came from; empty when neither applies. */
 export const nameTip = (s: { title: string | null; projectPath: string | null; forkedFrom: ForkSource | null }): string =>
   [s.title === null ? projectTip(s) : '', forkTip(s.forkedFrom)].filter(Boolean).join(', ');
-
-/** Minutes and seconds, as a countdown reads. */
-export function formatCountdown(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-}
 
 export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);

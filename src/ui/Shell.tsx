@@ -4,6 +4,7 @@ import { Column } from './components/Column';
 import { Cue, CUE_OF_STATE } from './components/Cue';
 import { DisplayModeSwitch } from './components/DisplayModeSwitch';
 import { NameTip } from './components/SessionTips';
+import { Concept } from './screens/Concept';
 import { Guide } from './screens/Guide';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
@@ -69,6 +70,9 @@ function Screen({ route }: { route: Route }) {
       return <Settings />;
     case 'guide':
       return <Guide section={route.section} />;
+    case 'concept':
+      // Keyed by the address, so a new address stands on its own beat, paused, and leaving the screen ends a play.
+      return <Concept key={routeFragment(route)} beat={route.beat} />;
     case 'notFound':
       return (
         <Column title="Not found">
