@@ -1,7 +1,7 @@
 import type { Money } from '../../core/pricing';
 import { PREFIX_TIP, prefixCostTip } from '../lib/format';
 import { costStatement } from '../../core/wording';
-import { heatColour } from '../lib/heat';
+import { readHeatColour } from '../lib/heat';
 import { Blocks, BLOCKS } from './Blocks';
 import { Tip } from './Tip';
 
@@ -20,7 +20,7 @@ function Row({ heading, tokens, isRead, warmth, cost, inputs }: RowProps) {
   const state = isRead ? 'read from cache' : 'written again';
   return (
     <figure className="prefix-row">
-      <Blocks kinds={Array.from({ length: BLOCKS }, () => (isRead ? 'read' : 'written'))} heat={heatColour(isRead ? warmth : 0)} label={`${heading}: ${state}`} />
+      <Blocks kinds={Array.from({ length: BLOCKS }, () => (isRead ? 'read' : 'written'))} heat={isRead ? readHeatColour(warmth) : undefined} label={`${heading}: ${state}`} />
       <figcaption>
         <strong>{heading}</strong>
         <br />

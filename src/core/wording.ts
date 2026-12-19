@@ -131,6 +131,9 @@ export const NOT_IN_LOG = 'not in the log';
 /** A cache window's length as the interface words it; WINDOW_NAMES is the same with "window" after it. */
 export const WINDOW_LENGTHS: Record<Window, string> = { '5m': '5-minute', '1h': '1-hour' };
 
+/** How long the cache keeps a conversation, as a sentence says it: kept for 5 minutes. */
+export const WINDOW_KEPT: Record<Window, string> = { '5m': '5 minutes', '1h': '1 hour' };
+
 export const WINDOW_NAMES: Record<Window, string> = { '5m': `${WINDOW_LENGTHS['5m']} window`, '1h': `${WINDOW_LENGTHS['1h']} window` };
 
 /**
