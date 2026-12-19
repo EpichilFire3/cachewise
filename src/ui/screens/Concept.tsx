@@ -92,7 +92,7 @@ export function Concept({ beat }: { beat?: BeatId }) {
         </ul>
         <p>A hosted session is one whose model runs on a provider&apos;s servers, such as Claude.</p>
       </section>
-      <section className="panel needs">
+      <section className="panel">
         <Label />
         <h2>What this needs</h2>
         <ul>
