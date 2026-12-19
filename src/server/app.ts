@@ -4,7 +4,7 @@ import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
 import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
 import { coldSince, type HookRecord } from '../core/live';
-import { addCostInputs, costInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
+import { addCostInputs, NO_INPUTS, sessionRequests, type CostInputs, type ForkSource, type SessionView } from '../core/sessions';
 import type { History, ParseReport } from './history';
 import type { Live } from './live';
 import { liveRoutes } from './liveRoutes';
@@ -32,8 +32,6 @@ export interface SessionSummary {
   checkedDates: string[];
   /** The priced request count, token totals and prices behind the cost, for its hover. */
   inputs: CostInputs;
-  /** The same for the session's own requests alone, for the roll-up in the hover. */
-  ownInputs: CostInputs;
 }
 
 export interface SessionsResponse {
@@ -87,7 +85,6 @@ function summarise(s: SessionView): SessionSummary {
     ownCost: { point: own('point'), low: own('low'), high: own('high') },
     checkedDates: [...new Set(Object.values(s.prices).map((p) => p.checked))].sort(),
     inputs: s.inputs,
-    ownInputs: costInputs(s.timelines.flatMap((t) => t.requests), s.prices),
   };
 }
 

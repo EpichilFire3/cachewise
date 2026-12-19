@@ -18,7 +18,7 @@ export function NameTip({ session }: { session: Named & Parameters<typeof nameTi
 export function SessionCost({ session: s }: { session: SessionSummary }) {
   return (
     <>
-      <Tip tip={costTip(`session ${totalStatement(costTotal(s.ownCost, s.ownInputs))} plus ${s.subagentCount} subagent runs`, s.inputs)}>
+      <Tip tip={costTip(`session ${totalStatement(costTotal(s.ownCost, s.inputs.own))} plus ${s.subagentCount} subagent runs`, s.inputs)}>
         {totalStatement(costTotal(s.cost, s.inputs), { form: 'short' })}
       </Tip>
       {s.unpriced > 0 && (
