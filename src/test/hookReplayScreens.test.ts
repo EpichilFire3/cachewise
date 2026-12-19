@@ -29,8 +29,8 @@ const TEN: HookRow = {
   current: true,
   notifies: 123,
   perDay: 6,
-  nearMisses: { count: 41, money: point(17.75), tokens: 2_300_000 },
-  ceiling: { count: 72, money: point(45.93), tokens: 5_100_000 },
+  nearMisses: { count: 41, money: point(17.75), tokens: 2_300_000, pricedTokens: 2_300_000 },
+  ceiling: { count: 72, money: point(45.93), tokens: 5_100_000, pricedTokens: 5_100_000 },
   backInTime: 38,
   neverResumed: 13,
 };
@@ -41,8 +41,8 @@ const TWENTY: HookRow = {
   current: false,
   notifies: 156,
   perDay: 7.6,
-  nearMisses: { count: 34, money: point(15.25), tokens: 1_900_000 },
-  ceiling: { count: 65, money: point(43.21), tokens: 4_700_000 },
+  nearMisses: { count: 34, money: point(15.25), tokens: 1_900_000, pricedTokens: 1_900_000 },
+  ceiling: { count: 65, money: point(43.21), tokens: 4_700_000, pricedTokens: 4_700_000 },
   backInTime: 77,
   neverResumed: 14,
 };
