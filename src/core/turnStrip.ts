@@ -120,15 +120,14 @@ interface Fit {
 
 const widthOf = (text: string): number => text.length * CHAR_SHARE + LABEL_PAD;
 
-/** Where a mark would go from `from` on a row whose labels are `taken`, or null when it does not fit: the space runs out of the row, or a label has no free lane. A mark that starts a row has no space before it to draw, unless a break is written there. */
-function fit(mark: StripMark, taken: PlacedLabel[], from: number, isRowStart: boolean): Fit | null {
+/** Where a mark would go from `from` on a row whose labels are `taken`, or null when it does not fit: the space runs out of the row, or a label has no free lane. A mark that opens a row keeps its gap as leading space, so a row may hold fewer marks. */
+function fit(mark: StripMark, taken: PlacedLabel[], from: number): Fit | null {
   const long = mark.gapMs !== null && mark.gapMs > MAX_MINUTES * MINUTE;
   const space = mark.gapMs === null ? 0 : Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, mark.gapMs / MINUTE)) * MINUTE_SHARE;
-  const slot = isRowStart && !long ? 0 : space;
-  const x = from + slot;
+  const x = from + space;
   if (x > END) return null;
   const wanted: { x: number; text: string }[] = [];
-  if (long && mark.gapMs !== null) wanted.push({ x: from + slot / 2, text: formatDuration(mark.gapMs) });
+  if (long && mark.gapMs !== null) wanted.push({ x: from + space / 2, text: formatDuration(mark.gapMs) });
   if (mark.request.rewrite) wanted.push({ x, text: compactCount(mark.request.rewrite.tokens) });
   const labels: PlacedLabel[] = [];
   for (const { x: at, text } of wanted) {
@@ -143,7 +142,7 @@ function fit(mark: StripMark, taken: PlacedLabel[], from: number, isRowStart: bo
   return {
     marks: [{ mark, x }],
     labels,
-    breaks: long ? [{ from, to: from + slot }] : [],
+    breaks: long ? [{ from, to: x }] : [],
     dividers: [
       ...Array.from({ length: mark.compactionsBefore }, (_, i) => Math.max(0, x - MINUTE_SHARE / 2 - i * DIVIDER_STEP)),
       ...Array.from({ length: mark.compactionsAfter }, (_, i) => Math.min(100, x + MINUTE_SHARE / 2 + i * DIVIDER_STEP)),
@@ -158,8 +157,8 @@ export function layoutStrip(marks: StripMark[]): StripRow[] {
   let x = START;
   for (const mark of marks) {
     const last = rows.at(-1);
-    const fitted = last ? fit(mark, last.labels, x, false) : null;
-    const placed = fitted ?? fit(mark, [], START, true);
+    const fitted = last ? fit(mark, last.labels, x) : null;
+    const placed = fitted ?? fit(mark, [], START);
     if (!placed) continue;
     const row = fitted && last ? last : { marks: [], labels: [], breaks: [], dividers: [], lanes: 0 };
     if (row !== last) rows.push(row);
