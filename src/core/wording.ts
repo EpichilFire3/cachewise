@@ -20,13 +20,14 @@ export function formatMoney(m: Money, decimals = Math.max(Math.abs(m.low), Math.
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
-/** A token count in millions or thousands, for a cell or a tip that has little room: 80.8k tokens. A count that would round to 1000.0k reads 1.0M. */
-export function formatCompactTokens(n: number): string {
-  if (n < 1000) return formatTokens(n);
+/** A count in millions or thousands for a label with little room: 80.8k. A count that would round to 1000.0k reads 1.0M. */
+export function compactCount(n: number): string {
   const thousands = (n / 1000).toFixed(1);
-  if (n >= 1_000_000 || thousands === '1000.0') return `${(n / 1_000_000).toFixed(1)}M tokens`;
-  return `${thousands}k tokens`;
+  return n >= 1_000_000 || thousands === '1000.0' ? `${(n / 1_000_000).toFixed(1)}M` : `${thousands}k`;
 }
+
+/** A token count in millions or thousands, for a cell or a tip that has little room: 80.8k tokens. */
+export const formatCompactTokens = (n: number): string => (n < 1000 ? formatTokens(n) : `${compactCount(n)} tokens`);
 
 /** A price per million tokens, wherever a rate is shown: $3 per 1M tokens. */
 export const perMillion = (dollars: number): string => `$${dollars} per 1M tokens`;
@@ -75,6 +76,12 @@ export function totalStatement({ cost, tokens, pricedTokens }: CostTotal, option
 /** What a sentence adds after the statement of a total that has priced and unpriced tokens; nothing when it has only one kind (Failure 26). */
 export const unpricedTokens = ({ tokens, pricedTokens }: CostTotal): string =>
   pricedTokens > 0 && tokens > pricedTokens ? `, and ${formatTokens(tokens - pricedTokens)} with no price` : '';
+
+/** A length of time rounded to the minute: 7 min, 4 h 5 min. */
+export function formatDuration(ms: number): string {
+  const minutes = Math.round(ms / MINUTE);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {
