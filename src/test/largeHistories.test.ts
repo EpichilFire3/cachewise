@@ -105,17 +105,14 @@ describe('replayHistory on a large history', () => {
   );
 
   it(
-    'ends the cumulative series of a 300,000-charge replay at the actual and no-caching totals',
+    'ends the cumulative series of a 300,000-charge replay at the actual total',
     () => {
       const view = manyRequests();
 
       const result = replayHistory([view], PRICES);
 
       const last = result.cumulative.at(-1);
-      expect({ actual: last?.costs.actual, noCaching: last?.costs.noCaching }).toEqual({
-        actual: expect.closeTo(6.0019, 6),
-        noCaching: expect.closeTo(60, 6),
-      });
+      expect(last?.costs.actual).toBeCloseTo(6.0019, 6);
     },
     SCALE_MS,
   );

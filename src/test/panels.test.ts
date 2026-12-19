@@ -41,10 +41,9 @@ import { detailMarkup, liveMarkup, sessionsMarkup } from './themeScreens';
 // that styles a panel, whatever the screen or the media. Spacing comes from one scale defined once: each
 // --space custom property is declared once across both stylesheets. A table wider than its panel scrolls
 // sideways inside it (the wrapper class scroll, bundle seam). Charts span the content column (width
-// 100%, Ruling R3-4). The Replay chart's y-axis fits the policies; the No caching line is clipped at the
-// top edge where it exceeds that range, with its value as a label, and its full figure stays in the table
-// (Behaviour 8). The suite has no browser, so the stylesheets are read as rules and matched against
-// rendered markup, as themeControls.test.ts does.
+// 100%, Ruling R3-4). The Replay chart's y-axis fits the policies, and the full No caching figure stays in
+// the table (Behaviour 8). The suite has no browser, so the stylesheets are read as rules and matched
+// against rendered markup, as themeControls.test.ts does.
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -354,102 +353,26 @@ function dollarsIn(text: string): number[] {
   return [...text.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)/g)].map((m) => Number((m[1] ?? '').replaceAll(',', '')));
 }
 
-/** Whether the markup clips part of its drawing: a clipPath element or a clip-path attribute. */
-function clips(markup: string): boolean {
-  return /<clipPath\b/i.test(markup) || /\sclip-path="[^"]+"/i.test(markup);
-}
-
-// Behaviour 8: "The Replay chart's y-axis fits the policies being compared; the No caching line is clipped
-// at the chart's top edge where it exceeds that range, with its value as a label, and its full figure stays
-// in the table." The line chart's reference series is the bundle's contract for it: the y axis does not fit
-// it, and where it runs past the others it is clipped at the top edge and its top value is written there.
-describe('Replay chart reference line', () => {
-  const formatX = (x: number): string => `${x} min`;
-  const formatY = (y: number): string => `${y} usd`;
-  const POLICY_TOP = 2;
-  const REFERENCE_TOP = 1000;
-
-  function referenceMarkup(): string {
-    const series = [
-      {
-        id: 'p1',
-        label: 'Policy one',
-        points: [
-          { x: 0, y: 0, tip: 'P1-A' },
-          { x: 10, y: 1, tip: 'P1-B' },
-          { x: 20, y: POLICY_TOP, tip: 'P1-C' },
-        ],
-      },
-      {
-        id: 'none',
-        label: 'No caching',
-        points: [
-          { x: 0, y: 0, tip: 'NONE-A' },
-          { x: 10, y: 500, tip: 'NONE-B' },
-          { x: 20, y: REFERENCE_TOP, tip: 'NONE-C' },
-        ],
-      },
-    ];
-    return renderToStaticMarkup(createElement(LineChart, { title: 'Cumulative', series, formatX, formatY, reference: 'none' }));
-  }
-
-  /** The y tick values: texts that are one formatted y value and nothing else, the reference's own figure left out. */
-  function yTicks(markup: string): number[] {
-    return svgTexts(markup)
-      .map((t) => /^(-?\d+(?:\.\d+)?) usd$/.exec(t)?.[1])
-      .filter((v): v is string => v !== undefined)
-      .map(Number)
-      .filter((v) => v !== REFERENCE_TOP);
-  }
-
-  it('fits the y axis to the other series, not to the reference', () => {
-    const ticks = yTicks(referenceMarkup());
-    const top = Math.max(...ticks);
-
-    expect({ ticks: ticks.length > 0, fitsPolicies: top >= POLICY_TOP / 2 && top <= POLICY_TOP * 2, top }).toMatchObject({
-      ticks: true,
-      fitsPolicies: true,
-    });
-  });
-
-  it('clips the reference line at the top edge', () => {
-    expect(clips(referenceMarkup())).toBe(true);
-  });
-
-  it("writes the reference line's top value as a label", () => {
-    const texts = svgTexts(referenceMarkup());
-
-    expect(texts.some((t) => t.includes(formatY(REFERENCE_TOP)))).toBe(true);
-  });
-
+// Behaviour 8: "The Replay chart's y-axis fits the policies being compared" and the No caching figure "stays
+// in the table". Ticket #71 Behaviour 8 and 22: no chart draws no caching, and the cumulative chart draws each
+// policy's cumulative cost less actual's, with actual as the zero line.
+describe('Replay cumulative chart', () => {
   /** One 1-hour write of PREFIX tokens, then thirty reads of them a minute apart: every policy stays warm, so No caching pays the full price thirty-one times. */
   function warmReplay(): ReturnType<typeof replayHistory> {
     const lines = [req('msg_0', T0, { write1h: PREFIX }), ...Array.from({ length: 30 }, (_, k) => req(`msg_${k + 1}`, T0 + (k + 1) * MIN, { read: PREFIX }))];
     return replayHistory([session(lines)], PRICES);
   }
 
-  it('fits the Replay cumulative chart to the policies with No caching far above them', () => {
-    const result = warmReplay();
-    const costs = result.cumulative.at(-1)?.costs ?? {};
-    const policiesTop = Math.max(...Object.entries(costs).filter(([id]) => id !== 'noCaching').map(([, v]) => Number(v)));
-    const noCaching = result.noCaching.total.point;
-    const markup = renderToStaticMarkup(createElement(CumulativeChart, { replay: result }));
-    const ticks = svgTexts(markup)
-      .filter((t) => /^\$\s?\d[\d,]*(?:\.\d+)?$/.test(t))
-      .flatMap(dollarsIn)
-      .filter((v) => Math.abs(v - noCaching) > CENT_HALF);
+  // The first write costs 0.2 for actual and 0.125 for all 5-minute; the thirty reads cost both the same. So the
+  // line furthest from actual is 0.075 from it, and the running totals (0.5) and No caching (3.10) are far outside.
+  it("fits the y axis to the policies' differences from actual", () => {
+    const furthest = 0.075;
+    const ticks = svgTexts(renderToStaticMarkup(createElement(CumulativeChart, { replay: warmReplay() })))
+      .filter((t) => /^-?\$\s?\d[\d,]*(?:\.\d+)?$/.test(t))
+      .flatMap(dollarsIn);
     const top = Math.max(...ticks);
 
-    expect({
-      farAbove: noCaching > 4 * policiesTop,
-      ticks: ticks.length > 0,
-      fitsPolicies: top >= policiesTop / 2 && top <= policiesTop * 2,
-      clipped: clips(markup),
-      labelled: svgTexts(markup).some((t) => dollarsIn(t).some((v) => Math.abs(v - noCaching) <= CENT_HALF)),
-      top,
-      policiesTop,
-      noCaching,
-    }).toMatchObject({ farAbove: true, ticks: true, fitsPolicies: true, clipped: true, labelled: true });
+    expect({ ticks: ticks.length > 0, fitsPolicies: top >= furthest / 2 && top <= furthest * 2, top }).toMatchObject({ ticks: true, fitsPolicies: true });
   });
 
   it('keeps the full No caching figure in a table of the Replay screen', () => {

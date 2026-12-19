@@ -5,34 +5,23 @@ import { NoLogs } from '../components/NoLogs';
 import { Column } from '../components/Column';
 import { Cue } from '../components/Cue';
 import { Tip } from '../components/Tip';
-import type { ReplayResult } from '../../core/replay';
 import { tokenTotal, type CostInputs } from '../../core/sessions';
-import { costTip, formatTokens, tokensTip } from '../lib/format';
-import { costTotal, formatCompactTokens, totalStatement, usd } from '../../core/wording';
+import { costTip, formatTokens, sideTip, tokensTip } from '../lib/format';
+import { costTotal, difference, shortDifference, totalStatement, type Priced } from '../../core/wording';
 import { routeFragment } from '../lib/route';
 import { HookReplay } from './HookReplay';
-import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from './ReplayCharts';
-
-/** The tokens a request or ping wrote to the cache, among the ones its dollars price (Behaviour 18). */
-const writtenTokens = ({ pricedTokens: t }: CostInputs): number => t.write5m + t.write1h + t.writeUnsplit;
-
-type Priced = Pick<ReplayResult['policies'][number], 'total' | 'inputs'>;
+import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart, PolicyBarsChart } from './ReplayCharts';
+import { BuildUpSentence, NoCachingSentence, PingWorthSentence, ReplayVerdict } from './ReplaySentences';
 
 /** What a policy writes and costs against what was paid, the icon following the dollars: more in warn red with an up arrow, less in the foreground colour with a down arrow (Behaviour 17, 18). */
 function Delta({ row, actual }: { row: Priced; actual: Priced | undefined }) {
-  const tokens = writtenTokens(row.inputs) - (actual ? writtenTokens(actual.inputs) : 0);
-  const diff = row.total.point - (actual?.total.point ?? 0);
+  const diff = difference(row, actual);
   return (
     <>
-      {diff !== 0 && <Cue kind={diff < 0 ? 'less' : 'more'} />} {tokens === 0 ? '' : tokens < 0 ? '-' : '+'}
-      {formatCompactTokens(Math.abs(tokens))} written, {diff < 0 ? '-' : '+'}
-      {usd(Math.abs(diff))}
+      {diff.cost.point !== 0 && <Cue kind={diff.cost.point < 0 ? 'less' : 'more'} />} {shortDifference(diff)}
     </>
   );
 }
-
-/** One side of "Against actual", for its popover: the tokens it wrote to the cache beside the row's total cost (all of it, not only the writes). */
-const sideTip = (label: string, row: Priced | undefined): string => `${label}: ${formatTokens(row ? writtenTokens(row.inputs) : 0)} written, ${usd(row?.total.point ?? 0)}`;
 
 /** A cost cell of the Totals table: the priced tokens and the dollars, short (Behaviour 8). */
 const costCell = (cost: Priced['total'], inputs: CostInputs): string => totalStatement(costTotal(cost, inputs), { form: 'short' });
@@ -48,18 +37,24 @@ export function Replay() {
   const { charts } = replay;
   const actual = replay.policies.find((p) => p.id === 'actual');
   const unpriced = replay.noCaching.inputs.unpriced;
+  const isPriced = replay.noCaching.inputs.priced > 0;
 
   return (
     <Column title="Replay">
       <section className="panel">
-        <p>Every cache timeline in the loaded history, priced as if each policy had been in force.</p>
+        <ReplayVerdict replay={replay} />
       </section>
       <section className="panel">
-        <h2>Cumulative cost at API prices</h2>
-        <CumulativeChart replay={replay} />
-      </section>
-      <section className="panel">
-        <h2>Totals</h2>
+        <h2>Which policy is cheapest?</h2>
+        {isPriced ? (
+          <>
+            <PolicyBarsChart replay={replay} />
+            <NoCachingSentence replay={replay} />
+          </>
+        ) : (
+          <p className="empty">No priced request in the history, so there is nothing to rank yet.</p>
+        )}
+        <h3>Totals</h3>
         <div className="scroll">
           <table>
             <thead>
@@ -140,10 +135,6 @@ export function Replay() {
         )}
       </section>
       <section className="panel">
-        <h2>Away gaps</h2>
-        <HistogramChart charts={charts} />
-      </section>
-      <section className="panel">
         <h2>Break-even</h2>
         {charts.median ? (
           <>
@@ -165,20 +156,38 @@ export function Replay() {
           <p className="empty">No priced request in the history, so there is no prefix to price. Settings lists the models that have a price; requests on other models are left out.</p>
         )}
       </section>
-      {charts.median && (
-        <section className="panel">
-          <h2>Value of the next ping at API prices</h2>
-          {charts.nextPing.length > 0 ? (
-            <NextPingChart charts={charts} median={charts.median} />
-          ) : (
-            <p className="empty">
-              Fewer than {MIN_HISTORY} non-busy away gaps (<Tip tip="closed non-busy away gaps in the loaded history">{charts.nonBusyCount}</Tip>): smart keep-warm sends no pings. It needs that many to judge how long you stay away, and they build up as you use Claude Code; the{' '}
-              <a href={routeFragment({ name: 'guide', section: 'how' })}>Guide</a> explains how a ping is judged.
-            </p>
-          )}
-        </section>
-      )}
+      <section className="panel">
+        <h2>Away gaps</h2>
+        <HistogramChart charts={charts} />
+      </section>
       <HookReplay hook={data.hook} />
+      <section className="panel">
+        <h2>When did the difference build up?</h2>
+        {isPriced ? (
+          <>
+            <BuildUpSentence replay={replay} />
+            <CumulativeChart replay={replay} />
+          </>
+        ) : (
+          <p className="empty">No priced request in the history, so there is no difference to build up yet.</p>
+        )}
+      </section>
+      <section className="panel">
+        <h2>How long were pings worth sending?</h2>
+        {charts.median && charts.nextPing.length > 0 ? (
+          <>
+            <PingWorthSentence charts={charts} />
+            <NextPingChart charts={charts} median={charts.median} />
+          </>
+        ) : charts.median ? (
+          <p className="empty">
+            Fewer than {MIN_HISTORY} non-busy away gaps (<Tip tip="closed non-busy away gaps in the loaded history">{charts.nonBusyCount}</Tip>): smart keep-warm sends no pings. It needs that many to judge how long you stay away, and they build up as you use Claude Code; the{' '}
+            <a href={routeFragment({ name: 'guide', section: 'how' })}>Guide</a> explains how a ping is judged.
+          </p>
+        ) : (
+          <p className="empty">No priced request in the history, so there is no ping to price yet.</p>
+        )}
+      </section>
     </Column>
   );
 }

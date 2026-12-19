@@ -41,14 +41,11 @@ describe('replayHistory policies', () => {
     expect(result.noCaching.total.point).toBeCloseTo(0.211, 9);
   });
 
-  it('ends the cumulative series at the actual and no-caching totals', () => {
+  it('ends the cumulative series at the actual total', () => {
     const result = replayHistory([mixed()], PRICES);
 
     const last = result.cumulative[result.cumulative.length - 1];
-    expect({ actual: last?.costs.actual, noCaching: last?.costs.noCaching }).toEqual({
-      actual: expect.closeTo(0.2235, 9),
-      noCaching: expect.closeTo(0.211, 9),
-    });
+    expect(last?.costs.actual).toBeCloseTo(0.2235, 9);
   });
 
   it('orders the cumulative series by time', () => {

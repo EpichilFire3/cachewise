@@ -20,6 +20,10 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Away gap.** Wall time from an agent reply that ends its turn (it is waiting for the user) to the next human prompt in that session. Not ended by wakeups.
 
+**Break.** The interface's plain word for an away gap that has ended. An away gap still open is not a break yet.
+
+**Cold return.** A break whose next request in that session is a rewrite caused by expiry: the cache ran out while the person was away, so the conversation was read again from scratch. A break longer than the cache window is not always one: a wakeup can keep the cache warm or take the rewrite itself.
+
 **Human prompt.** A user entry typed by the person, as opposed to one the harness injected.
 
 **Wakeup.** A request inside an away gap that no human prompt caused. Its **cause** is one of: task notification, subagent hand-back, scheduled wakeup, other.
@@ -40,14 +44,6 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown (each with a plain name, below). It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup.
 
-**Break.** An away gap that has ended: the time from a reply that ended the turn to the person's next prompt.
-
-**Cold return.** A return that ends a break and whose first request, in the session's own conversation, made a rewrite with the cause expiry: the person came back after the cache had gone cold. A return that a compaction or a wakeup came before is judged by the same request, so it is cold only when that request's own rewrite is an expiry.
-
-**Verdict.** One sentence that answers a screen's question from the loaded history and names how much history it rests on.
-
-**Tie.** Two costs that differ by at most 2% of the actual cost. A choice beats actual only when it costs less by more than a tie.
-
 **Plain cause name.** What a rewrite cause is called wherever a person reads it: Conversation compacted (compaction), Cache timed out (expiry), Model changed (model switch), Start of the prompt changed (early prefix change), Cause not found (unknown). The glossary's term stays in stored data and in the copied Markdown table.
 
 **Turn strip.** The row of marks at the top of a session's page, one for each request of its own conversation in log order, warm, cold or uncached, with the gaps between them to scale from 1 to 10 minutes.
@@ -67,6 +63,10 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 **Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 
 **Replay.** Re-pricing a set of past cache timelines as if a given policy had been in force.
+
+**Verdict.** One sentence that answers a screen's question from the loaded history and names how much history it rests on. It says what happened or what would have happened, never what will.
+
+**Tie.** Two policies whose costs over the loaded history differ by no more than 2% of what was actually paid. A verdict never names a winner inside a tie.
 
 **Price file.** The dated, editable table of per-model prices and cache multipliers that every cost figure is computed from.
 
@@ -103,6 +103,8 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 **Beat.** One step of the concept walkthrough, with its own caption and its own address.
 
 **Return.** The human prompt that ends an away gap: the moment the person comes back to a waiting session.
+
+**Cold return.** A return whose first request, in the session's own conversation, made a rewrite with the cause expiry: the person came back after the cache had gone cold. A return that a compaction or a wakeup came before is judged by the same request, so it is cold only when that request's own rewrite is an expiry.
 
 **Read from scratch.** How Home and the time-away slider say, in plain words, what a cold return does to the conversation. The technical term is rewrite. Not "re-read", which Live uses for the cheap read of a warm cache.
 
