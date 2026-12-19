@@ -15,6 +15,7 @@ const GLOSSARY: [term: string, definition: string][] = [
   ['Return', 'The human prompt that ends an away gap: the moment you come back to a waiting session. Home counts the returns of the last 7 days.'],
   ['Cold return', 'A return whose first request made a rewrite because the cache window had run out: you came back after the cache had gone cold. A return after a compaction or a wakeup is judged by the same request.'],
   ['Read from scratch', 'What Home and the time-away slider say when a cold return makes Claude Code read the whole conversation again. The technical word is rewrite; "re-read" is the cheap read of a warm cache.'],
+  ['Connected', 'What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Kept in memory only, so a restart waits for the next post.'],
   ['Policy', 'A rule for what happens to a cache timeline across gaps, such as always the 5-minute window, always the 1-hour window, or keep-warm pings. Replays compare policies.'],
   ['Replay', 'Pricing past cache timelines again as if a given policy had been in force.'],
   ['Break-even', "Where a ping pays for itself: the chance you come back, times the penalty it avoids, equals the ping's cost."],
@@ -99,8 +100,8 @@ export function Guide({ section }: { section?: GuideSection }) {
       <Section id="hooks">
         <p>
           Without them, cachewise learns of a request when Claude Code writes it to the log. The notify hook tells cachewise the moment a turn ends, so it can warn you before the cache goes
-          cold. The status line snippet passes Claude Code&apos;s own cache reading to cachewise.{' '}
-          <a href={routeFragment({ name: 'settings' })}>Settings</a> shows the text to paste for each, and each switch there says what it turns on:
+          cold. The status line snippet passes Claude Code&apos;s own cache reading to cachewise. <a href={routeFragment({ name: 'setup' })}>Set up in two steps</a> on Home shows the text to paste for each and says when the first
+          report has arrived; <a href={routeFragment({ name: 'settings' })}>Settings</a> has the switches, and each one says what it turns on:
         </p>
         <ul>
           <li>Accessible mode prints every working, icon label and colour word as text and shows every action all the time.</li>

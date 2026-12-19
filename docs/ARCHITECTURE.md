@@ -72,7 +72,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   notification when the away gap closes. `homeFolder.ts` holds the
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
-- `src/ui/`: the React app. `screens/` holds Home (the first screen, at `#/` and the empty fragment: the opening, the time-away slider, the last 7 days and three links; the slider is one component, `components/TimeAway.tsx`, which the Guide's How it works section shows too), Live, Continue (a card for each session to pick up, with the button that copies its resume command), Sessions (titled All sessions, reached from Continue), Session detail,
+- `src/ui/`: the React app. `screens/` holds Home (the first screen, at `#/` and the empty fragment: the opening, the time-away slider, the last 7 days and three links; the slider is one component, `components/TimeAway.tsx`, which the Guide's How it works section shows too; and "Set up in two steps", `components/Setup.tsx`, also reached at `#/setup`, which opens Home with focus on its heading: each step's snippet, `components/Snippet.tsx`, which Settings shows too, and a status that follows the live state over the event stream, from the first post of each route), Live, Continue (a card for each session to pick up, with the button that copies its resume command), Sessions (titled All sessions, reached from Continue), Session detail,
   Replay, Settings and the Guide (usage first, then the How it works theory), and the concept walkthrough (`screens/Concept.tsx`, at `#/concept`, reached from one Guide sentence and not in the rail, which asks the server for nothing); `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
   the figure in Accessible mode), the display mode kept in browser storage under one key
@@ -136,7 +136,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   session's card leaves Live: the status line reports (held by `server/receipts.ts`, kept
   per known live session from the `/api/statusline` post, and carried on each live card), the hook
   receipt and the status line receipt (the last post of each route that carried a usable session id,
-  carried in the live state for Settings). None is written to the home folder, the hook log or the
+  carried in the live state for Settings), and the time of each route's first such post, which Home's setup steps show as "connected at". None is written to the home folder, the hook log or the
   parse cache. Both routes refuse a body over 16 KB with 413.
 - Only numbers and labels leave the parser, with three exceptions:
   a session's custom and generated titles, the working folders (`cwd`) its entries
