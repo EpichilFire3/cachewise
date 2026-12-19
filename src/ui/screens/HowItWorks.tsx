@@ -61,7 +61,7 @@ function Explainer({ how, isExample }: { how: Numbers; isExample: boolean }) {
         </p>
       </section>
       <section className="panel">
-        <h2>The prefix, warm and cold</h2>
+        <h2>The prefix, warm and cold, at API prices</h2>
         <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
       </section>
       <section className="panel">

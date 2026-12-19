@@ -74,7 +74,7 @@ export function Guide({ section }: { section?: GuideSection }) {
           The state says what the session is doing: agent working (Claude is mid-turn), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out).
         </p>
         <p>
-          The cost line reads &quot;wake cost now: re-reads, after expiry: rewrites, last request&quot;, each with its tokens first and its dollars beside them, at API prices. Wake cost now re-reads the tokens your next
+          The cost line reads &quot;wake cost now: re-reads, after expiry: rewrites, last request&quot;, the first two with their tokens first and their dollars beside them, at API prices, and the last as its tokens. Wake cost now re-reads the tokens your next
           prompt sends if you send it while the cache is warm. After expiry it rewrites the same tokens and costs the penalty more, because the whole conversation is written to the cache again. Last request
           is that request&apos;s tokens with its reply, output included. Worth returning before is the clock time the cache goes cold.
         </p>
