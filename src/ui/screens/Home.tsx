@@ -28,6 +28,9 @@ function Returns({ week }: { week: Week }) {
   const total = { cost: week.extra, tokens: week.tokens, pricedTokens: week.pricedTokens };
   const { costliest } = week;
   const tip = `${formatTokens(week.tokens)}: what the cold returns rewrote; the extra cost prices ${formatTokens(week.pricedTokens)} at the write price of each window less its read price${week.unpriced > 0 ? `, and ${week.unpriced} cold returns have no price` : ''}`;
+  const costliestTip = costliest
+    ? `${formatTokens(costliest.tokens)}: what this return rewrote; ${costliest.extra ? 'the extra cost is the write price of each window less its read price' : 'it has no price'}`
+    : '';
   return (
     <>
       <p>
@@ -38,7 +41,7 @@ function Returns({ week }: { week: Week }) {
       {costliest && (
         <p>
           The costliest was <a href={routeFragment({ name: 'session', id: costliest.sessionId })}>{sessionName(costliest)}</a>: you came back {formatTime(costliest.at)}, after {formatDuration(costliest.awayMs)} away, and{' '}
-          {costStatement(costliest.tokens, costliest.extra, { form: 'full', more: true, decimals: 2 })} had to be read from scratch.
+          <Tip tip={costliestTip}>{costStatement(costliest.tokens, costliest.extra, { form: 'full', more: true, decimals: 2 })}</Tip> had to be read from scratch.
         </p>
       )}
     </>
