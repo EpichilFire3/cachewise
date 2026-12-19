@@ -5,18 +5,19 @@ import type { Rewrite, RewriteCause, RewriteTotals } from '../core/rewrites';
 import type { SessionView } from '../core/sessions';
 import { causeAdvice, causeLabel, causeName } from '../core/wording';
 import type { ReplayResponse } from '../server/app';
+import type { WindowsStatus } from '../server/windowsNotify';
 import { rewriteTable } from '../ui/lib/rewriteTable';
 import { Guide } from '../ui/screens/Guide';
 import { inMode, type Mode } from './chartTipsRig';
 import { COL, tableOf } from './copyRewriteFixtures';
 import { restoreStorage } from './displayModeRig';
 import { assistant, compaction, own, SEC, T0 } from './jsonl';
-import { textOf } from './liveFixtures';
+import { fakeNotification, textOf } from './liveFixtures';
 import { MIN, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 import { recordedLines } from './requestRecords';
 import { NO_REWRITES, SWITCHED_MODEL } from './rewriteTotalsFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
-import { NOW } from './shellFixtures';
+import { liveResponse, NOW } from './shellFixtures';
 import { said } from './statementText';
 import { readRepoFile } from './theme';
 
@@ -45,6 +46,14 @@ const MODEL_LINE = 'Pick the model at the start: each model keeps a cache of its
 const PREFIX_LINE = 'Change tools, MCP servers, the system prompt and settings between sessions, not during one.';
 
 const MODES: { mode: Mode }[] = [{ mode: 'regular' }, { mode: 'accessible' }];
+
+/** The replay the Guide reads: one priced request that wrote 100,000 tokens for 1 hour. */
+const guideReplay = (): ReplayResponse => ({
+  logDir: '/logs/checked-here',
+  found: true,
+  replay: replayHistory([session([req('msg_1', T0, { write1h: 100_000 })])], PRICES),
+  hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } },
+});
 
 const occurrences = (text: string, part: string): number => text.split(part.toLowerCase()).length - 1;
 
@@ -135,12 +144,40 @@ describe("a session's Rewrites section", () => {
       prefix: occurrences(text, PREFIX_LINE),
     }).toEqual({ expiry: 1, compaction: 1, model: 0, prefix: 0 });
   });
+
+  // Round 3 item 2: one unknown rewrite keeps its own reason. With no request record the detail is missing; two
+  // recorded requests of the same shape show no change.
+  const unchanged = (): string[] =>
+    recordedLines([
+      { id: 'msg_1', at: T0 + 5 * SEC, startAt: T0, usage: { write5m: 40_000 }, model: REPLAY_MODEL },
+      { id: 'msg_2', at: T0 + 65 * SEC, startAt: T0 + 60 * SEC, usage: { write5m: 40_000 }, model: REPLAY_MODEL },
+    ]);
+  const reasons: { reason: string; lines: string[]; isDetailMissing: boolean }[] = [
+    { reason: 'the log lacks the detail', lines: [write('msg_1', T0), write('msg_2', T0 + MIN)], isDetailMissing: true },
+    { reason: 'nothing in the request changed', lines: unchanged(), isDetailMissing: false },
+  ];
+
+  it.each(reasons)('names the cause of one unknown rewrite with its reason, $reason', async ({ reason, lines }) => {
+    expect(await rewritesText(session(lines), 'regular')).toContain(`cause not found: ${reason}`);
+  });
+
+  // The line of each reason is today's explanation, which the spec does not quote: it is told from the other
+  // reason's line and from the totals' line of both by causeAdvice, whose own lines are tested above.
+  it.each(reasons.flatMap((row) => MODES.map(({ mode }) => ({ ...row, mode }))))('prints the line of that reason alone for "$reason" in $mode', async ({ lines, isDetailMissing, mode }) => {
+    const text = await rewritesText(session(lines), mode, true);
+
+    const has = (line: string): boolean => text.includes(line.toLowerCase());
+    expect({ own: has(causeAdvice('unknown', isDetailMissing)), other: has(causeAdvice('unknown', !isDetailMissing)), both: has(causeAdvice('unknown')) }).toEqual({
+      own: true,
+      other: false,
+      both: false,
+    });
+  });
 });
 
 describe('the Sessions totals', () => {
-  /** Two expiry rewrites and one model switch; no rewrite of any other cause. */
-  const totals = (): RewriteTotals => {
-    const counts: Partial<Record<RewriteCause, number>> = { expiry: 2, 'model switch': 1 };
+  /** By default two expiry rewrites and one model switch; no rewrite of any other cause. */
+  const totals = (counts: Partial<Record<RewriteCause, number>> = { expiry: 2, 'model switch': 1 }): RewriteTotals => {
     return {
       ...NO_REWRITES,
       causes: NO_REWRITES.causes.map((row) => {
@@ -170,6 +207,72 @@ describe('the Sessions totals', () => {
       prefix: has('start of the prompt changed', PREFIX_LINE),
       unknown: has('cause not found', 'nothing to do:'),
     }).toEqual({ expiry: true, model: true, compaction: false, prefix: false, unknown: false });
+  });
+
+  // Round 3 item 2: a total can hold rewrites of both reasons, so its one line gives them as alternatives. The
+  // ruling words the line only as an example; the facts are read by the words it uses for them.
+  it.each(MODES)('give the two reasons of an unknown cause as alternatives in one line in $mode', async ({ mode }) => {
+    const markup = await inMode(
+      mode,
+      async () => {
+        const { RewriteTotalsTable } = await import('../ui/components/RewriteTotalsTable');
+        return createElement(RewriteTotalsTable, { totals: totals({ unknown: 2 }) });
+      },
+      (page) => withoutPopovers(page.markup()),
+    );
+
+    const row = [...markup.matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => said(m[0])).find((text) => text.startsWith('cause not found')) ?? '';
+    const [, line = '', ...more] = row.split('nothing to do:');
+    expect({
+      more: more.length,
+      missing: /\brecord\b.*\bmissing\b|\bmissing\b.*\brecord\b/.test(line),
+      unchanged: /\bno change\b/.test(line),
+      alternatives: /\bor\b/.test(line),
+    }).toEqual({ more: 0, missing: true, unchanged: true, alternatives: true });
+  });
+});
+
+// Round 3 item 4: what Settings and the Guide say of rewrite alerts names the three causes that send one
+// (rewriteAlerts.test.ts) by their plain names. Text inside popovers is read too.
+describe('the rewrite alert lines', () => {
+  const ALERTING = ['model changed', 'start of the prompt changed', 'cause not found'];
+  const OLD_TERMS = ['model switch', 'early prefix change', 'unknown cause'];
+  const PLAIN = { missing: [], old: [] };
+
+  const namesIn = (text: string): { missing: string[]; old: string[] } => ({
+    missing: ALERTING.filter((name) => !text.includes(name)),
+    old: OLD_TERMS.filter((term) => text.includes(term)),
+  });
+
+  it.each(MODES)('name the causes by their plain names in Settings in $mode', async ({ mode }) => {
+    fakeNotification('granted');
+    const status: WindowsStatus = { available: true, hasEntry: false, hasIcon: false, entry: 'HKCU:\\Software\\Example\\entry-qx7', iconPath: null, removeCommand: 'Remove-Both-qx7' };
+
+    const text = await inMode(
+      mode,
+      async () => createElement((await import('../ui/screens/LiveSettings')).LiveSettings),
+      (page) => textOf(page.markup()),
+      [
+        [['live'], liveResponse([])],
+        [['live', 'windows'], status],
+      ],
+    );
+
+    expect(namesIn(text)).toEqual(PLAIN);
+  });
+
+  // The Guide keeps the terms elsewhere: beside the plain names in the glossary, and "model switch" in what it says
+  // of exposure. Only its paragraphs, list items and definitions that speak of an alert are read.
+  it.each(MODES)('name the causes by their plain names in the Guide in $mode', async ({ mode }) => {
+    const markup = await inMode(
+      mode,
+      async () => createElement((await import('../ui/screens/Guide')).Guide),
+      (page) => page.markup(),
+      [[['replay'], guideReplay()]],
+    );
+
+    const passages = [...markup.matchAll(/(?:<dt\b[^>]*>[\s\S]*?<\/dt>\s*)?<(p|li|dd)\b[^>]*>[\s\S]*?<\/\1>/g)].map((m) => textOf(m[0]));
+    expect(namesIn(passages.filter((text) => /\balerts?\b/.test(text)).join(' '))).toEqual(PLAIN);
   });
 });
 
@@ -203,13 +306,7 @@ const NEW_ENTRIES: { term: string; facts: RegExp[] }[] = [
 
 describe("the Guide's glossary", () => {
   function glossaryText(): string {
-    const response: ReplayResponse = {
-      logDir: '/logs/checked-here',
-      found: true,
-      replay: replayHistory([session([req('msg_1', T0, { write1h: 100_000 })])], PRICES),
-      hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } },
-    };
-    const markup = renderSeeded([[['replay'], response]], createElement(Guide, {}), NOW);
+    const markup = renderSeeded([[['replay'], guideReplay()]], createElement(Guide, {}), NOW);
     const headings = [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({ at: m.index ?? 0, text: textOf(m[2] ?? '') }));
     const from = headings.find((h) => h.text.includes('glossary'))?.at;
     if (from === undefined) throw new Error('the Guide has no Glossary heading');

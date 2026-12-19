@@ -16,6 +16,7 @@ import { detailMarkup, renderSeeded } from './screens';
 import { said } from './statementText';
 import { attrOf, bothSheets, declared, elementOf, rulesCovering, unconditional } from './theme';
 import { customTitle } from './titles';
+import { openingRow } from './turnStripRig';
 
 // Spec e4-replay-and-session-pages Behaviour 25, 27 to 30, 34 and 35 and Failure 44, on the strip's markup and on
 // the session page, in both display modes. A mark is an element with data-tip, what ChartTips spreads onto each
@@ -99,6 +100,16 @@ describe('the drawn strip', () => {
     expect({ least: /\b(?:1|one|a)[ -]min/.test(text), most: /\b(?:10|ten)[ -]min/.test(text) }).toEqual({ least: true, most: true });
   });
 
+  // Round 3 item 1: the only gap of this strip longer than 10 minutes comes before the mark that opens its second row.
+  it('writes the length of a long gap before a mark that opens a row', () => {
+    expect(said(stripMarkup(openingRow(25 * MIN)))).toMatch(/\b25[ -]?min/);
+  });
+
+  // Round 3 item 6: the first mark is cold and the session sentence does not count it.
+  it('says in its caption that the first request starts cold', () => {
+    expect(said(stripMarkup(threeMarks()))).toMatch(/\bfirst request\b[^.]*\bcold\b/);
+  });
+
   // Behaviour 35, as far as markup and stylesheet show it: no scrolling wrapper, no least width, no wide drawing.
   it('has no scrolling wrapper and no drawing wider than a panel of 390', () => {
     const markup = stripMarkup(stripMarks(workingSession(times(40, 10 * MIN))));
@@ -111,6 +122,39 @@ describe('the drawn strip', () => {
       least: leastWidths.filter((width) => !['0', 'auto', '0px'].includes(width)),
       wide: drawings.map((tag) => attrOf(tag, 'width') ?? '100%').filter((width) => !width.endsWith('%') && Number.parseFloat(width) > 390),
     }).toEqual({ drawn: true, scrolls: false, least: [], wide: [] });
+  });
+});
+
+// Round 3 item 5. The bundle gives no hook for the legend and the caption may use its words too, so a key is read as
+// gone when its word is printed fewer times than on a strip with all three kinds. Every strip opens with the same
+// warm request, so what the caption says of the first request is the same on each.
+describe("the strip's legend", () => {
+  const KINDS = ['warm', 'cold', 'uncached'];
+  const ALL: Usage[] = [{ read: 40_000 }, { write5m: 40_000 }, { input: 10 }];
+
+  const marksOf = (usages: Usage[]): StripMark[] => stripMarks(session(usages.map((usage, k) => req(`msg_${k}`, T0 + k * MIN, usage))));
+
+  /** How many times the strip prints the word of each kind. */
+  const printed = (usages: Usage[]): number[] => {
+    const text = said(stripMarkup(marksOf(usages)));
+    return KINDS.map((kind) => [...text.matchAll(new RegExp(`\\b${kind}\\b`, 'g'))].length);
+  };
+
+  it('names the three kinds of mark where all are drawn', () => {
+    expect(printed(ALL).map((count) => count > 0)).toEqual([true, true, true]);
+  });
+
+  const partial: { what: string; usages: Usage[]; badges: string[]; gone: string[] }[] = [
+    { what: 'no uncached key for a strip with no uncached request', usages: [{ read: 40_000 }, { write5m: 40_000 }], badges: ['warm', 'cold'], gone: ['uncached'] },
+    { what: 'the warm key alone for a strip of warm requests', usages: [{ read: 40_000 }, { read: 40_000 }], badges: ['warm', 'warm'], gone: ['cold', 'uncached'] },
+  ];
+
+  it.each(partial)('has $what', ({ usages, badges, gone }) => {
+    const all = printed(ALL);
+
+    const own = printed(usages);
+
+    expect({ badges: marksOf(usages).map((mark) => mark.request.badge), gone: KINDS.filter((_, k) => (own[k] ?? 0) < (all[k] ?? 0)) }).toEqual({ badges, gone });
   });
 });
 

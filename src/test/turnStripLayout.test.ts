@@ -3,6 +3,7 @@ import type { SessionView } from '../core/sessions';
 import { layoutStrip, markTip, stripMarks, type StripMark, type StripRow } from '../core/turnStrip';
 import { compaction, humanPrompt, SEC, T0, taskNotification } from './jsonl';
 import { MIN, req, session, times, workingSession } from './replayFixtures';
+import { openingRow } from './turnStripRig';
 
 // Spec e4-replay-and-session-pages Behaviour 27, 28 and 30, Failure 44 and 45, over the pure functions of the turn
 // strip: which marks it has, where they stand and what each says. Positions are compared with each other, never
@@ -100,6 +101,35 @@ describe('the space between two marks', () => {
     const { xs } = oneRow(layoutOf(session([start(), warm('msg_2', T0 + MIN), compaction(T0 + 2 * MIN), req('msg_3', T0 + 5 * MIN, { write1h: 1_000 })])));
 
     expect((at(xs, 2) - at(xs, 1)) / (at(xs, 1) - at(xs, 0))).toBeCloseTo(4, 1);
+  });
+});
+
+// Behaviour 27 and 29 as ruled (ledger, Round 3 item 1): a mark that opens a row keeps its gap as leading space.
+// A row starts where the strip's first mark, which has no gap, stands.
+describe('the space before a mark that opens a row', () => {
+  const gaps: { what: string; gapMs: number; minutes: number; breaks: number }[] = [
+    { what: '30 seconds', gapMs: 30 * SEC, minutes: 1, breaks: 0 },
+    { what: '5 minutes', gapMs: 5 * MIN, minutes: 5, breaks: 0 },
+    { what: '10 minutes', gapMs: 10 * MIN, minutes: 10, breaks: 0 },
+    { what: '25 minutes', gapMs: 25 * MIN, minutes: 10, breaks: 1 },
+  ];
+
+  it.each(gaps)('is $minutes wide with $breaks break marks for $what', ({ gapMs, minutes, breaks }) => {
+    const rows = layoutStrip(openingRow(gapMs));
+
+    const [first = [], second = []] = rows.map((row) => row.marks.map((placed) => placed.x));
+    expect({ minutes: (at(second, 0) - at(first, 0)) / (at(first, 1) - at(first, 0)), breaks: rows.map((row) => row.breaks.length) }).toEqual({
+      minutes: expect.closeTo(minutes, 1),
+      breaks: [0, breaks],
+    });
+  });
+
+  it('holds the break mark of a long gap', () => {
+    const [first, second] = layoutStrip(openingRow(25 * MIN));
+
+    const start = first?.marks[0]?.x ?? Number.NaN;
+    const opener = second?.marks[0]?.x ?? Number.NaN;
+    expect(second?.breaks.map(({ from, to }) => (from + to) / 2).map((x) => x > start && x < opener)).toEqual([true]);
   });
 });
 
