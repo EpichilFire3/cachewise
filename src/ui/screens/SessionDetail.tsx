@@ -23,8 +23,6 @@ const RUN_LIMIT = 10;
 /** From this many consecutive wakeups of one cause, an away gap shows them as one line. */
 const FOLD_FROM = 3;
 
-const costOf = (r: RequestView): string => costStatement(tokenTotal(r.tokens), r.cost, { form: 'short' });
-
 function gapTip(r: RequestView): string {
   if (r.prevTs === null) return '';
   const lines = [`between the request at ${formatTime(r.prevTs)} and this one at ${formatTime(r.ts)}`];
@@ -56,36 +54,39 @@ function Timeline({ timeline, prices }: TimelineProps) {
               </tr>
             </thead>
             <tbody>
-              {shown.map((r, i) => (
-                <TipRow cols={8} key={`${r.ts}-${i}`}>
-                  <td>{formatTime(r.ts)}</td>
-                  <td>{r.model}</td>
-                  <td>
-                    <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
-                      <span className={`badge ${r.badge}`}>
-                        <Cue kind={r.badge} /> {r.badge}
-                      </span>
-                    </Tip>
-                  </td>
-                  <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
-                  <td>{r.stop}</td>
-                  <td>
-                    {r.rewrite && (
-                      <>
-                        <CauseCell rewrite={r.rewrite} /> <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} more />
-                      </>
-                    )}
-                  </td>
-                  <td className="num">
-                    <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
-                  </td>
-                  <td className="num">
-                    <Tip tip={requestTip(r, priceOf(prices, r.model))}>
-                      {r.cost ? costOf(r) : <span className="warn">{costOf(r)}</span>}
-                    </Tip>
-                  </td>
-                </TipRow>
-              ))}
+              {shown.map((r, i) => {
+                const cost = costStatement(tokenTotal(r.tokens), r.cost, { form: 'short' });
+                return (
+                  <TipRow cols={8} key={`${r.ts}-${i}`}>
+                    <td>{formatTime(r.ts)}</td>
+                    <td>{r.model}</td>
+                    <td>
+                      <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
+                        <span className={`badge ${r.badge}`}>
+                          <Cue kind={r.badge} /> {r.badge}
+                        </span>
+                      </Tip>
+                    </td>
+                    <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
+                    <td>{r.stop}</td>
+                    <td>
+                      {r.rewrite && (
+                        <>
+                          <CauseCell rewrite={r.rewrite} /> <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} more />
+                        </>
+                      )}
+                    </td>
+                    <td className="num">
+                      <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
+                    </td>
+                    <td className="num">
+                      <Tip tip={requestTip(r, priceOf(prices, r.model))}>
+                        {r.cost ? cost : <span className="warn">{cost}</span>}
+                      </Tip>
+                    </td>
+                  </TipRow>
+                );
+              })}
             </tbody>
           </table>
         </div>
