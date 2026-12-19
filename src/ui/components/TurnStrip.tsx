@@ -101,7 +101,7 @@ export function TurnStrip({ marks, onPress }: TurnStripProps) {
           ))}
         </ul>
         One mark for each request, in the order of the log. The space between two marks is the time between the requests, to scale from 1 to 10 minutes: a shorter gap takes the width of 1 minute so that marks stay apart, and a longer one takes
-        the width of 10 minutes, with a break mark and its length written. A dashed line is a compaction. A label gives the tokens a rewrite re-read. Press a mark to go to its row in the Requests table below.
+        the width of 10 minutes, with a break mark and its length written. A dashed line is a compaction. A label gives the tokens a rewrite re-read. A session's first request always starts cold, so its mark is cold and the sentence above does not count it. Press a mark to go to its row in the Requests table below.
       </figcaption>
     </figure>
   );
