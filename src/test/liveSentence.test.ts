@@ -137,6 +137,12 @@ const COOL = [...times(2, 10 * MIN), ...times(38, 10 * HOUR)];
 
 const waitingWith = (history: number[]): Card => cardOf(sessionOf('end_turn'), NOW, gateOf(history));
 
+/** The history line as a reader sees it: its three pieces joined as they are; undefined when the card has none. */
+function historyText(card: Card, now: number): string | undefined {
+  const line = historyLine(card, now);
+  return line === null ? undefined : `${line.before}${line.figure}${line.after}`;
+}
+
 describe('historyLine', () => {
   const rows: { name: string; history: number[]; text: string }[] = [
     {
@@ -159,7 +165,7 @@ describe('historyLine', () => {
   ];
 
   it.each(rows)('words the line when $name', ({ history, text }) => {
-    expect(historyLine(waitingWith(history), NOW)?.text).toBe(text);
+    expect(historyText(waitingWith(history), NOW)).toBe(text);
   });
 
   // "At or above the break-even threshold": a read price of half the input price makes it 0.5 / (2 - 0.5) = 1/3, and
@@ -170,7 +176,7 @@ describe('historyLine', () => {
     const view = buildSession('sess-1', 'proj-a', parseTranscript(text), [], { 'model-half': price }).view;
     const card = cardOf(view, NOW, gateOf([...times(10, 10 * MIN), ...times(20, 10 * HOUR)]));
 
-    expect(historyLine(card, NOW)?.text).toBe(
+    expect(historyText(card, NOW)).toBe(
       'Going by your history, it is worth returning: 33% of your breaks that lasted this long ended before the cache would go cold.',
     );
   });

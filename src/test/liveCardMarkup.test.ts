@@ -117,7 +117,7 @@ describe('LiveCard markup', () => {
 
     const text = said(render(card, WORKING_NOW));
 
-    expect({ kind: line.kind, shown: text.includes(said(line.text)) }).toEqual({ kind, shown: true });
+    expect({ kind: line.kind, shown: text.includes(said(`${line.before}${line.figure}${line.after}`)) }).toEqual({ kind, shown: true });
   });
 
   // Spec L1 Behaviour 10: the "calculator only" badge no longer exists. Popovers are read too.
