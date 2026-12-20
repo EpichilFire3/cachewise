@@ -79,7 +79,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   the figure in Accessible mode), the display mode kept in browser storage under one key
   (`lib/displayMode.ts`, switched by `DisplayModeSwitch.tsx`) and the Copy button that
   turns a rewrite into a Markdown table (`lib/rewriteTable.ts`), the
-  turn strip (`TurnStrip.tsx`, SVG whose positions are percentages, so it needs no measuring and never scrolls sideways; a press on a mark goes to its row in the Requests table through `ChartTips`' `onPress`), and the one
+  turn strip (`TurnStrip.tsx`, SVG whose positions are percentages, so it needs no measuring and never scrolls sideways; a press on a mark goes to its row in the Requests table through `ChartTips`' `onPress`), the time axis the Replay's two charts share (`lib/timeAxis.ts` holds its logarithmic scale from 1 minute to 8 hours, an end slot each side, and the stacking of dots; `TimeAxis.tsx` draws the axis and a dot of each kind, `ZoneStrip.tsx` the zones of what to do over it and `BreakDots.tsx` one dot per break, all with positions as percentages), and the one
   capped-list control that every long list ends with (`Capped.tsx`: the first items,
   then a quiet "Show all N" that opens the rest in place). The screen is
   chosen by the URL fragment, and the shell has its own stylesheet. The theme
