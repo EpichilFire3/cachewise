@@ -1,19 +1,25 @@
 import { MIN_HISTORY } from '../../core/keepWarm';
 import { NO_MONEY } from '../../core/pricing';
 import type { ReplayResult } from '../../core/replay';
-import type { Charts } from '../../core/replayCharts';
+import { outlastCounts, type Break } from '../../core/breaks';
+import type { Charts, MedianPrefix, ZoneAction } from '../../core/replayCharts';
 import { buildUp, pingWorth, policyChoices, replayVerdict, settingChoices, TIE, type BuildUpSide, type Choice } from '../../core/verdict';
-import { costTotal, difference, differenceSentence, totalStatement, unpricedTokens } from '../../core/wording';
+import { costTotal, countOf, difference, differenceSentence, formatTokens, totalStatement, unpricedTokens } from '../../core/wording';
 import { Sentence } from '../components/Sentence';
 import { Tip } from '../components/Tip';
-import { costTip, differenceTip, formatMinutes } from '../lib/format';
+import { costTip, differenceTip, formatEdge, formatMinutes, priceTip } from '../lib/format';
 
 const PING_NOTE = 'cachewise does not send pings';
+export const PING_EXPLAINED = 'A ping is a tiny request sent while you are away, only to keep the cache from running out.';
 const TIE_PERCENT = `${TIE * 100}%`;
 
-const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
 const joinNames = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/** Whether the verdict panel says what a ping is: it does when every named choice sends pings (Behaviour 4, 47). */
+export const isPingExplained = (replay: ReplayResult): boolean => {
+  const actual = replay.policies.find((p) => p.id === 'actual');
+  return actual !== undefined && replay.noCaching.inputs.priced > 0 && replayVerdict([...policyChoices(replay), ...settingChoices(replay)], actual.total).windows !== null;
+};
 
 const actualOf = (replay: ReplayResult) => replay.policies.find((p) => p.id === 'actual');
 
@@ -30,11 +36,11 @@ function Than({ choice, replay }: { choice: Choice; replay: ReplayResult }) {
 
 /** What a verdict rests on: "over your 12 breaks in 3 sessions", or "with no breaks yet in 3 sessions" (Behaviour 1, Failure 39, 40). */
 function History({ counts }: { counts: ReplayResult['counts'] }) {
-  const sessions = <Tip tip="sessions in the loaded history">{count(counts.sessions, 'session')}</Tip>;
+  const sessions = <Tip tip="sessions in the loaded history">{countOf(counts.sessions, 'session')}</Tip>;
   if (counts.breaks === 0) return <>with no breaks yet in {sessions}</>;
   return (
     <>
-      over your <Tip tip="away gaps that have ended in the loaded history, busy ones included">{count(counts.breaks, 'break')}</Tip> in {sessions}
+      over your <Tip tip="away gaps that have ended in the loaded history, busy ones included">{countOf(counts.breaks, 'break')}</Tip> in {sessions}
     </>
   );
 }
@@ -69,6 +75,7 @@ export function ReplayVerdict({ replay }: { replay: ReplayResult }) {
       {windows !== null && (
         <>
           <Sentence>{PING_NOTE}; this is what they would have done.</Sentence>
+          <Sentence>{PING_EXPLAINED}</Sentence>
           <Sentence>
             {windows.length === 0 ? (
               <>No cache window you can set would have saved more than {TIE_PERCENT}.</>
@@ -138,6 +145,66 @@ export function PingWorthSentence({ charts }: { charts: Charts }) {
         </>
       )}
       {PING_NOTE}.
+    </Sentence>
+  );
+}
+
+const PHRASES: Record<ZoneAction, string> = {
+  nothing: 'do nothing: it is still warm',
+  cold: 'let it go cold',
+  oneHour: 'be on the 1-hour window',
+  pings: 'keep it warm with pings',
+};
+
+const WITHOUT: Record<ZoneAction, string> = { nothing: 'doing nothing', cold: 'letting it go cold', oneHour: 'the 1-hour window', pings: 'pings' };
+
+/** The zones read out in order, and for a ping zone that cachewise sends none and what is cheapest there without them (Behaviour 10, Failure 38). */
+export function ZonesSentence({ charts, median }: { charts: Charts; median: MedianPrefix }) {
+  const { zones } = charts;
+  const edgeTip = `a length of gap at which the cheapest of the three costs changes, at the median prefix of ${median.tokens} tokens (${median.model})\n${priceTip(median.model, median.price)}`;
+  const edge = (minutes: number) => <Tip tip={edgeTip}>{formatEdge(minutes)}</Tip>;
+  return (
+    <Sentence>
+      {zones.map((z, i) => (
+        <span key={z.fromMin}>
+          {i === 0 && <>Under {edge(z.toMin)}, </>}
+          {i > 0 && i < zones.length - 1 && <>Up to {edge(z.toMin)}, </>}
+          {i > 0 && i === zones.length - 1 && <>Past {edge(z.fromMin)}, </>}
+          {PHRASES[z.action]}.{' '}
+        </span>
+      ))}
+      {zones
+        .filter((z) => z.action === 'pings')
+        .map((z) => (
+          <span key={z.fromMin}>
+            {PING_NOTE}; from {edge(z.fromMin)} to {edge(z.toMin)} the cheapest choice without them is {joinNames(z.without.map((a) => WITHOUT[a]))}.{' '}
+          </span>
+        ))}
+    </Sentence>
+  );
+}
+
+/** Under the strip: what its costs are for, and what it leaves out (Behaviour 15). */
+export function ZonesNote({ median }: { median: MedianPrefix }) {
+  return (
+    <Sentence>
+      The costs are for one gap at the median prefix of your history,{' '}
+      <Tip tip={`the middle prefix (reads plus writes) of every priced request in the loaded history, from ${median.model}`}>{formatTokens(median.tokens)}</Tip>. 1-hour writes cost more each time they happen, which the strip leaves out and the ranked bars count.
+    </Sentence>
+  );
+}
+
+/** How often the person outlasted the cache; with no break yet, what a break is (Behaviour 16, Failure 39, 40). */
+export function OutlastSentence({ breaks }: { breaks: Break[] }) {
+  if (breaks.length === 0) {
+    return <Sentence>A break is an away gap that has ended: you sent a prompt after a reply that ended the turn. None has ended yet, so there is nothing to count.</Sentence>;
+  }
+  const { over5m, over1h, cold } = outlastCounts(breaks);
+  return (
+    <Sentence>
+      <Tip tip="breaks strictly longer than 5 minutes, busy ones included">{over5m}</Tip> of your {countOf(breaks.length, 'break')} outlasted 5 minutes and{' '}
+      <Tip tip="breaks strictly longer than 1 hour, busy ones included">{over1h}</Tip> outlasted 1 hour;{' '}
+      <Tip tip="breaks whose next request in that session is a rewrite caused by expiry, busy ones included">{cold}</Tip> came back to a cold cache.
     </Sentence>
   );
 }

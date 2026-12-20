@@ -27,6 +27,8 @@ interface PolicyBarsProps {
   title: string;
   /** Already ranked, cheapest first. */
   bars: RankedBar[];
+  /** Said after the bars' own caption: what the ping policies among them do. */
+  caption?: string;
 }
 
 const HEIGHT = '1.5rem';
@@ -36,7 +38,7 @@ const EDGE = 2;
 const ZERO_HIT = 3;
 
 /** Ranked horizontal bars from one centre line, each row its own drawing as wide as the panel, so text keeps its size at any width and nothing scrolls sideways. */
-export function PolicyBars({ title, bars }: PolicyBarsProps) {
+export function PolicyBars({ title, bars, caption }: PolicyBarsProps) {
   const ends = bars.flatMap((b) => [b.value, b.low, b.high]);
   const min = Math.min(0, ...ends);
   const max = Math.max(0, ...ends);
@@ -104,7 +106,7 @@ export function PolicyBars({ title, bars }: PolicyBarsProps) {
                 </li>
               ))}
             </ol>
-            <figcaption>Each bar runs from the line for what you did to the difference in dollars: left of the line costs less, right of it more. A whisker spans the price range of the difference.</figcaption>
+            <figcaption>Each bar runs from the line for what you did to the difference in dollars: left of the line costs less, right of it more. A whisker spans the price range of the difference.{caption && ` ${caption}`}</figcaption>
           </figure>
         )}
       </ChartTips>

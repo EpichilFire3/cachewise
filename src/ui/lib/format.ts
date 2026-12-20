@@ -3,6 +3,7 @@ import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
 import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
+import type { Zone, ZoneAction } from '../../core/replayCharts';
 import { NO_FOLDER_TIP } from '../../core/projects';
 import { formatMoney, formatTokens, perMillion, sessionName, shortDifference, usd, writtenTokens, type Difference, type Priced } from '../../core/wording';
 
@@ -52,6 +53,26 @@ export function formatDuration(ms: number): string {
 
 /** A whole number of minutes in words, in the singular at one: 1 minute, 10 minutes. */
 export const formatMinuteCount = (m: number): string => `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+
+/** The end of a stretch of gap lengths in words: 13.5 minutes, 1 minute, 1 hour, 8 hours. */
+export function formatEdge(minutes: number): string {
+  if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`;
+  const shown = Number(minutes.toFixed(1));
+  return `${shown} ${shown === 1 ? 'minute' : 'minutes'}`;
+}
+
+/** What each zone of the replay says to do, in full and in the few letters that fit a zone's width. */
+export const ZONE_NAMES: Record<ZoneAction, string> = {
+  nothing: 'Do nothing, it is still warm',
+  cold: 'Let it go cold',
+  oneHour: 'Be on the 1-hour window',
+  pings: 'Pings (cachewise sends none)',
+};
+export const ZONE_SHORT: Record<ZoneAction, string> = { nothing: 'Do nothing', cold: 'Let it go cold', oneHour: '1-hour window', pings: 'Pings' };
+
+/** The lengths a zone holds: its last length is in it and its first is not. */
+export const zoneRange = (z: Pick<Zone, 'fromMin' | 'toMin'>): string =>
+  z.fromMin === 0 ? `up to ${formatEdge(z.toMin)}` : `over ${formatEdge(z.fromMin)}, up to ${formatEdge(z.toMin)}`;
 
 /** A length of time given in minutes, as formatDuration reads it. */
 export const formatMinutes = (m: number): string => formatDuration(m * MINUTE);

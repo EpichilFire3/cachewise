@@ -156,7 +156,6 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 .series-3 { --series: var(--s3); color: var(--series); }
 .series-4 { --series: var(--s4); color: var(--series); }
 .series-5 { --series: var(--s5); color: var(--series); }
-.chart .bar { fill: currentcolor; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space); list-style: none; padding: 0; margin: 0; }
 .legend li { color: var(--fg); }
 .legend .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; background: var(--series); vertical-align: middle; }
@@ -239,7 +238,24 @@ div.bar .meter { cursor: default; }
 .continue-head .working { flex-basis: 100%; }
 .context { font-size: var(--text-h2); font-weight: 600; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
 .continue-card textarea { box-sizing: border-box; inline-size: 100%; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: var(--radius); }
+.time-axis { display: block; width: 100%; }
+.time-axis .axis { fill: var(--muted); font-size: var(--text-small); }
+.time-axis .grid { stroke: var(--line); stroke-width: var(--grid-weight); }
+.time-axis .rule { stroke: var(--fg); stroke-width: var(--grid-weight); stroke-dasharray: 4 3; }
+.time-axis .slot { fill: var(--head); }
+.time-axis .zone { stroke: var(--fg); stroke-width: var(--grid-weight); }
+.time-axis .zone-nothing { fill: var(--heat-4); }
+.time-axis .zone-oneHour { fill: var(--heat-3); }
+.time-axis .zone-cold { fill: var(--heat-0); }
+.time-axis .zone-pings { fill: none; stroke-dasharray: 4 3; pointer-events: all; }
+.time-axis .zone-label { fill: var(--fg); font-size: var(--text-small); }
+.time-axis .zone:hover, .time-axis .zone:focus, .time-axis .dot:hover, .time-axis .dot:focus { stroke: var(--fg); stroke-width: var(--stroke); }
+.dot-warm { fill: var(--warm); }
+.dot-cold { fill: var(--cold); }
+.dot-busy { fill: none; stroke: var(--uncached); stroke-width: var(--stroke); pointer-events: all; }
+.swatch-dot { vertical-align: middle; }
 @media (max-width: 40rem) {
+  .time-axis .zone-name { display: none; }
   table.stacked thead { display: none; }
   table.stacked, .stacked tbody, .stacked tr, .stacked td { display: block; }
   .stacked tr { padding: var(--space) 0; border-bottom: 1px solid var(--line); }

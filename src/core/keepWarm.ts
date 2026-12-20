@@ -1,4 +1,4 @@
-// The arithmetic shared by the replay's ping policies and the break-even charts.
+// The arithmetic shared by the replay's ping policies and its zones and next-ping charts.
 import { priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
 
 export const MINUTE = 60_000;

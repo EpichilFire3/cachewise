@@ -13,6 +13,7 @@ import {
   WINDOW_MS,
 } from './keepWarm';
 import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
+import { breaksOf, type Break } from './breaks';
 import type { HowItWorks } from './howItWorks';
 import { buildCharts, pickMedian, type Charts, type ClosedAway, type MedianPrefix } from './replayCharts';
 import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView, type SessionView } from './sessions';
@@ -67,6 +68,8 @@ export interface ReplayResult {
   noCaching: { total: Money; inputs: CostInputs };
   cumulative: CumulativePoint[];
   charts: Charts;
+  /** Every break of the loaded history, busy ones included: what the zones and the outlast chart draw as dots and their sentences count. */
+  breaks: Break[];
   /** What a verdict says it rests on: the breaks (away gaps that have ended, busy ones included) and the sessions of the loaded history. */
   counts: { breaks: number; sessions: number };
   /** null: no priced request in the history. */
@@ -280,6 +283,7 @@ function sampleCumulative(bills: Record<PolicyId, Charge[]>, prices: PriceFile):
 export function replayHistory(sessions: SessionView[], prices: PriceFile): ReplayResult {
   const lines = buildLines(sessions);
   const closed = closedAwayGaps(sessions);
+  const breaks = breaksOf(sessions);
   planSmartKeepWarm(lines, closed, prices);
   const requests = lines.flatMap((l) => l.requests);
 
@@ -315,7 +319,8 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
     noCaching: { total: sumCost(noCachingBill), inputs: costInputs(noCachingBill, prices) },
     cumulative: sampleCumulative(bills, prices),
     charts,
-    counts: { breaks: closed.length, sessions: sessions.length },
+    breaks,
+    counts: { breaks: breaks.length, sessions: sessions.length },
     howItWorks: charts.median && middle ? howItWorksOf(charts.median, middle.request, middle.line) : null,
   };
 }
