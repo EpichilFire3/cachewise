@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mark, MarkChange } from '../core/marks';
@@ -96,6 +96,8 @@ describe('a change', () => {
     const loaded = await loadFixture(TWO);
     await putMarks(loaded.app, ['sess-1'], { dropped: true });
     await writeTree(loaded.logDir, { 'proj-a/sess-1.jsonl': `${TWO['proj-a/sess-1.jsonl'] ?? ''}${jsonl(assistant({ id: 'msg_3', at: AT + HOUR }))}` });
+    const moved = new Date('2026-12-06T00:00:00.000Z');
+    await utimes(join(loaded.logDir, 'proj-a/sess-1.jsonl'), moved, moved);
     const later = await loadDirs(loaded);
 
     const { sessions } = await getJson<ContinueResponse>(later.app, '/api/continue');
