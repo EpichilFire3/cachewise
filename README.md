@@ -8,7 +8,7 @@ cachewise is an independent project, not affiliated with or endorsed by Anthropi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/live-dark.png">
-  <img src="docs/images/live-light.png" alt="The Live screen on demo data: a card for each running session with a bar for how much of its cache window is left, the time left, and what the next prompt costs warm and cold.">
+  <img src="docs/images/live-light.png" alt="The Live screen on demo data: a card for each running session that opens with one sentence saying what to do, then a bar for how much of its cache window is left and the time left, with the costs behind a Details fold.">
 </picture>
 
 *The Live screen, on the demo data that ships with cachewise.*
@@ -24,7 +24,7 @@ None of that shows where you work. You find out from a bill or a slow reply. cac
 - what you have spent so far, and how much of it went on writing a conversation into the cache again after it expired, was compacted or was changed;
 - what a different policy would have cost on your own history, such as always using the 1-hour window or sending a keep-warm ping.
 
-If you paste in the status line snippet, each live card also shows Claude Code's own reading of the cache beside cachewise's, and marks it when the two differ.
+If you paste in the status line snippet, each live card also shows Claude Code's own reading of the cache, in its Details fold, and moves it out under the time left, marked, when it differs from cachewise's.
 
 ## Try it on demo data
 
@@ -41,7 +41,7 @@ Then open <http://127.0.0.1:4178>. Demo mode serves a made-up sample, never read
 The interface has six screens, and opens on Home.
 
 - **Home**: what cachewise is, a time-away slider that shows what a break costs at any length, and what the returns of the last 7 days found: how many times you came back to a cold cache, how many tokens that read from scratch, and the costliest one. New here? Home's "Set up in two steps" (at `#/setup`) shows the status line and notification snippets, each with a Copy button and a status that changes to connected when its first report arrives; see [Paste the hook snippet](#paste-the-hook-snippet).
-- **Live** (the live view): one card for each session running now, with its cache countdown, what the next prompt costs warm and cold, and, once there is enough history for it, whether it is worth returning before the cache goes cold.
+- **Live** (the live view): one card for each session running now, led by a sentence that says what to do: nothing while Claude works, reply by a clock time while the cache is warm, or what the next message reads from scratch once it is cold. A waiting card adds what your own breaks say once cachewise has counted 30 of them, and says the advice is from prices before that. The cache countdown sits under the sentence, and the wake costs, the switch-model figure and Claude Code's reading are in a Details fold. Cards with something to do come first, and the last panel, Across your sessions, holds the exposure sentence and Check plan usage.
 - **Continue**: one card for each past session that made a request of its own, with how long ago you left it, how much context it holds, whether its cache is warm or cold, what waking it costs, and a button that copies the command that reopens it (`claude --resume` and the session's id). cachewise never runs that command. A card can be given a name of your own, pinned or dropped, and a drop can be undone; a session whose last request is 48 hours old or more, and that is not pinned, moves to a Stale shelf below the list that asks "Keep or drop?" on each card and offers Drop all. The names, pins and drops are kept in the marks file in cachewise's home folder (`marks.json`), never in Claude Code's folder; in the demo they are kept in memory only.
 - **All sessions** (the history dashboard, reached from Continue): every past session with its cost, and for each one its requests, cache timelines, away gaps and rewrites. It shows the names you gave, and marks each dropped session with an Undo.
 - **Replay**: every session priced again under each keep-warm policy, against what you actually paid.
