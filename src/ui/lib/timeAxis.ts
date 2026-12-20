@@ -30,11 +30,11 @@ export function breakShare(minutes: number): number {
   return minutes > LAST_MIN ? 100 - SLOT / 2 : axisShare(minutes);
 }
 
-/** The share of the width one dot keeps clear of the next in its row: a dot is 8 px, so this holds down to a chart 320 px wide. */
-const CLEAR = 2.5;
+/** The share of the width one dot keeps clear of the next in its row. The widest dot is the cold diamond, 9.6 px across, and the narrowest chart is about 300 px (a 390 px phone), so 3.5% keeps 10.5 px there. */
+const CLEAR = 3.5;
 export const DOT_PX = 8;
 export const LEVEL_PX = 10;
-const MAX_LEVELS = 12;
+export const MAX_LEVELS = 12;
 
 interface Stack {
   /** The row of each dot, in the order the shares came in; 0 is the bottom. */

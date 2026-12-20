@@ -1,8 +1,6 @@
-import type { ComponentProps, SVGAttributes } from 'react';
-import { AXIS_TICKS, axisShare, breakShare, DOT_PX, LEVEL_PX, OVER_LABEL, SLOTS, stackDots, UNDER_LABEL } from '../lib/timeAxis';
-import type { ChartTips } from './ChartTips';
-
-type Trigger = Parameters<ComponentProps<typeof ChartTips>['children']>[0]['trigger'];
+import type { SVGAttributes } from 'react';
+import { AXIS_TICKS, axisShare, breakShare, DOT_PX, LEVEL_PX, MAX_LEVELS, OVER_LABEL, SLOTS, stackDots, UNDER_LABEL } from '../lib/timeAxis';
+import type { Trigger } from './ChartTips';
 
 /** Cold returns are a filled diamond, warm returns a filled circle and busy breaks an outlined square: shape carries the kind as well as fill. */
 export type DotKind = 'warm' | 'cold' | 'busy';
@@ -28,7 +26,7 @@ interface DotLayout {
 export function layoutDots(dots: AxisDot[]): DotLayout {
   const shares = dots.map((d) => breakShare(d.minutes));
   const { levels, scale } = stackDots(shares);
-  const rows = Math.min(12, levels.reduce((top, l) => Math.max(top, l + 1), 0));
+  const rows = Math.min(MAX_LEVELS, levels.reduce((top, l) => Math.max(top, l + 1), 0));
   return { dots: dots.map((d, i) => ({ ...d, share: shares[i] ?? 0, level: levels[i] ?? 0 })), scale, height: rows * LEVEL_PX };
 }
 
@@ -72,14 +70,15 @@ function Mark({ kind, r, ...props }: { kind: DotKind; r: number } & SVGAttribute
   return <rect {...square} transform={kind === 'cold' ? 'rotate(45)' : undefined} {...props} />;
 }
 
-/** The dots, stacked upward from `bottom`; each is a nested drawing placed by a share of the width, so its shape needs no measurement. */
+/** The dots, stacked upward from `bottom`; each is a nested drawing placed by a share of the width, so its shape needs no measurement. The shape is scaled as a whole, its outline too, so a shrunk busy square still clears its neighbours. */
 export function Dots({ layout, bottom, trigger }: { layout: DotLayout; bottom: number; trigger: Trigger }) {
-  const r = SHAPE * layout.scale;
   return (
     <>
       {layout.dots.map((d) => (
         <svg key={d.key} x={`${d.share}%`} y={bottom - PAD - (d.level + 0.5) * LEVEL_PX * layout.scale} width="0" height="0" overflow="visible">
-          <Mark kind={d.kind} r={r} className={`dot dot-${d.kind}`} {...trigger(d.key, d.name)} />
+          <g transform={`scale(${layout.scale})`}>
+            <Mark kind={d.kind} r={SHAPE} className={`dot dot-${d.kind}`} {...trigger(d.key, d.name)} />
+          </g>
         </svg>
       ))}
     </>
