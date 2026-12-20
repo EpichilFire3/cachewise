@@ -80,19 +80,20 @@ describe('rewrites by cause', () => {
   });
 
   // threeUnpriced: 179,000 unknown of which 100,000 priced at 0.39 (0.312 to 0.4875); 30,000 by expiry, none priced.
-  const rows: { cause: RewriteCause; before: string; cost: string }[] = [
-    { cause: 'unknown', before: '179,000', cost: '100.0k tokens, $0.3120 to $0.4875' },
-    { cause: 'expiry', before: '30,000', cost: '30.0k tokens, no price' },
+  // Ticket #73, Behaviour 32 and 33: a row is labelled with the cause's plain name.
+  const rows: { cause: RewriteCause; label: string; before: string; cost: string }[] = [
+    { cause: 'unknown', label: 'cause not found', before: '179,000', cost: '100.0k tokens, $0.3120 to $0.4875' },
+    { cause: 'expiry', label: 'cache timed out', before: '30,000', cost: '30.0k tokens, no price' },
   ];
 
-  it.each(rows)('states the extra cost of the $cause rewrites for their priced tokens', async ({ cause, before, cost }) => {
-    const cells = costOfRow(tableHeaded(await screenOf(threeUnpriced), EXTRA_HEADING), cause);
+  it.each(rows)('states the extra cost of the $cause rewrites for their priced tokens', async ({ label, before, cost }) => {
+    const cells = costOfRow(tableHeaded(await screenOf(threeUnpriced), EXTRA_HEADING), label);
 
     expect(cells).toEqual({ before: expect.stringContaining(before), cost });
   });
 
   it('writes the row of a cause with no rewrite as zero tokens and a zero cost', async () => {
-    const cells = costOfRow(tableHeaded(await screenOf(oneRewrite), EXTRA_HEADING), 'expiry');
+    const cells = costOfRow(tableHeaded(await screenOf(oneRewrite), EXTRA_HEADING), 'cache timed out');
 
     expect(cells.cost).toBe('0 tokens, $0.0000');
   });

@@ -1,8 +1,7 @@
 import type { CSSProperties } from 'react';
 import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import type { TimelineRequest } from '../../core/howItWorks';
-import { formatDuration } from '../lib/format';
-import { formatTime } from '../../core/wording';
+import { formatDuration, formatTime } from '../../core/wording';
 import { readHeatColour } from '../lib/heat';
 import { ChartEmpty } from './ChartEmpty';
 import { ChartTips } from './ChartTips';

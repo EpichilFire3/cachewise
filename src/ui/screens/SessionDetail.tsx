@@ -1,11 +1,13 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { TipRow } from '../components/TipRow';
 import { inputTokensAt, type HookRecord } from '../../core/live';
 import { priceOf, type ModelPrice } from '../../core/pricing';
+import { sessionSentences } from '../../core/sessionSentence';
+import { markKey, stripMarks, type StripMark } from '../../core/turnStrip';
 import { sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
-import { routeFragment } from '../lib/route';
+import { requestRowId, routeFragment } from '../lib/route';
 import { Capped } from '../components/Capped';
 import { CauseCell } from '../components/CauseCell';
 import { ExtraCostCell } from '../components/ExtraCostCell';
@@ -13,10 +15,12 @@ import { NoLogs } from '../components/NoLogs';
 import { Rewrites } from '../components/Rewrites';
 import { Column } from '../components/Column';
 import { RunName } from '../components/RunName';
+import { SessionSentences } from '../components/SessionSentences';
+import { TurnStrip } from '../components/TurnStrip';
 import { Cue } from '../components/Cue';
 import { Tip } from '../components/Tip';
-import { costTip, formatDuration, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
-import { costStatement, costTotal, formatHourMinute, formatMoney, formatTime, sessionName, totalStatement, unpricedTokens, windowHeading } from '../../core/wording';
+import { costTip, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
+import { costStatement, costTotal, formatDuration, formatHourMinute, formatMoney, formatTime, sessionName, totalStatement, unpricedTokens, windowHeading } from '../../core/wording';
 
 const ROW_LIMIT = 200;
 const RUN_LIMIT = 10;
@@ -30,14 +34,23 @@ function gapTip(r: RequestView): string {
   return lines.join('\n');
 }
 
+/** The request a press on the turn strip named; each press makes a new one, so the same mark pressed twice moves the focus twice. */
+interface Target {
+  key: string;
+  segment: number;
+}
+
 interface TimelineProps {
   timeline: TimelineView;
   prices: Record<string, ModelPrice>;
+  /** Given for the session's own conversation, whose rows the turn strip reaches and which alone carry ids; a subagent run's rows would repeat them. */
+  target?: Target | null;
 }
 
-function Timeline({ timeline, prices }: TimelineProps) {
+function Timeline({ timeline, prices, target }: TimelineProps) {
+  const isTargeted = target?.segment === timeline.segment;
   return (
-    <Capped items={timeline.requests} cap={ROW_LIMIT}>
+    <Capped items={timeline.requests} cap={ROW_LIMIT} isForcedOpen={isTargeted}>
       {(shown) => (
         <div className="scroll">
           <table>
@@ -57,7 +70,13 @@ function Timeline({ timeline, prices }: TimelineProps) {
               {shown.map((r, i) => {
                 const cost = costStatement(tokenTotal(r.tokens), r.cost, { form: 'short' });
                 return (
-                  <TipRow cols={8} key={`${r.ts}-${i}`}>
+                  <TipRow
+                    cols={8}
+                    key={`${r.ts}-${i}`}
+                    id={target === undefined ? undefined : requestRowId(markKey(timeline.segment, r.logIndex))}
+                    tabIndex={target === undefined ? undefined : -1}
+                    className={isTargeted && target.key === markKey(timeline.segment, r.logIndex) ? 'row-target' : undefined}
+                  >
                     <td>{formatTime(r.ts)}</td>
                     <td>{r.model}</td>
                     <td>
@@ -95,7 +114,7 @@ function Timeline({ timeline, prices }: TimelineProps) {
   );
 }
 
-function Timelines({ timelines, prices }: { timelines: TimelineView[]; prices: Record<string, ModelPrice> }) {
+function Timelines({ timelines, prices, target }: { timelines: TimelineView[]; prices: Record<string, ModelPrice>; target?: Target | null }) {
   return (
     <>
       {timelines.map((t) => (
@@ -106,7 +125,7 @@ function Timelines({ timelines, prices }: { timelines: TimelineView[]; prices: R
               <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
             </small>
           </h3>
-          <Timeline timeline={t} prices={prices} />
+          <Timeline timeline={t} prices={prices} target={target} />
         </Fragment>
       ))}
     </>
@@ -239,6 +258,15 @@ function BackLink() {
 export function SessionDetail({ id }: { id: string }) {
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
+  const [target, setTarget] = useState<Target | null>(null);
+
+  // The row exists once the press has rendered the list open; focus and scrolling are the DOM's, which only an effect can reach.
+  useEffect(() => {
+    if (!target) return;
+    const row = document.getElementById(requestRowId(target.key));
+    row?.focus();
+    row?.scrollIntoView({ block: 'center' });
+  }, [target]);
 
   if (isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
   const missing = isNotFound(error);
@@ -266,12 +294,20 @@ export function SessionDetail({ id }: { id: string }) {
   const { inputs } = data;
   const total = costTotal(data.cost, inputs);
   const byCost = [...data.subagents].sort((a, b) => b.cost.point - a.cost.point);
+  const sentences = sessionSentences(data);
+  const marks = stripMarks(data);
 
   return (
     <section>
       <h1>
         {nameTip(data) ? <Tip tip={nameTip(data)}>{sessionName(data)}</Tip> : sessionName(data)}
       </h1>
+      {sentences.length > 0 && (
+        <section className="panel">
+          <SessionSentences sentences={sentences} />
+          <TurnStrip marks={marks} onPress={(mark: StripMark) => setTarget({ key: mark.key, segment: mark.segment })} />
+        </section>
+      )}
       <section className="panel">
         <BackLink />
         <p>
@@ -292,7 +328,7 @@ export function SessionDetail({ id }: { id: string }) {
       </section>
       <section className="panel">
         <h2>Requests</h2>
-        <Timelines timelines={data.timelines} prices={data.prices} />
+        <Timelines timelines={data.timelines} prices={data.prices} target={target} />
       </section>
       <section className="panel">
         <h2>Away gaps</h2>

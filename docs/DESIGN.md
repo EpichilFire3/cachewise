@@ -73,6 +73,7 @@ the warm end of the heat ramp where the cache is warm, its cold end for "Let it 
 only from 40rem up and only where it fits. A break is a dot at its length, stacked upward so none covers another (past 12 rows the dots
 and rows shrink together): a filled circle for a warm return, a filled diamond for a cold return, an outlined square for a busy break.
 The notify table of Replay has seven columns and fits at 1440 wide; at 40rem and below each row is a block of labelled values.
+The session's turn strip is the same kind of drawing: its positions are shares of its panel's width, its labels sit in lanes so none covers another, and it never scrolls sideways, at 390px included.
 
 ## Screens
 
@@ -85,7 +86,7 @@ ticking sessions.
 | `/#/live` | one card per running session, and what a cache rewrite would cost now | default, loading, error | loading: intercept /api/live loading |
 | `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
 | `/#/sessions` | All sessions: every past session with its cost, sortable, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
-| `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
+| `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: when it went cold, the turn strip, rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
 | `/#/replay` | operate: a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question: zones on a time axis, breaks as dots, notify before cold, the build-up and the value of a ping | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
