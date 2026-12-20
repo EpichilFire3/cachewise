@@ -11,17 +11,22 @@ import { costTip, differenceTip, formatEdge, formatMinutes, priceTip } from '../
 
 const PING_NOTE = 'cachewise does not send pings';
 export const PING_EXPLAINED = 'A ping is a tiny request sent while you are away, only to keep the cache from running out.';
+const BREAKS_TIP = 'away gaps that have ended in the loaded history, busy ones included';
 const TIE_PERCENT = `${TIE * 100}%`;
 
 const joinNames = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
-/** Whether the verdict panel says what a ping is: it does when every named choice sends pings (Behaviour 4, 47). */
-export const isPingExplained = (replay: ReplayResult): boolean => {
-  const actual = replay.policies.find((p) => p.id === 'actual');
-  return actual !== undefined && replay.noCaching.inputs.priced > 0 && replayVerdict([...policyChoices(replay), ...settingChoices(replay)], actual.total).windows !== null;
+const actualOf = (replay: ReplayResult) => replay.policies.find((p) => p.id === 'actual');
+
+/** The verdict of the named choices, or null when there is nothing priced to compare (Failure 38). */
+const verdictOf = (replay: ReplayResult) => {
+  const actual = actualOf(replay);
+  if (!actual || replay.noCaching.inputs.priced === 0) return null;
+  return replayVerdict([...policyChoices(replay), ...settingChoices(replay)], actual.total);
 };
 
-const actualOf = (replay: ReplayResult) => replay.policies.find((p) => p.id === 'actual');
+/** Whether the verdict panel says what a ping is: it does when every named choice sends pings (Behaviour 4, 47). */
+export const isPingExplained = (replay: ReplayResult): boolean => (verdictOf(replay)?.windows ?? null) !== null;
 
 /** "Smart keep-warm: wrote ... than what you did", the difference with its working. */
 function Than({ choice, replay }: { choice: Choice; replay: ReplayResult }) {
@@ -40,18 +45,17 @@ function History({ counts }: { counts: ReplayResult['counts'] }) {
   if (counts.breaks === 0) return <>with no breaks yet in {sessions}</>;
   return (
     <>
-      over your <Tip tip="away gaps that have ended in the loaded history, busy ones included">{countOf(counts.breaks, 'break')}</Tip> in {sessions}
+      over your <Tip tip={BREAKS_TIP}>{countOf(counts.breaks, 'break')}</Tip> in {sessions}
     </>
   );
 }
 
 /** The first panel's sentences: the verdict, and when only ping policies are named, what cachewise would do instead (Behaviour 1 to 5, Failure 38). */
 export function ReplayVerdict({ replay }: { replay: ReplayResult }) {
-  const actual = actualOf(replay);
-  if (!actual || replay.noCaching.inputs.priced === 0) {
+  const verdict = verdictOf(replay);
+  if (!verdict) {
     return <Sentence>There is no priced request to compare yet. This fills in as Claude Code runs on a model that has a price.</Sentence>;
   }
-  const verdict = replayVerdict([...policyChoices(replay), ...settingChoices(replay)], actual.total);
   const { lead, named, windows } = verdict;
   const history = <History counts={replay.counts} />;
   const names = joinNames(named.map((c) => c.label));
@@ -202,7 +206,7 @@ export function OutlastSentence({ breaks }: { breaks: Break[] }) {
   const { over5m, over1h, cold } = outlastCounts(breaks);
   return (
     <Sentence>
-      <Tip tip="breaks strictly longer than 5 minutes, busy ones included">{over5m}</Tip> of your {countOf(breaks.length, 'break')} outlasted 5 minutes and{' '}
+      <Tip tip="breaks strictly longer than 5 minutes, busy ones included">{over5m}</Tip> of your <Tip tip={BREAKS_TIP}>{countOf(breaks.length, 'break')}</Tip> outlasted 5 minutes and{' '}
       <Tip tip="breaks strictly longer than 1 hour, busy ones included">{over1h}</Tip> outlasted 1 hour;{' '}
       <Tip tip="breaks whose next request in that session is a rewrite caused by expiry, busy ones included">{cold}</Tip> came back to a cold cache.
     </Sentence>
