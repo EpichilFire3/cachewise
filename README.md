@@ -50,10 +50,10 @@ The interface has six screens, and opens on Home.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/replay-dark.png">
-  <img src="docs/images/replay-light.png" alt="The Replay screen on demo data: the zones of what to do for a gap of each length on a time axis from 1 minute to 8 hours, and under them a dot for every break, with rules at 5 minutes and 1 hour.">
+  <img src="docs/images/replay-light.png" alt="The top of the Replay screen on demo data: the rail on the left, the verdict sentence that smart keep-warm would have been cheapest, and under it the ranked bars of each keep-warm policy against what you did.">
 </picture>
 
-*Replay, on demo data: what to do for a gap of each length, and the breaks between your requests on the same time axis.*
+*Replay, on demo data: the verdict and the policies ranked by how much cheaper or dearer each would have been than what you did. Below it, the zones of what to do for a gap of each length and a dot for every break.*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/cold-cache-dark.png">
