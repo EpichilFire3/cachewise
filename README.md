@@ -44,16 +44,16 @@ The interface has six screens, and opens on Home.
 - **Live** (the live view): one card for each session running now, with its cache countdown, what the next prompt costs warm and cold, and, once there is enough history for it, whether it is worth returning before the cache goes cold.
 - **Continue**: one card for each past session that made a request of its own, with how long ago you left it, how much context it holds, whether its cache is warm or cold, what waking it costs, and a button that copies the command that reopens it (`claude --resume` and the session's id). cachewise never runs that command.
 - **All sessions** (the history dashboard, reached from Continue): every past session with its cost, and for each one its requests, cache timelines, away gaps and rewrites.
-- **Replay**: every session priced again under each keep-warm policy, against what you actually paid.
+- **Replay**: every session priced again under each keep-warm policy, against what you actually paid: a verdict sentence and ranked bars of each policy's difference, what to do for a gap of any length, how often your breaks outlasted the cache, and what the notify hook would have done.
 - **Settings**: the price file, the hook and status line snippets, notifications and the home folder.
 - **Guide**: how to read a Live card, a glossary, and a screen that shows what a cold cache does to the next message.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/replay-dark.png">
-  <img src="docs/images/replay-light.png" alt="The Replay screen on demo data: a chart of cumulative cost under each policy, and a table of what each policy would have cost against what was paid.">
+  <img src="docs/images/replay-light.png" alt="The Replay screen on demo data: the zones of what to do for a gap of each length on a time axis from 1 minute to 8 hours, and under them a dot for every break, with rules at 5 minutes and 1 hour.">
 </picture>
 
-*Replay, on demo data: the same sessions priced under each policy.*
+*Replay, on demo data: what to do for a gap of each length, and the breaks between your requests on the same time axis.*
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/cold-cache-dark.png">

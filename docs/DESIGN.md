@@ -66,7 +66,13 @@ Guide's glossary is one column instead of two. The content column is at most 70r
 the panel is narrower; a table scrolls the same way. The ranked bars of Replay ("Which policy is cheapest?") are one drawing per row, as wide as
 the panel with positions as shares of its width, so they fit at any width with text at its normal size and never scroll sideways. A
 bar's direction carries cheaper or dearer (left of the centre line, an arrow cue), the series colour is only the mark's fill, and a ping
-policy's bar is an outline.
+policy's bar is an outline. The zones ("What should I do for a gap this long?") and the breaks ("How often do I outlast the cache?")
+share one time axis, logarithmic from 1 minute to 8 hours with a labelled slot at each end for breaks beyond it, and are drawn the same way: heights in
+pixels, positions as shares of the width, so they fit at any width with text at its normal size and never scroll sideways. A zone's fill is
+the warm end of the heat ramp where the cache is warm, its cold end for "Let it go cold", and an outline for pings; its name is written
+only from 40rem up and only where it fits. A break is a dot at its length, stacked upward so none covers another (past 12 rows the dots
+and rows shrink together): a filled circle for a warm return, a filled diamond for a cold return, an outlined square for a busy break.
+The notify table of Replay has seven columns and fits at 1440 wide; at 40rem and below each row is a block of labelled values.
 
 ## Screens
 
@@ -80,7 +86,7 @@ ticking sessions.
 | `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
 | `/#/sessions` | All sessions: every past session with its cost, sortable, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
 | `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
-| `/#/replay` | operate: a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+| `/#/replay` | operate: a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question: zones on a time axis, breaks as dots, notify before cold, the build-up and the value of a ping | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/concept` | persuade: a simulation of saves for local models, in eight captioned beats, with what exists today and what the idea needs; not in the rail | default, walk-away, quicksave, hibernate, hours-pass, continue, restore, fork | walk-away: url /#/concept/walk-away; quicksave: url /#/concept/quicksave; hibernate: url /#/concept/hibernate; hours-pass: url /#/concept/hours-pass; continue: url /#/concept/continue; restore: url /#/concept/restore; fork: url /#/concept/fork |
