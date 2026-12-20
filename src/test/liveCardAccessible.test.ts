@@ -71,10 +71,18 @@ describe('a Live card in Accessible', () => {
     expect({ drawn: page.text().includes('reply by 11:50'), fold: page.markup().includes('<details') }).toEqual({ drawn: true, fold: false });
   });
 
-  it.each([{ part: 'wake cost now' }, { part: 'switching model here now' }, { part: 'claude code says' }, { part: 'read the old logs' }])('prints $part', async ({ part }) => {
+  it.each([{ part: 'wake cost now' }, { part: 'switching model here now' }, { part: 'claude code says' }, ])('prints $part', async ({ part }) => {
     const page = await openCard();
 
     expect(page.text()).toContain(part);
+  });
+
+  // Behaviour 14 and 15: the cold run is today's folded line "N subagent runs cold"; its own name shows only after
+  // "Show all N", which is a fold of its own and not the Details fold the Accessible card drops.
+  it('prints the line of the cold subagent run', async () => {
+    const page = await openCard();
+
+    expect(page.text()).toMatch(/1 subagent runs? cold/);
   });
 
   it('prints the lead once', async () => {

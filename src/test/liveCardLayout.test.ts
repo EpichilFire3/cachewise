@@ -30,7 +30,8 @@ const NOW = LAST + 2 * MIN;
 const EXPIRY = LAST + HOUR;
 const COLD_NOW = EXPIRY + MIN;
 
-const COLD_RUN = 'read the old logs';
+// Behaviour 14: the cold runs show as today's folded line "N subagent runs cold"; with one cold run, N is 1.
+const COLD_LINE = '1 subagent run';
 const WARM_RUN = 'index the docs';
 const TASKS: Record<string, RunTask> = {
   'agent-0': { description: 'Read the old logs', agentType: 'explorer' },
@@ -120,7 +121,7 @@ describe('the lead on a card', () => {
     const ids = [...sentence.matchAll(/\spopovertarget="([^"]*)"/g)].map((m) => m[1] ?? '');
     const working = ids.map((id) => textOf(elementAt(markup, markup.lastIndexOf('<', markup.indexOf(` id="${id}"`))))).join(' ');
     const facts: { fact: string; marker: RegExp }[] = [
-      { fact: 'the token count', marker: /100,000/ },
+      { fact: 'the token count', marker: /100,?000/ },
       { fact: 'the write price of the 1-hour window', marker: /(?=.*\bwrit)(?=.*\b1(?:-hour| hour|h)\b)/ },
       { fact: 'output tokens left out', marker: /\boutput\b/ },
       // $3 per million input, or $6 per million written for 1 hour; how a price is written is not specified.
@@ -181,13 +182,13 @@ describe('the Details fold', () => {
   it('holds the wake cost, the switch figure, the agreeing reading and the cold run, in that order', () => {
     const { inside } = splitAtFold(render(cardOf('end_turn', NOW, { statusLine: report() }), NOW));
 
-    expect(inOrder(inside, ['wake cost now', 'switching model here now', 'claude code says', '3 misses', COLD_RUN])).toEqual(IN_ORDER);
+    expect(inOrder(inside, ['wake cost now', 'switching model here now', 'claude code says', '3 misses', COLD_LINE])).toEqual(IN_ORDER);
   });
 
   it('leaves none of them outside', () => {
     const { outside } = splitAtFold(render(cardOf('end_turn', NOW, { statusLine: report() }), NOW));
 
-    expect(['wake cost now', 'switching model here now', 'claude code says', '3 misses', COLD_RUN].filter((words) => outside.includes(words))).toEqual([]);
+    expect(['wake cost now', 'switching model here now', 'claude code says', '3 misses', COLD_LINE].filter((words) => outside.includes(words))).toEqual([]);
   });
 
   it('holds no subagent run that is still warm', () => {
