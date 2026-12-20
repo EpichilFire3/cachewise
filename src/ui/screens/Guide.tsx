@@ -89,8 +89,11 @@ export function Guide({ section }: { section?: GuideSection }) {
           prices, not yet from your history, with how many breaks it has seen out of 30. A break counts when it has ended and no background task ran during it.
         </p>
         <p>
-          The state beside the name says what the session is doing: agent working (Claude is mid-turn, or you have sent a prompt since it finished), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out). The bar is the
-          cache&apos;s warmth: full right after a request, empty when the cache window runs out, with the time left under it. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones.
+          The state beside the name says what the session is doing: agent working (Claude is mid-turn, or you have sent a prompt since it finished), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out). The meter, the
+          bar under the name, is the cache&apos;s warmth: full right after a request, empty when the cache window runs out. The countdown under it is the time left. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones.
+        </p>
+        <p>
+          The fuse is the thin line under the meter when a notification is pending. It burns down to the moment the notification is sent: full at the session&apos;s last request, empty when it fires.
         </p>
         <p>
           Details is one fold on each card, printed in full in Accessible mode. It holds the wake cost now (re-reads) and after expiry (rewrites, costing the penalty more, because the whole conversation is written to the cache again), the last request&apos;s tokens with its reply,
@@ -98,6 +101,9 @@ export function Guide({ section }: { section?: GuideSection }) {
         </p>
         <p>
           Across your sessions, the last panel, holds the exposure: what a change that rewrites the cache would cost if made now, such as a model switch for this session or a tools or plugin change for every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
+        </p>
+        <p>
+          A session whose cache window ended 30 minutes ago or less, with no subagent run still warm, moves to a group called Just went cold, and stays on screen until the 30 minutes are over.
         </p>
       </Section>
       <Section id="ranges">
