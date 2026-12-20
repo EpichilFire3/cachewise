@@ -47,7 +47,13 @@ function Lead({ card, now }: { card: Card; now: number }) {
 function History({ card, now }: { card: Card; now: number }) {
   const line = historyLine(card, now);
   if (!line) return null;
-  const text = <Tip tip={line.tip}>{line.text}</Tip>;
+  const text = (
+    <>
+      {line.before}
+      <Tip tip={line.tip}>{line.figure}</Tip>
+      {line.after}
+    </>
+  );
   return <Sentence>{line.kind === 'caption' ? <small>{text}</small> : text}</Sentence>;
 }
 

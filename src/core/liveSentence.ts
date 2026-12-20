@@ -29,13 +29,14 @@ export function leadSentence(card: LiveCard, now: number): Pieces {
   return { before: `Reply by ${sentenceTime(card.expiresAt, now)} to stay warm. After that the next message reads `, figure: leadCost(card), after: ' from scratch.' };
 }
 
-/** What follows the lead of a waiting, warm, priced card: what the person's own breaks say, or that the advice is from prices alone. */
-export interface HistoryLine {
+/** What follows the lead of a waiting, warm, priced card: what the person's own breaks say, or that the advice is from prices alone. Its figure is the one the working explains. */
+export interface HistoryLine extends Pieces {
   kind: 'sentence' | 'caption';
-  text: string;
-  /** The working of the line's figures. */
+  /** The working of the line's figure. */
   tip: string;
 }
+
+const BREAKS_LASTED_AFTER = ' of your breaks that lasted this long ended before the cache would go cold.';
 
 export function historyLine(card: LiveCard, now: number): HistoryLine | null {
   const { recommendation: r, wake } = card;
@@ -43,7 +44,9 @@ export function historyLine(card: LiveCard, now: number): HistoryLine | null {
   if (r.counted < MIN_HISTORY) {
     return {
       kind: 'caption',
-      text: `from prices, not yet from your history (${r.counted} of ${MIN_HISTORY} breaks seen)`,
+      before: 'from prices, not yet from your history (',
+      figure: `${r.counted}`,
+      after: ` of ${MIN_HISTORY} breaks seen)`,
       tip: [
         "a break is the time from a reply that ended Claude's turn to your next prompt",
         'breaks with a background task running are not counted',
@@ -53,17 +56,17 @@ export function historyLine(card: LiveCard, now: number): HistoryLine | null {
   }
   const percent = Math.round(r.probability * 100);
   const lead = 'Going by your history, it is';
-  const text =
+  const pieces: Pieces =
     r.outlasted === 0
-      ? `${lead} fine to let it cool: none of your ${r.counted} breaks lasted this long.`
+      ? { before: `${lead} fine to let it cool: none of your `, figure: `${r.counted}`, after: ' breaks lasted this long.' }
       : r.worthReturning
-        ? `${lead} worth returning: ${percent}% of your breaks that lasted this long ended before the cache would go cold.`
-        : `${lead} fine to let it cool: only ${percent}% of your breaks that lasted this long ended before the cache would go cold.`;
+        ? { before: `${lead} worth returning: `, figure: `${percent}%`, after: BREAKS_LASTED_AFTER }
+        : { before: `${lead} fine to let it cool: only `, figure: `${percent}%`, after: BREAKS_LASTED_AFTER };
   const { price } = wake;
   const writeMult = card.window === '5m' ? price.write5mMult : price.write1hMult;
   return {
     kind: 'sentence',
-    text,
+    ...pieces,
     tip: [
       `${r.counted} counted breaks, ${r.outlasted} of them lasted longer than the time away so far`,
       `chance of a return before the cache goes cold: ${(r.probability * 100).toFixed(0)}%`,
