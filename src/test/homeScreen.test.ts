@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Costliest, Week } from '../core/week';
 import { triggersIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
-import { type HomeOptions, type HomePage, LOG_DIR, openHome, weekOfHome } from './homeRig';
+import { headings, type HomeOptions, type HomePage, LAST_WEEK, LOG_DIR, NEXT, openHome, sectionMarkup, SLIDER, weekOfHome } from './homeRig';
 import { T0 } from './jsonl';
 import { MIN } from './replayFixtures';
 import { said } from './statementText';
@@ -32,40 +32,11 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const SLIDER = 'drag to see what a break costs';
-const LAST_WEEK = 'your last 7 days';
-const NEXT = 'where to go next';
-const SECTIONS = ['cachewise', SLIDER, LAST_WEEK, 'set up in two steps', NEXT];
 
 const OPENING =
   'claude code keeps what it has read of your conversation in a cache for 5 minutes, or for an hour in some sessions. ' +
   'come back later than that and it has to read the whole conversation from scratch. ' +
   'cachewise shows the clock, what coming back will cost, and what to do before you walk away.';
-
-interface Heading {
-  level: string;
-  text: string;
-  from: number;
-  to: number;
-}
-
-function headings(markup: string): Heading[] {
-  return [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({
-    level: m[1] ?? '',
-    text: said(m[2] ?? ''),
-    from: m.index ?? 0,
-    to: (m.index ?? 0) + m[0].length,
-  }));
-}
-
-/** The markup between a section's heading and the next section's. */
-function sectionMarkup(markup: string, name: string): string {
-  const all = headings(markup).filter((h) => SECTIONS.includes(h.text));
-  const at = all.findIndex((h) => h.text === name);
-  const found = all[at];
-  if (found === undefined) throw new Error(`Home has no section headed "${name}"`);
-  return markup.slice(found.to, all[at + 1]?.from ?? markup.length);
-}
 
 const lastWeek = ({ page }: HomePage): string => said(sectionMarkup(page.markup(), LAST_WEEK));
 

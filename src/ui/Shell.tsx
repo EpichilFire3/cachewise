@@ -27,8 +27,8 @@ const LINKS = [
   { name: 'guide', label: 'Guide' },
 ] as const;
 const RAIL_LIVE_LIMIT = 8;
-/** The screens that belong to Continue: its own, the table it links to and a session's page. */
-const CONTINUE_SCREENS: readonly Route['name'][] = ['continue', 'sessions', 'session'];
+/** The screens that mark a rail link current beyond its own: Home's setup address, Continue's table and a session's page. */
+const SCREENS_OF: Partial<Record<(typeof LINKS)[number]['name'], readonly Route['name'][]>> = { home: ['home', 'setup'], continue: ['continue', 'sessions', 'session'] };
 
 /** Reads the live state the Live screen reads; with none yet, or none readable (a failed refetch keeps the last data), the group is absent and says nothing of it. */
 function LiveNow() {
@@ -65,6 +65,8 @@ function Screen({ route }: { route: Route }) {
   switch (route.name) {
     case 'home':
       return <Home />;
+    case 'setup':
+      return <Home isSetup />;
     case 'live':
       return <Live />;
     case 'continue':
@@ -118,7 +120,7 @@ export function Shell({ route }: { route: Route }) {
         <DemoLabel />
         <nav aria-label="Screens">
           {LINKS.map(({ name, label }) => (
-            <a key={name} href={routeFragment({ name })} aria-current={(name === 'continue' ? CONTINUE_SCREENS.includes(route.name) : route.name === name) ? 'page' : undefined}>
+            <a key={name} href={routeFragment({ name })} aria-current={(SCREENS_OF[name] ?? [name]).includes(route.name) ? 'page' : undefined}>
               {label}
             </a>
           ))}

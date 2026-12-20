@@ -112,6 +112,9 @@ export interface Receipts {
   startedAt: number;
   hook: Receipt<HookOutcome> | null;
   statusLine: Receipt<StatusLineOutcome> | null;
+  /** When each route first received a post that carried a usable session id; null until there is one. Unlike `at`, a later post leaves it as it was (setup's "connected at"). */
+  firstHookAt: number | null;
+  firstStatusLineAt: number | null;
 }
 
 const RECEIPT_WORDS = { hook: 'Last hook received', statusLine: 'Last status line report' };

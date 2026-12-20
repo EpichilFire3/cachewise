@@ -67,11 +67,11 @@ describe('sorting', () => {
   });
 });
 
-/** "Session 01" to "Session n": each left an hour before the one before it, with more tokens than it. */
+/** "Session 01" to "Session n": each left a minute before the one before it (all under 48 hours, so none is stale), with more tokens than it. */
 function many(count: number): ContinueSession[] {
   return Array.from({ length: count }, (_, i) => {
     const k = i + 1;
-    const lastTs = NOW - (k + 1) * HOUR;
+    const lastTs = NOW - 2 * HOUR - k * MIN;
     return { ...COLD, id: `s-${k}`, title: `Session ${pad(k, 2)}`, lastTs, expiresAt: lastTs + HOUR, tokens: { input: 0, read: k * 10_000, write: 0 }, wake: wakeOf(k * 10_000, k * 0.03, k * 0.6) };
   });
 }

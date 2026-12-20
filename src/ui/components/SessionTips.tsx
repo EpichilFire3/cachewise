@@ -1,4 +1,5 @@
-import { costTotal, sessionName, totalStatement, unpricedTokens, type Named } from '../../core/wording';
+import { markedName } from '../../core/marks';
+import { costTotal, totalStatement, unpricedTokens, type Named } from '../../core/wording';
 import type { SessionSummary } from '../../server/app';
 import { costTip, nameTip } from '../lib/format';
 import { Icon } from './Icon';
@@ -8,7 +9,7 @@ import { Tip } from './Tip';
 export function NameTip({ session }: { session: Named & Parameters<typeof nameTip>[0] }) {
   const tip = nameTip(session);
   return tip ? (
-    <Tip tip={tip} of={sessionName(session)}>
+    <Tip tip={tip} of={markedName(session)}>
       <Icon name="info" label="about this session's name" />
     </Tip>
   ) : null;
