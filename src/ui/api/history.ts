@@ -1,8 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 import type { LiveCard } from '../../core/live';
+import type { MarksRequest, MarksResponse } from '../../core/marks';
 import type { ContinueResponse, ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse, WeekResponse } from '../../server/app';
-import { apiGet, isNotFound } from '../lib/api';
+import { apiGet, apiSend, isNotFound } from '../lib/api';
 
 const keys = {
   sessions: ['sessions'] as const,
@@ -38,6 +39,16 @@ export function useRefreshContinue(): (cards: LiveCard[]) => void {
     },
     [queryClient],
   );
+}
+
+/** One save of a mark. Each caller owns its own pending and error state, so a failed press shows beside the button that was pressed; it resolves once the cards and the table's rows are fetched again. */
+export function useChangeMarks() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: MarksRequest) => apiSend<MarksResponse>('PUT', '/api/marks', request),
+    // Exact: a session's own page, which shares the prefix, carries no marks.
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: keys.sessions, exact: true }), queryClient.invalidateQueries({ queryKey: keys.continue })]),
+  });
 }
 
 const DEFAULT_RETRIES = 3;

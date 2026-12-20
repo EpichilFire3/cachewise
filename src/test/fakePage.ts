@@ -162,8 +162,14 @@ export class FakeElement extends FakeNode {
   hasAttribute(name: string): boolean {
     return this.attributes.has(name.toLowerCase());
   }
-  focus(): void {
-    if (this.ownerDocument) this.ownerDocument.activeElement = this;
+  /** A browser brings the element that takes the focus into view, unless the caller asks it not to. */
+  focus(options?: { preventScroll?: boolean }): void {
+    if (this.ownerDocument === null) return;
+    this.ownerDocument.activeElement = this;
+    if (options?.preventScroll !== true) this.ownerDocument.inView = this;
+  }
+  scrollIntoView(): void {
+    if (this.ownerDocument) this.ownerDocument.inView = this;
   }
   blur(): void {
     if (this.ownerDocument) this.ownerDocument.activeElement = this.ownerDocument.body;
@@ -249,6 +255,8 @@ export class FakeDocument extends FakeNode {
   readonly head: FakeElement;
   readonly body: FakeElement;
   activeElement: FakeNode;
+  /** What was last brought into view, by the focus or by scrollIntoView; the page has no layout, so nothing else moves the view. */
+  inView: FakeElement | null = null;
   /** The popovers shown, the last shown last. */
   readonly openPopovers: FakeElement[] = [];
   /** The element the mouse is over, by pointerOnto and pointerOff. */

@@ -53,7 +53,8 @@ function RecentSessions() {
           <li key={s.id}>
             <a href={routeFragment({ name: 'session', id: s.id })}>{sessionName(s)}</a>
             {' '}
-            <NameTip session={s} />{' '}
+            {/* Live shows the log's name, never the person's own (Out of scope), so the hover carries no marks either. */}
+            <NameTip session={{ ...s, marks: undefined }} />{' '}
             <small>
               <Tip tip={projectTip(s)}>{s.project}</Tip>
             </small>

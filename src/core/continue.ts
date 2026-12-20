@@ -1,6 +1,7 @@
 // Pure: the Continue screen's card model, sort and wording from sessions and a time, never the clock or the disk (spec Behaviour 5 to 14).
 import { MINUTE } from './keepWarm';
 import { lastOf, wakeCostsOfRequest, windowEnd, type WakeCosts } from './live';
+import type { Mark } from './marks';
 import type { Window } from './pricing';
 import type { ForkSource, SessionView } from './sessions';
 import { costStatement } from './wording';
@@ -24,6 +25,8 @@ export interface ContinueSession {
   tokens: { input: number; read: number; write: number };
   /** null: the model has no price-file entry. */
   wake: WakeCosts | null;
+  /** What the person set on the session; absent when nothing is set. */
+  marks?: Mark;
 }
 
 /** The card of a session with at least one request of its own; null for one with none, which a subagent-only session is. */
@@ -55,6 +58,14 @@ export const isWarmAt = (s: Pick<ContinueSession, 'expiresAt'>, now: number): bo
 
 const HOUR = 60 * MINUTE;
 
+/** A session whose own last request is this old, and which is not pinned, is stale (Behaviour 22). */
+const STALE_MS = 48 * HOUR;
+
+type Marked = Pick<ContinueSession, 'marks'>;
+export const isPinned = (s: Marked): boolean => s.marks?.pinned === true;
+export const isDropped = (s: Marked): boolean => s.marks?.droppedAt !== undefined;
+export const isStaleAt = (s: Marked & Pick<ContinueSession, 'lastTs'>, now: number): boolean => !isPinned(s) && now - s.lastTs >= STALE_MS;
+
 /** How long ago the person left: whole units rounded down, "just now" under a minute, minutes under an hour, hours under 48 of them, then days. */
 export function ageOf(ms: number): string {
   if (ms < MINUTE) return 'just now';
@@ -73,7 +84,7 @@ export type ContinueSort = (typeof SORTS)[number]['id'];
 /** The price of waking now when warm and when cold otherwise; null for a model with no price, which sorts after every priced one. */
 const wakePrice = (s: ContinueSession, now: number): number | null => (s.wake ? (isWarmAt(s, now) ? s.wake.now.point : s.wake.cold.point) : null);
 
-/** The largest first by the chosen key, a tie going to the newer request; "Most recent" is the newest last request first. A new array: the input is not touched. */
+/** Pinned sessions first under every choice, then the largest first by the chosen key, a tie going to the newer request; "Most recent" is the newest last request first. A new array: the input is not touched. */
 export function sortSessions(sessions: ContinueSession[], sort: ContinueSort, now: number): ContinueSession[] {
   const byRecent = (a: ContinueSession, b: ContinueSession): number => b.lastTs - a.lastTs;
   const byKey = (key: (s: ContinueSession) => number | null) => (a: ContinueSession, b: ContinueSession): number => {
@@ -84,7 +95,15 @@ export function sortSessions(sessions: ContinueSession[], sort: ContinueSort, no
     return y - x;
   };
   const compare = sort === 'recent' ? byRecent : sort === 'wake' ? byKey((s) => wakePrice(s, now)) : byKey(contextOf);
-  return [...sessions].sort(compare);
+  return [...sessions].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a)) || compare(a, b));
+}
+
+/**
+ * The list and the Stale shelf, each in the chosen order. A dropped session is left out unless `held` names it: the screen draws its undo line where the card was.
+ */
+export function groupSessions(sessions: ContinueSession[], sort: ContinueSort, now: number, held: ReadonlySet<string>): { list: ContinueSession[]; shelf: ContinueSession[] } {
+  const sorted = sortSessions(sessions.filter((s) => !isDropped(s) || held.has(s.id)), sort, now);
+  return { list: sorted.filter((s) => !isStaleAt(s, now)), shelf: sorted.filter((s) => isStaleAt(s, now)) };
 }
 
 /** The sentence that says what waking the session costs, warm or cold, each cost as a cost statement in its full form. */
