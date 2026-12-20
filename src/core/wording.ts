@@ -17,6 +17,9 @@ export function formatMoney(m: Money, decimals = Math.max(Math.abs(m.low), Math.
   return low === high ? low : `${low} to ${high}`;
 }
 
+/** A count with its noun, in the singular at one: 1 break, 3 breaks. */
+export const countOf = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 

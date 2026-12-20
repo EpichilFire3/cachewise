@@ -1,11 +1,12 @@
 import type { HookInputs, HookReplay as Hook, HookRow, Stake } from '../../core/hook';
+import { Sentence } from '../components/Sentence';
 import { Tip } from '../components/Tip';
 import { TipRow } from '../components/TipRow';
 import { WorkingList } from '../components/WorkingList';
 import { useDisplayMode } from '../lib/displayMode';
 import type { Working } from '../lib/workingStore';
 import { formatMinuteCount, formatTokens, priceTip } from '../lib/format';
-import { totalStatement, unpricedTokens, type CostTotal } from '../../core/wording';
+import { countOf, totalStatement, unpricedTokens, type CostTotal } from '../../core/wording';
 
 const NO_GAPS = 'There are no away gaps to replay. An away gap ends when you send a prompt after a reply that ended the turn, so they appear as sessions are used.';
 const MOST_SAVED = 'the most the hook could have saved: no log records why a person came back';
@@ -40,52 +41,67 @@ const count = (n: number): string => n.toLocaleString('en-US');
 const priceLines = (inputs: HookInputs): string[] =>
   Object.entries(inputs.prices).map(([model, price]) => priceTip(model, price));
 
-function StakeCells({ stake, what, inputs }: { stake: Stake; what: string; inputs: HookInputs }) {
+/** One cell holding a stake's count, its tokens and its cost (Behaviour 21). */
+function StakeCell({ stake, what, label, inputs }: { stake: Stake; what: string; label: string; inputs: HookInputs }) {
   const money = [
     `${what}: ${MOST_SAVED}; an away gap whose last request has no price is left out of the money`,
     `each gap: the last request's input tokens written cold on its window (5-minute or 1-hour write multiplier) less the same tokens read warm (read multiplier)`,
     ...priceLines(inputs),
   ];
   return (
-    <>
-      <td className="num">
-        <Tip tip={`${what}: ${count(stake.count)} away gaps`}>{stake.count}</Tip>
-      </td>
-      <td className="num">
-        <Tip tip={`${what}: the input tokens (uncached input, cache reads and cache writes) of the last request before each return, ${count(stake.tokens)} in all`}>
-          {formatTokens(stake.tokens)}
-        </Tip>
-      </td>
-      <td className="num">
-        <Tip tip={money.join('\n')}>{totalStatement(stakeTotal(stake), { form: 'short', more: true, decimals: 2 })}</Tip>
-      </td>
-    </>
+    <td className="num stake" data-label={label}>
+      <Tip tip={`${what}: ${count(stake.count)} away gaps`}>{countOf(stake.count, 'away gap')}</Tip>,{' '}
+      <Tip tip={`${what}: the input tokens (uncached input, cache reads and cache writes) of the last request before each return, ${count(stake.tokens)} in all`}>
+        {formatTokens(stake.tokens)}
+      </Tip>
+      : <Tip tip={money.join('\n')}>{totalStatement(stakeTotal(stake), { form: 'short', more: true, decimals: 2 })}</Tip>
+    </td>
   );
 }
 
 function Row({ row, inputs }: { row: HookRow; inputs: HookInputs }) {
   const days = `${inputs.days.toFixed(1)} days: first to last request of the loaded history, at least one day`;
   return (
-    <TipRow cols={11} aria-current={row.current ? 'true' : undefined}>
-      <td className="num">
+    <TipRow cols={7} aria-current={row.current ? 'true' : undefined}>
+      <td className="num" data-label="Minutes before cold">
         {row.minutes}
         {row.current && ' (current)'}
       </td>
-      <td className="num">
+      <td className="num" data-label="Notifies">
         <Tip tip={`away gaps in which the hook would notify at ${formatMinuteCount(row.minutes)} before cold: ${count(row.notifies)}`}>{row.notifies}</Tip>
       </td>
-      <td className="num">
+      <td className="num" data-label="Notifies a day">
         <Tip tip={`${count(row.notifies)} notifies over ${days}`}>{row.perDay.toFixed(1)}</Tip>
       </td>
-      <StakeCells stake={row.nearMisses} what="near misses" inputs={inputs} />
-      <StakeCells stake={row.ceiling} what="ceiling: near misses and later returns" inputs={inputs} />
-      <td className="num">
+      <StakeCell stake={row.nearMisses} what="near misses" label="Near misses" inputs={inputs} />
+      <StakeCell stake={row.ceiling} what="ceiling: near misses and later returns" label="Ceiling" inputs={inputs} />
+      <td className="num" data-label={BACK_IN_TIME.figure}>
         <Tip tip={`notifies after which the person came back before the cache went cold: ${count(row.backInTime)}`}>{row.backInTime}</Tip>
       </td>
-      <td className="num">
+      <td className="num" data-label={NEVER_RESUMED.figure}>
         <Tip tip={`notifies with no human prompt after them by the end of the log: ${count(row.neverResumed)}`}>{row.neverResumed}</Tip>
       </td>
     </TipRow>
+  );
+}
+
+/** The panel's first sentence: what the current timing would have sent over how many days, and the most it could have saved (Behaviour 20). */
+function Opening({ hook }: { hook: Hook }) {
+  const row = hook.rows.find((r) => r.current);
+  if (!row) return null;
+  const days = Number(hook.inputs.days.toFixed(1));
+  const ceiling = stakeTotal(row.ceiling);
+  return (
+    <Sentence>
+      At your current timing,{' '}
+      <Tip tip="the hook's setting, in Settings: how long before the cache goes cold it notifies">{formatMinuteCount(row.minutes)}</Tip> before cold, cachewise would have sent{' '}
+      <Tip tip={`away gaps in which the hook would notify at ${formatMinuteCount(row.minutes)} before cold: ${count(row.notifies)}`}>{countOf(row.notifies, 'notification')}</Tip> over{' '}
+      <Tip tip="first to last request of the loaded history, at least one day">{`${days} ${days === 1 ? 'day' : 'days'}`}</Tip>. The most they could have saved is{' '}
+      <Tip tip={`ceiling: near misses and later returns, ${MOST_SAVED}; each gap: the last request's input tokens written cold less the same tokens read warm\n${priceLines(hook.inputs).join('\n')}`}>
+        {totalStatement(ceiling, { form: 'full', decimals: 2 })}
+      </Tip>
+      {unpricedTokens(ceiling)}: no log says why you came back.
+    </Sentence>
   );
 }
 
@@ -99,45 +115,29 @@ export function HookReplay({ hook }: { hook: Hook }) {
         <p className="empty">{NO_GAPS}</p>
       ) : (
         <>
+          <Opening hook={hook} />
           <p>
             Every away gap of the loaded history, busy ones included, under each timing of the hook. Near-miss and ceiling tokens and costs are{' '}
             {MOST_SAVED}.
           </p>
-          <div className="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th rowSpan={2} className="num">
-                    Minutes before cold
-                  </th>
-                  <th colSpan={2}>Notifies</th>
-                  <th colSpan={3}>Near misses</th>
-                  <th colSpan={3}>Ceiling</th>
-                  <th rowSpan={2} className="num">
-                    {isAccessible ? BACK_IN_TIME.figure : <Tip tip={BACK_IN_TIME.tip}>{BACK_IN_TIME.figure}</Tip>}
-                  </th>
-                  <th rowSpan={2} className="num">
-                    {isAccessible ? NEVER_RESUMED.figure : <Tip tip={NEVER_RESUMED.tip}>{NEVER_RESUMED.figure}</Tip>}
-                  </th>
-                </tr>
-                <tr>
-                  <th className="num">Total</th>
-                  <th className="num">A day</th>
-                  <th className="num">Count</th>
-                  <th className="num">Tokens</th>
-                  <th className="num">Cost at API prices</th>
-                  <th className="num">Count</th>
-                  <th className="num">Tokens</th>
-                  <th className="num">Cost at API prices</th>
-                </tr>
-              </thead>
-              <tbody>
-                {hook.rows.map((row) => (
-                  <Row key={row.minutes} row={row} inputs={hook.inputs} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <table className="stacked">
+            <thead>
+              <tr>
+                <th className="num">Minutes before cold</th>
+                <th className="num">Notifies</th>
+                <th className="num">Notifies a day</th>
+                <th>Near misses</th>
+                <th>Ceiling</th>
+                <th className="num">{isAccessible ? BACK_IN_TIME.figure : <Tip tip={BACK_IN_TIME.tip}>{BACK_IN_TIME.figure}</Tip>}</th>
+                <th className="num">{isAccessible ? NEVER_RESUMED.figure : <Tip tip={NEVER_RESUMED.tip}>{NEVER_RESUMED.figure}</Tip>}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {hook.rows.map((row) => (
+                <Row key={row.minutes} row={row} inputs={hook.inputs} />
+              ))}
+            </tbody>
+          </table>
           {isAccessible && <WorkingList items={[BACK_IN_TIME, NEVER_RESUMED]} />}
           {hook.unpricedGaps > 0 && (
             <p className="warn">

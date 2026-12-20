@@ -239,3 +239,14 @@ div.bar .meter { cursor: default; }
 .continue-head .working { flex-basis: 100%; }
 .context { font-size: var(--text-h2); font-weight: 600; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
 .continue-card textarea { box-sizing: border-box; inline-size: 100%; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: var(--radius); }
+@media (max-width: 40rem) {
+  table.stacked thead { display: none; }
+  table.stacked, .stacked tbody, .stacked tr, .stacked td { display: block; }
+  .stacked tr { padding: var(--space) 0; border-bottom: 1px solid var(--line); }
+  .stacked tbody tr:last-child { border-bottom: 0; }
+  .stacked td { display: flex; justify-content: space-between; gap: var(--space); border-bottom: 0; padding-block: var(--space-1); text-align: end; white-space: normal; }
+  .stacked td::before { content: attr(data-label); flex: none; font-weight: 600; text-align: start; }
+  .stacked tr.working-row { padding: 0; }
+  .stacked .working-row td::before { content: none; }
+}
+td.stake { white-space: normal; }
