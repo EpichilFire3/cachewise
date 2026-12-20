@@ -44,7 +44,8 @@ describe('an alert for a new rewriting request', () => {
     const sent = await deadline(10_000, shell.nth(1), 'the alert');
 
     const text = sentText(sent);
-    expect(['compaction study', 'early prefix change', 'tools', '30,000'].filter((part) => !text.includes(part))).toEqual([]);
+    // Ticket #73, Behaviour 32 and 33: an early prefix change reads "Start of the prompt changed: <what changed>".
+    expect(['compaction study', 'start of the prompt changed', 'tools', '30,000'].filter((part) => !text.includes(part))).toEqual([]);
   }, 20_000);
 
   // Ticket #50, Behaviour 13 quotes the alert of this run: "ship-reviewer: Ship re-review #23 Standards (Compaction study)".

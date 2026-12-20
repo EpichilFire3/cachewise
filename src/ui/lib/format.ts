@@ -2,10 +2,10 @@ import type { CompactionCall } from '../../core/compactionCalls';
 import type { Mark } from '../../core/marks';
 import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
-import type { AlsoChanged, Rewrite, RewriteCause } from '../../core/rewrites';
+import type { AlsoChanged, Rewrite } from '../../core/rewrites';
 import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
 import { NO_FOLDER_TIP } from '../../core/projects';
-import { formatMoney, formatTokens, perMillion, sessionName, shortDifference, usd, writtenTokens, type Difference, type Priced } from '../../core/wording';
+import { causeAdvice, formatDuration, formatMoney, formatTokens, perMillion, sessionName, shortDifference, usd, writtenTokens, type Difference, type Priced } from '../../core/wording';
 
 // These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
 export { causeLabel, formatCountdown, formatTokens, runName } from '../../core/wording';
@@ -45,11 +45,6 @@ export const projectTip = (project: { projectPath: string | null }): string => p
 /** A session name's hover: the session's title when the name is the person's own, the project's folder when the name carries the project (no title), then where a fork came from; empty when none applies. */
 export const nameTip = (s: { title: string | null; projectPath: string | null; forkedFrom: ForkSource | null; marks?: Mark }): string =>
   [s.marks?.name !== undefined && s.title !== null ? `session title: ${s.title}` : '', s.title === null ? projectTip(s) : '', forkTip(s.forkedFrom)].filter(Boolean).join(', ');
-
-export function formatDuration(ms: number): string {
-  const minutes = Math.round(ms / 60_000);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-}
 
 /** A whole number of minutes in words, in the singular at one: 1 minute, 10 minutes. */
 export const formatMinuteCount = (m: number): string => `${m} ${m === 1 ? 'minute' : 'minutes'}`;
@@ -109,13 +104,6 @@ const ALSO_WORDS: Record<AlsoChanged, string> = {
   settings: 'a setting also changed',
 };
 
-const REMEDY: Record<Exclude<RewriteCause, 'unknown'>, string> = {
-  compaction: 'A compaction always rewrites the cache, because its summary is a new prefix; the rewrite cannot be avoided, and fewer compactions mean fewer of them.',
-  expiry: 'Come back inside the cache window, or use the 1-hour window where your plan allows it.',
-  'model switch': 'Stay on one model within a conversation; each model keeps a cache of its own.',
-  'early prefix change': 'Keep the tools, the system prompt, the settings and earlier messages as they are during a session; change them between sessions.',
-};
-
 /** What both exposure figures on Live qualify themselves with: a model switch or a tools change only costs when it rewrites the cache. */
 export const EXPOSURE_NOTE = 'holds only if the change rewrites the cache; adding deferred MCP tools does not';
 
@@ -126,9 +114,7 @@ export const COMPACTION_NOTE = "the compaction's own call is not in the log, so 
 export function rewriteTip(r: Rewrite): string {
   const lines = [r.isRecorded ? 'Claude Code recorded this cause.' : 'cachewise worked this cause out.'];
   if (r.also.length > 0) lines.push(`Also: ${r.also.map((a) => ALSO_WORDS[a]).join('; ')}.`);
-  if (r.cause !== 'unknown') lines.push(REMEDY[r.cause]);
-  else if (r.isDetailMissing) lines.push('A request record is missing, so a change could not be seen. Newer Claude Code versions write them.');
-  else lines.push('Both request records show no change, so there is nothing to change on your side.');
+  lines.push(causeAdvice(r.cause, r.isDetailMissing));
   return lines.join('\n');
 }
 
