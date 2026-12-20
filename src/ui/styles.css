@@ -145,7 +145,6 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 .chart { display: block; width: 100%; min-width: 50rem; height: auto; box-sizing: border-box; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .chart .grid { stroke: var(--line); stroke-width: var(--grid-weight); }
 .chart .zero { stroke: var(--fg); stroke-dasharray: 4 3; }
-.chart .mark { stroke: var(--accent); stroke-width: var(--stroke); }
 .chart .axis { fill: var(--muted); font-size: var(--text-small); }
 .chart .line { fill: none; stroke: currentcolor; stroke-width: var(--stroke); }
 .chart .hit { fill: transparent; }
