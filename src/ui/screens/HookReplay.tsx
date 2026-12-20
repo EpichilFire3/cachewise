@@ -51,7 +51,7 @@ function StakeCell({ stake, what, label, inputs }: { stake: Stake; what: string;
   return (
     <td className="num stake" data-label={label}>
       <span>
-        <Tip tip={`${what}: ${count(stake.count)} away gaps`}>{countOf(stake.count, 'away gap')}</Tip>,{' '}
+        <Tip tip={`${what}: ${countOf(stake.count, 'away gap')}`}>{countOf(stake.count, 'away gap')}</Tip>,{' '}
         <Tip tip={`${what}: the input tokens (uncached input, cache reads and cache writes) of the last request before each return, ${count(stake.tokens)} in all`}>
           {formatTokens(stake.tokens)}
         </Tip>
@@ -100,7 +100,7 @@ function Opening({ hook }: { hook: Hook }) {
       At your current timing,{' '}
       <Tip tip="the hook's setting, in Settings: how long before the cache goes cold it notifies">{formatMinuteCount(row.minutes)}</Tip> before cold, cachewise would have sent{' '}
       <Tip tip={`away gaps in which the hook would notify at ${formatMinuteCount(row.minutes)} before cold: ${count(row.notifies)}`}>{countOf(row.notifies, 'notification')}</Tip> over{' '}
-      <Tip tip="first to last request of the loaded history, at least one day">{`${days} ${days === 1 ? 'day' : 'days'}`}</Tip>. The most they could have saved is{' '}
+      <Tip tip="first to last request of the loaded history, at least one day">{countOf(days, 'day')}</Tip>. The most they could have saved is{' '}
       <Tip tip={`ceiling: near misses and later returns, ${MOST_SAVED}; each gap: the last request's input tokens written cold less the same tokens read warm\n${priceLines(hook.inputs).join('\n')}`}>
         {totalStatement(ceiling, { form: 'full', decimals: 2 })}
       </Tip>
@@ -146,7 +146,7 @@ export function HookReplay({ hook }: { hook: Hook }) {
           {hook.unpricedGaps > 0 && (
             <p className="warn">
               <Tip tip="away gaps whose last request before the return has a model with no price-file entry: counted, and left out of the money">{hook.unpricedGaps}</Tip>{' '}
-              away gaps have no price and are left out of the money
+              {hook.unpricedGaps === 1 ? 'away gap has' : 'away gaps have'} no price and {hook.unpricedGaps === 1 ? 'is' : 'are'} left out of the money
             </p>
           )}
         </>

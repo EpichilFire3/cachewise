@@ -130,7 +130,7 @@ export function Replay() {
         </div>
         {unpriced > 0 && (
           <p className="warn">
-            <Tip tip="requests whose model has no price-file entry, left out of every total">{unpriced}</Tip> requests have no price and are left out
+            <Tip tip="requests whose model has no price-file entry, left out of every total">{unpriced}</Tip> {unpriced === 1 ? 'request has' : 'requests have'} no price and {unpriced === 1 ? 'is' : 'are'} left out
           </p>
         )}
       </section>

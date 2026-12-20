@@ -6,7 +6,7 @@ import type { AlsoChanged, Rewrite } from '../../core/rewrites';
 import type { CostInputs, ForkSource, RequestView } from '../../core/sessions';
 import type { Zone, ZoneAction } from '../../core/replayCharts';
 import { NO_FOLDER_TIP } from '../../core/projects';
-import { causeAdvice, formatDuration, formatMoney, formatTokens, perMillion, sessionName, shortDifference, usd, writtenTokens, type Difference, type Priced } from '../../core/wording';
+import { causeAdvice, countOf, formatDuration, formatMoney, formatTokens, perMillion, sessionName, shortDifference, usd, writtenTokens, type Difference, type Priced } from '../../core/wording';
 
 // These words live in core/wording, shared with the server's rewrite alert; the screens and their tests import them from here.
 export { causeLabel, formatCountdown, formatTokens, runName } from '../../core/wording';
@@ -52,11 +52,10 @@ export const formatMinuteCount = (m: number): string => `${m} ${m === 1 ? 'minut
 
 /** The end of a stretch of gap lengths in words: 13.5 minutes, 1 minute, 1 hour, 8 hours, and over an hour as elsewhere, 1 h 48 min. */
 export function formatEdge(minutes: number): string {
-  if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`;
+  if (minutes >= 60 && minutes % 60 === 0) return countOf(minutes / 60, 'hour');
   if (minutes > 60 && Number.isInteger(minutes)) return formatDuration(minutes * MINUTE);
   if (minutes > 60) return `${Math.floor(minutes / 60)} h ${Number((minutes % 60).toFixed(1))} min`;
-  const shown = Number(minutes.toFixed(1));
-  return `${shown} ${shown === 1 ? 'minute' : 'minutes'}`;
+  return formatMinuteCount(Number(minutes.toFixed(1)));
 }
 
 /** What each zone of the replay says to do, in full and in the few letters that fit a zone's width. */
