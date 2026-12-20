@@ -7,10 +7,11 @@ import type { LiveSettings } from '../server/liveSettings';
 import type { WindowsStatus } from '../server/windowsNotify';
 import type { Route } from '../ui/lib/route';
 import { fakeClockAndFrames, stubMotion } from './conceptRig';
+import { fakeEventSource } from './continueRig';
 import { settle } from './detailsRig';
 import { type ModePage, openMode } from './displayModeRig';
 import { elementsIn, FakeElement } from './fakePage';
-import { replayOf, weekOfHome } from './homeRig';
+import { replayOf, sectionMarkup, SETUP, weekOfHome } from './homeRig';
 import { T0 } from './jsonl';
 import { fakeNotification } from './liveFixtures';
 import { MIN } from './replayFixtures';
@@ -98,7 +99,7 @@ export interface SetupPage {
   push: (live: LiveResponse) => Promise<void>;
   /** Clicks the first button whose text holds the phrase. */
   press: (phrase: string) => Promise<void>;
-  /** Clicks the Copy button that stands nearest the snippet. */
+  /** Clicks the first Copy button after the snippet in document order. */
   copy: (text: string) => Promise<void>;
   /** Draws the Shell on another route, as a change of the address does. */
   go: (route: Route) => Promise<void>;
@@ -142,31 +143,8 @@ export async function openSetup({
 }: SetupOptions = {}): Promise<SetupPage> {
   const server = { live };
   const address: { set: (route: Route) => void } = { set: () => undefined };
-  const streams = new Set<EventTarget>();
-
-  class FakeStream extends EventTarget {
-    static readonly CONNECTING = 0;
-    static readonly OPEN = 1;
-    static readonly CLOSED = 2;
-    readonly CONNECTING = 0;
-    readonly OPEN = 1;
-    readonly CLOSED = 2;
-    readonly url: string;
-    readonly withCredentials = false;
-    readyState = 1;
-    onopen: null = null;
-    onmessage: null = null;
-    onerror: null = null;
-    constructor(url: string | URL) {
-      super();
-      this.url = String(url);
-      streams.add(this);
-    }
-    close(): void {
-      this.readyState = 2;
-      streams.delete(this);
-    }
-  }
+  const streams: EventTarget[] = [];
+  const FakeStream = fakeEventSource(streams);
 
   /** The event carries the live state without its three snippets. */
   function send({ logDir, demo, found, now, cards, settings, receipts }: LiveResponse): void {
@@ -230,7 +208,7 @@ export async function openSetup({
   return {
     page,
     push: async (next) => {
-      if (streams.size === 0) throw new Error('no live event stream is open');
+      if (streams.length === 0) throw new Error('no live event stream is open');
       server.live = next;
       send(next);
       await drain();
@@ -256,27 +234,8 @@ export async function openSetup({
   };
 }
 
-export const SETUP = 'set up in two steps';
-export const SECTIONS = ['cachewise', 'drag to see what a break costs', 'your last 7 days', SETUP, 'where to go next'];
-
-/** Home's section headings with where each starts and ends in the markup, in document order. */
-export function sectionHeadings(markup: string): { text: string; from: number; to: number }[] {
-  return [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)]
-    .map((m) => ({ text: said(m[2] ?? ''), from: m.index ?? 0, to: (m.index ?? 0) + m[0].length }))
-    .filter((h) => SECTIONS.includes(h.text));
-}
-
-/** The markup between a Home section's heading and the next section's. */
-export function sectionOf(markup: string, name: string): string {
-  const all = sectionHeadings(markup);
-  const at = all.findIndex((h) => h.text === name);
-  const found = all[at];
-  if (found === undefined) throw new Error(`Home has no section headed "${name}"`);
-  return markup.slice(found.to, all[at + 1]?.from ?? markup.length);
-}
-
 /** The markup of the setup section. */
-export const setupOf = ({ page }: SetupPage): string => sectionOf(page.markup(), SETUP);
+export const setupOf = ({ page }: SetupPage): string => sectionMarkup(page.markup(), SETUP);
 
 /** The markup of step one and of step two, each from its own title on. */
 export function stepsOf(opened: SetupPage): { one: string; two: string } {

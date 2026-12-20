@@ -45,6 +45,33 @@ async function drain(): Promise<void> {
   }
 }
 
+/** An EventSource stand-in that lists each open stream in `streams`, so the test can send events down it. */
+export function fakeEventSource(streams: EventTarget[]) {
+  return class FakeStream extends EventTarget {
+    static readonly CONNECTING = 0;
+    static readonly OPEN = 1;
+    static readonly CLOSED = 2;
+    readonly CONNECTING = 0;
+    readonly OPEN = 1;
+    readonly CLOSED = 2;
+    readonly url: string;
+    readonly withCredentials = false;
+    readyState = 1;
+    onopen: null = null;
+    onmessage: null = null;
+    onerror: null = null;
+    constructor(url: string | URL) {
+      super();
+      this.url = String(url);
+      streams.push(this);
+    }
+    close(): void {
+      this.readyState = 2;
+      streams.splice(streams.indexOf(this), 1);
+    }
+  };
+}
+
 function pathOf(input: unknown): string {
   if (typeof input === 'string') return input;
   if (input instanceof URL) return input.pathname;
@@ -76,29 +103,7 @@ export async function openContinue(
   const screen: { show: (open: boolean) => void } = { show: () => undefined };
   const cache: { clear: () => void } = { clear: () => undefined };
 
-  class FakeStream extends EventTarget {
-    static readonly CONNECTING = 0;
-    static readonly OPEN = 1;
-    static readonly CLOSED = 2;
-    readonly CONNECTING = 0;
-    readonly OPEN = 1;
-    readonly CLOSED = 2;
-    readonly url: string;
-    readonly withCredentials = false;
-    readyState = 1;
-    onopen: null = null;
-    onmessage: null = null;
-    onerror: null = null;
-    constructor(url: string | URL) {
-      super();
-      this.url = String(url);
-      streams.push(this);
-    }
-    close(): void {
-      this.readyState = 2;
-      streams.splice(streams.indexOf(this), 1);
-    }
-  }
+  const FakeStream = fakeEventSource(streams);
 
   const build = async (): Promise<ReactElement> => {
     vi.useRealTimers();

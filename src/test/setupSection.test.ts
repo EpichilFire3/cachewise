@@ -4,7 +4,7 @@ import type { LiveResponse } from '../server/liveRoutes';
 import { norm } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
 import { elementsIn } from './fakePage';
-import { weekOfHome } from './homeRig';
+import { SECTIONS, sectionHeadings, sectionMarkup, weekOfHome } from './homeRig';
 import { MIN } from './replayFixtures';
 import { textIn } from './screens';
 import {
@@ -15,9 +15,6 @@ import {
   liveState,
   openSetup,
   POWERSHELL_SNIPPET,
-  sectionHeadings,
-  sectionOf,
-  SECTIONS,
   setupOf,
   type SetupOptions,
   type SetupPage,
@@ -131,7 +128,7 @@ describe('the link that ends the opening', () => {
 
   it.each(rows)('ends the opening with a link to #/setup given $what', async ({ live, shown }) => {
     const { page } = await home({ live });
-    const opening = sectionOf(page.markup(), 'cachewise');
+    const opening = sectionMarkup(page.markup(), 'cachewise');
     const link = /<a\b[^>]*\shref="#\/setup"[^>]*>([\s\S]*?)<\/a>/.exec(opening);
 
     expect({ link: said(link?.[1] ?? '') === 'set it up in two steps', last: /before you walk away\.\s*set it up in two steps\b/.test(said(opening)) }).toEqual({ link: shown, last: shown });
@@ -378,7 +375,7 @@ describe('sections that load on their own', () => {
     const opened = await home({ live: 'fails' });
     const text = said(setupOf(opened));
 
-    expect({ failed: FAILED.test(text), snippet: text.includes('form-qx7'), week: said(sectionOf(opened.page.markup(), WEEK)).includes(WEEK_TEXT), next: opened.page.markup().includes('href="#/live"') }).toEqual({
+    expect({ failed: FAILED.test(text), snippet: text.includes('form-qx7'), week: said(sectionMarkup(opened.page.markup(), WEEK)).includes(WEEK_TEXT), next: opened.page.markup().includes('href="#/live"') }).toEqual({
       failed: true,
       snippet: false,
       week: true,
@@ -402,6 +399,6 @@ describe('sections that load on their own', () => {
   it.each(empty)('links the week to #/setup given $what', async ({ week }) => {
     const { page } = await home({ week });
 
-    expect(sectionOf(page.markup(), WEEK)).toMatch(/<a\b[^>]*\shref="#\/setup"/);
+    expect(sectionMarkup(page.markup(), WEEK)).toMatch(/<a\b[^>]*\shref="#\/setup"/);
   });
 });

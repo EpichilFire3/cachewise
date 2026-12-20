@@ -61,7 +61,7 @@ function liveResponse(cards: LiveCard[], settings: Settings = HOOK_ON): LiveResp
     now: NOW,
     cards,
     settings,
-    receipts: { startedAt: T0, hook: null, statusLine: null },
+    receipts: { startedAt: T0, hook: null, statusLine: null, firstHookAt: null, firstStatusLineAt: null },
     hookSnippet: SNIPPET,
     hookSnippetPowerShell: SNIPPET_POWERSHELL,
     statusLineSnippet: STATUS_LINE_SNIPPET,

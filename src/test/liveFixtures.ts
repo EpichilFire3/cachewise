@@ -211,6 +211,14 @@ export async function startRig(dirs: Dirs, port = 0, runPowerShell?: RunPowerShe
   return { ...dirs, app, live };
 }
 
+/** A log folder whose session sess-1 is live (a tool use two minutes ago), the hook route setting as given. */
+export async function liveRig(hookRoute: boolean): Promise<LiveRig> {
+  const last = LIVE_NOW - 2 * 60 * SEC;
+  const dirs = await sessionDirs(last, ...workingLines(last));
+  await seedSettings(dirs.homeDir, { hookRoute });
+  return startRig(dirs);
+}
+
 /** Stops one rig's live state, as a server stop does, so the same folders can be started again. */
 export function stopRig(rig: LiveRig): void {
   const at = lives.indexOf(rig.live);

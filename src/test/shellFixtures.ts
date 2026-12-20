@@ -22,7 +22,7 @@ export function liveResponse(cards: LiveCard[]): LiveResponse {
     now: NOW,
     cards,
     settings: SETTINGS,
-    receipts: { startedAt: T0, hook: null, statusLine: null },
+    receipts: { startedAt: T0, hook: null, statusLine: null, firstHookAt: null, firstStatusLineAt: null },
     hookSnippet: SNIPPET,
     hookSnippetPowerShell: SNIPPET_POWERSHELL,
     statusLineSnippet: STATUS_LINE_SNIPPET,

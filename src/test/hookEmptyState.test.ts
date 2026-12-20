@@ -36,10 +36,10 @@ function hookSectionLinks(markup: string): number {
 describe('Settings hook line', () => {
   it('links the hook line to #/guide/hooks given no hook received', () => {
     const received = hookSectionLinks(
-      settingsMarkup({ startedAt: STARTED, hook: { at: T0 + 5 * SEC, sessionId: 'sess-1', sessionName: 'Compaction study', outcome: 'read early' }, statusLine: null }),
+      settingsMarkup({ startedAt: STARTED, hook: { at: T0 + 5 * SEC, sessionId: 'sess-1', sessionName: 'Compaction study', outcome: 'read early' }, statusLine: null, firstHookAt: null, firstStatusLineAt: null }),
     );
 
-    const none = hookSectionLinks(settingsMarkup({ startedAt: STARTED, hook: null, statusLine: null }));
+    const none = hookSectionLinks(settingsMarkup({ startedAt: STARTED, hook: null, statusLine: null, firstHookAt: null, firstStatusLineAt: null }));
 
     expect(none).toBeGreaterThan(received);
   });

@@ -5,8 +5,9 @@ import { Shell } from '../ui/Shell';
 import { norm } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
 import { FakeElement } from './fakePage';
+import { SETUP } from './homeRig';
 import { renderSeeded } from './screens';
-import { openSetup, SETUP, type SetupPage } from './setupRig';
+import { openSetup, type SetupPage } from './setupRig';
 import { NOW } from './shellFixtures';
 import { attrOf } from './theme';
 

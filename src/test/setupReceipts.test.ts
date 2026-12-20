@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveSnapshot } from '../server/live';
-import { closeRigs, deadline, LIVE_NOW, liveOf, openEvents, seedSettings, sendJson, sessionDirs, SESSION_ID, startRig, stopRig, workingLines, type LiveRig } from './liveFixtures';
+import { closeRigs, deadline, LIVE_NOW, liveOf, liveRig, openEvents, sendJson, SESSION_ID, startRig, stopRig, type LiveRig } from './liveFixtures';
 import { MIN } from './replayFixtures';
 
 // Spec e3-landing-and-setup Behaviour 29 and 30, Failure 43 and 47 and the constraint on the receipts: the live
@@ -52,14 +52,6 @@ const HOOK_ON: PostedRoute = {
 const HOOK_OFF: PostedRoute = { ...HOOK_ON, route: 'the hook route, its setting off', hookRoute: false };
 
 const ROUTES = [STATUS_LINE, HOOK_ON, HOOK_OFF];
-
-/** A log folder whose session sess-1 is live (a tool use two minutes ago), the hook route as given. */
-async function liveRig(hookRoute: boolean): Promise<LiveRig> {
-  const last = LIVE_NOW - 2 * MIN;
-  const dirs = await sessionDirs(last, ...workingLines(last));
-  await seedSettings(dirs.homeDir, { hookRoute });
-  return startRig(dirs);
-}
 
 /** Posts the body and answers whether a time falls within that post. */
 async function post(rig: LiveRig, { path, fields }: PostedRoute, sessionId: unknown = SESSION_ID): Promise<(at: number | null | undefined) => boolean> {
