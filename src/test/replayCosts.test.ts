@@ -159,9 +159,10 @@ describe('Against actual', () => {
 });
 
 describe('chart panels', () => {
-  // Behaviour 7 quotes the middle phrase; ticket #71 Behaviour 22 and 23 quote the headings of the other two
-  // charts. Forty away gaps, so the next-ping chart is drawn.
-  const phrases = [{ phrase: 'When did the difference build up?' }, { phrase: 'Cost of one gap at API prices' }, { phrase: 'How long were pings worth sending?' }];
+  // Behaviour 7 quotes the first phrase; ticket #71 Behaviour 22 and 23 quote the headings of the last chart;
+  // the middle phrase is the heading of the panel that replaced the break-even panel (ticket #72, whose
+  // Behaviour 15 line sits under its strip). Forty away gaps, so the next-ping chart is drawn.
+  const phrases = [{ phrase: 'When did the difference build up?' }, { phrase: 'What should I do for a gap this long?' }, { phrase: 'How long were pings worth sending?' }];
 
   it.each(phrases)('says "$phrase"', ({ phrase }) => {
     const text = said(screenOf({ ...replay(), charts: chartsOf(nonBusyGaps()).charts }));

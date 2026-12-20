@@ -146,7 +146,7 @@ describe('panels', () => {
   const panels: { name: string; el: () => El }[] = [
     { name: 'live card', el: () => elementOf(firstOpenTag(cardMarkup())) },
     { name: 'Sessions table', el: () => elementOf(/<table\b[^>]*>/.exec(sessionsMarkup())?.[0] ?? '') },
-    { name: 'break dots chart', el: () => drawingOf(breakDotsMarkup()) },
+    { name: 'line chart', el: () => drawingOf(lineChartMarkup()) },
     { name: 'empty state', el: () => elementHolding(zeroSessionsMarkup(), 'No sessions in the log folder yet.') },
   ];
 
