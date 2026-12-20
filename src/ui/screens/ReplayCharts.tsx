@@ -124,7 +124,8 @@ function zoneRows(charts: Charts, median: MedianPrefix): (ZoneBar & { cost: stri
   };
   return charts.zones.map((z, i) => {
     const text = `${i + 1}. ${ZONE_NAMES[z.action]}, ${zoneRange(z)}`;
-    const at = (cost: number, pings: number): string => costStatement(tokens + pings * ping, pointMoney(cost), { form: 'short' });
+    const sent = (pings: number): number => (z.action === 'pings' ? pings : 0);
+    const at = (cost: number, pings: number): string => costStatement(tokens + sent(pings) * ping, pointMoney(cost), { form: 'short' });
     const cost = z.costs[0] === z.costs[1] ? at(z.costs[0], z.pings[0]) : `${at(z.costs[0], z.pings[0])} to ${at(z.costs[1], z.pings[1])}`;
     return {
       key: `zone-${i}`,

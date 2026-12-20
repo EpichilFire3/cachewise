@@ -111,8 +111,8 @@ export function buildZones(read: number, written5m: number, written1h: number, p
     const cheapest = (actions: ZoneAction[]): ZoneAction => actions.reduce((best, a) => (costs[a] < costs[best] ? a : best));
     const action = cheapest(ZONE_ACTIONS);
     const noPing = cheapest(['nothing', 'cold', 'oneHour']);
-    // Only a ping zone sends pings; the count the other actions would have paid for is no part of what they cost.
-    const pings = action === 'pings' ? fixedPingCount(edge) : 0;
+    // Every zone records the fixed-ping policy's count at its edges; only a ping zone pays for them (see costs.pings).
+    const pings = fixedPingCount(edge);
     const last = zones.at(-1);
     if (last?.action === action) {
       last.toMin = edge / MINUTE;
