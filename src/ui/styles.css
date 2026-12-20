@@ -266,3 +266,4 @@ div.bar .meter { cursor: default; }
   .stacked .working-row td::before { content: none; }
 }
 td.stake { white-space: normal; }
+.stake-cost { display: block; }

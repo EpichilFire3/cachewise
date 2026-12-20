@@ -50,11 +50,15 @@ function StakeCell({ stake, what, label, inputs }: { stake: Stake; what: string;
   ];
   return (
     <td className="num stake" data-label={label}>
-      <Tip tip={`${what}: ${count(stake.count)} away gaps`}>{countOf(stake.count, 'away gap')}</Tip>,{' '}
-      <Tip tip={`${what}: the input tokens (uncached input, cache reads and cache writes) of the last request before each return, ${count(stake.tokens)} in all`}>
-        {formatTokens(stake.tokens)}
-      </Tip>
-      : <Tip tip={money.join('\n')}>{totalStatement(stakeTotal(stake), { form: 'short', more: true, decimals: 2 })}</Tip>
+      <span>
+        <Tip tip={`${what}: ${count(stake.count)} away gaps`}>{countOf(stake.count, 'away gap')}</Tip>,{' '}
+        <Tip tip={`${what}: the input tokens (uncached input, cache reads and cache writes) of the last request before each return, ${count(stake.tokens)} in all`}>
+          {formatTokens(stake.tokens)}
+        </Tip>
+        <span className="stake-cost">
+          <Tip tip={money.join('\n')}>{totalStatement(stakeTotal(stake), { form: 'short', more: true, decimals: 2 })}</Tip>
+        </span>
+      </span>
     </td>
   );
 }
