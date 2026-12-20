@@ -11,7 +11,7 @@ import { awaySession, chartsOf, MIN, nonBusyGaps } from './replayFixtures';
 import { said } from './statementText';
 import { costing, NAMES, replayed, twoWrites, unpricedWrites } from './verdictFixtures';
 
-// Spec e4 Behaviour 1 to 5 and 34, Failure 38 to 41: the words of the Replay verdict. In a costing() history
+// Spec e4 Behaviour 1 to 5, 34 and 47, Failure 38 to 41: the words of the Replay verdict. In a costing() history
 // actual costs $100 ($80 to $125) and writes 5,000,000 tokens, over 40 breaks in 3 sessions. Each expected
 // sentence is the spec's, with the difference worded as its preface words one; text is lower case.
 
@@ -23,7 +23,9 @@ afterEach(() => {
 
 const verdictOf = (result: ReplayResult): string => said(renderToStaticMarkup(createElement(ReplayVerdict, { replay: result })));
 
-const PINGS_SENTENCE = 'cachewise does not send pings; this is what they would have done.';
+// Behaviour 47: what a ping is "stands directly after the sentence that cachewise does not send pings".
+const PINGS_SENTENCE =
+  'cachewise does not send pings; this is what they would have done. a ping is a tiny request sent while you are away, only to keep the cache from running out.';
 const NO_WINDOW = 'no cache window you can set would have saved more than 2%.';
 
 describe('the verdict reads', () => {

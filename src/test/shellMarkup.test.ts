@@ -6,7 +6,8 @@ import type { LiveCard } from '../core/live';
 import { replayHistory } from '../core/replay';
 import { NO_INPUTS } from '../core/sessions';
 import type { ReplayResponse, SessionsResponse } from '../server/app';
-import { Histogram } from '../ui/components/Histogram';
+import { BreakDots } from '../ui/components/BreakDots';
+import type { AxisDot } from '../ui/components/TimeAxis';
 import type { Route } from '../ui/lib/route';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { Shell } from '../ui/Shell';
@@ -21,7 +22,7 @@ import { cardAt, live, liveResponse, NOW, THREE, WAITING } from './shellFixtures
 // Guide), 21 (the current screen's link alone carries aria-current="page"; ticket #75 marks Continue on
 // All sessions and on a session detail; none on not found), 22 (the group lists at most the first 8 live sessions in the live view's order, each by the
 // name the Live screen shows, linked to "#/sessions/<id>", after a dot marked by its state; the same on
-// every screen), 24 (the shell gives up the class name the header shared with the histogram's bars),
+// every screen), 24 (the shell carries no class name a chart's elements carry),
 // Failure 29 ("No such page." and a link to "#/live"; the rail still shown), 30 (an id not in the
 // history shows the session detail's own not-found message) and 34 (no live session, no live state
 // yet, or a live state that cannot be read: no group, no heading, no loading line, no error).
@@ -199,17 +200,18 @@ describe('Shell screen', () => {
     expect({ drawn: own.length > 0, own: text.includes(own), noSuchPage: text.includes('no such page.') }).toEqual({ drawn: true, own: true, noSuchPage: false });
   });
 
-  // Behaviour 24: the class name the header shared with the histogram's bars stays with the histogram.
-  it("carries no class name the histogram's elements carry", () => {
-    const bars = [
-      { label: '0-5', nonBusy: { value: 2, tip: 'a' }, busy: { value: 3, tip: 'b' } },
-      { label: '5-10', nonBusy: { value: 4, tip: 'c' }, busy: { value: 1, tip: 'd' } },
+  // Behaviour 24: a chart's class names stay with the chart. The example is the break dots, one of each kind.
+  it("carries no class name the break dots' elements carry", () => {
+    const dots: AxisDot[] = [
+      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', tip: 'a' },
+      { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', tip: 'b' },
+      { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', tip: 'c' },
     ];
-    const chart = new Set(classNames(renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars }))));
+    const chart = new Set(classNames(renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold: 1 }))));
 
     const own = classNames(shell(new QueryClient(), { name: 'notFound' }));
 
-    expect(own.filter((c) => chart.has(c))).toEqual([]);
+    expect({ chart: chart.size > 0, shared: own.filter((c) => chart.has(c)) }).toEqual({ chart: true, shared: [] });
   });
 });
 

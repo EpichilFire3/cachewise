@@ -2,18 +2,20 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HookReplay as Hook, HookRow } from '../core/hook';
 import type { Money } from '../core/pricing';
-import { replayHistory } from '../core/replay';
+import { replayHistory, type ReplayResult } from '../core/replay';
 import type { ReplayResponse } from '../server/app';
 import { HookLine, HookReplay } from '../ui/screens/HookReplay';
 import { Replay } from '../ui/screens/Replay';
+import { ZonesSentence } from '../ui/screens/ReplaySentences';
 import { humanPrompt, SEC, T0 } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN, PRICES, req, session } from './replayFixtures';
 import { popovers, renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
+import { said } from './statementText';
 
 // Ticket #31 (a browser pass; no spec, the ticket body is the authority): the hook line over a range and
-// at one minute, the hook table's popovers at one minute (Behaviour 16: in Regular a figure's working opens in a popover), and the token count in the break-even text.
+// at one minute, the hook table's popovers at one minute (Behaviour 16: in Regular a figure's working opens in a popover), and the token count in the text of the zones, which took the break-even curve's place (spec e4 Behaviour 10).
 
 afterEach(() => {
   vi.useRealTimers();
@@ -76,33 +78,43 @@ describe('minutes before cold', () => {
   });
 });
 
-/** The Replay screen over two requests of 109,207 tokens each, so the median prefix is 109,207, with a 10-minute away gap between them. */
-function replayMarkup(): string {
+/** The replay of two requests of 109,207 tokens each, so the median prefix is 109,207, with a 10-minute away gap between them. */
+function replayOfTwo(): ReplayResult {
   const view = session([
     humanPrompt(T0 - SEC),
     req('msg_1', T0, { write1h: 109_207 }, 'end_turn'),
     humanPrompt(T0 + 10 * MIN),
     req('msg_2', T0 + 10 * MIN + SEC, { read: 109_207 }, 'end_turn'),
   ]);
+  return replayHistory([view], PRICES);
+}
+
+function replayMarkup(replay: ReplayResult): string {
   const hook: Hook = { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } };
-  const response: ReplayResponse = { logDir: '/logs', found: true, replay: replayHistory([view], PRICES), hook };
+  const response: ReplayResponse = { logDir: '/logs', found: true, replay, hook };
   return renderSeeded([[['replay'], response]], createElement(Replay), NOW);
 }
 
-/** What a reader sees from the Break-even heading to the next heading, popovers, SVG titles and the folded chart values left out. */
-function breakEvenText(markup: string): string {
-  const shown = withoutPopovers(markup)
+/**
+ * What a reader sees of the zones panel of the Replay screen, popovers, SVG titles and the folded chart values
+ * left out: from its heading to the next one. Behaviour 10 has the panel open with the sentence that reads the
+ * zones out, so the panel is the one holding that sentence.
+ */
+function zonesText(replay: ReplayResult): string {
+  const { charts } = replay;
+  if (charts.median === null) throw new Error('the charts carry no median prefix');
+  const sentence = said(render(createElement(ZonesSentence, { charts, median: charts.median })));
+  const shown = withoutPopovers(replayMarkup(replay))
     .replace(/<title[^>]*>[\s\S]*?<\/title>/g, '')
     .replace(/<details\b[\s\S]*?<\/details>/g, '');
-  const sections = shown.split(/(?=<h[1-6]\b)/);
-  const section = sections.find((part) => /^<h[1-6]\b[^>]*>[^<]*break-even/i.test(part));
-  if (section === undefined) throw new Error('the Replay screen has no Break-even heading');
-  return textOf(section);
+  const section = shown.split(/(?=<h[1-6]\b)/).find((part) => sentence !== '' && said(part).includes(sentence));
+  if (section === undefined) throw new Error('the Replay screen has no panel with the sentence of the zones');
+  return said(section);
 }
 
-describe('break-even text', () => {
+describe('zones text', () => {
   it('writes its token count with a thousands separator', () => {
-    const text = breakEvenText(replayMarkup());
+    const text = zonesText(replayOfTwo());
 
     expect({ separated: text.includes('109,207 tokens'), bare: text.includes('109207') }).toEqual({ separated: true, bare: false });
   });

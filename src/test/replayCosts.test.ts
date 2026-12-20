@@ -186,21 +186,25 @@ describe('notify before cold', () => {
 
   const table = (): ReturnType<typeof tableHeaded> => tableHeaded(renderSeeded([], createElement(HookReplay, { hook: HOOK }), NOW), /near miss/);
 
-  // The headings may stand in one row or under a row of group headings, so every row is read.
-  it('puts a Tokens heading directly before each Cost at API prices heading', () => {
-    const { headings, rows } = table();
+  // Spec e4 Behaviour 21: "The table below keeps every row and every figure. Near misses and the ceiling each
+  // take one cell holding count, tokens and cost."
+  it('gives the near misses and the ceiling one column each, with no Tokens or Cost column apart', () => {
+    const { headings } = table();
 
-    const before = [headings, ...rows].flatMap((row) => row.flatMap((cell, at) => (COST_HEADING.test(cell) ? [row[at - 1] ?? ''] : [])));
-
-    expect(before).toEqual([expect.stringContaining('tokens'), expect.stringContaining('tokens')]);
+    expect({
+      nearMisses: headings.filter((heading) => /near miss/.test(heading)).length,
+      ceiling: headings.filter((heading) => /ceiling/.test(heading)).length,
+      apart: headings.filter((heading) => /^(?:tokens|cost at api prices)\b/.test(heading)),
+    }).toEqual({ nearMisses: 1, ceiling: 1, apart: [] });
   });
 
-  it('states count, tokens and cost of the near misses and the ceiling', () => {
-    const row = table().rows.find((cells) => /^10\b/.test(cells[0] ?? '')) ?? [];
+  it('states count, tokens and cost of the near misses and of the ceiling in one cell each', () => {
+    const { headings, rows } = table();
+    const row = rows.find((cells) => /^10\b/.test(cells[0] ?? '')) ?? [];
+    const under = (heading: RegExp): string => row[headings.findIndex((h) => heading.test(h))] ?? '';
 
-    expect(row.join(' | ')).toMatch(
-      /\| 41 \| (?:120,000|120\.0k)(?: tokens)? \| 80\.8k tokens, \$0\.24 to \$0\.38 more \| 72 \| (?:5,100,000|5\.1m)(?: tokens)? \| 5\.1m tokens, \$45\.93 more/,
-    );
+    expect(under(/near miss/)).toMatch(/^41\b.*(?<![\d.,])(?:120,000|120\.0k)(?![\d.,]*\d).*(?<![\d.,])80\.8k tokens, \$0\.24 to \$0\.38 more/);
+    expect(under(/ceiling/)).toMatch(/^72\b.*(?<![\d.,])5\.1m tokens, \$45\.93 more/);
   });
 
   // Behaviour 20 with Failure 26: 120,000 - 80,812 = 39,188 tokens have no price.

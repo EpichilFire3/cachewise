@@ -72,11 +72,8 @@ describe('charts', () => {
   it("labels the next-ping chart's negative axis value with the minus first", () => {
     const median = { tokens: PREFIX, model: REPLAY_MODEL, price: PRICE };
     const charts: Charts = {
-      histogram: [],
       median,
-      breakEven: [],
-      awayMarks: [],
-      awayBeyondRange: 0,
+      zones: [],
       nextPing: [
         { minutes: 5, probability: 0, value: -0.0111 },
         { minutes: 10, probability: 0.5, value: 0.05 },

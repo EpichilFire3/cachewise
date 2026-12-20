@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
-import { Histogram } from '../ui/components/Histogram';
+import { BreakDots } from '../ui/components/BreakDots';
 import { Live } from '../ui/screens/Live';
 import { LiveSettings } from '../ui/screens/LiveSettings';
 import { SessionDetail } from '../ui/screens/SessionDetail';
@@ -18,8 +18,9 @@ import { renderSeeded } from './screens';
 // Spec Behaviour 7: the paragraphs that say a screen is loading carry role "status" (their text is not
 // in the bundle, Ruling 13; Replay and Settings props are not in the bundle, Ruling 15). Failure 35:
 // with the history found and zero sessions, the Sessions screen shows "No sessions in the log folder
-// yet." in place of the table. Failure 36: a histogram given zero bars shows "Nothing to draw yet."
-// and draws no chart. Screens are rendered with an empty query cache (loading) or with ['sessions']
+// yet." in place of the table. Failure 36: a chart given nothing to draw shows "Nothing to draw yet."
+// and draws no chart; the example is the break dots, the chart that took the histogram's place (spec e4
+// Behaviour 17). Screens are rendered with an empty query cache (loading) or with ['sessions']
 // seeded, the clock pinned.
 
 afterEach(() => {
@@ -70,15 +71,15 @@ describe('Sessions zero state', () => {
   });
 });
 
-describe('Histogram zero bars', () => {
-  it('shows Nothing to draw yet. for a histogram with zero bars', () => {
-    const markup = renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars: [] }));
+describe('break dots with zero breaks', () => {
+  it('shows Nothing to draw yet. for a chart with zero dots', () => {
+    const markup = renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots: [], busyCold: 0 }));
 
     expect(textOf(markup)).toContain('nothing to draw yet.');
   });
 
-  it('draws no chart for a histogram with zero bars', () => {
-    const markup = renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars: [] }));
+  it('draws no chart for zero dots', () => {
+    const markup = renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots: [], busyCold: 0 }));
 
     expect(markup).not.toContain('<svg');
   });

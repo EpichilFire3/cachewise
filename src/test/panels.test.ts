@@ -5,8 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayHistory } from '../core/replay';
 import type { ReplayResponse, SessionsResponse } from '../server/app';
 import { useSession } from '../ui/api/history';
-import { Histogram } from '../ui/components/Histogram';
+import { BreakDots } from '../ui/components/BreakDots';
 import { LineChart } from '../ui/components/LineChart';
+import type { AxisDot } from '../ui/components/TimeAxis';
 import { Replay } from '../ui/screens/Replay';
 import { CumulativeChart } from '../ui/screens/ReplayCharts';
 import { Shell } from '../ui/Shell';
@@ -25,6 +26,7 @@ import {
   elementOf,
   elementWithValues,
   type El,
+  firstOpenTag,
   openAncestors,
   ownRules,
   resolve,
@@ -314,22 +316,34 @@ describe('charts', () => {
       ],
     },
   ];
-  const bars = [{ label: '0-5', nonBusy: { value: 2, tip: 'NB-TIP' }, busy: { value: 3, tip: 'BZ-TIP' } }];
+  const dots: AxisDot[] = [
+    { key: 'd1', minutes: 10, kind: 'cold', name: 'cold return', tip: 'COLD-TIP' },
+    { key: 'd2', minutes: 20, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP' },
+  ];
 
-  const charts: { name: string; markup: () => string }[] = [
-    { name: 'histogram', markup: () => renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars })) },
+  /** The outermost svg that holds a mark, its attribute values read: the legend's own shapes hold none. */
+  function drawingOf(markup: string): El {
+    const at = [...markup.matchAll(/<svg\b/g)].map((m) => m.index ?? 0).find((start) => elementAt(markup, start).includes('data-tip='));
+    return elementWithValues(at === undefined ? '' : firstOpenTag(markup.slice(at)));
+  }
+
+  const charts: { name: string; el: () => El }[] = [
+    { name: 'break dots', el: () => drawingOf(renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold: 0 }))) },
     {
       name: 'line chart',
-      markup: () =>
-        renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX: (x: number) => `${x} min`, formatY: (y: number) => `${y} usd` })),
+      el: () =>
+        chartElement(
+          renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX: (x: number) => `${x} min`, formatY: (y: number) => `${y} usd` })),
+        ),
     },
   ];
 
-  // Behaviour 8: "Charts span the content column."
-  it.each(charts)('spans the $name across the content column', ({ markup }) => {
-    const widths = declared(rulesCovering(chartElement(markup()), undefined, unconditional, bothSheets), ['width', 'inline-size']).map((v) =>
-      resolve(v, vars).trim(),
-    );
+  // Behaviour 8: "Charts span the content column." Spec e4 Behaviour 35: the new charts "fit their panel at any
+  // width", by a rule or by the drawing's own width.
+  it.each(charts)('spans the $name across the content column', ({ el }) => {
+    const chart = el();
+    const ruled = declared(rulesCovering(chart, undefined, unconditional, bothSheets), ['width', 'inline-size']).map((v) => resolve(v, vars).trim());
+    const widths = [...ruled, ...(chart.values?.width === undefined ? [] : [chart.values.width])];
 
     expect({ spans: widths.includes('100%'), widths }).toMatchObject({ spans: true });
   });

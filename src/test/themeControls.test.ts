@@ -4,14 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
-import { Histogram } from '../ui/components/Histogram';
+import { BreakDots } from '../ui/components/BreakDots';
 import { LineChart } from '../ui/components/LineChart';
 import { LiveCard } from '../ui/components/LiveCard';
+import type { AxisDot } from '../ui/components/TimeAxis';
 import { Sessions } from '../ui/screens/Sessions';
 import { textOf } from './liveFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { buttonsIn, chartElement, compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
+import { buttonsIn, compoundCovers, declared, elementAt, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
 import { buttonInCell, buttonWith, detailMarkup, liveCard, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
@@ -36,7 +37,11 @@ function cardMarkup(): string {
   return renderSeeded([], createElement(LiveCard, { card: liveCard() }), NOW);
 }
 
-const BARS = [{ label: '0-5', nonBusy: { value: 2, tip: 'NB-TIP' }, busy: { value: 3, tip: 'BZ-TIP' } }];
+const DOTS: AxisDot[] = [
+  { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', tip: 'WARM-TIP' },
+  { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', tip: 'COLD-TIP' },
+  { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP' },
+];
 const SERIES = [
   {
     id: 's1',
@@ -48,8 +53,14 @@ const SERIES = [
   },
 ];
 
-function histogramMarkup(): string {
-  return renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars: BARS }));
+function breakDotsMarkup(): string {
+  return renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots: DOTS, busyCold: 1 }));
+}
+
+/** The chart's drawing: the outermost svg that holds a mark, so a shape of the legend is not read as it. */
+function drawingOf(markup: string): El {
+  const at = [...markup.matchAll(/<svg\b/g)].map((m) => m.index ?? 0).find((start) => elementAt(markup, start).includes('data-tip='));
+  return elementOf(at === undefined ? '' : firstOpenTag(markup.slice(at)));
 }
 
 function lineChartMarkup(): string {
@@ -135,7 +146,7 @@ describe('panels', () => {
   const panels: { name: string; el: () => El }[] = [
     { name: 'live card', el: () => elementOf(firstOpenTag(cardMarkup())) },
     { name: 'Sessions table', el: () => elementOf(/<table\b[^>]*>/.exec(sessionsMarkup())?.[0] ?? '') },
-    { name: 'histogram chart', el: () => chartElement(histogramMarkup()) },
+    { name: 'break dots chart', el: () => drawingOf(breakDotsMarkup()) },
     { name: 'empty state', el: () => elementHolding(zeroSessionsMarkup(), 'No sessions in the log folder yet.') },
   ];
 
@@ -152,7 +163,7 @@ describe('panels', () => {
 
 describe('charts', () => {
   const charts: { name: string; markup: () => string }[] = [
-    { name: 'histogram', markup: histogramMarkup },
+    { name: 'break dots', markup: breakDotsMarkup },
     { name: 'line chart', markup: lineChartMarkup },
   ];
 
