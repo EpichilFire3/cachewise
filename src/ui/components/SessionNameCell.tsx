@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { isDropped } from '../../core/continue';
 import { markedName } from '../../core/marks';
 import type { SessionSummary } from '../../server/app';
 import { MarkButton } from './MarkButton';
@@ -13,7 +14,7 @@ export function SessionNameCell({ session, onOpen }: { session: SessionSummary; 
         {markedName(session)}
       </button>{' '}
       <NameTip session={session} />
-      {session.marks?.droppedAt !== undefined && (
+      {isDropped(session) && (
         <>
           {' '}
           <small>dropped</small>{' '}

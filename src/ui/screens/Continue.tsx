@@ -46,20 +46,24 @@ export function Continue() {
   const listCards = cards(list).length;
   const shelfCards = cards(shelf).length;
   const warm = cards(list).filter((s) => isWarmAt(s, now)).length;
-  const hasShelf = shelf.length > 0 || lines.some((l) => l.isBulk);
+  const hasShelf = shelf.length > 0 || lines.some((l) => l.isBulk) || (landed !== null && 'shelf' in landed);
 
+  /** A line drawn by a press that has been saved: its Undo takes the focus. */
+  const addLine = (line: DropLine) => {
+    setLines((all) => [...all, line]);
+    setLanded({ lineKey: line.key });
+  };
   const control: GroupControl = {
     lines,
     landed,
     setLanded,
-    onDropped: (s) => setLines((all) => [...all, { key: s.id, ids: [s.id], text: `Dropped ${markedName(s)}.`, isBulk: false }]),
+    onDropped: (s) => addLine({ key: s.id, ids: [s.id], text: `Dropped ${markedName(s)}.`, isBulk: false }),
     onUndone: (line) => {
       setLines((all) => all.filter((l) => l !== line));
-      setLanded(line.isBulk ? { shelfAtLeast: line.ids.length } : { id: line.ids[0] as string, focus: { button: 'drop', pinned: null } });
+      setLanded(line.isBulk ? { shelf: true } : { id: line.ids[0] as string, focus: { button: 'drop', pinned: null } });
     },
   };
-  const onDroppedAll = (ids: string[]) =>
-    setLines((all) => [...all, { key: `all-${bulkCount.current++}`, ids, text: `Dropped ${plural(ids.length, 'session')}.`, isBulk: true }]);
+  const onDroppedAll = (ids: string[]) => addLine({ key: `all-${bulkCount.current++}`, ids, text: `Dropped ${plural(ids.length, 'session')}.`, isBulk: true });
 
   return (
     <Column title="Continue">
