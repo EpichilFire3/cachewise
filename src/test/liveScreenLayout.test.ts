@@ -6,6 +6,7 @@ import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
 import { Live } from '../ui/screens/Live';
 import { humanPrompt, removeTempDirs, SEC, T0, type Usage } from './jsonl';
+import { headings } from './homeRig';
 import { ctxAt, liveReq, liveSession } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
@@ -79,11 +80,6 @@ describe('the line that explains the cache', () => {
   });
 });
 
-/** The headings of the screen: their text and where each starts. */
-function headings(markup: string): { text: string; at: number }[] {
-  return [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({ text: said(m[2] ?? ''), at: m.index ?? 0 }));
-}
-
 describe('the panel Across your sessions', () => {
   const states: { name: string; cards: Card[] }[] = [
     { name: 'with a card', cards: [WAITING] },
@@ -96,7 +92,7 @@ describe('the panel Across your sessions', () => {
 
   it.each(states)('holds the exposure sentence, then Check plan usage, $name', ({ cards }) => {
     const shown = withoutPopovers(liveMarkup(cards));
-    const panel = said(shown.slice(headings(shown).at(-1)?.at ?? shown.length));
+    const panel = said(shown.slice(headings(shown).at(-1)?.from ?? shown.length));
     const exposure = panel.search(/\bexposure\b|\bno warm sessions\b/);
     const button = panel.indexOf('check plan usage');
 
@@ -105,7 +101,7 @@ describe('the panel Across your sessions', () => {
 
   it('leaves neither the exposure sentence nor Check plan usage above it', () => {
     const shown = withoutPopovers(liveMarkup([WAITING]));
-    const before = said(shown.slice(0, headings(shown).at(-1)?.at ?? shown.length));
+    const before = said(shown.slice(0, headings(shown).at(-1)?.from ?? shown.length));
 
     expect(['a tools or plugin change now', 'check plan usage'].filter((words) => before.includes(words))).toEqual([]);
   });

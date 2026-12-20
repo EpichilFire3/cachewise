@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Guide } from '../ui/screens/Guide';
-import { replayOf } from './homeRig';
+import { headings, replayOf } from './homeRig';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { said } from './statementText';
@@ -18,9 +18,9 @@ afterEach(() => {
 /** The Guide's text, lower case, from the heading that names `from` to the one that names `to`. */
 function guideSection(from: string, to: string): string {
   const markup = renderSeeded([[['replay'], replayOf()]], createElement(Guide, {}), NOW);
-  const headings = [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({ text: said(m[2] ?? ''), at: m.index ?? 0 }));
-  const start = headings.find((h) => h.text.includes(from))?.at ?? markup.length;
-  const end = headings.find((h) => h.at > start && h.text.includes(to))?.at ?? markup.length;
+  const all = headings(markup);
+  const start = all.find((h) => h.text.includes(from))?.from ?? markup.length;
+  const end = all.find((h) => h.from > start && h.text.includes(to))?.from ?? markup.length;
   return said(markup.slice(start, end));
 }
 
