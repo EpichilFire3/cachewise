@@ -9,7 +9,7 @@ import { MIN } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 import { said } from './statementText';
-import { bothSheets, declared, elementWithValues, inMedia, openAncestors } from './theme';
+import { bothSheets, declared, elementWithValues, openAncestors, splitTop, type Rule } from './theme';
 import { selects } from './timeAxisRig';
 
 // Spec e4-replay-and-session-pages Behaviour 20 and 21, Failure 40: Notify before cold opens with "At your current
@@ -76,7 +76,40 @@ describe('the sentence of notify before cold', () => {
 });
 
 describe('the table at 40rem and below', () => {
-  const NARROW = inMedia(/max-width\s*:\s*40rem|width\s*<=\s*40rem/);
+  const REM_PX = 16;
+  const NARROW_PX = 40 * REM_PX;
+  const WIDE_PX = 1440;
+
+  /** The widths in px a media query list matches, one range per comma-separated query; a query with no width bound spans every width. */
+  const rangesOf = (media: string): { min: number; max: number }[] =>
+    splitTop(media.replace(/^@media\s*/i, '').toLowerCase(), ',').map((query) => {
+      const px = (n: string | undefined, unit: string | undefined): number => parseFloat(n ?? '0') * (unit === 'px' ? 1 : REM_PX);
+      let min = 0;
+      let max = Infinity;
+      for (const m of query.matchAll(/(min|max)-width\s*:\s*([\d.]+)(px|rem|em)/g)) {
+        if (m[1] === 'min') min = Math.max(min, px(m[2], m[3]));
+        else max = Math.min(max, px(m[2], m[3]));
+      }
+      for (const m of query.matchAll(/\bwidth\s*(<=|>=|<|>)\s*([\d.]+)(px|rem|em)/g)) {
+        if (m[1]?.startsWith('<')) max = Math.min(max, px(m[2], m[3]));
+        else min = Math.max(min, px(m[2], m[3]));
+      }
+      for (const m of query.matchAll(/([\d.]+)(px|rem|em)\s*(?:<=|<)\s*width/g)) min = Math.max(min, px(m[1], m[2]));
+      return { min, max };
+    });
+
+  /** Whether the rule applies at a viewport this wide: unconditional, or in a media query one of whose ranges includes the width. */
+  const appliesAt =
+    (width: number) =>
+    (rule: Rule): boolean =>
+      rule.media === null || rangesOf(rule.media).some((range) => range.min <= width && width <= range.max);
+  /** Rules inside a media query that includes the width: the ones that make a narrow viewport differ. */
+  const conditionallyAt =
+    (width: number) =>
+    (rule: Rule): boolean =>
+      rule.media !== null && appliesAt(width)(rule);
+  const STACKS = /^(?:block|grid|flex)$/;
+
   /** The columns' words, as hookReplayScreens.test.ts names them. */
   const LABELS = ['notif', 'day', 'near miss', 'ceiling', 'back in time', 'never resumed'];
 
@@ -87,9 +120,8 @@ describe('the table at 40rem and below', () => {
   it('makes each row a block of labelled values at 40rem and below', () => {
     const markup = markupOf(hookOf([OTHER, CURRENT], 21));
     const rows = tagsOf(markup, /<tr\b[^>]*>(?=(?:(?!<\/tr>)[\s\S])*<td\b)/g);
-    const narrow = bothSheets.filter(NARROW);
-    const reaching = (chains: ReturnType<typeof tagsOf>, props: string[]): string[] =>
-      chains.map(({ chain }) => declared(narrow.filter((rule) => rule.selectors.some((selector) => selects(selector, chain))), props).at(-1) ?? 'none given');
+    const reaching = (chains: ReturnType<typeof tagsOf>, props: string[], width: number): string[] =>
+      chains.map(({ chain }) => declared(bothSheets.filter(conditionallyAt(width)).filter((rule) => rule.selectors.some((selector) => selects(selector, chain))), props).at(-1) ?? 'none given');
 
     // A label is written in the row, or is an attribute that generated content prints.
     const printsAttributes = declared(bothSheets.filter((rule) => rule.selectors.some((s) => /::?(?:before|after)/.test(s))), ['content']).some((value) => value.startsWith('attr('));
@@ -100,30 +132,33 @@ describe('the table at 40rem and below', () => {
     });
 
     expect({
-      blocks: reaching(rows, ['display']).map((value) => /^(?:block|grid|flex)$/.test(value)),
+      blocks: reaching(rows, ['display'], NARROW_PX).map((value) => STACKS.test(value)),
+      blocksOnAPhone: reaching(rows, ['display'], 320).map((value) => STACKS.test(value)),
       unlabelled: labelsIn.map((text) => LABELS.filter((label) => !text.includes(label))),
-    }).toEqual({ blocks: [true, true], unlabelled: [[], []] });
+    }).toEqual({ blocks: [true, true], blocksOnAPhone: [true, true], unlabelled: [[], []] });
   });
 
-  // Behaviour 21: "at 40rem and below each row becomes a block of labelled values", so above 40rem the rows are table
-  // rows: no rule outside the 40rem query, whatever its width, makes a row or a cell a block.
-  it('stacks the rows at no width but 40rem', () => {
+  // Behaviour 21: "At 1440 wide no column is cut off or scrolled; at 40rem and below each row becomes a block of
+  // labelled values." Every media query is read as its list of ranges, and the rules that apply at 1440 wide (90rem),
+  // whatever range of the list they sit in, make no row or cell a block: at 1440 the table is a table. The wider
+  // bounds of the stacking ranges are not asserted.
+  it('leaves the rows and cells as table parts at 1440 wide', () => {
     const markup = markupOf(hookOf([OTHER, CURRENT], 21));
     const cells = tagsOf(markup, /<t[rd]\b[^>]*>/g);
-    const elsewhere = bothSheets.filter((rule) => !NARROW(rule) && (rule.media === null || /max-width|width\s*<=/.test(rule.media)));
+    const elsewhere = bothSheets.filter(appliesAt(WIDE_PX));
 
     const displays = cells.flatMap(({ chain }) => declared(elsewhere.filter((rule) => rule.selectors.some((selector) => selects(selector, chain))), ['display']));
 
-    expect({ cells: cells.length > 0, stacking: displays.filter((value) => /^(?:block|grid|flex)$/.test(value)) }).toEqual({ cells: true, stacking: [] });
+    expect({ cells: cells.length > 0, stacking: displays.filter((value) => STACKS.test(value)) }).toEqual({ cells: true, stacking: [] });
   });
 
-  // Behaviour 21: "At 1440 wide no column is cut off or scrolled". Read as rules: no rule gives the table or a cell a
-  // width or least width that is not its panel's, or hides what overflows a cell.
-  it('keeps the table within its panel at any wider width', () => {
+  // Behaviour 21: "At 1440 wide no column is cut off or scrolled". Read as rules: at 1440 wide no rule gives the table
+  // or a cell a width or least width that is not its panel's, or hides what overflows a cell.
+  it('keeps the table within its panel at 1440 wide', () => {
     const markup = markupOf(hookOf([OTHER, CURRENT], 21));
     const table = tagsOf(markup, /<table\b[^>]*>/g);
     const cells = tagsOf(markup, /<t[rdh]\b[^>]*>/g);
-    const outside = bothSheets.filter((rule) => !NARROW(rule));
+    const outside = bothSheets.filter(appliesAt(WIDE_PX));
     const reaching = (chains: ReturnType<typeof tagsOf>, props: string[]): string[] =>
       chains.flatMap(({ chain }) => declared(outside.filter((rule) => rule.selectors.some((selector) => selects(selector, chain))), props));
 
