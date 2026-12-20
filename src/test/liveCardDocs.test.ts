@@ -26,10 +26,11 @@ function guideSection(from: string, to: string): string {
 
 describe('the Guide', () => {
   // "from top to bottom": each part is looked for after the one before it.
-  it('follows the card from the sentence to Just went cold', () => {
+  // The fuse and Just went cold parts are LC-02's (ticket Out of scope), so the order stops at the details.
+  it('follows the card from the sentence to the details', () => {
     let rest = guideSection('reading a live card', 'why some costs are ranges');
 
-    const missing = ['sentence', 'meter', 'countdown', 'fuse', 'details', 'just went cold'].filter((part) => {
+    const missing = ['sentence', 'meter', 'countdown', 'details'].filter((part) => {
       const at = rest.indexOf(part);
       if (at >= 0) rest = rest.slice(at + part.length);
       return at < 0;
@@ -44,7 +45,6 @@ describe('the Guide', () => {
 
   const terms: { what: string; marker: RegExp }[] = [
     { what: 'says of Read from scratch that Live uses it', marker: /\bread from scratch\b.{0,400}\blive\b/ },
-    { what: 'has Just went cold', marker: /\bjust went cold\b/ },
   ];
 
   it.each(terms)('$what in its glossary', ({ marker }) => {

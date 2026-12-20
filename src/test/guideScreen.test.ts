@@ -79,7 +79,8 @@ describe('Guide sections', () => {
   const facts: { what: string; index: number; markers: string[] }[] = [
     { what: 'Using cachewise', index: 0, markers: ['claude code', 'log', 'home folder', 'settings', 'parse cache'] },
     { what: 'A first visit', index: 1, markers: ['1-hour', 'ping'] },
-    // Spec L1 Behaviour 31 (ticket #81): the sentence and its source, the meter and countdown, the fuse, the details, Just went cold.
+    // Spec L1 Behaviour 31 (ticket #81): the sentence and its source, the meter and countdown, the details. The fuse and
+    // Just went cold parts are LC-02's (ticket Out of scope), so they are not asked of this ticket's Guide.
     {
       what: 'Reading a Live card',
       index: 2,
@@ -87,9 +88,7 @@ describe('Guide sections', () => {
         'sentence',
         'meter',
         'countdown',
-        'fuse',
         'details',
-        'just went cold',
         'warmth',
         'agent working',
         'waiting for you',
