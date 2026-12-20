@@ -3,8 +3,7 @@
 import { watch, type FSWatcher } from 'node:fs';
 import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
 import { awayGapRequests, dueTime } from '../core/hook';
-import { MINUTE } from '../core/keepWarm';
-import { closedAwayGaps, replayHistory } from '../core/replay';
+import { closedAwayGaps } from '../core/replay';
 import type { HookOutcome, Receipts, StatusLineReport } from '../core/statusLine';
 import { findAlertRewrites } from '../core/rewrites';
 import { alertText, sessionName } from '../core/wording';
@@ -20,8 +19,6 @@ import { createWindowsChannel, type RunPowerShell, type WindowsStatus } from './
 
 const SCAN_MS = 5000;
 const DEBOUNCE_MS = 50;
-/** The replay gate is rebuilt at most this often, however many away gaps finish (Behaviour 33). */
-const GATE_EVERY_MS = MINUTE;
 export interface LiveSnapshot {
   logDir: string;
   /** Set when the server runs on the demo's made-up data (spec Behaviour 26). */
@@ -94,8 +91,6 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   let signature = await scanSignature(logDir);
   let history = await loadHistory(logDir, homeDir);
   let gate: Gate | null = null;
-  let gateAt = 0;
-  let gateTimer: NodeJS.Timeout | undefined;
   let chain: Promise<unknown> = Promise.resolve();
   // What is in the logs at the start sends no alert; a request seen again by a later read sends none a second time, whether or not alerts are on.
   const alerted = new Set(findAlertRewrites(history.sessions).map((a) => a.key));
@@ -140,19 +135,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
 
   function currentGate(): Gate {
     const closed = closedAwayGaps(history.sessions);
-    const dueAt = gateAt + GATE_EVERY_MS;
-    const now = Date.now();
-    if (!gate || (closed.length !== gate.closed && now >= dueAt)) {
-      gate = buildGate(replayHistory(history.sessions, history.prices), closed);
-      gateAt = now;
-    } else if (closed.length !== gate.closed && !gateTimer) {
-      // An away gap that finished inside the minute is picked up when it ends, not dropped.
-      gateTimer = setTimeout(() => {
-        gateTimer = undefined;
-        broadcast();
-      }, dueAt - now);
-      gateTimer.unref();
-    }
+    if (!gate || closed.length !== gate.closed) gate = buildGate(closed);
     return gate;
   }
 
@@ -364,7 +347,6 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       watcher?.close();
       clearInterval(scan);
       clearTimeout(debounce);
-      clearTimeout(gateTimer);
       for (const key of [...pending.keys()]) clear(key);
       // A fire still on its way is written now, synchronously so it is in the log when close returns: once pushed it
       // is never lost, and never listed missed at the next start. A fire landed earlier is already done: one record each.

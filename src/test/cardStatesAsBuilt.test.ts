@@ -6,8 +6,8 @@ import { MIN, times } from './replayFixtures';
 
 // Spec Behaviour 57 (Addendum 2, card states left as built): a card whose last request stopped for any
 // reason other than end of turn (tool use, max tokens or another stop reason) reads "agent working";
-// a "waiting for you" card with no open away gap shows no recommendation; "cold since" applies to
-// either once the last request is older than its window (1 hour here).
+// "cold since" applies to either once the last request is older than its window (1 hour here). Spec L1
+// Behaviour 6 (ticket #81): an ended turn the person has since sent a prompt to reads as working.
 
 describe('card states as built', () => {
   const rows: { name: string; stop: string; age: number; state: string }[] = [
@@ -25,14 +25,14 @@ describe('card states as built', () => {
     expect(card?.state).toBe(state);
   });
 
-  // A human prompt after the end of turn closes its away gap; the gate would advise if asked.
-  it('gives no recommendation to a waiting card whose away gap a human prompt closed', () => {
+  // A human prompt after the end of turn closes its away gap; the gate holds enough breaks to advise if asked.
+  it('reads working with no recommendation on a card whose away gap a human prompt closed', () => {
     const history = [...times(3, 10 * MIN), ...times(37, 10 * HOUR)];
-    const gate: Gate = { advised: true, history, closed: history.length };
+    const gate: Gate = { history, closed: history.length };
     const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn'), humanPrompt(T0 + 30 * SEC)]);
 
     const [card] = buildLiveCards([view], { 'sess-1': T0 + 30 * SEC }, ctxAt(T0 + 2 * MIN, gate));
 
-    expect({ state: card?.state, recommendation: card?.recommendation }).toEqual({ state: 'waiting', recommendation: null });
+    expect({ state: card?.state, recommendation: card?.recommendation }).toEqual({ state: 'working', recommendation: null });
   });
 });

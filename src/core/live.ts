@@ -1,7 +1,6 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
-import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
+import { returnProbability, WINDOW_MS } from './keepWarm';
 import { addMoney, NO_MONEY, priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
-import type { PolicyId, ReplayResult } from './replay';
 import { priceWriteOverRead, type ClosedAway } from './replayCharts';
 import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
 import type { StatusLineReport } from './statusLine';
@@ -20,12 +19,14 @@ export interface WakeCosts {
 }
 
 export interface Recommendation {
-  /** false: the numbers are shown as a calculator, with no advice (Behaviour 50). */
-  advised: boolean;
   worthReturning: boolean;
   /** P of a human prompt before expiry, given the time away so far. */
   probability: number;
   threshold: number;
+  /** The breaks counted: away gaps that have ended with no background task running. */
+  counted: number;
+  /** How many of them lasted longer than the time away so far. */
+  outlasted: number;
 }
 
 interface LiveRun {
@@ -46,6 +47,8 @@ export interface LiveCard {
   /** Where the session was forked from, for its name's hover; null for a session that is no fork. */
   forkedFrom: ForkSource | null;
   state: LiveState;
+  /** Claude's turn ended and no prompt was sent since, so the away gap is still open; true also on a cold card, which words its sentence by it. */
+  awaitsPrompt: boolean;
   lastTs: number;
   /** The last request's tokens, for the count beside the wake costs. */
   lastTokens: Tokens;
@@ -114,29 +117,21 @@ export interface HookRecord {
 /** A record before the server stamps it with its time and the wake costs. */
 export type NewRecord = Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>;
 
-/** What the replay says about advice: recomputed when an away gap finishes (Behaviour 33). */
+/** The breaks the advice is read from: recomputed when an away gap finishes. */
 export interface Gate {
-  /** Smart keep-warm beat every fixed policy by more than the margin and the history holds enough gaps (Behaviour 50). */
-  advised: boolean;
   /** Closed non-busy away-gap durations, ascending. */
   history: number[];
   /** Closed away gaps seen when the gate was built, to tell when one has finished since. */
   closed: number;
 }
 
-/** Smart keep-warm's win must exceed 5% of the cheapest fixed policy: a smaller one is within the error of unverified prices. */
-const ADVICE_MARGIN = 0.95;
-
-export function buildGate(replay: ReplayResult, closed: ClosedAway[]): Gate {
-  const history = closed.filter((g) => !g.busy).map((g) => g.durationMs).sort((a, b) => a - b);
-  const total = (id: PolicyId): number => replay.policies.find((p) => p.id === id)?.total.point ?? Infinity;
-  const cheapestFixed = Math.min(total('all5m'), total('all1h'), total('fixedPings'));
-  return { advised: history.length >= MIN_HISTORY && total('smartKeepWarm') < ADVICE_MARGIN * cheapestFixed, history, closed: closed.length };
+export function buildGate(closed: ClosedAway[]): Gate {
+  return { history: closed.filter((g) => !g.busy).map((g) => g.durationMs).sort((a, b) => a - b), closed: closed.length };
 }
 
 interface LiveContext {
   now: number;
-  /** Called only for a card waiting for the user, so the replay behind it runs only when one is shown. */
+  /** Called only for a card waiting for the user. */
   gate: () => Gate;
   /** Due time of each session's pending notify, by session id. */
   notifyDue: Record<string, number>;
@@ -166,6 +161,12 @@ export function inputTokensAt(session: Pick<SessionView, 'timelines'>, at: numbe
 
 /** Whether the card is cold at `now`: the server's state can be older than the clock a tab ticks from. */
 export const isColdAt = (card: LiveCard, now: number): boolean => card.state === 'cold' || card.expiresAt < now;
+
+/** The order the screen draws cards in: waiting and warm first, the window ending soonest first; then working, then cold, each the most recent request first. */
+export function sortCards(cards: LiveCard[], now: number): LiveCard[] {
+  const rank = (c: LiveCard): number => (isColdAt(c, now) ? 2 : c.state === 'waiting' ? 0 : 1);
+  return [...cards].sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.expiresAt - b.expiresAt : b.lastTs - a.lastTs));
+}
 
 /** What a change that rewrites the cache would re-cache across the open sessions that are not cold. */
 export interface Exposure {
@@ -207,12 +208,13 @@ export function wakeCostsOf(session: SessionView): WakeCosts | null {
 }
 
 function recommend(last: RequestView, wake: WakeCosts, awayStart: number, ctx: LiveContext): Recommendation {
-  const gate = ctx.gate();
-  const probability = returnProbability(gate.history, ctx.now - awayStart, windowEnd(last) - ctx.now);
+  const { history } = ctx.gate();
+  const awayMs = ctx.now - awayStart;
+  const probability = returnProbability(history, awayMs, windowEnd(last) - ctx.now);
   const { price } = wake;
   const writeMult = last.window === '5m' ? price.write5mMult : price.write1hMult;
   const threshold = price.readMult / (writeMult - price.readMult);
-  return { advised: gate.advised, worthReturning: probability >= threshold, probability, threshold };
+  return { worthReturning: probability >= threshold, probability, threshold, counted: history.length, outlasted: history.filter((d) => d > awayMs).length };
 }
 
 /** The card of a session with at least one request; liveness is the caller's. */
@@ -221,8 +223,9 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
   if (!last) return null;
   const expiresAt = windowEnd(last);
   const openGap = session.awayGaps.findLast((g) => g.end === null);
-  // The last request's stop reason alone decides (Behaviour 24); a stop that is neither end of turn nor tool use reads as working.
-  const state: LiveState = ctx.now > expiresAt ? 'cold' : last.stop === 'end_turn' ? 'waiting' : 'working';
+  // A turn that ended and then got a prompt closed its away gap: the session is Claude's again, a stop that is not end of turn reads as working too.
+  const awaitsPrompt = last.stop === 'end_turn' && openGap !== undefined;
+  const state: LiveState = ctx.now > expiresAt ? 'cold' : awaitsPrompt ? 'waiting' : 'working';
   const wake = wakeCostsOf(session);
   return {
     sessionId: session.id,
@@ -232,6 +235,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     startTs: session.startTs,
     forkedFrom: session.forkedFrom,
     state,
+    awaitsPrompt,
     lastTs: last.ts,
     lastTokens: last.tokens,
     window: last.window,

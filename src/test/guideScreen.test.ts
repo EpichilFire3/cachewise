@@ -79,10 +79,23 @@ describe('Guide sections', () => {
   const facts: { what: string; index: number; markers: string[] }[] = [
     { what: 'Using cachewise', index: 0, markers: ['claude code', 'log', 'home folder', 'settings', 'parse cache'] },
     { what: 'A first visit', index: 1, markers: ['1-hour', 'ping'] },
+    // Spec L1 Behaviour 31 (ticket #81): the sentence and its source, the meter and countdown, the details. The fuse and
+    // Just went cold parts are LC-02's (ticket Out of scope), so they are not asked of this ticket's Guide.
     {
       what: 'Reading a Live card',
       index: 2,
-      markers: ['warmth', 'agent working', 'waiting for you', 'cold', 'wake cost', 'penalty', 'worth returning before', 'exposure'],
+      markers: [
+        'sentence',
+        'meter',
+        'countdown',
+        'details',
+        'warmth',
+        'agent working',
+        'waiting for you',
+        'wake cost',
+        'penalty',
+        'exposure',
+      ],
     },
     { what: 'Why some costs are ranges', index: 3, markers: ['price file', 'verified', '0.8', '1.25'] },
     { what: 'Hooks and the status line', index: 4, markers: ['notify hook', 'status line', 'snippet', 'settings'] },

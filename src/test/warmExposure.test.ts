@@ -14,7 +14,7 @@ import { MIN } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 
 // Spec Behaviour 19 to 22, Failure 27 and 28: the exposure of warm sessions on Live. The wording is that of
-// spec e2-tokens-first, Behaviour 10 and Failure 26: the top line reads "Exposure: a tools or plugin change now
+// spec e2-tokens-first, Behaviour 10 and Failure 26: the closing panel's line reads "Exposure: a tools or plugin change now
 // would rewrite N tokens (about $X more at API prices)", then the count of warm sessions, over the cards that are
 // not cold, N counting the priced cards; each such card reads "switching model here now: rewrites N tokens (about
 // $X more)". A card's N is the last request's input, read and written tokens; $X is those tokens at the write price
@@ -117,20 +117,24 @@ function switchFigures(text: string): number {
   return text.split(SWITCH).length - 1;
 }
 
-/** The Live line's text: from its opening words to the first card's switch figure. */
-function lineOf(text: string): string {
-  const start = text.indexOf(LINE);
-  const end = text.indexOf(SWITCH);
-  if (start < 0 || end < start) throw new Error('the Live line is not above the first switch figure');
-  return text.slice(start, end);
+/**
+ * The markup of the closing panel from its heading on, lower case. It is the last panel of Live (spec L1
+ * Behaviour 30, ticket #81), so it runs to the end of the screen, and it stands below every card.
+ */
+function closingPanel(markup: string): string {
+  const lower = markup.toLowerCase();
+  const start = lower.lastIndexOf('across your sessions');
+  if (start < 0) throw new Error('Live has no panel headed "Across your sessions"');
+  if (withoutPopovers(lower.slice(start)).includes(SWITCH)) throw new Error('the closing panel is not below the cards');
+  return lower.slice(start);
 }
 
-/** The markup above the first card's switch figure, lower case: the top of Live. */
-function markupAboveCards(markup: string): string {
-  const lower = markup.toLowerCase();
-  const end = lower.indexOf(SWITCH);
-  if (end < 0) throw new Error('Live shows no switch figure');
-  return lower.slice(0, end);
+/** The Live line's text: from its opening words to the end of the closing panel. */
+function lineOf(markup: string): string {
+  const text = said(closingPanel(markup));
+  const start = text.indexOf(LINE);
+  if (start < 0) throw new Error('the Live line is not in the closing panel');
+  return text.slice(start);
 }
 
 // Two warm cards and one cold one, at NOW = T0 + 61 minutes. The cold card's 1-hour write was at T0.
@@ -207,7 +211,7 @@ describe('Live exposure line', () => {
   // Spec e2-tokens-first Failure 26: the statement covers the one priced card's 100,000 tokens, the sentence adds the
   // 2 x 100,000 with no price, and the count is of all three warm cards.
   it('sums the tokens of unpriced cards and prices only the priced card', () => {
-    const line = lineOf(said(liveMarkup(unpricedCards, CARD_NOW)));
+    const line = lineOf(liveMarkup(unpricedCards, CARD_NOW));
 
     expect({
       priced: /^a tools or plugin change now would rewrite 100,000 tokens \(about \$0\.57(?:00)? more at api prices\)/.test(line),
@@ -218,7 +222,7 @@ describe('Live exposure line', () => {
 
   // Spec e2-tokens-first Failure 26 quotes ", and <N tokens> with no price": how much it could not price is said in tokens.
   it('says how many warm cards it could not price', () => {
-    const line = lineOf(said(liveMarkup(unpricedCards, CARD_NOW)));
+    const line = lineOf(liveMarkup(unpricedCards, CARD_NOW));
 
     expect(line).toContain(', and 200,000 tokens with no price');
   });
@@ -263,9 +267,9 @@ describe('Exposure note', () => {
   const STEMS = ['rewrit', 'deferred', 'mcp'];
 
   it('says on the Live line that the figure holds only on a rewrite and not for deferred MCP tools', () => {
-    const top = markupAboveCards(liveMarkup(mixedCards, NOW));
+    const panel = closingPanel(liveMarkup(mixedCards, NOW));
 
-    expect(STEMS.filter((stem) => !top.includes(stem))).toEqual([]);
+    expect(STEMS.filter((stem) => !panel.includes(stem))).toEqual([]);
   });
 
   it('says on the card figure that it holds only on a rewrite and not for deferred MCP tools', () => {

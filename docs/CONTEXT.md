@@ -104,6 +104,10 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Return.** The human prompt that ends an away gap: the moment the person comes back to a waiting session.
 
-**Read from scratch.** How Home and the time-away slider say, in plain words, what a cold return does to the conversation. The technical term is rewrite. Not "re-read", which Live uses for the cheap read of a warm cache.
+**Read from scratch.** How Home, the time-away slider and the first sentence of a Live card say, in plain words, what the next message after the cache went cold does to the conversation. The technical term is rewrite. Not "re-read", which is the cheap read of a warm cache.
+
+**Just went cold.** Said of a session whose cache window ended 30 minutes ago or less and which has no subagent run still warm. Live keeps its card, in a group of that name, until the 30 minutes are over.
+
+**Fuse.** The thin line on a Live card that burns down to the moment a pending notification is sent: full at the session's last request, empty when it fires.
 
 **Connected.** What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Held in memory, so a restart waits for the next post.

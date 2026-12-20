@@ -11,7 +11,7 @@ import { twoSessions, unpricedSession } from './pricedMixFixtures';
 import { MIN, times } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { liveResponse, NOW } from './shellFixtures';
-import { said, tips } from './statementText';
+import { said } from './statementText';
 import { wideSession } from './wideCostFixtures';
 
 // Spec e2-tokens-first Behaviour 3, 7, 9, 10, 11 and 12 and Failure 26 on Live. Every card's last request is at
@@ -36,11 +36,9 @@ function sessionOf(stop: string, model?: string): SessionView {
   return liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, stop, model)]);
 }
 
-/** 40 past away gaps, `soon` of them of 10 minutes: 3 give P = 0.075, over the threshold 0.1 / 1.9; 2 give 0.05, under it. */
-function gateOf(advised: boolean, soon: number): Gate {
-  const history = [...times(soon, 10 * MIN), ...times(40 - soon, 10 * HOUR)];
-  return { advised, history, closed: history.length };
-}
+/** 40 counted breaks, 3 of them of 10 minutes: past the 30 a history sentence needs. */
+const HISTORY = [...times(3, 10 * MIN), ...times(37, 10 * HOUR)];
+const COUNTED: Gate = { history: HISTORY, closed: HISTORY.length };
 
 function cardOf(view: SessionView, gate: Gate = NO_ADVICE): Card {
   const [card] = buildLiveCards([view], { [view.id]: NOW }, ctxAt(NOW, gate));
@@ -68,12 +66,12 @@ describe('LiveCard costs', () => {
       text: /re-reads 100,000 tokens \(about \$0\.03 to \$0\.05 at api prices\); after expiry: rewrites 100,000 tokens \(about \$0\.64 to \$1\.00, a penalty of \$0\.61 to \$0\.95\)/,
     },
     { what: 'the model switch line', gate: NO_ADVICE, text: /switching model here now: rewrites 100,000 tokens \(about \$0\.61 to \$0\.95 more\)/ },
+    // Spec L1 Behaviour 2 and 7 (ticket #81): the cost inside the lead is the last request's tokens at the write price.
     {
-      what: 'worth returning before',
-      gate: gateOf(true, 3),
-      text: /worth returning before 11:00(?::00)?(?:\s?[aApP]\.?[mM]\.?)?: after that it rewrites 100,000 tokens \(about \$0\.61 to \$0\.95 more\)/,
+      what: 'the cost inside the lead sentence',
+      gate: COUNTED,
+      text: /reply by 11:00(?::00)?(?:\s?[ap]\.?m\.?)? to stay warm\. after that the next message reads (?:(?! from scratch).)*\$0\.64 to \$1\.00(?!\d)(?:(?! from scratch).)* from scratch\./,
     },
-    { what: 'fine to let it cool', gate: gateOf(true, 2), text: /fine to let it cool: waking it then rewrites 100,000 tokens \(about \$0\.64 to \$1\.00\)/ },
   ];
 
   it.each(twoDecimals)('writes $what to two decimals', ({ gate, text }) => {
@@ -86,21 +84,23 @@ describe('LiveCard costs', () => {
     expect({ count: text.includes('105,000 tokens with its reply'), dollars: text.includes('$') }).toEqual({ count: true, dollars: false });
   });
 
-  // Behaviour 7: a card with a cost line, a switch line and a recommendation.
-  it('says at API prices once', () => {
-    const text = said(cardMarkup(cardOf(sessionOf('end_turn'), gateOf(true, 3))));
+  // Spec L1 Behaviour 7 (ticket #81): the cost inside the lead is the sentence's one figure, 100,000 tokens written for 1 hour.
+  it('puts one dollar figure in the lead sentence, the cost after expiry', () => {
+    const text = said(cardMarkup(cardOf(sessionOf('end_turn'), COUNTED)));
 
-    expect(text.split('at api prices').length - 1).toBe(1);
+    const cost = /after that the next message reads (.+?) from scratch\./.exec(text)?.[1] ?? '';
+
+    expect(cost.match(/\$\d+(?:\.\d+)?/g)).toEqual(['$0.60']);
   });
 
-  // The working card differs from the calculator-only one by its recommendation, so the popovers it lacks are that one's.
-  it('states the cold cost and then the penalty in the calculator only popover', () => {
-    const elsewhere = tips(cardMarkup(cardOf(sessionOf('tool_use'))));
-    const calculator = tips(cardMarkup(cardOf(sessionOf('end_turn'), gateOf(false, 3))));
+  // Spec L1 Behaviour 14 (ticket #81): the words of the details are those of today, so the cost line says it and the
+  // switch line after it does not (spec e2-tokens-first Behaviour 7). The details are read from the cost line on.
+  it('says at API prices once in the details', () => {
+    const text = said(cardMarkup(cardOf(sessionOf('end_turn'), COUNTED)));
 
-    expect(calculator.filter((tip) => !elsewhere.includes(tip))).toContainEqual(
-      expect.stringMatching(/100,000 tokens \(about \$0\.60[,)][\s\S]*\$0\.57(?!\d)/),
-    );
+    const [, ...details] = text.split('wake cost now');
+
+    expect(details.map((part) => part.split('at api prices').length - 1)).toEqual([1]);
   });
 });
 

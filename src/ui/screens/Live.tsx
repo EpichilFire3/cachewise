@@ -1,4 +1,4 @@
-import { sumExposure, type LiveCard as Card } from '../../core/live';
+import { sortCards, sumExposure, type LiveCard as Card } from '../../core/live';
 import { formatDayTime, formatTokens, sessionName, totalStatement, unpricedTokens } from '../../core/wording';
 import { useSessions } from '../api/history';
 import { useLive } from '../api/live';
@@ -70,6 +70,7 @@ function RecentSessions() {
 
 export function Live() {
   const { data, isPending, error } = useLive();
+  const now = useNow();
 
   if (isPending) return <Column title="Live"><section className="panel"><p role="status">Loading live view...</p></section></Column>;
   if (error) return <Column title="Live"><section className="panel"><p role="alert">Could not load the live view: {error.message}</p></section></Column>;
@@ -77,10 +78,12 @@ export function Live() {
 
   return (
     <Column title="Live">
-      <section className="panel">
-        <CheckPlanUsage />
-        <ExposureLine cards={data.cards} />
-      </section>
+      {data.cards.length > 0 && (
+        <small className="block">
+          Claude keeps what it has read of your conversation in a cache for a few minutes or an hour after each request. While it is warm your next message is cheap; once it is cold, Claude reads the whole conversation from scratch.{' '}
+          <a href={routeFragment({ name: 'guide', section: 'live-card' })}>How to read a Live card</a>
+        </small>
+      )}
       {data.cards.length === 0 ? (
         <>
           <section className="panel">
@@ -92,8 +95,13 @@ export function Live() {
           <RecentSessions />
         </>
       ) : (
-        data.cards.map((card) => <LiveCard key={card.sessionId} card={card} />)
+        sortCards(data.cards, now).map((card) => <LiveCard key={card.sessionId} card={card} />)
       )}
+      <section className="panel">
+        <h2>Across your sessions</h2>
+        <ExposureLine cards={data.cards} />
+        <CheckPlanUsage />
+      </section>
     </Column>
   );
 }
