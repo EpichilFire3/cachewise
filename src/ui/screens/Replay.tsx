@@ -10,8 +10,8 @@ import { costTip, formatTokens, sideTip, tokensTip } from '../lib/format';
 import { costTotal, difference, shortDifference, totalStatement, type Priced } from '../../core/wording';
 import { routeFragment } from '../lib/route';
 import { HookReplay } from './HookReplay';
-import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart, PolicyBarsChart } from './ReplayCharts';
-import { BuildUpSentence, NoCachingSentence, PingWorthSentence, ReplayVerdict } from './ReplaySentences';
+import { CumulativeChart, NextPingChart, OutlastChart, PolicyBarsChart, ZoneList, ZonesChart } from './ReplayCharts';
+import { BuildUpSentence, NoCachingSentence, OutlastSentence, PingWorthSentence, ReplayVerdict, ZonesNote, ZonesSentence } from './ReplaySentences';
 
 /** What a policy writes and costs against what was paid, the icon following the dollars: more in warn red with an up arrow, less in the foreground colour with a down arrow (Behaviour 17, 18). */
 function Delta({ row, actual }: { row: Priced; actual: Priced | undefined }) {
@@ -130,35 +130,27 @@ export function Replay() {
         </div>
         {unpriced > 0 && (
           <p className="warn">
-            <Tip tip="requests whose model has no price-file entry, left out of every total">{unpriced}</Tip> requests have no price and are left out
+            <Tip tip="requests whose model has no price-file entry, left out of every total">{unpriced}</Tip> {unpriced === 1 ? 'request has' : 'requests have'} no price and {unpriced === 1 ? 'is' : 'are'} left out
           </p>
         )}
       </section>
       <section className="panel">
-        <h2>Break-even</h2>
+        <h2>What should I do for a gap this long?</h2>
         {charts.median ? (
           <>
-            <p>
-              Cost of one gap at API prices, at the median prefix of the history,{' '}
-              <Tip tip={`the middle prefix (reads plus writes) of every priced request in the loaded history, from ${charts.median.model}`}>{formatTokens(charts.median.tokens)}</Tip>.
-              Ticks on the axis are your non-busy away gaps
-              {charts.awayBeyondRange > 0 && (
-                <>
-                  {' '}
-                  (<Tip tip="non-busy away gaps longer than 8 hours, off the axis">{charts.awayBeyondRange}</Tip> longer than 8 hours are off it)
-                </>
-              )}
-              .
-            </p>
-            <BreakEvenChart charts={charts} median={charts.median} />
+            <ZonesSentence charts={charts} median={charts.median} />
+            <ZonesChart charts={charts} breaks={replay.breaks} median={charts.median} />
+            <ZonesNote median={charts.median} />
+            <ZoneList charts={charts} median={charts.median} />
           </>
         ) : (
-          <p className="empty">No priced request in the history, so there is no prefix to price. Settings lists the models that have a price; requests on other models are left out.</p>
+          <p className="empty">No priced request in the history, so there is no prefix to price, and requests on a model with no price in Settings are left out.</p>
         )}
       </section>
       <section className="panel">
-        <h2>Away gaps</h2>
-        <HistogramChart charts={charts} />
+        <h2>How often do I outlast the cache?</h2>
+        <OutlastSentence breaks={replay.breaks} />
+        {replay.breaks.length > 0 && <OutlastChart breaks={replay.breaks} />}
       </section>
       <HookReplay hook={data.hook} />
       <section className="panel">

@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayResult } from '../core/replay';
 import type { ReplayResponse } from '../server/app';
 import { Replay } from '../ui/screens/Replay';
-import { chartsOf, nonBusyGaps } from './replayFixtures';
+import { T0 } from './jsonl';
+import { chartsOf, nonBusyGaps, session } from './replayFixtures';
+import { requestLine } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { said } from './statementText';
@@ -84,6 +86,19 @@ describe('a history with no priced request', () => {
 describe('requests with no price beside priced ones', () => {
   it('are still counted in a note', () => {
     expect(said(screenOf(replayed(twoWrites(), unpricedWrites())))).toMatch(/\b2\b[^.]*\bno price\b/);
+  });
+
+  // Failure 40: "Counts of one read in the singular". One request on a model with no price.
+  it('read one in the singular in that note', () => {
+    const one = session([requestLine('msg_u1', T0, { write5m: 50_000 })], [], 'sess-2');
+
+    const text = said(screenOf(replayed(twoWrites(), one)));
+
+    // The note is the sentence that counts requests before "no price" (the no-caching sentence counts tokens, not requests).
+    expect({ note: /(?<![\d.,$])1(?![\d,]|\.\d)[^.]*\bno price\b/.test(text), plural: /(?<![\d.,$])1 (?:gaps|breaks|sessions|notifications|returns|requests|models)\b/.exec(text)?.[0] }).toEqual({
+      note: true,
+      plural: undefined,
+    });
   });
 });
 

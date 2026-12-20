@@ -1,4 +1,4 @@
-// The arithmetic shared by the replay's ping policies and the break-even charts.
+// The arithmetic shared by the replay's ping policies and its zones and next-ping charts.
 import { priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
 
 export const MINUTE = 60_000;
@@ -35,7 +35,7 @@ export const penalty = (prefix: number, price: ModelPrice): number =>
   ((price.write5mMult - price.readMult) * prefix * price.inputPerM) / 1_000_000;
 
 /** Index of the first value above x in an ascending list. */
-function above(sorted: number[], x: number): number {
+export function above(sorted: number[], x: number): number {
   let [lo, hi] = [0, sorted.length];
   while (lo < hi) {
     const mid = (lo + hi) >> 1;

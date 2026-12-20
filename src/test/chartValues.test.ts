@@ -1,15 +1,16 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Break } from '../core/breaks';
 import type { TimelineRequest } from '../core/howItWorks';
 import type { Money } from '../core/pricing';
 import { replayHistory } from '../core/replay';
-import { buildCharts } from '../core/replayCharts';
 import type { ReplayResponse } from '../server/app';
+import type { AxisDot } from '../ui/components/TimeAxis';
 import { around, countOf, inMode, tableText, triggersIn, unread, unshown, workingsIn } from './chartTipsRig';
 import { type ModePage, restoreStorage } from './displayModeRig';
 import { removeTempDirs, T0 } from './jsonl';
-import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, REPLAY_MODEL, req, session } from './replayFixtures';
+import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, req, session } from './replayFixtures';
 import { screenData } from './shellScreens';
 import { hides } from './theme';
 
@@ -57,10 +58,9 @@ const formatX = (x: number): string => `${x} qxmin`;
 const formatY = (y: number): string => `${y} qyusd`;
 
 const POINT_TIPS = ['point inputs qa1', 'point inputs qa2', 'point inputs qa3'];
-const MARK_TIPS = ['mark inputs qb1', 'mark inputs qb2'];
 const MARKER_TIP = 'marker inputs qc1';
 
-/** Two series, the second of one point; two marks; one marker. */
+/** Two series, the second of one point; one marker. */
 async function line(): Promise<ReactElement> {
   const { LineChart } = await import('../ui/components/LineChart');
   return createElement(LineChart, {
@@ -78,24 +78,36 @@ async function line(): Promise<ReactElement> {
     ],
     formatX,
     formatY,
-    marks: [
-      { x: 3, tip: 'mark inputs qb1' },
-      { x: 7, tip: 'mark inputs qb2' },
-    ],
     marker: { x: 10, y: 2, label: 'Marker qx', tip: MARKER_TIP },
   });
 }
 
-const BAR_TIPS = ['non-busy inputs qd1', 'busy inputs qd2', 'non-busy inputs qd3', 'busy inputs qd4'];
+const DOT_TIPS = ['warm inputs qd1', 'cold inputs qd2', 'busy inputs qd3', 'busy inputs qd4'];
 
-async function histogram(): Promise<ReactElement> {
-  const { Histogram } = await import('../ui/components/Histogram');
-  return createElement(Histogram, {
-    title: 'Gaps qx',
-    bars: [
-      { label: '0-5', nonBusy: { value: 2, tip: 'non-busy inputs qd1' }, busy: { value: 3, tip: 'busy inputs qd2' } },
-      { label: '5-10', nonBusy: { value: 4, tip: 'non-busy inputs qd3' }, busy: { value: 1, tip: 'busy inputs qd4' } },
+const DOTS: AxisDot[] = [
+  { key: 'd1', minutes: 3, kind: 'warm', name: 'Warm return', tip: 'warm inputs qd1' },
+  { key: 'd2', minutes: 10, kind: 'cold', name: 'Cold return', tip: 'cold inputs qd2' },
+  { key: 'd3', minutes: 10, kind: 'busy', name: 'Busy break', tip: 'busy inputs qd3' },
+  { key: 'd4', minutes: 600, kind: 'busy', name: 'Busy break', tip: 'busy inputs qd4' },
+];
+
+async function breakDots(): Promise<ReactElement> {
+  const { BreakDots } = await import('../ui/components/BreakDots');
+  return createElement(BreakDots, { title: 'Breaks qx', dots: DOTS, busyCold: 1 });
+}
+
+const ZONE_TIPS = ['zone inputs qh1', 'zone inputs qh2'];
+
+async function zoneStrip(): Promise<ReactElement> {
+  const { ZoneStrip } = await import('../ui/components/ZoneStrip');
+  return createElement(ZoneStrip, {
+    title: 'Zones qx',
+    zones: [
+      { key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 5, tip: 'zone inputs qh1', text: 'zone text qh1' },
+      { key: 'z2', action: 'cold', number: 2, name: 'Cold', fromMin: 5, toMin: 480, tip: 'zone inputs qh2', text: 'zone text qh2' },
     ],
+    dots: DOTS,
+    busyCold: 1,
   });
 }
 
@@ -124,19 +136,21 @@ async function cumulativeChart(): Promise<ReactElement> {
   return createElement(CumulativeChart, { replay: replay() });
 }
 
-async function histogramChart(): Promise<ReactElement> {
-  const { HistogramChart } = await import('../ui/screens/ReplayCharts');
-  const closed = [
-    { end: T0 + 10 * MIN, durationMs: 10 * MIN, busy: false },
-    { end: T0 + 60 * MIN, durationMs: 20 * MIN, busy: true },
-  ];
-  return createElement(HistogramChart, { charts: buildCharts(closed, [{ prefix: PREFIX, model: REPLAY_MODEL }], PRICES) });
+const BREAKS: Break[] = [
+  { end: T0 + 10 * MIN, durationMs: 10 * MIN, busy: false, isColdReturn: true, tokens: PREFIX, session: 'sess-1' },
+  { end: T0 + 60 * MIN, durationMs: 20 * MIN, busy: true, isColdReturn: false, tokens: 0, session: 'sess-1' },
+  { end: T0 + 300 * MIN, durationMs: 200 * MIN, busy: false, isColdReturn: false, tokens: 0, session: 'sess-1' },
+];
+
+async function outlastChart(): Promise<ReactElement> {
+  const { OutlastChart } = await import('../ui/screens/ReplayCharts');
+  return createElement(OutlastChart, { breaks: BREAKS });
 }
 
-async function breakEvenChart(): Promise<ReactElement> {
-  const { BreakEvenChart } = await import('../ui/screens/ReplayCharts');
+async function zonesChart(): Promise<ReactElement> {
+  const { ZonesChart } = await import('../ui/screens/ReplayCharts');
   const { charts, median } = chartsOf(nonBusyGaps());
-  return createElement(BreakEvenChart, { charts: { ...charts, awayMarks: [10, 60, 200] }, median });
+  return createElement(ZonesChart, { charts, breaks: BREAKS, median });
 }
 
 async function nextPingChart(): Promise<ReactElement> {
@@ -160,7 +174,6 @@ function accessibleTabled(page: ModePage): { hovers: string[]; tabled: boolean }
 describe('line chart', () => {
   const rows: { what: string; tips: string[] }[] = [
     { what: "every point's inputs, in each series", tips: POINT_TIPS },
-    { what: "every mark's inputs", tips: MARK_TIPS },
     { what: "the marker's inputs", tips: [MARKER_TIP] },
   ];
 
@@ -187,9 +200,16 @@ describe('line chart', () => {
   });
 });
 
-describe('histogram', () => {
-  it('reads the busy and the non-busy inputs of every bar in a table', async () => {
-    expect(await accessibleTables(histogram, BAR_TIPS)).toEqual([]);
+// Spec e4 Behaviour 17: "The chart draws one dot per break, busy ones included".
+describe('break dots', () => {
+  it('reads the inputs of every dot, busy ones included, in a table', async () => {
+    expect(await accessibleTables(breakDots, DOT_TIPS)).toEqual([]);
+  });
+});
+
+describe('zone strip', () => {
+  it('reads the inputs of every zone and of every dot under them in a table', async () => {
+    expect(await accessibleTables(zoneStrip, [...ZONE_TIPS, ...DOT_TIPS])).toEqual([]);
   });
 });
 
@@ -207,14 +227,15 @@ describe('cost graph', () => {
 describe('every chart', () => {
   const charts: { name: string; chart: Build }[] = [
     { name: 'line chart', chart: line },
-    { name: 'histogram', chart: histogram },
+    { name: 'break dots', chart: breakDots },
+    { name: 'zone strip', chart: zoneStrip },
     { name: 'cost graph', chart: costGraph },
     { name: 'request timeline of 1 request', chart: () => timeline(1) },
     { name: 'request timeline of 3 requests', chart: () => timeline(3) },
     { name: 'request timeline of 100 requests', chart: () => timeline(100) },
     { name: 'cumulative cost chart', chart: cumulativeChart },
-    { name: 'away-gap histogram chart', chart: histogramChart },
-    { name: 'break-even chart', chart: breakEvenChart },
+    { name: 'outlast chart', chart: outlastChart },
+    { name: 'zones chart', chart: zonesChart },
     { name: 'next-ping chart', chart: nextPingChart },
   ];
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
-import { Histogram } from '../ui/components/Histogram';
+import { LineChart } from '../ui/components/LineChart';
 import { Live } from '../ui/screens/Live';
 import { LiveSettings } from '../ui/screens/LiveSettings';
 import { SessionDetail } from '../ui/screens/SessionDetail';
@@ -18,8 +18,8 @@ import { renderSeeded } from './screens';
 // Spec Behaviour 7: the paragraphs that say a screen is loading carry role "status" (their text is not
 // in the bundle, Ruling 13; Replay and Settings props are not in the bundle, Ruling 15). Failure 35:
 // with the history found and zero sessions, the Sessions screen shows "No sessions in the log folder
-// yet." in place of the table. Failure 36: a histogram given zero bars shows "Nothing to draw yet."
-// and draws no chart. Screens are rendered with an empty query cache (loading) or with ['sessions']
+// yet." in place of the table. Failure 36: a chart given nothing to draw shows "Nothing to draw yet."
+// and draws no chart; the example is the line chart given no series. Screens are rendered with an empty query cache (loading) or with ['sessions']
 // seeded, the clock pinned.
 
 afterEach(() => {
@@ -70,16 +70,17 @@ describe('Sessions zero state', () => {
   });
 });
 
-describe('Histogram zero bars', () => {
-  it('shows Nothing to draw yet. for a histogram with zero bars', () => {
-    const markup = renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars: [] }));
+/** A line chart given no series: the state in which a chart has nothing to draw. */
+function emptyChartMarkup(): string {
+  return renderToStaticMarkup(createElement(LineChart, { title: 'Empty', series: [], formatX: (x: number) => `${x}`, formatY: (y: number) => `${y}` }));
+}
 
-    expect(textOf(markup)).toContain('nothing to draw yet.');
+describe('a chart with nothing to draw', () => {
+  it('shows Nothing to draw yet. for a chart with no series', () => {
+    expect(textOf(emptyChartMarkup())).toContain('nothing to draw yet.');
   });
 
-  it('draws no chart for a histogram with zero bars', () => {
-    const markup = renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars: [] }));
-
-    expect(markup).not.toContain('<svg');
+  it('draws no chart for no series', () => {
+    expect(emptyChartMarkup()).not.toContain('<svg');
   });
 });

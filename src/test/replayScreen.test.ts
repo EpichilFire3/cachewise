@@ -1,20 +1,22 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildCharts, type Charts, type MedianPrefix } from '../core/replayCharts';
+import type { Break } from '../core/breaks';
+import type { Charts, MedianPrefix } from '../core/replayCharts';
 import { LineChart } from '../ui/components/LineChart';
-import { CumulativeChart, HistogramChart } from '../ui/screens/ReplayCharts';
+import type { AxisDot } from '../ui/components/TimeAxis';
+import { CumulativeChart, OutlastChart } from '../ui/screens/ReplayCharts';
 import { NoCachingSentence } from '../ui/screens/ReplaySentences';
 import { inMode, someWorkingHolds, unshown, workingsIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
-import { T0 } from './jsonl';
-import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, REPLAY_MODEL } from './replayFixtures';
+import { chartsOf, nonBusyGaps, PREFIX, replay } from './replayFixtures';
 import { said } from './statementText';
+import { brk } from './timeAxisRig';
 
 // Spec Behaviour 21 and 18: the Replay screen draws a cumulative line per policy ("No chart draws no
-// caching", ticket #71 Behaviour 8: a sentence states it), the away-gap histogram with non-busy and busy
-// series, the break-even curve from 0 to 8 hours with the non-busy away gaps marked, and the value of the
-// next ping with its zero line. Spec 12: every displayed number has its inputs shown, among them the
+// caching", ticket #71 Behaviour 8: a sentence states it) and the value of the next ping with its zero line.
+// Spec e4 Behaviour 12 and 17: it draws the zones, each "a stretch of gap lengths with one cheapest action",
+// from 0 to 8 hours, and "one dot per break, busy ones included, on the shared time axis". Spec 12: every displayed number has its inputs shown, among them the
 // price file's checked date. Behaviour 16: "In Regular, a figure's working ... open[s] in a popover ...
 // A popover opens on pointer hover and on keyboard focus of its trigger"; the ruling for charts: in
 // Regular every chart point's working opens in a popover on the point, and in Accessible the Chart
@@ -33,9 +35,21 @@ function rows(markup: string): number {
   return (markup.match(/<tr\b/g) ?? []).length;
 }
 
-/** The break-even chart over the charts, built after the mode is in storage. */
-function breakEven(charts: Charts, median: MedianPrefix): () => Promise<ReactElement> {
-  return async () => createElement((await import('../ui/screens/ReplayCharts')).BreakEvenChart, { charts, median });
+/** The marks in the markup: the elements ChartTips gives a tip. */
+function marks(markup: string): number {
+  return (markup.match(/\sdata-tip="/g) ?? []).length;
+}
+
+// A break that ended after so many minutes (the rig's brk with endsAfter); a cold return reads PREFIX tokens again.
+const WARM = brk(3, {}, true);
+const COLD = brk(10, { isColdReturn: true, tokens: PREFIX }, true);
+const BUSY = brk(20, { busy: true }, true);
+
+const outlast = (breaks: Break[]): string => renderToStaticMarkup(createElement(OutlastChart, { breaks }));
+
+/** The zones chart over the charts and the breaks, built after the mode is in storage. */
+function zones(charts: Charts, breaks: Break[], median: MedianPrefix): () => Promise<ReactElement> {
+  return async () => createElement((await import('../ui/screens/ReplayCharts')).ZonesChart, { charts, breaks, median });
 }
 
 /** The table rows of the tree in Accessible. */
@@ -72,48 +86,36 @@ describe('Replay charts markup', () => {
     expect(text).toMatch(/(?:200,000|200\.0k) tokens[^$]*\$0\.20(?:00)?(?!\d)/);
   });
 
-  it('draws a non-busy series on the histogram', () => {
-    const closed = [
-      { end: T0 + 10 * MIN, durationMs: 10 * MIN, busy: false },
-      { end: T0 + 60 * MIN, durationMs: 20 * MIN, busy: true },
-    ];
-    const charts = buildCharts(closed, [{ prefix: PREFIX, model: REPLAY_MODEL }], PRICES);
-
-    const markup = renderToStaticMarkup(createElement(HistogramChart, { charts }));
-
-    expect(markup.toLowerCase()).toContain('non-busy');
+  it('draws one dot per break that was not busy on the outlast chart', () => {
+    expect(marks(outlast([WARM, COLD, BUSY])) - marks(outlast([BUSY]))).toBe(2);
   });
 
-  it('draws a busy series on the histogram besides the non-busy one', () => {
-    const closed = [
-      { end: T0 + 10 * MIN, durationMs: 10 * MIN, busy: false },
-      { end: T0 + 60 * MIN, durationMs: 20 * MIN, busy: true },
-    ];
-    const charts = buildCharts(closed, [{ prefix: PREFIX, model: REPLAY_MODEL }], PRICES);
+  it('draws a dot for a busy break on the outlast chart besides the others, and names it busy', () => {
+    const markup = outlast([WARM, COLD, BUSY]);
 
-    const markup = renderToStaticMarkup(createElement(HistogramChart, { charts }));
-
-    expect(markup.toLowerCase().replaceAll('non-busy', '')).toContain('busy');
+    expect(marks(markup) - marks(outlast([WARM, COLD]))).toBe(1);
+    expect(said(markup).replaceAll('non-busy', '')).toContain('busy');
   });
 
-  it('marks the non-busy away gaps on the break-even chart, one hover per mark', async () => {
+  it('marks the breaks on the zones chart, one hover per break', async () => {
     const { charts, median } = chartsOf(nonBusyGaps());
 
-    const unmarked = await accessibleRows(breakEven({ ...charts, awayMarks: [] }, median));
-    const marked = await accessibleRows(breakEven({ ...charts, awayMarks: [10, 60, 200] }, median));
+    const unmarked = await accessibleRows(zones(charts, [], median));
+    const marked = await accessibleRows(zones(charts, [brk(10, {}, true), brk(60, {}, true), brk(200, {}, true)], median));
 
     expect(marked - unmarked).toBeGreaterThanOrEqual(3);
   });
 
-  it('draws the break-even curve out to 8 hours, not only its first hour', async () => {
+  // At the median prefix of PREFIX the zones end at 5 minutes, 1 hour and 8 hours (replayCharts.test.ts).
+  it('draws the zones out to 8 hours, not only the first hour', async () => {
     const { charts, median } = chartsOf(nonBusyGaps());
-    const beyondFirstHour = charts.breakEven.filter((p) => p.minutes > 60).length;
+    const beyondFirstHour = charts.zones.filter((zone) => zone.toMin > 60).length;
 
-    const full = await accessibleRows(breakEven({ ...charts, awayMarks: [] }, median));
-    const firstHour = await accessibleRows(breakEven({ ...charts, awayMarks: [], breakEven: charts.breakEven.filter((p) => p.minutes <= 60) }, median));
+    const full = await accessibleRows(zones(charts, [], median));
+    const firstHour = await accessibleRows(zones({ ...charts, zones: charts.zones.filter((zone) => zone.toMin <= 60) }, [], median));
 
-    expect(charts.breakEven[0]?.minutes).toBe(0);
-    expect(charts.breakEven.at(-1)?.minutes).toBe(480);
+    expect(charts.zones[0]?.fromMin).toBe(0);
+    expect(charts.zones.at(-1)?.toMin).toBe(480);
     expect(beyondFirstHour).toBeGreaterThan(0);
     expect(full - firstHour).toBeGreaterThanOrEqual(beyondFirstHour);
   });
@@ -124,10 +126,10 @@ describe('Replay charts markup', () => {
     expect(await regularHoverHolds(cumulative, '2026-11-30')).toBe(true);
   });
 
-  it("shows the price file's checked date in a hover on the break-even chart", async () => {
+  it("shows the price file's checked date in a hover on the zones chart", async () => {
     const { charts, median } = chartsOf(nonBusyGaps());
 
-    expect(await regularHoverHolds(breakEven(charts, median), '2026-11-30')).toBe(true);
+    expect(await regularHoverHolds(zones(charts, [], median), '2026-11-30')).toBe(true);
   });
 
   it("shows the price file's checked date in a hover on the next-ping chart", async () => {
@@ -159,16 +161,6 @@ describe('Chart primitives markup', () => {
     expect(await regularUnshown(chart, ['POINT-TIP-A', 'POINT-TIP-B'])).toEqual([]);
   });
 
-  it("shows every mark's tip as its hover", async () => {
-    const marks = [
-      { x: 3, tip: 'MARK-TIP-3' },
-      { x: 7, tip: 'MARK-TIP-7' },
-    ];
-    const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/LineChart')).LineChart, { title: 'Line', series, formatX, formatY, marks });
-
-    expect(await regularUnshown(chart, ['MARK-TIP-3', 'MARK-TIP-7'])).toEqual([]);
-  });
-
   it('draws something more when the zero line is asked for', () => {
     const without = renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY, zeroLine: false }));
     const withZero = renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY, zeroLine: true }));
@@ -176,13 +168,16 @@ describe('Chart primitives markup', () => {
     expect(withZero).not.toBe(without);
   });
 
-  it("shows both the busy and the non-busy bar's tip as its hover", async () => {
-    const bars = [
-      { label: '0-5', nonBusy: { value: 2, tip: 'NB-TIP-1' }, busy: { value: 3, tip: 'BZ-TIP-1' } },
-      { label: '5-10', nonBusy: { value: 4, tip: 'NB-TIP-2' }, busy: { value: 1, tip: 'BZ-TIP-2' } },
+  // Two dots of one length and one past 8 hours: each still opens its own tip.
+  it("shows every dot's tip as its hover, busy or not", async () => {
+    const dots: AxisDot[] = [
+      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', tip: 'WARM-TIP-1' },
+      { key: 'd2', minutes: 3, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP-1' },
+      { key: 'd3', minutes: 10, kind: 'cold', name: 'cold return', tip: 'COLD-TIP-1' },
+      { key: 'd4', minutes: 600, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP-2' },
     ];
-    const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/Histogram')).Histogram, { title: 'Gaps', bars });
+    const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/BreakDots')).BreakDots, { title: 'Breaks', dots, busyCold: 1 });
 
-    expect(await regularUnshown(chart, ['NB-TIP-1', 'BZ-TIP-1', 'NB-TIP-2', 'BZ-TIP-2'])).toEqual([]);
+    expect(await regularUnshown(chart, ['WARM-TIP-1', 'BUSY-TIP-1', 'COLD-TIP-1', 'BUSY-TIP-2'])).toEqual([]);
   });
 });

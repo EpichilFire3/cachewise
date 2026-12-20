@@ -23,11 +23,6 @@ interface ChartSeries {
   points: ChartPoint[];
 }
 
-interface ChartMark {
-  x: number;
-  tip: string;
-}
-
 interface ChartMarker {
   x: number;
   y: number;
@@ -44,15 +39,13 @@ interface LineChartProps {
   formatY: (y: number) => string;
   /** The y axis's tick labels, given the largest amount on the axis; formatY when absent. */
   formatYAxis?: (extent: number) => (y: number) => string;
-  /** Ticks drawn on the x axis, for example the user's own away gaps. */
-  marks?: ChartMark[];
   /** Draw the line y = 0. */
   zeroLine?: boolean;
   /** A vertical line with a dot on the curve at one x, for a value the reader moves. */
   marker?: ChartMarker;
 }
 
-export function LineChart({ title, series, formatX, formatY, formatYAxis, marks = [], zeroLine = false, marker }: LineChartProps) {
+export function LineChart({ title, series, formatX, formatY, formatYAxis, zeroLine = false, marker }: LineChartProps) {
   const points = series.flatMap((s) => s.points);
   if (points.length === 0) return <ChartEmpty />;
   const xs = points.map((p) => p.x);
@@ -70,7 +63,6 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, marks 
 
   const rows = [
     ...series.flatMap((s) => s.points.map((p, j) => ({ key: `${s.id}-${j}`, cells: [s.label, formatX(p.x), p.value ?? formatY(p.y), p.tip] }))),
-    ...marks.map((m, i) => ({ key: `mark-${i}`, cells: ['Tick on the x axis', formatX(m.x), '', m.tip] })),
     ...(marker ? [{ key: 'marker', cells: ['Marker', formatX(marker.x), marker.label, marker.tip] }] : []),
   ];
 
@@ -96,9 +88,6 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, marks 
                   </g>
                 ))}
                 {zeroLine && <line className="zero" x1={PAD.left} x2={W - PAD.right} y1={sy(0)} y2={sy(0)} />}
-                {marks.map((m, i) => (
-                  <line key={`${m.x}-${i}`} className="mark" x1={sx(m.x)} x2={sx(m.x)} y1={H - PAD.bottom} y2={H - PAD.bottom - 8} {...trigger(`mark-${i}`, 'Tick on the x axis')} />
-                ))}
                 {series.map((s, i) => (
                   <g key={s.id} className={`series-${i}`}>
                     <polyline className="line" points={s.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />

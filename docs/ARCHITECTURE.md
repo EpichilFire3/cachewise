@@ -31,7 +31,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   totals) from parsed files. `replay.ts` re-prices every timeline under each policy (actual, all
   5-minute, all 1-hour, fixed pings, smart keep-warm) and under the two Claude Code settings that move part
   of the history to the 1-hour window (shown as text, never read or written), and `replayCharts.ts`
-  builds the histogram and the two curves; `verdict.ts` decides the cases of the Replay sentences (the verdict, which policies ended furthest from actual, when a ping stopped being worth sending) with a 2% tie, so the screen only words them; `howItWorks.ts` holds the numbers of the
+  builds the zones (the lower envelope of the three costs of one gap at the median prefix, each edge the exact length where the cheapest changes) and the value-of-the-next-ping curve; `breaks.ts` lists every break (an away gap that has ended, busy ones included) with whether it was a cold return, read from the rewrite of the session's next request, and the tokens that re-read; `verdict.ts` decides the cases of the Replay sentences (the verdict, which policies ended furthest from actual, when a ping stopped being worth sending) with a 2% tie, so the screen only words them; `howItWorks.ts` holds the numbers of the
   time-away slider (the median request, its timeline, the cost at a time away and the cold-to-warm price multiple); `week.ts` is the pure function behind Home's "Your last 7 days": from the away gaps that a human prompt ended in the 7 days before a given time (each a return) and the rewrite already worked out for the session's first own request after it, it counts the returns and the cold ones (cause expiry), their tokens, priced tokens and extra cost, and names the costliest; `keepWarm.ts` holds their shared
   ping arithmetic. `planUsage.ts` reads the session and week lines of Claude Code's `/usage` output and drops the rest. `live.ts` builds a live session's card (state, countdown,
   wake costs, recommendation), the exposure summed over the cards that are not cold, the replay gate behind the advice and the hook
@@ -79,7 +79,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   the figure in Accessible mode), the display mode kept in browser storage under one key
   (`lib/displayMode.ts`, switched by `DisplayModeSwitch.tsx`) and the Copy button that
   turns a rewrite into a Markdown table (`lib/rewriteTable.ts`), the
-  turn strip (`TurnStrip.tsx`, SVG whose positions are percentages, so it needs no measuring and never scrolls sideways; a press on a mark goes to its row in the Requests table through `ChartTips`' `onPress`), and the one
+  turn strip (`TurnStrip.tsx`, SVG whose positions are percentages, so it needs no measuring and never scrolls sideways; a press on a mark goes to its row in the Requests table through `ChartTips`' `onPress`), the time axis the Replay's two charts share (`lib/timeAxis.ts` holds its logarithmic scale from 1 minute to 8 hours, an end slot each side, and the stacking of dots; `TimeAxis.tsx` draws the axis and a dot of each kind, `ZoneStrip.tsx` the zones of what to do over it and `BreakDots.tsx` one dot per break, all with positions as percentages), and the one
   capped-list control that every long list ends with (`Capped.tsx`: the first items,
   then a quiet "Show all N" that opens the rest in place). The screen is
   chosen by the URL fragment, and the shell has its own stylesheet. The theme
