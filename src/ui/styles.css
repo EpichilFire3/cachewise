@@ -168,8 +168,13 @@ pre.snippet { white-space: pre-wrap; overflow-wrap: anywhere; }
 .panel p code { overflow-wrap: anywhere; }
 .meter { position: relative; height: 0.75rem; border: 1px solid var(--line); border-radius: 0.375rem; background: var(--head); overflow: hidden; cursor: help; }
 .meter::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to right, var(--heat-0), var(--heat-1), var(--heat-2), var(--heat-3), var(--heat-4)); clip-path: inset(0 calc((1 - var(--warmth, 0)) * 100%) 0 0); transition: clip-path 1s linear; }
+.meter.ended::before { animation: drain 1s linear; }
+.badge.ended { animation: cool 1s linear; }
+@keyframes drain { from { clip-path: inset(0 calc((1 - var(--last, 0)) * 100%) 0 0); } }
+@keyframes cool { from { color: var(--warm); } }
 @media (prefers-reduced-motion: reduce) {
-  .meter::before { transition: none; }
+  .meter::before, .meter.ended::before, .fuse::before { transition: none; animation: none; }
+  .badge.ended { animation: none; }
 }
 .slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
 .slider input { flex: 1 1 16rem; margin: 0; font: inherit; background: none; accent-color: var(--accent); }
@@ -194,7 +199,8 @@ div.bar .meter { cursor: default; }
 .meter.disk::before { background: var(--muted); }
 .fuse-row { display: grid; gap: var(--space-1); }
 .fuse { position: relative; height: var(--space-2); border-radius: var(--radius); background: var(--head); overflow: hidden; }
-.fuse::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: calc(var(--share, 0) * 100%); background: linear-gradient(to right, var(--muted), var(--heat-3), var(--heat-4)); }
+.fuse::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: calc(var(--share, 0) * 100%); background: linear-gradient(to right, var(--muted), var(--heat-3), var(--heat-4)); transition: inline-size 1s linear; }
+.stage .fuse::before { transition: none; }
 .saving { display: flex; align-items: center; gap: var(--space-2); }
 .save-icon { inline-size: 1.5rem; block-size: 1.5rem; fill: none; stroke: currentcolor; stroke-width: var(--stroke); stroke-linejoin: round; transform: rotate(var(--turn, 0deg)); }
 .fork { opacity: var(--progress, 1); }
