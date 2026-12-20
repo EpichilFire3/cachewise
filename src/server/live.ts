@@ -1,7 +1,7 @@
 // The live side of the server: reads the transcripts again when they change, keeps each session's notify timer,
 // and pushes state to the open tabs. Parsing and card building are the same functions the history uses (spec 26).
 import { watch, type FSWatcher } from 'node:fs';
-import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
+import { buildGate, buildJustColdCards, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
 import { awayGapRequests, dueTime } from '../core/hook';
 import { closedAwayGaps } from '../core/replay';
 import type { HookOutcome, Receipts, StatusLineReport } from '../core/statusLine';
@@ -26,6 +26,8 @@ export interface LiveSnapshot {
   found: boolean;
   now: number;
   cards: LiveCard[];
+  /** The sessions that are not live and went cold 30 minutes ago or less; nothing but the screen's group reads it. */
+  justCold: LiveCard[];
   settings: LiveSettings;
   /** The last hook post and status line post, held in memory only. */
   receipts: Receipts;
@@ -139,17 +141,20 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     return gate;
   }
 
+  const notifyDue = (): Record<string, number> => Object.fromEntries([...pending.values()].map((p) => [p.sessionId, p.dueAt]));
+
   /** The live cards with their status line reports; a report whose card is no longer live is dropped here. */
   function liveCards(): LiveCard[] {
-    const notifyDue = Object.fromEntries([...pending.values()].map((p) => [p.sessionId, p.dueAt]));
-    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue, reports: receipts.reports() });
+    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue: notifyDue(), reports: receipts.reports() });
     receipts.prune(cards);
     return cards;
   }
 
   function snapshot(): LiveSnapshot {
     const cards = liveCards();
-    return { logDir, demo: demo || undefined, found: history.found, now: Date.now(), cards, settings, receipts: receipts.current() };
+    // No reports: a report lives with the live list (Behaviour 38), so a card in the group carries none.
+    const justCold = buildJustColdCards(history.sessions, cards, { now: Date.now(), gate: currentGate, notifyDue: notifyDue() });
+    return { logDir, demo: demo || undefined, found: history.found, now: Date.now(), cards, justCold, settings, receipts: receipts.current() };
   }
 
   function emit(event: LiveEvent): void {

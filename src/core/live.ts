@@ -1,5 +1,5 @@
 // Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
-import { returnProbability, WINDOW_MS } from './keepWarm';
+import { MINUTE, returnProbability, WINDOW_MS } from './keepWarm';
 import { addMoney, NO_MONEY, priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import { priceWriteOverRead, type ClosedAway } from './replayCharts';
 import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
@@ -162,10 +162,44 @@ export function inputTokensAt(session: Pick<SessionView, 'timelines'>, at: numbe
 /** Whether the card is cold at `now`: the server's state can be older than the clock a tab ticks from. */
 export const isColdAt = (card: LiveCard, now: number): boolean => card.state === 'cold' || card.expiresAt < now;
 
-/** The order the screen draws cards in: waiting and warm first, the window ending soonest first; then working, then cold, each the most recent request first. */
+/** The order the screen draws the cards above the group in: waiting and warm first, the window ending soonest first; then working, then cold, each the most recent request first. */
 export function sortCards(cards: LiveCard[], now: number): LiveCard[] {
   const rank = (c: LiveCard): number => (isColdAt(c, now) ? 2 : c.state === 'waiting' ? 0 : 1);
   return [...cards].sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.expiresAt - b.expiresAt : b.lastTs - a.lastTs));
+}
+
+/** How long a card stays in the group "Just went cold" after its window ends. */
+export const JUST_COLD_MS = 30 * MINUTE;
+
+/** What the tab holds of the live state when it draws the screen: the two lists and the time they were made. */
+export interface LiveLists {
+  /** The live cards, whose rule the rail, the exposure sum, the reports and the notify timers read. */
+  cards: LiveCard[];
+  /** The sessions that are not live and whose window has not been over for more than 30 minutes. */
+  justCold: LiveCard[];
+  /** When the server made the lists. */
+  now: number;
+}
+
+/** The cards in the group "Just went cold", the most recently cold first, and the cards above it in their order, as the tab's clock sees them (spec Behaviour 24, 25, 36). */
+export function groupCards({ cards, justCold, now: madeAt }: LiveLists, now: number): { above: LiveCard[]; group: LiveCard[] } {
+  const above: LiveCard[] = [];
+  const group: LiveCard[] = [];
+  const place = (card: LiveCard, isListedLive: boolean): void => {
+    if (!isColdAt(card, now) || card.runs.some((run) => run.expiresAt > now)) above.push(card);
+    else if (now - card.expiresAt <= JUST_COLD_MS) group.push(card);
+    // Over 30 minutes: only a live state made after them that still lists the session keeps it, as a card above.
+    else if (isListedLive && madeAt - card.expiresAt > JUST_COLD_MS) above.push(card);
+  };
+  for (const card of cards) place(card, true);
+  for (const card of justCold) place(card, false);
+  return { above: sortCards(above, now), group: group.sort((a, b) => b.expiresAt - a.expiresAt) };
+}
+
+/** The pending notify to draw as a fuse at `now`: its time and the share of the time from the last request to it that is still left; null when none is pending then (spec Behaviour 19, 20, 39). */
+export function pendingFuse(card: LiveCard, now: number): { due: number; share: number } | null {
+  const due = card.notifyDue;
+  return due !== null && due > now && due > card.lastTs ? { due, share: computeWarmth(card.lastTs, due, now) } : null;
 }
 
 /** What a change that rewrites the cache would re-cache across the open sessions that are not cold. */
@@ -262,6 +296,21 @@ export function buildLiveCards(sessions: SessionView[], activity: Record<string,
       return card && (activity[s.id] ?? 0) >= ctx.now - WINDOW_MS[card.window] ? [card] : [];
     })
     .sort((a, b) => b.lastTs - a.lastTs);
+}
+
+/**
+ * The cards of the sessions that are not in `live` and whose window has not been over for more than 30 minutes, the most recently cold first.
+ * One that stopped counting as live a moment before its window ended is in it too, so no session is absent between being live and being just cold.
+ */
+export function buildJustColdCards(sessions: SessionView[], live: LiveCard[], ctx: LiveContext): LiveCard[] {
+  const liveIds = new Set(live.map((c) => c.sessionId));
+  return sessions
+    .flatMap((s) => {
+      const since = coldSince(s);
+      const card = since !== null && ctx.now - since <= JUST_COLD_MS && !liveIds.has(s.id) ? buildCard(s, ctx) : null;
+      return card ? [card] : [];
+    })
+    .sort((a, b) => b.expiresAt - a.expiresAt);
 }
 
 export function buildNotice(session: SessionView, at: number): Notice | null {
