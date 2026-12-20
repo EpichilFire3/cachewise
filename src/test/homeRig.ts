@@ -12,6 +12,7 @@ import { type ModePage, openMode, type StorageSetup } from './displayModeRig';
 import { jsonl, T0, type Usage } from './jsonl';
 import { PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
 import { NOW } from './shellFixtures';
+import { said } from './statementText';
 
 // Home, or the Guide's How it works, on the fake page of displayModeRig.ts over a stand-in server that answers
 // GET /api/week and GET /api/replay, fails them, or never answers. Faked at their boundaries besides: the clock,
@@ -22,6 +23,42 @@ import { NOW } from './shellFixtures';
 const SLIDER_PRICES: PriceFile = { [REPLAY_MODEL]: { ...PRICE, inputPerM: 8 } };
 
 export const LOG_DIR = '/logs/checked-here';
+
+export const SLIDER = 'drag to see what a break costs';
+export const LAST_WEEK = 'your last 7 days';
+export const SETUP = 'set up in two steps';
+export const NEXT = 'where to go next';
+/** Home's section headings, in order. */
+export const SECTIONS = ['cachewise', SLIDER, LAST_WEEK, SETUP, NEXT];
+
+export interface Heading {
+  level: string;
+  text: string;
+  from: number;
+  to: number;
+}
+
+/** Every heading in the markup, with its level, its lower-case text and where it starts and ends. */
+export function headings(markup: string): Heading[] {
+  return [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({
+    level: m[1] ?? '',
+    text: said(m[2] ?? ''),
+    from: m.index ?? 0,
+    to: (m.index ?? 0) + m[0].length,
+  }));
+}
+
+/** Home's section headings, in document order. */
+export const sectionHeadings = (markup: string): Heading[] => headings(markup).filter((h) => SECTIONS.includes(h.text));
+
+/** The markup between a section's heading and the next section's. */
+export function sectionMarkup(markup: string, name: string): string {
+  const all = sectionHeadings(markup);
+  const at = all.findIndex((h) => h.text === name);
+  const found = all[at];
+  if (found === undefined) throw new Error(`Home has no section headed "${name}"`);
+  return markup.slice(found.to, all[at + 1]?.from ?? markup.length);
+}
 
 /** GET /api/replay over one request with the usage, priced unless `prices` leaves its model out. */
 export function replayOf(usage: Usage = { write5m: PREFIX }, prices: PriceFile = SLIDER_PRICES): ReplayResponse {

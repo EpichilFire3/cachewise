@@ -75,7 +75,8 @@ ticking sessions.
 
 | Route | Purpose | States | How each state is reached |
 | --- | --- | --- | --- |
-| `/#/` | orient, then operate: what cachewise is, the time-away slider, the last 7 days of returns, three links | default, replay-loading, week-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading |
+| `/#/` | orient, then operate: what cachewise is, the time-away slider, the last 7 days of returns, setup in two steps, three links | default, replay-loading, week-loading, live-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading; live-loading: intercept /api/live loading |
+| `/#/setup` | the same screen as `/#/`, with focus on the setup heading | default | |
 | `/#/live` | one card per running session, and what a cache rewrite would cost now | default, loading, error | loading: intercept /api/live loading |
 | `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it, buttons to name, pin or drop it, and below the list a Stale shelf of sessions idle for two days or more that asks "Keep or drop?" | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
 | `/#/sessions` | All sessions: every past session with its cost, sortable, showing the names you gave and a dropped mark with Undo, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
@@ -96,6 +97,10 @@ silence:
 - Home's last 7 days with no logs ("No logs were found"), with no session in the period, with sessions but no return, and with returns that were all warm. The audit's `[]` is a shape the server never sends. The demo's own week, with cold returns and the costliest linked to its session, is the default state and the audit renders it.
 - Home's slider moved past the window: the sentence, the first row of blocks and the marker on the graph are all cold. The audit never moves the slider.
 - Home's cold returns with some or no price: the extra cost is only the priced part, and a return with no price says so. The demo's returns all have a price.
+- Home's setup section after a first report: a step reading "connected at", the one done line with its link to Settings (and the opening's setup link gone), the warning for a post from a session the log folder does not hold, the warning for refused notifications, and the error beside "Turn on the notification". The audit's demo server takes no post and its notification stays off. The demo's own setup, with its line, both snippets and no button, is the default state and the audit renders it.
+- Home's setup section on a server that has had no report and is not the demo: both steps read "waiting for the first report since cachewise started at HH:MM", each with its Copy button, with the "Turn on the notification" button and the line about keeping a tab open. The audit runs on `--demo`, where those are replaced by "nothing to connect in the demo", so it never renders this state.
+- Home's snippet whose clipboard is refused: the text in a box to copy by hand. The audit presses nothing.
+- Home with the live state failing: the setup section says what could not be loaded and shows no snippet; the opening keeps its link.
 - Home with the replay or the week failing: that section says what could not be loaded and the rest shows.
 - Live with no logs: a "No logs were found" panel. The audit's `[]` is a shape the server never sends, and the
   rail's Live now list fails on it, so the page goes blank.

@@ -68,7 +68,7 @@ function settingsMarkup(receipts: Receipts): string {
   return renderSeeded([[['live'], liveResponse(receipts)]], createElement(LiveSettings), NOW);
 }
 
-const NO_RECEIPTS: Receipts = { startedAt: STARTED, hook: null, statusLine: null };
+const NO_RECEIPTS: Receipts = { startedAt: STARTED, hook: null, statusLine: null, firstHookAt: null, firstStatusLineAt: null };
 
 /** The name of the session the receipts' posts named. */
 const SESSION_NAME = 'Compaction study';

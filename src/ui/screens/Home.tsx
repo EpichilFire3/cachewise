@@ -1,14 +1,32 @@
 import type { Week } from '../../core/week';
 import { costStatement, formatDuration, formatTime, formatTokens, sessionName, totalStatement, unpricedTokens } from '../../core/wording';
 import { useReplay, useWeek } from '../api/history';
+import { useLive } from '../api/live';
 import { Column } from '../components/Column';
 import { NoLogs } from '../components/NoLogs';
+import { Setup, setupTimes } from '../components/Setup';
 import { TimeAway, TIME_AWAY_HEADING } from '../components/TimeAway';
 import { Tip } from '../components/Tip';
 import { routeFragment } from '../lib/route';
 
 const OPENING =
   'Claude Code keeps what it has read of your conversation in a cache for 5 minutes, or for an hour in some sessions. Come back later than that and it has to read the whole conversation from scratch. cachewise shows the clock, what coming back will cost, and what to do before you walk away.';
+
+const SETUP_LINK = <a href={routeFragment({ name: 'setup' })}>Set it up in two steps</a>;
+
+/** The opening, which waits for nothing: its link to setup shows while the live state loads and after it fails, and goes only when that state says setup is done. */
+function Opening() {
+  const { data, isError } = useLive();
+  const isDone = data !== undefined && !isError && setupTimes(data) !== null;
+  return (
+    <section className="panel">
+      <p>
+        {OPENING}
+        {!isDone && <> {SETUP_LINK}</>}
+      </p>
+    </section>
+  );
+}
 
 function Slider() {
   const { data, isPending, error } = useReplay();
@@ -59,9 +77,15 @@ function LastWeek() {
     <section className="panel">
       {heading}
       {!data.found ? (
-        <NoLogs logDir={data.logDir} />
+        <>
+          <NoLogs logDir={data.logDir} />
+          <p>{SETUP_LINK}.</p>
+        </>
       ) : week.sessions === 0 ? (
-        <p>No Claude Code sessions in the last 7 days.</p>
+        <>
+          <p>No Claude Code sessions in the last 7 days.</p>
+          <p>{SETUP_LINK}.</p>
+        </>
       ) : week.returns === 0 ? (
         <p>You did not come back to a waiting session in the last 7 days.</p>
       ) : (
@@ -77,15 +101,14 @@ const NEXT: { screen: 'live' | 'replay' | 'concept'; link: string; clause: strin
   { screen: 'concept', link: 'Where this is going', clause: 'a simulation of saves for local models.' },
 ];
 
-/** The first screen: what cachewise is, what a break costs, and what the last 7 days cost. Its title, opening and links wait for nothing; each section loads on its own. */
-export function Home() {
+/** The first screen: what cachewise is, what a break costs, what the last 7 days cost, and setup in two steps; the setup address opens it with focus on that heading. Its title, opening and links wait for nothing; each section loads on its own. */
+export function Home({ isSetup = false }: { isSetup?: boolean }) {
   return (
     <Column title="cachewise">
-      <section className="panel">
-        <p>{OPENING}</p>
-      </section>
+      <Opening />
       <Slider />
       <LastWeek />
+      <Setup isTarget={isSetup} />
       <section className="panel">
         <h2>Where to go next</h2>
         <ul>
