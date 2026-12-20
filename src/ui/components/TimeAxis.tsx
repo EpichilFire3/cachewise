@@ -28,7 +28,7 @@ interface DotLayout {
 export function layoutDots(dots: AxisDot[]): DotLayout {
   const shares = dots.map((d) => breakShare(d.minutes));
   const { levels, scale } = stackDots(shares);
-  const rows = Math.min(12, Math.max(0, ...levels.map((l) => l + 1)));
+  const rows = Math.min(12, levels.reduce((top, l) => Math.max(top, l + 1), 0));
   return { dots: dots.map((d, i) => ({ ...d, share: shares[i] ?? 0, level: levels[i] ?? 0 })), scale, height: rows * LEVEL_PX };
 }
 
