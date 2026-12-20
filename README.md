@@ -8,10 +8,10 @@ cachewise is an independent project, not affiliated with or endorsed by Anthropi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/live-dark.png">
-  <img src="docs/images/live-light.png" alt="The Live screen on demo data: a card for each running session that opens with one sentence saying what to do, then a bar for how much of its cache window is left and the time left, with the costs behind a Details fold.">
+  <img src="docs/images/live-light.png" alt="The Live screen on demo data, as it looked before each card opened with a sentence: a card for each running session with a bar for how much of its cache window is left, the time left, and what the next prompt costs warm and cold.">
 </picture>
 
-*The Live screen, on the demo data that ships with cachewise.*
+*The Live screen, on the demo data that ships with cachewise. The picture is from before each card led with a sentence.*
 
 ## Why
 
@@ -115,7 +115,7 @@ Home's "Set up in two steps" (`#/setup`) and Settings show two hook snippets: "m
 
 #### Paste the status line snippet
 
-Both also show a status line snippet: a `statusLine` entry for the same settings file. Paste it in to see Claude Code's own reading of the cache beside cachewise's on each live card ("Claude Code says ...", with a mark when the two differ). The command is one `node -e` line, the same for sh, Git Bash, PowerShell and cmd. It prints a short line in the status line (for example "cache warm, 4 min left") and sends the session id and Claude Code's `prompt_cache` to 127.0.0.1 and your port, and nothing else of the status line input. There is no switch in Settings: pasting the snippet is what turns it on, and a stopped cachewise costs the status line no noticeable time. The report is kept in memory only. It needs Claude Code 2.1.251 or later (miss causes 2.1.260 or later), reports the main conversation only, and was checked in the terminal CLI; the VS Code extension's panel has not been checked. Claude Code takes one status line per settings file, so pasting this replaces one you already have. Each step on Home says "waiting for the first report" until its route gets a post, then "connected at" the time of the first one; Settings shows the last hook and the last status line report cachewise received, so you can tell the routes work apart from the log watcher. Home's "Turn on the notification" button switches on the notify and hook route settings; once both steps are connected and the notification is on, setup shrinks to one line. In `--demo` the snippets show with no Copy button, because they carry the demo's port.
+Both also show a status line snippet: a `statusLine` entry for the same settings file. Paste it in to see Claude Code's own reading of the cache ("Claude Code says ...") in each live card's Details fold, moved under the time left with a mark when it differs from cachewise's. The command is one `node -e` line, the same for sh, Git Bash, PowerShell and cmd. It prints a short line in the status line (for example "cache warm, 4 min left") and sends the session id and Claude Code's `prompt_cache` to 127.0.0.1 and your port, and nothing else of the status line input. There is no switch in Settings: pasting the snippet is what turns it on, and a stopped cachewise costs the status line no noticeable time. The report is kept in memory only. It needs Claude Code 2.1.251 or later (miss causes 2.1.260 or later), reports the main conversation only, and was checked in the terminal CLI; the VS Code extension's panel has not been checked. Claude Code takes one status line per settings file, so pasting this replaces one you already have. Each step on Home says "waiting for the first report" until its route gets a post, then "connected at" the time of the first one; Settings shows the last hook and the last status line report cachewise received, so you can tell the routes work apart from the log watcher. Home's "Turn on the notification" button switches on the notify and hook route settings; once both steps are connected and the notification is on, setup shrinks to one line. In `--demo` the snippets show with no Copy button, because they carry the demo's port.
 
 The steps to check an install on native Windows are in [docs/WINDOWS_CHECKLIST.md](docs/WINDOWS_CHECKLIST.md).
 

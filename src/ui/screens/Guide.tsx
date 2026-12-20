@@ -90,7 +90,7 @@ export function Guide({ section }: { section?: GuideSection }) {
         </p>
         <p>
           The state beside the name says what the session is doing: agent working (Claude is mid-turn, or you have sent a prompt since it finished), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out). The meter, the
-          bar under the name, is the cache&apos;s warmth: full right after a request, empty when the cache window runs out. The countdown under it is the time left. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones.
+          bar under the sentence and the history line, is the cache&apos;s warmth: full right after a request, empty when the cache window runs out. The countdown under it is the time left. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones.
         </p>
         <p>
           The fuse is the thin line under the meter when a notification is pending. It burns down to the moment the notification is sent: full at the session&apos;s last request, empty when it fires.
