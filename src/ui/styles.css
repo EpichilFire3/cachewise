@@ -190,8 +190,8 @@ pre.snippet { white-space: pre-wrap; overflow-wrap: anywhere; }
 div.bar { gap: var(--space-1); }
 .bar-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space); }
 div.bar .meter { cursor: default; }
-.card .meter { box-sizing: border-box; block-size: var(--gap); padding: 1px; border-width: var(--space-1) 0; border-color: transparent; background: linear-gradient(var(--head), var(--head)) content-box, var(--line) padding-box; }
-.card .meter::before { inset: 1px; }
+.card > .meter, .card > .tip-wrap > .meter { box-sizing: border-box; block-size: var(--gap); border-width: var(--space-1) 0; border-color: transparent; background: linear-gradient(var(--head), var(--head)) center / calc(100% - 2px) calc(100% - 2px) no-repeat padding-box, var(--line); background-clip: padding-box; }
+.card > .meter::before, .card > .tip-wrap > .meter::before { inset: 1px; }
 .meter.memory::before { background: var(--heat-4); }
 .meter.disk::before { background: var(--muted); }
 .fuse-row { display: grid; gap: var(--space-1); }
