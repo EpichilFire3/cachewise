@@ -16,7 +16,8 @@ const GLOSSARY: [term: string, definition: string][] = [
   ['Break', 'An away gap that has ended: the time from a reply that ended the turn to your next prompt.'],
   ['Return', 'The human prompt that ends an away gap: the moment you come back to a waiting session. Home counts the returns of the last 7 days.'],
   ['Cold return', 'A return (the prompt that ends a break) whose first request made a rewrite because the cache window had expired: you came back after the cache had gone cold. A return after a compaction or a wakeup is judged by the same request.'],
-  ['Read from scratch', 'What Home and the time-away slider say when a cold return makes Claude Code read the whole conversation again. The technical word is rewrite; "re-read" is the cheap read of a warm cache.'],
+  ['Read from scratch', 'What Home, the time-away slider and the first sentence of a Live card say when the next message after the cache went cold makes Claude Code read the whole conversation again. The technical word is rewrite; "re-read" is the cheap read of a warm cache.'],
+  ['Just went cold', 'Said of a session whose cache window ended 30 minutes ago or less and which has no subagent run still warm. Live keeps its card, in a group of that name, until the 30 minutes are over.'],
   ['Connected', 'What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Kept in memory only, so a restart waits for the next post.'],
   ['Verdict', "One sentence that answers a screen's question from the loaded history and names how much history it rests on."],
   ['Tie', 'Two costs that differ by at most 2% of what was actually paid. A choice beats what you did only when it costs less by more than a tie.'],
@@ -78,17 +79,25 @@ export function Guide({ section }: { section?: GuideSection }) {
         </p>
       </Section>
       <Section id="live-card">
-        <p>The bar is the cache&apos;s warmth: full right after a request, empty when the cache window runs out.</p>
         <p>
-          The state says what the session is doing: agent working (Claude is mid-turn), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out).
+          Each card opens with one sentence that says what to do. While Claude is working there is nothing to do: each request it sends keeps the cache warm. While it waits for you and the cache is warm, the sentence gives the
+          time to reply by and what the next message reads from scratch after that. Once the cache is cold, it gives the time it went cold and what the next message reads from scratch. The cost in the sentence is its tokens first and their
+          dollars beside them, at API prices, priced at the cache write price of the session&apos;s window; its working is a press away.
         </p>
         <p>
-          The cost line reads &quot;wake cost now: re-reads, after expiry: rewrites, last request&quot;, the first two with their tokens first and their dollars beside them, at API prices, and the last as its tokens. Wake cost now re-reads the tokens your next
-          prompt sends if you send it while the cache is warm. After expiry it rewrites the same tokens and costs the penalty more, because the whole conversation is written to the cache again. Last request
-          is that request&apos;s tokens with its reply, output included. Worth returning before is the clock time the cache goes cold.
+          The sentence has two sources. A card that is waiting and warm says under it either what your own breaks say, once cachewise has counted 30 of them (&quot;Going by your history, it is worth returning&quot; or &quot;it is fine to let it cool&quot;), or that the advice is from
+          prices, not yet from your history, with how many breaks it has seen out of 30. A break counts when it has ended and no background task ran during it.
         </p>
         <p>
-          Exposure is what a change that rewrites the cache would cost if made now: a model switch for this session, a tools or plugin change for every warm session at once.
+          The state beside the name says what the session is doing: agent working (Claude is mid-turn, or you have sent a prompt since it finished), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out). The bar is the
+          cache&apos;s warmth: full right after a request, empty when the cache window runs out, with the time left under it. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones.
+        </p>
+        <p>
+          Details is one fold on each card, printed in full in Accessible mode. It holds the wake cost now (re-reads) and after expiry (rewrites), the last request&apos;s tokens with its reply, the cost of switching model here now, Claude Code&apos;s own reading of the cache, and the
+          subagent runs that have gone cold. When Claude Code&apos;s reading disagrees with cachewise&apos;s it is shown under the time left instead, marked as differing.
+        </p>
+        <p>
+          Across your sessions, the last panel, is what a change that rewrites the cache would cost if made now: a tools or plugin change for every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
         </p>
       </Section>
       <Section id="ranges">

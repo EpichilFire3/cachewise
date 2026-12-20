@@ -12,7 +12,7 @@ export function CheckPlanUsage() {
     <>
       <button
         type="button"
-        className="primary"
+        className="quiet"
         disabled={isPending}
         onClick={() => {
           setPressedAt(Date.now());

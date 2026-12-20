@@ -500,7 +500,7 @@ describe('Live at startup', () => {
     expect(tokens).toBeLessThanOrEqual(200_000);
   });
 
-  // Behaviour 14: two advised cards with opposite advice.
+  // Behaviour 14: two waiting cards with opposite advice.
   const advice: { key: string; id: string; says: string; worthReturning: boolean }[] = [
     { key: 'S1', id: S1, says: 'it is worth returning', worthReturning: true },
     { key: 'S2', id: S2, says: 'it is fine to let it cool', worthReturning: false },
@@ -511,17 +511,24 @@ describe('Live at startup', () => {
 
     const body = await liveOf(rig.app);
 
-    const recommendation = cardOf(body, id).recommendation;
-    expect({ advised: recommendation?.advised, worthReturning: recommendation?.worthReturning }).toEqual({ advised: true, worthReturning });
+    expect(cardOf(body, id).recommendation?.worthReturning).toBe(worthReturning);
   });
 
-  // Ledger Ruling 5: a card that reads "calculator only" is one whose recommendation is not advised.
-  it('advises every card that carries a recommendation at startup', async () => {
+  // Spec L1 Behaviour 10 (ticket #81): the number of counted breaks alone decides what a waiting card says. The
+  // count is compared with the demo's own closed away gaps that had no background task running.
+  it('gives each waiting card the number of counted breaks at startup', async () => {
     const rig = await demoApp(start);
 
     const body = await liveOf(rig.app);
 
-    expect(body.cards.filter((card) => card.recommendation !== null && !card.recommendation.advised).map((card) => card.sessionId)).toEqual([]);
+    const counted = closedAwayGaps(rig.live.history().sessions).filter((g) => !g.busy).length;
+    const waiting = body.cards.filter((card) => card.state === 'waiting').map((card) => ({ id: card.sessionId, counted: card.recommendation?.counted }));
+    expect(byId(waiting)).toEqual(
+      byId([
+        { id: S1, counted },
+        { id: S2, counted },
+      ]),
+    );
   });
 });
 

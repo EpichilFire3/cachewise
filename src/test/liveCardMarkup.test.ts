@@ -3,14 +3,16 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
+import { historyLine } from '../core/liveSentence';
 import { LiveCard } from '../ui/components/LiveCard';
 import { humanPrompt, HOUR, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
 import { popovers } from './screens';
+import { said } from './statementText';
 
-// Spec Behaviour 24, 25, 30, 33, 34: the card's state words, warmth countdown, pending notify with
-// a cancel button, wake costs and recommendation. The clock the card ticks from is pinned to the
+// Spec Behaviour 24, 25 and 30, and spec L1 Behaviour 2 and 8 to 10: the card's state words, warmth countdown,
+// pending notify with a cancel button, wake costs, lead and history line. The clock the card ticks from is pinned to the
 // `now` the card was built at. Price: $3 per million, C = 100,000, 1-hour window: now $0.03, after
 // expiry $0.60, penalty $0.57.
 
@@ -33,11 +35,10 @@ function render(card: Card, now: number): string {
 
 const WORKING_NOW = T0 + 2 * MIN;
 
-// 40 past away gaps, k of 10 minutes (ending before the 1-hour expiry) and the rest of 10 hours.
-// Away for 2 minutes: k = 3 gives P = 0.075, at or above 0.1/1.9; k = 2 gives 0.05, below it.
-function gateOf(advised: boolean, k: number): Gate {
-  const history = [...times(k, 10 * MIN), ...times(40 - k, 10 * HOUR)];
-  return { advised, history, closed: history.length };
+/** A gate of `counted` breaks, 3 of 10 minutes (ending before the 1-hour expiry) and the rest of 10 hours. */
+function gateOf(counted: number): Gate {
+  const history = [...times(3, 10 * MIN), ...times(counted - 3, 10 * HOUR)];
+  return { history, closed: history.length };
 }
 
 describe('LiveCard markup', () => {
@@ -91,39 +92,38 @@ describe('LiveCard markup', () => {
     expect(popovers(render(card, WORKING_NOW)).some((h) => h.toLowerCase().includes('output'))).toBe(true);
   });
 
-  // Spec e2-tokens-first Behaviour 11 quotes "worth returning before <clock time>: after that it rewrites <plain
-  // statement of the penalty, with more>". Its item 3 prints cents as two or four decimals, as the caller asks.
-  it('advises worth returning before the expiry time with the penalty as the saving', () => {
-    const card = cardAt('end_turn', WORKING_NOW, gateOf(true, 3));
+  // Spec L1 Behaviour 2 (ticket #81) quotes "Reply by <T> to stay warm. After that the next message reads <the cost>
+  // from scratch."; the cost is the one after expiry, $0.60. Each break count gives the same lead.
+  it.each([{ counted: 29 }, { counted: 30 }])('leads a waiting, warm card with the reply time and the cost after it, at $counted counted breaks', ({ counted }) => {
+    const card = cardAt('end_turn', WORKING_NOW, gateOf(counted));
 
-    const text = textOf(render(card, WORKING_NOW));
+    const text = said(render(card, WORKING_NOW));
 
     expect(text).toMatch(
-      /worth returning before \d{1,2}:\d{2}(?::\d{2})?(?: ?[ap]m)?\s*: after that it rewrites 100,000 tokens \(about \$0\.57(?:00)? more\)/,
+      /reply by \d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)? to stay warm\. after that the next message reads (?:(?! from scratch).)*\$0\.60(?!\d)(?:(?! from scratch).)* from scratch\./,
     );
   });
 
-  // Spec e2-tokens-first Behaviour 11 quotes "fine to let it cool: waking it then rewrites <plain statement of the cold cost>".
-  it('advises fine to let it cool with the cold wake cost', () => {
-    const card = cardAt('end_turn', WORKING_NOW, gateOf(true, 2));
+  // Spec L1 Behaviour 8 and 9: 30 or more counted breaks give the history sentence, fewer the caption.
+  const lineRows: { counted: number; kind: 'sentence' | 'caption' }[] = [
+    { counted: 29, kind: 'caption' },
+    { counted: 30, kind: 'sentence' },
+  ];
 
-    const text = textOf(render(card, WORKING_NOW));
+  it.each(lineRows)('shows the history $kind at $counted counted breaks', ({ counted, kind }) => {
+    const card = cardAt('end_turn', WORKING_NOW, gateOf(counted));
+    const line = historyLine(card, WORKING_NOW);
+    if (line === null) throw new Error('a waiting, warm, priced card has no history line');
 
-    expect(text).toMatch(/fine to let it cool\s*: waking it then rewrites 100,000 tokens \(about \$0\.60(?:00)?\)/);
+    const text = said(render(card, WORKING_NOW));
+
+    expect({ kind: line.kind, shown: text.includes(said(line.text)) }).toEqual({ kind, shown: true });
   });
 
-  // Behaviour 34 quotes "calculator only".
-  it('labels the numbers calculator only when the gate gives no advice', () => {
-    const card = cardAt('end_turn', WORKING_NOW, gateOf(false, 3));
+  // Spec L1 Behaviour 10: the "calculator only" badge no longer exists. Popovers are read too.
+  it.each([{ counted: 29 }, { counted: 30 }])('says calculator only nowhere at $counted counted breaks', ({ counted }) => {
+    const card = cardAt('end_turn', WORKING_NOW, gateOf(counted));
 
-    expect(textOf(render(card, WORKING_NOW))).toContain('calculator only');
-  });
-
-  it('gives no advice when the gate gives no advice', () => {
-    const card = cardAt('end_turn', WORKING_NOW, gateOf(false, 3));
-
-    const text = textOf(render(card, WORKING_NOW));
-
-    expect({ worth: text.includes('worth returning'), cool: text.includes('fine to let it cool') }).toEqual({ worth: false, cool: false });
+    expect(textOf(render(card, WORKING_NOW))).not.toContain('calculator only');
   });
 });

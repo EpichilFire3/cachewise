@@ -71,7 +71,8 @@ export function liveSession(lines: string[], id = 'sess-1', subagents: string[][
   ).view;
 }
 
-export const NO_ADVICE: Gate = { advised: false, history: [], closed: 0 };
+/** A gate with no counted break. */
+export const NO_ADVICE: Gate = { history: [], closed: 0 };
 
 export function ctxAt(now: number, gate: Gate = NO_ADVICE, notifyDue: Record<string, number> = {}) {
   return { now, gate: () => gate, notifyDue };

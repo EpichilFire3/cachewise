@@ -4,7 +4,7 @@ import { buttonInCell, buttonWith, detailMarkup, liveMarkup, sessionsMarkup } fr
 
 // ui-revision Behaviour 5 and 6 (ticket #48). Buttons come in three kinds by class name on a button
 // element (bundle seam): primary (the class primary, filled), secondary (no kind class, outlined) and
-// quiet (the class quiet, text only, accent colour). Check plan usage and Cancel notify are primary;
+// quiet (the class quiet, text only, accent colour). Cancel notify is primary; Check plan usage and
 // table sort headers are quiet; no panel holds more than one primary button. The select, number input
 // and checkbox have the secondary button's font, font size, border colour and corner radius. The theme's
 // stylesheet is read as rules and matched against the rendered markup; the cascade is read in file
@@ -62,20 +62,21 @@ function primariesPerPanel(markup: string): number[] {
 }
 
 describe('button roles', () => {
-  const primaries: { name: string; el: () => El }[] = [
-    { name: 'Check plan usage', el: () => buttonWith(liveMarkup(), 'check plan usage') },
-    { name: 'Cancel notify', el: () => buttonWith(liveMarkup(), 'cancel') },
+  // Spec L1 Behaviour 30 (ticket #81): Check plan usage is a quiet button.
+  const roles: { name: string; kind: string; el: () => El }[] = [
+    { name: 'Check plan usage', kind: 'quiet', el: () => buttonWith(liveMarkup(), 'check plan usage') },
+    { name: 'Cancel notify', kind: 'primary', el: () => buttonWith(liveMarkup(), 'cancel') },
   ];
 
-  it.each(primaries)('marks $name as primary', ({ el }) => {
-    expect(el().classes).toContain('primary');
+  it.each(roles)('marks $name as $kind', ({ kind, el }) => {
+    expect(el().classes).toContain(kind);
   });
 
   it('marks the sort header of the Sessions table as quiet', () => {
     expect(buttonInCell(sessionsMarkup(), 'th').classes).toContain('quiet');
   });
 
-  // Live over a card with a notify due shows both primary buttons the spec names on one page.
+  // Live over a card with a notify due shows the primary button the spec names.
   const screens: { name: string; markup: () => string }[] = [
     { name: 'Live with a notify due', markup: liveMarkup },
     { name: 'the session detail', markup: detailMarkup },

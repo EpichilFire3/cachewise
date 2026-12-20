@@ -4,7 +4,7 @@ import { HOUR, humanPrompt, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, NO_ADVICE, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
 
-// Spec Behaviour 23, 24, 33 and 34 through buildLiveCards. Requirement 9: a request's window is the
+// Spec Behaviour 23, 24 and 33, and spec L1 Behaviour 6 and 10, through buildLiveCards. Requirement 9: a request's window is the
 // TTL of its cache writes, the shorter when both, inherited from the latest earlier writer when it
 // wrote nothing, 1 hour with none.
 
@@ -39,9 +39,9 @@ describe('buildLiveCards', () => {
     expect(card?.state).toBe(state);
   });
 
-  // Behaviour 24, as ruled: the state comes from the last request's stop reason alone, whatever user entry follows it.
+  // Spec L1 Behaviour 6 (ticket #81): an ended turn the person has since sent a prompt to reads as working while its window lasts.
   const afterRows: { name: string; stop: string; state: string }[] = [
-    { name: 'a human prompt followed an end of turn', stop: 'end_turn', state: 'waiting' },
+    { name: 'a human prompt followed an end of turn', stop: 'end_turn', state: 'working' },
     { name: 'a human prompt followed a tool use', stop: 'tool_use', state: 'working' },
   ];
 
@@ -50,7 +50,7 @@ describe('buildLiveCards', () => {
 
     const [card] = buildLiveCards([view], { 'sess-1': T0 + 30 * SEC }, ctxAt(T0 + 2 * MIN));
 
-    expect(card?.state).toBe(state);
+    expect({ state: card?.state, awaitsPrompt: card?.awaitsPrompt }).toEqual({ state, awaitsPrompt: false });
   });
 
   // Behaviour 24 with requirement 9: the countdown runs from the last request to the end of its window.
@@ -152,8 +152,8 @@ function history(k: number, shortMs: number): number[] {
   return [...times(k, shortMs), ...times(40 - k, 10 * HOUR)];
 }
 
-function advised(hist: number[]): Gate {
-  return { advised: true, history: hist, closed: hist.length };
+function gateOf(hist: number[]): Gate {
+  return { history: hist, closed: hist.length };
 }
 
 const TH_1H = 0.0526315789;
@@ -173,7 +173,7 @@ describe('buildLiveCards recommendation', () => {
   ];
 
   it.each(recRows)('recommends returning $worth when $name', ({ usage, awayMs, hist, worth, p, th }) => {
-    const card = waitingCard(usage, awayMs, advised(hist));
+    const card = waitingCard(usage, awayMs, gateOf(hist));
 
     const rec = card?.recommendation;
     expect({ worthReturning: rec?.worthReturning, probability: rec?.probability, threshold: rec?.threshold }).toEqual({
@@ -183,15 +183,14 @@ describe('buildLiveCards recommendation', () => {
     });
   });
 
-  // Behaviour 34: advice only as far as the gate allows.
-  const advisedRows: { advised: boolean }[] = [{ advised: true }, { advised: false }];
+  // Spec L1 Behaviour 10 (ticket #81): the card carries the number of counted breaks, and how many of them lasted
+  // longer than the time away so far. Away for 2 minutes: 5 breaks were shorter, 1 as long, 34 longer.
+  it('counts the breaks and those that lasted longer than the time away so far', () => {
+    const hist = [...times(5, MIN), 2 * MIN, ...times(34, 10 * HOUR)];
 
-  it.each(advisedRows)('labels the recommendation advised $advised when the gate says $advised', ({ advised: gateAdvised }) => {
-    const hist = history(3, 10 * MIN);
+    const card = waitingCard(WAKE_1H, 2 * MIN, gateOf(hist));
 
-    const card = waitingCard(WAKE_1H, 2 * MIN, { advised: gateAdvised, history: hist, closed: hist.length });
-
-    expect(card?.recommendation?.advised).toBe(gateAdvised);
+    expect({ counted: card?.recommendation?.counted, outlasted: card?.recommendation?.outlasted }).toEqual({ counted: 40, outlasted: 34 });
   });
 
   // Behaviour 33: only a card in "waiting for you" shows a recommendation.
@@ -203,7 +202,7 @@ describe('buildLiveCards recommendation', () => {
   it.each(noRecRows)('gives no recommendation to a card that is $state', ({ state, stop, awayMs }) => {
     const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, stop)]);
 
-    const [card] = buildLiveCards([view], { 'sess-1': T0 + awayMs - MIN }, ctxAt(T0 + awayMs, advised(history(3, 10 * MIN))));
+    const [card] = buildLiveCards([view], { 'sess-1': T0 + awayMs - MIN }, ctxAt(T0 + awayMs, gateOf(history(3, 10 * MIN))));
 
     expect({ state: card?.state, recommendation: card?.recommendation }).toEqual({ state, recommendation: null });
   });

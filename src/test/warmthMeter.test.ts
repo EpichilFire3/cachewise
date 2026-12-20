@@ -4,13 +4,13 @@ import { buildLiveCards, type LiveCard as Card } from '../core/live';
 import { LiveCard } from '../ui/components/LiveCard';
 import { formatClock } from '../ui/lib/format';
 import { HOUR, humanPrompt, SEC, T0, type Usage } from './jsonl';
-import { ctxAt, liveReq, liveSession, textOf, WAKE_1H, WAKE_5M } from './liveFixtures';
+import { ctxAt, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { popovers, renderSeeded } from './screens';
+import { popovers, renderSeeded, withoutPopovers } from './screens';
 import { attrOf, classesIn, declared, elementAt, inMedia, rules, unconditional, type Rule } from './theme';
 
 // Spec Behaviour 12 to 16, Failure 32 and the inline-style constraint: each live card shows one meter
-// directly under its heading (Ruling 8), role "meter", minimum 0, maximum 100, value warmth x 100
+// between its lead and its time row (spec L1 Behaviour 12), role "meter", minimum 0, maximum 100, value warmth x 100
 // rounded, label "cache warmth", its length as one inline custom property, a hover "<n>% of the
 // <window> window left; expires at <clock time>" in the countdown hover's clock format (formatClock,
 // Ruling 10); an empty track with value 0 and no fill (Ruling 9) on a cold or expired card; subagent
@@ -79,16 +79,13 @@ describe('warmth meter markup', () => {
     }).toEqual({ min: '0', max: '100', now: '50', label: 'cache warmth' });
   });
 
-  it('places the meter directly under the card heading', () => {
-    const markup = render(cardOf('end_turn', WAKE_5M, HALF), HALF);
-    const headingAt = markup.search(/<h[1-6]\b/);
-    const headingEnd = headingAt + elementAt(markup, headingAt).length;
-    const meterAt = markup.indexOf(meterOf(markup));
+  // Spec L1 Behaviour 12 (ticket #81): the lead opens with "Reply by" (Behaviour 2); at HALF the time row counts down from 2:30.
+  it('places the meter after the lead sentence and before the time row', () => {
+    const shown = withoutPopovers(render(cardOf('end_turn', WAKE_5M, HALF), HALF)).toLowerCase();
 
-    expect({ after: headingAt >= 0 && meterAt >= headingEnd, between: textOf(markup.slice(headingEnd, meterAt)).trim() }).toEqual({
-      after: true,
-      between: '',
-    });
+    const positions = [shown.search(/<h[1-6]\b/), shown.indexOf('reply by'), shown.indexOf(meterOf(shown)), shown.indexOf('2:30')];
+
+    expect({ found: positions.every((p) => p >= 0), ordered: [...positions].sort((a, b) => a - b) }).toEqual({ found: true, ordered: positions });
   });
 
   it('carries the meter length as one inline custom property', () => {
