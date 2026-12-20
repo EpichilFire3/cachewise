@@ -1,6 +1,7 @@
 // Pure: the breaks of the loaded history and which of them found the cache gone cold. Like week.ts, coldness is read from the rewrite the one deciding function already worked out, never estimated from the length of a gap.
 import { WINDOW_MS } from './keepWarm';
-import type { RequestView, SessionView } from './sessions';
+import type { SessionView } from './sessions';
+import { returnsOf } from './week';
 import { sessionName } from './wording';
 
 /** An away gap that has ended, with the request that came after it. */
@@ -16,27 +17,13 @@ export interface Break {
   session: string;
 }
 
-/** Index of the first request at or after `ts` in a list ordered by time. */
-function firstAtOrAfter(sorted: RequestView[], ts: number): number {
-  let [lo, hi] = [0, sorted.length];
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if ((sorted[mid]?.ts ?? Infinity) < ts) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
 /** Every closed away gap of every session, busy ones included, each matched to the first request of the session's own conversation at or after its end. */
 export function breaksOf(sessions: SessionView[]): Break[] {
   return sessions.flatMap((session) => {
-    const own = session.timelines.flatMap((t) => t.requests).sort((a, b) => a.ts - b.ts || a.logIndex - b.logIndex);
     const name = sessionName(session);
-    return session.awayGaps.flatMap((gap): Break[] => {
-      if (gap.end === null) return [];
-      const rewrite = own[firstAtOrAfter(own, gap.end)]?.rewrite;
+    return returnsOf(session).map(({ at, awayMs, busy, rewrite }): Break => {
       const isColdReturn = rewrite?.cause === 'expiry';
-      return [{ durationMs: gap.end - gap.start, end: gap.end, busy: gap.busy, isColdReturn, tokens: isColdReturn ? rewrite.tokens : 0, session: name }];
+      return { durationMs: awayMs, end: at, busy, isColdReturn, tokens: isColdReturn ? rewrite.tokens : 0, session: name };
     });
   });
 }

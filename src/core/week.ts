@@ -1,5 +1,5 @@
 // Pure: the returns of the last 7 days and which of them found the cache gone cold. Coldness is read from the rewrite the one deciding function already worked out, never estimated from the length of a gap.
-import { MINUTE } from './keepWarm';
+import { above, MINUTE } from './keepWarm';
 import { addMoney, NO_MONEY, type Money } from './pricing';
 import type { Rewrite } from './rewrites';
 import { sessionRequests, type SessionView } from './sessions';
@@ -44,17 +44,18 @@ function isCostlier(a: Costliest, b: Costliest): boolean {
   return x === y ? a.at > b.at : x > y;
 }
 
-/** Every return of the period, each with the rewrite its first request made, when it made one. A return is the human prompt that ended an away gap; a fork's copied prompts are not in the log view. */
-function returnsOf(session: SessionView, from: number, to: number): { at: number; awayMs: number; rewrite: Rewrite | null }[] {
+/** Every closed gap of the session that ended in [from, to], each with the rewrite its first request made, when it made one. A return is the human prompt that ended an away gap; a fork's copied prompts are not in the log view. Home's week and the replay's breaks both read it, so a cold return is one thing. */
+export function returnsOf(session: SessionView, from = -Infinity, to = Infinity): { at: number; awayMs: number; busy: boolean; rewrite: Rewrite | null }[] {
   const inPeriod = session.awayGaps.flatMap((gap, i) => (gap.end !== null && gap.end >= from && gap.end <= to ? [{ gap, end: gap.end, next: session.awayGaps[i + 1] }] : []));
   if (inPeriod.length === 0) return [];
-  const own = session.timelines.flatMap((t) => t.requests).sort((a, b) => a.ts - b.ts);
+  const own = session.timelines.flatMap((t) => t.requests).sort((a, b) => a.ts - b.ts || a.logIndex - b.logIndex);
+  const times = own.map((r) => r.ts);
   // The next gap's opener is the last request of this turn, so it still counts as the first when the turn was one request long.
-  return inPeriod.map(({ gap, end, next }) => ({
-    at: end,
-    awayMs: end - gap.start,
-    rewrite: own.find((r) => r.ts >= end && r.ts <= (next?.start ?? Infinity))?.rewrite ?? null,
-  }));
+  return inPeriod.map(({ gap, end, next }) => {
+    // Times are whole milliseconds, so the first one above end - 1 is the first at or after end.
+    const first = own[above(times, end - 1)];
+    return { at: end, awayMs: end - gap.start, busy: gap.busy, rewrite: first && first.ts <= (next?.start ?? Infinity) ? first.rewrite : null };
+  });
 }
 
 /** The week before `now`, both ends included, over the sessions' own conversations: subagent runs have no returns. */
