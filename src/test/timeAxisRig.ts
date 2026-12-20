@@ -11,9 +11,9 @@ import { attrOf, bothSheets, compoundCovers, declared, elementAt, elementOf, ele
 // data-tip, what ChartTips spreads onto each mark. Positions are shares of the chart's width, so they are read as
 // the percentages the drawing is given.
 
-/** A break of so many minutes that ended at 20:00 UTC; a warm return that was not busy unless the patch says otherwise. */
-export function brk(minutes: number, patch: Partial<Break> = {}): Break {
-  return { end: T0 + 600 * MIN, durationMs: minutes * MIN, busy: false, isColdReturn: false, tokens: 0, session: 'sess-1', ...patch };
+/** A break of so many minutes that ended at 20:00 UTC, or that many minutes after it when `endsAfter`; a warm return that was not busy unless the patch says otherwise. */
+export function brk(minutes: number, patch: Partial<Break> = {}, endsAfter = false): Break {
+  return { end: T0 + 600 * MIN + (endsAfter ? minutes * MIN : 0), durationMs: minutes * MIN, busy: false, isColdReturn: false, tokens: 0, session: 'sess-1', ...patch };
 }
 
 export const dot = (key: string, minutes: number, kind: DotKind = 'warm'): AxisDot => ({ key, minutes, kind, name: `${kind} qx`, tip: `tip ${key}` });

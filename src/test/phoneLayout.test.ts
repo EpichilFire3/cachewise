@@ -5,7 +5,8 @@ import { BreakDots } from '../ui/components/BreakDots';
 import { LineChart } from '../ui/components/LineChart';
 import type { AxisDot } from '../ui/components/TimeAxis';
 import { ZoneStrip } from '../ui/components/ZoneStrip';
-import { bothSheets, declared, elementAt, elementOf, firstOpenTag, openAncestors, ownRules, rulesCovering, sheetRules } from './theme';
+import { drawingStart } from './timeAxisRig';
+import { bothSheets, declared, elementOf, firstOpenTag, openAncestors, ownRules, rulesCovering, sheetRules } from './theme';
 
 // Ticket #58: layout faults the visual audit does not measure. The browser's layout is absent here, so each is
 // read as the rule, or the markup, that prevents it. The charts on the shared time axis keep to their panel
@@ -54,13 +55,13 @@ describe('layout on a narrow screen', () => {
   ])('fits the $name to its panel, with no sideways scroll, no least width and no scaled text', ({ chart }) => {
     const markup = renderToStaticMarkup(chart);
     // The outermost drawing that holds a mark: the legend's own shapes hold none.
-    const at = [...markup.matchAll(/<svg\b/g)].map((m) => m.index ?? 0).find((start) => elementAt(markup, start).includes('data-tip='));
-    const tag = at === undefined ? '' : firstOpenTag(markup.slice(at));
+    const at = drawingStart(markup);
+    const tag = firstOpenTag(markup.slice(at));
     const least = declared(rulesCovering(elementOf(tag), undefined, undefined, bothSheets), ['min-width', 'min-inline-size']).at(-1) ?? '0';
 
     expect({
       drawn: tag !== '',
-      scrolls: openAncestors(markup, at ?? 0).some((e) => e.classes.includes('scroll')),
+      scrolls: openAncestors(markup, at).some((e) => e.classes.includes('scroll')),
       least: /^(?:0(?:px|rem)?|auto)$/.test(least) ? 'none' : least,
       scaled: /\sviewBox=/i.test(tag),
     }).toEqual({ drawn: true, scrolls: false, least: 'none', scaled: false });

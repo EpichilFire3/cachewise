@@ -9,9 +9,9 @@ import { CumulativeChart, OutlastChart } from '../ui/screens/ReplayCharts';
 import { NoCachingSentence } from '../ui/screens/ReplaySentences';
 import { inMode, someWorkingHolds, unshown, workingsIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
-import { T0 } from './jsonl';
-import { chartsOf, MIN, nonBusyGaps, PREFIX, replay } from './replayFixtures';
+import { chartsOf, nonBusyGaps, PREFIX, replay } from './replayFixtures';
 import { said } from './statementText';
+import { brk } from './timeAxisRig';
 
 // Spec Behaviour 21 and 18: the Replay screen draws a cumulative line per policy ("No chart draws no
 // caching", ticket #71 Behaviour 8: a sentence states it) and the value of the next ping with its zero line.
@@ -40,14 +40,10 @@ function marks(markup: string): number {
   return (markup.match(/\sdata-tip="/g) ?? []).length;
 }
 
-/** A break that ended after so many minutes; a cold return reads PREFIX tokens again. */
-function brk(minutes: number, patch: Partial<Break> = {}): Break {
-  return { end: T0 + 600 * MIN + minutes * MIN, durationMs: minutes * MIN, busy: false, isColdReturn: false, tokens: 0, session: 'sess-1', ...patch };
-}
-
-const WARM = brk(3);
-const COLD = brk(10, { isColdReturn: true, tokens: PREFIX });
-const BUSY = brk(20, { busy: true });
+// A break that ended after so many minutes (the rig's brk with endsAfter); a cold return reads PREFIX tokens again.
+const WARM = brk(3, {}, true);
+const COLD = brk(10, { isColdReturn: true, tokens: PREFIX }, true);
+const BUSY = brk(20, { busy: true }, true);
 
 const outlast = (breaks: Break[]): string => renderToStaticMarkup(createElement(OutlastChart, { breaks }));
 
@@ -105,7 +101,7 @@ describe('Replay charts markup', () => {
     const { charts, median } = chartsOf(nonBusyGaps());
 
     const unmarked = await accessibleRows(zones(charts, [], median));
-    const marked = await accessibleRows(zones(charts, [brk(10), brk(60), brk(200)], median));
+    const marked = await accessibleRows(zones(charts, [brk(10, {}, true), brk(60, {}, true), brk(200, {}, true)], median));
 
     expect(marked - unmarked).toBeGreaterThanOrEqual(3);
   });
@@ -163,16 +159,6 @@ describe('Chart primitives markup', () => {
     const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/LineChart')).LineChart, { title: 'Line', series, formatX, formatY });
 
     expect(await regularUnshown(chart, ['POINT-TIP-A', 'POINT-TIP-B'])).toEqual([]);
-  });
-
-  it("shows every mark's tip as its hover", async () => {
-    const marks = [
-      { x: 3, tip: 'MARK-TIP-3' },
-      { x: 7, tip: 'MARK-TIP-7' },
-    ];
-    const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/LineChart')).LineChart, { title: 'Line', series, formatX, formatY, marks });
-
-    expect(await regularUnshown(chart, ['MARK-TIP-3', 'MARK-TIP-7'])).toEqual([]);
   });
 
   it('draws something more when the zero line is asked for', () => {

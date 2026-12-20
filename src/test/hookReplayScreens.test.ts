@@ -7,6 +7,8 @@ import type { ReplayResponse, SettingsResponse } from '../server/app';
 import { HookLine, HookReplay } from '../ui/screens/HookReplay';
 import { Replay } from '../ui/screens/Replay';
 import { Shell } from '../ui/Shell';
+import { inMode, workingsIn } from './chartTipsRig';
+import { restoreStorage } from './displayModeRig';
 import { getJson, loadFixture, removeTempDirs } from './jsonl';
 import { textOf } from './liveFixtures';
 import { chartsOf, MIN, nonBusyGaps, PRICES, workingSession } from './replayFixtures';
@@ -17,6 +19,8 @@ import { liveResponse, NOW } from './shellFixtures';
 // Settings shows under the hook's timing. The figures of M = 10 are those of the Behaviour 10 example.
 
 afterEach(async () => {
+  restoreStorage();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   await removeTempDirs();
 });
@@ -127,6 +131,42 @@ describe('HookReplay', () => {
     const text = textOf(render(createElement(HookReplay, { hook: hookAt(10, 29) })));
 
     expect({ count: /\b29\b/.test(text), noPrice: text.includes('no price') }).toEqual({ count: true, noPrice: true });
+  });
+});
+
+// Failure 40: "Counts of one read in the singular: "1 break", "1 session", "1 notification"." A count of one is never
+// followed by a plural noun, in the line that says how many gaps have no price or in the tip of a count.
+describe('a count of one', () => {
+  const PLURAL_ONE = /(?<![\d.,$])1 (?:gaps|breaks|sessions|notifications|returns|requests|models|near misses)\b/;
+  const LONE_ONE = /(?<![\d.,$])1(?![\d,]|\.\d)/;
+
+  /** A row whose every count is one: 1 notification, 1 near miss, 1 in the ceiling. */
+  const ONES: HookRow = {
+    ...TEN,
+    notifies: 3,
+    perDay: 1,
+    nearMisses: { count: 1, money: point(0.5), tokens: 50_000, pricedTokens: 50_000 },
+    ceiling: { count: 1, money: point(0.5), tokens: 50_000, pricedTokens: 50_000 },
+    backInTime: 1,
+    neverResumed: 1,
+  };
+
+  it('reads one gap with no price in the singular on the notify screen', () => {
+    const markup = render(createElement(HookReplay, { hook: hookAt(10, 1) }));
+
+    const text = textOf(markup);
+    const line = textOf(withoutPopovers(markup)).split(/(?<=[.?!])\s+/).find((sentence) => sentence.includes('no price')) ?? '';
+    expect({ line: LONE_ONE.test(line), plural: PLURAL_ONE.exec(text)?.[0] }).toEqual({ line: true, plural: undefined });
+  });
+
+  it('reads the tip of a count of one in the singular in the cells of the table', async () => {
+    const hook: Hook = { ...hookAt(10), rows: [ONES] };
+    const build = async (): Promise<ReactElement> => createElement((await import('../ui/screens/HookReplay')).HookReplay, { hook });
+
+    const workings = await inMode('regular', build, (page) => workingsIn(page.root));
+
+    const text = workings.join('\n').toLowerCase();
+    expect({ opened: workings.length > 0, one: LONE_ONE.test(text), plural: PLURAL_ONE.exec(text)?.[0] }).toEqual({ opened: true, one: true, plural: undefined });
   });
 });
 

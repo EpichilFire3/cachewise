@@ -104,4 +104,34 @@ describe('the table at 40rem and below', () => {
       unlabelled: labelsIn.map((text) => LABELS.filter((label) => !text.includes(label))),
     }).toEqual({ blocks: [true, true], unlabelled: [[], []] });
   });
+
+  // Behaviour 21: "at 40rem and below each row becomes a block of labelled values", so above 40rem the rows are table
+  // rows: no rule outside the 40rem query, whatever its width, makes a row or a cell a block.
+  it('stacks the rows at no width but 40rem', () => {
+    const markup = markupOf(hookOf([OTHER, CURRENT], 21));
+    const cells = tagsOf(markup, /<t[rd]\b[^>]*>/g);
+    const elsewhere = bothSheets.filter((rule) => !NARROW(rule) && (rule.media === null || /max-width|width\s*<=/.test(rule.media)));
+
+    const displays = cells.flatMap(({ chain }) => declared(elsewhere.filter((rule) => rule.selectors.some((selector) => selects(selector, chain))), ['display']));
+
+    expect({ cells: cells.length > 0, stacking: displays.filter((value) => /^(?:block|grid|flex)$/.test(value)) }).toEqual({ cells: true, stacking: [] });
+  });
+
+  // Behaviour 21: "At 1440 wide no column is cut off or scrolled". Read as rules: no rule gives the table or a cell a
+  // width or least width that is not its panel's, or hides what overflows a cell.
+  it('keeps the table within its panel at any wider width', () => {
+    const markup = markupOf(hookOf([OTHER, CURRENT], 21));
+    const table = tagsOf(markup, /<table\b[^>]*>/g);
+    const cells = tagsOf(markup, /<t[rdh]\b[^>]*>/g);
+    const outside = bothSheets.filter((rule) => !NARROW(rule));
+    const reaching = (chains: ReturnType<typeof tagsOf>, props: string[]): string[] =>
+      chains.flatMap(({ chain }) => declared(outside.filter((rule) => rule.selectors.some((selector) => selects(selector, chain))), props));
+
+    expect({
+      table: table.length,
+      widths: reaching(table, ['width', 'inline-size']).filter((value) => !/^(?:100%|auto)$/.test(value)),
+      least: reaching(table, ['min-width', 'min-inline-size']).filter((value) => !/^(?:0(?:px|rem)?|auto|none)$/.test(value)),
+      clipped: reaching(cells, ['overflow', 'overflow-x']).filter((value) => /hidden|clip/.test(value)),
+    }).toEqual({ table: 1, widths: [], least: [], clipped: [] });
+  });
 });

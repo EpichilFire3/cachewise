@@ -172,12 +172,11 @@ describe('shell stylesheet', () => {
         ],
       },
     ];
-    const marks = [{ x: 3, tip: 'm1' }];
     const formatX = (x: number) => `${x} min`;
     const formatY = (y: number) => `${y} usd`;
     const chart = new Set([
       ...classNames(renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold: 1 }))),
-      ...classNames(renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY, marks, zeroLine: true }))),
+      ...classNames(renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY, zeroLine: true }))),
     ]);
 
     expect(selectorClasses(shellCss).filter((c) => chart.has(c))).toEqual([]);

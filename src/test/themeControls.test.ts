@@ -12,7 +12,8 @@ import { Sessions } from '../ui/screens/Sessions';
 import { textOf } from './liveFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { buttonsIn, compoundCovers, declared, elementAt, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
+import { drawingStart } from './timeAxisRig';
+import { buttonsIn, compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
 import { buttonInCell, buttonWith, detailMarkup, liveCard, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
@@ -57,11 +58,8 @@ function breakDotsMarkup(): string {
   return renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots: DOTS, busyCold: 1 }));
 }
 
-/** The chart's drawing: the outermost svg that holds a mark, so a shape of the legend is not read as it. */
-function drawingOf(markup: string): El {
-  const at = [...markup.matchAll(/<svg\b/g)].map((m) => m.index ?? 0).find((start) => elementAt(markup, start).includes('data-tip='));
-  return elementOf(at === undefined ? '' : firstOpenTag(markup.slice(at)));
-}
+/** The chart's drawing: the outermost svg that holds a mark (the rig's drawingStart), so a shape of the legend is not read as it. */
+const drawingOf = (markup: string): El => elementOf(firstOpenTag(markup.slice(drawingStart(markup))));
 
 function lineChartMarkup(): string {
   return renderToStaticMarkup(

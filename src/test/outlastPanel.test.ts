@@ -145,6 +145,21 @@ describe('the working of the figures', () => {
     expect({ figures: workings.length > 0, unopened: workings.filter((working) => (working ?? '').trim() === '') }).toEqual({ figures: true, unopened: [] });
   });
 
+  // Seven breaks, so that the count of breaks is the one figure that reads 7: 5 outlasted 5 minutes, 3 outlasted an hour, 1 came back cold.
+  it('opens a working on hover of the count of breaks in the outlast sentence', async () => {
+    const seven = [brk(2), brk(3), brk(6, COLD), brk(7), brk(61), brk(62), brk(90, { busy: true })];
+    const build = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplaySentences')).OutlastSentence, { breaks: seven });
+
+    const workings = await inMode('regular', build, async (page) => {
+      const counts = triggersIn(page.root).filter(({ element }) => /(?<![\d.,])7(?![\d.,])/.test(element.textContent ?? ''));
+      const opened: (string | null)[] = [];
+      for (const trigger of counts) opened.push(await hoverWorking(trigger));
+      return opened;
+    });
+
+    expect({ figure: workings.length > 0, unopened: workings.filter((working) => (working ?? '').trim() === '') }).toEqual({ figure: true, unopened: [] });
+  });
+
   it.each(each)('prints no working inside a paragraph of the $name in Accessible', async ({ build }) => {
     const found = await inMode('accessible', build, (page) => ({
       printed: listsIn(page.root).length > 0,

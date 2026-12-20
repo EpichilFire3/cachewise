@@ -1,14 +1,13 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PriceFile } from '../core/pricing';
-import { buildCharts } from '../core/replayCharts';
 import { CumulativeChart, NextPingChart } from '../ui/screens/ReplayCharts';
 import { hoverWorking, inMode, triggersIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 import { textOf } from './liveFixtures';
-import { chartsOf, nonBusyGaps, PREFIX, PRICE, replay, REPLAY_MODEL } from './replayFixtures';
+import { chartsOf, nonBusyGaps, replay } from './replayFixtures';
 import { tableHeaded } from './statementText';
+import { cheapReads } from './timeAxisRig';
 
 // Spec e2-tokens-first Behaviour 19, with 7 for the value cells: what the three cost charts of Replay say in a
 // tip, a value cell, a drawn label and an axis tick. PRICE: $1 per million input, $5 output, write 5m x1.25,
@@ -21,20 +20,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** A read at half PRICE's: the fixed pings are then the cheapest just past an hour, and the zones have a ping zone. */
-const CHEAP_READS: PriceFile = { [REPLAY_MODEL]: { ...PRICE, readMult: 0.05 } };
-
 type Build = () => Promise<ReactElement>;
 
 // Each is built after the mode is in storage, from modules loaded afresh.
 const cumulative: Build = async () => createElement((await import('../ui/screens/ReplayCharts')).CumulativeChart, { replay: replay() });
 /** The zones alone, with no break drawn on them: a break's dot is not priced. */
 const zones: Build = async () => createElement((await import('../ui/screens/ReplayCharts')).ZonesChart, { ...chartsOf(nonBusyGaps()), breaks: [] });
-const pingZones: Build = async () => {
-  const charts = buildCharts([], [{ prefix: PREFIX, model: REPLAY_MODEL }], CHEAP_READS);
-  if (charts.median === null) throw new Error('the charts carry no median prefix');
-  return createElement((await import('../ui/screens/ReplayCharts')).ZonesChart, { charts, breaks: [], median: charts.median });
-};
+/** The zones at the rig's cheap reads (timeAxisRig.ts): the fixed pings are then the cheapest just past an hour. */
+const pingZones: Build = async () => createElement((await import('../ui/screens/ReplayCharts')).ZonesChart, { ...cheapReads(), breaks: [] });
 const nextPing: Build = async () => createElement((await import('../ui/screens/ReplayCharts')).NextPingChart, chartsOf(nonBusyGaps()));
 
 /** The working each drawn element of the chart opens on hover; a figure in the text beside the chart is not one. */

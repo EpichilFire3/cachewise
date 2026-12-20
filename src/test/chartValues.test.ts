@@ -58,10 +58,9 @@ const formatX = (x: number): string => `${x} qxmin`;
 const formatY = (y: number): string => `${y} qyusd`;
 
 const POINT_TIPS = ['point inputs qa1', 'point inputs qa2', 'point inputs qa3'];
-const MARK_TIPS = ['mark inputs qb1', 'mark inputs qb2'];
 const MARKER_TIP = 'marker inputs qc1';
 
-/** Two series, the second of one point; two marks; one marker. */
+/** Two series, the second of one point; one marker. */
 async function line(): Promise<ReactElement> {
   const { LineChart } = await import('../ui/components/LineChart');
   return createElement(LineChart, {
@@ -79,10 +78,6 @@ async function line(): Promise<ReactElement> {
     ],
     formatX,
     formatY,
-    marks: [
-      { x: 3, tip: 'mark inputs qb1' },
-      { x: 7, tip: 'mark inputs qb2' },
-    ],
     marker: { x: 10, y: 2, label: 'Marker qx', tip: MARKER_TIP },
   });
 }
@@ -179,7 +174,6 @@ function accessibleTabled(page: ModePage): { hovers: string[]; tabled: boolean }
 describe('line chart', () => {
   const rows: { what: string; tips: string[] }[] = [
     { what: "every point's inputs, in each series", tips: POINT_TIPS },
-    { what: "every mark's inputs", tips: MARK_TIPS },
     { what: "the marker's inputs", tips: [MARKER_TIP] },
   ];
 

@@ -16,6 +16,7 @@ import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { SCREENS, shellScreen } from './shellScreens';
+import { drawingStart } from './timeAxisRig';
 import {
   bothSheets,
   chartElement,
@@ -321,11 +322,8 @@ describe('charts', () => {
     { key: 'd2', minutes: 20, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP' },
   ];
 
-  /** The outermost svg that holds a mark, its attribute values read: the legend's own shapes hold none. */
-  function drawingOf(markup: string): El {
-    const at = [...markup.matchAll(/<svg\b/g)].map((m) => m.index ?? 0).find((start) => elementAt(markup, start).includes('data-tip='));
-    return elementWithValues(at === undefined ? '' : firstOpenTag(markup.slice(at)));
-  }
+  /** The outermost svg that holds a mark (the rig's drawingStart), its attribute values read. */
+  const drawingOf = (markup: string): El => elementWithValues(firstOpenTag(markup.slice(drawingStart(markup))));
 
   const charts: { name: string; el: () => El }[] = [
     { name: 'break dots', el: () => drawingOf(renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold: 0 }))) },

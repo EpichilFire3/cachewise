@@ -5,7 +5,7 @@ import type { Break } from '../core/breaks';
 import { BreakDots } from '../ui/components/BreakDots';
 import { type AxisDot, type DotKind, DotLegend, layoutDots } from '../ui/components/TimeAxis';
 import { ZoneStrip, type ZoneBar } from '../ui/components/ZoneStrip';
-import { AXIS_TICKS, axisShare, breakShare, DOT_PX, LEVEL_PX, OVER_LABEL, SLOTS, UNDER_LABEL } from '../ui/lib/timeAxis';
+import { AXIS_TICKS, axisShare, breakShare, LEVEL_PX, OVER_LABEL, SLOTS, UNDER_LABEL } from '../ui/lib/timeAxis';
 import { OutlastChart } from '../ui/screens/ReplayCharts';
 import { inMode, triggersIn, unshown } from './chartTipsRig';
 import { settle } from './detailsRig';
@@ -87,20 +87,31 @@ describe('the time axis', () => {
 });
 
 describe('the stack of dots', () => {
-  const dotsOf = (minutes: number[]): AxisDot[] => minutes.map((m, k) => dot(`d${k}`, m));
+  const dotsOf = (minutes: number[], kind: DotKind = 'warm'): AxisDot[] => minutes.map((m, k) => dot(`d${k}`, m, kind));
 
-  // On a screen 390 wide the chart is narrower than 390 pixels, so two dots that cover each other here do so there.
-  const histories: { what: string; minutes: number[] }[] = [
-    { what: '30 breaks of one length', minutes: times(30, 10) },
-    { what: '40 breaks half a minute apart', minutes: Array.from({ length: 40 }, (_, k) => 10 + k / 2) },
-    { what: '5 breaks in each slot', minutes: [...times(5, 0.5), ...times(5, 600)] },
+  // Spec e4 Behaviour 17: "no dot covers another"; Behaviour 35: the chart fits its panel at any width. A 390 px
+  // viewport leaves a chart about 300 px wide. A cold diamond is about 9.6 px across and a busy square, with its 2 px
+  // stroke, about 8.8 px; both shrink with the scale once the stack passes 12 rows, as the rows do.
+  const CHART_PX = 300;
+  const DIAMOND_PX = 9.6;
+  const SQUARE_PX = 8.8;
+
+  const histories: { what: string; minutes: number[]; kind: DotKind; shape: number }[] = [
+    { what: '30 cold breaks of one length', minutes: times(30, 10), kind: 'cold', shape: DIAMOND_PX },
+    { what: '40 cold breaks half a minute apart', minutes: Array.from({ length: 40 }, (_, k) => 10 + k / 2), kind: 'cold', shape: DIAMOND_PX },
+    { what: '5 cold breaks in each slot', minutes: [...times(5, 0.5), ...times(5, 600)], kind: 'cold', shape: DIAMOND_PX },
+    { what: '30 busy breaks of one length', minutes: times(30, 10), kind: 'busy', shape: SQUARE_PX },
+    { what: '24 busy breaks of one length, drawn at half size', minutes: times(24, 10), kind: 'busy', shape: SQUARE_PX },
+    { what: '40 busy breaks half a minute apart', minutes: Array.from({ length: 40 }, (_, k) => 10 + k / 2), kind: 'busy', shape: SQUARE_PX },
   ];
 
-  it.each(histories)('covers no dot with another for $what', ({ minutes }) => {
-    const { dots, scale } = layoutDots(dotsOf(minutes));
+  it.each(histories)('covers no dot with another for $what', ({ minutes, kind, shape }) => {
+    const { dots, scale } = layoutDots(dotsOf(minutes, kind));
 
     const covering = dots.flatMap((a, i) =>
-      dots.slice(i + 1).filter((b) => (Math.abs(a.share - b.share) / 100) * 390 < DOT_PX * scale && Math.abs(a.level - b.level) * LEVEL_PX < DOT_PX),
+      dots
+        .slice(i + 1)
+        .filter((b) => (Math.abs(a.share - b.share) / 100) * CHART_PX < shape * scale && Math.abs(a.level - b.level) * LEVEL_PX * scale < shape * scale),
     );
     expect({ dots: dots.length, covering: covering.length }).toEqual({ dots: minutes.length, covering: 0 });
   });
