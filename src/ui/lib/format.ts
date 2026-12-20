@@ -54,9 +54,11 @@ export function formatDuration(ms: number): string {
 /** A whole number of minutes in words, in the singular at one: 1 minute, 10 minutes. */
 export const formatMinuteCount = (m: number): string => `${m} ${m === 1 ? 'minute' : 'minutes'}`;
 
-/** The end of a stretch of gap lengths in words: 13.5 minutes, 1 minute, 1 hour, 8 hours. */
+/** The end of a stretch of gap lengths in words: 13.5 minutes, 1 minute, 1 hour, 8 hours, and over an hour as elsewhere, 1 h 48 min. */
 export function formatEdge(minutes: number): string {
   if (minutes >= 60 && minutes % 60 === 0) return `${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`;
+  if (minutes > 60 && Number.isInteger(minutes)) return formatDuration(minutes * MINUTE);
+  if (minutes > 60) return `${Math.floor(minutes / 60)} h ${Number((minutes % 60).toFixed(1))} min`;
   const shown = Number(minutes.toFixed(1));
   return `${shown} ${shown === 1 ? 'minute' : 'minutes'}`;
 }
