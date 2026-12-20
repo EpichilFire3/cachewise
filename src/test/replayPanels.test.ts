@@ -94,8 +94,8 @@ describe('requests with no price beside priced ones', () => {
 
     const text = said(screenOf(replayed(twoWrites(), one)));
 
-    const note = text.split(/(?<=[.?!])\s+/).find((sentence) => sentence.includes('no price')) ?? '';
-    expect({ note: /(?<![\d.,$])1(?![\d,]|\.\d)/.test(note), plural: /(?<![\d.,$])1 (?:gaps|breaks|sessions|notifications|returns|requests|models)\b/.exec(text)?.[0] }).toEqual({
+    // The note is the sentence that counts requests before "no price" (the no-caching sentence counts tokens, not requests).
+    expect({ note: /(?<![\d.,$])1(?![\d,]|\.\d)[^.]*\bno price\b/.test(text), plural: /(?<![\d.,$])1 (?:gaps|breaks|sessions|notifications|returns|requests|models)\b/.exec(text)?.[0] }).toEqual({
       note: true,
       plural: undefined,
     });
