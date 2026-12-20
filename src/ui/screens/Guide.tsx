@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { causeName } from '../../core/wording';
 import { Column } from '../components/Column';
 import { GuideHeading } from '../components/GuideHeading';
 import { GUIDE_SECTIONS, guideHeadingId, routeFragment, type GuideSection } from '../lib/route';
@@ -11,11 +12,14 @@ const GLOSSARY: [term: string, definition: string][] = [
   ['Away gap', "The time from a reply that ends the agent's turn (it is waiting for you) to your next prompt in that session. Wakeups do not end it."],
   ['Wakeup', 'A request inside an away gap that none of your prompts caused. Its cause is a task notification, a subagent hand-back, a scheduled wakeup or other.'],
   ['Rewrite', 'Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least 2,000 tokens.'],
-  ['Rewrite cause', "Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown. Recorded when Claude Code's log names it, worked out otherwise. Not the cause of a wakeup."],
+  ['Rewrite cause', "Why a rewrite happened: compaction (read as Conversation compacted), expiry (Cache timed out), model switch (Model changed), early prefix change (Start of the prompt changed, with what changed) or unknown (Cause not found, with its reason). Recorded when Claude Code's log names it, worked out otherwise. Not the cause of a wakeup."],
+  ['Break', 'An away gap that has ended: the time from a reply that ended the turn to your next prompt.'],
   ['Return', 'The human prompt that ends an away gap: the moment you come back to a waiting session. Home counts the returns of the last 7 days.'],
-  ['Cold return', 'A return whose first request made a rewrite because the cache window had run out: you came back after the cache had gone cold. A return after a compaction or a wakeup is judged by the same request.'],
+  ['Cold return', 'A return (the prompt that ends a break) whose first request made a rewrite because the cache window had expired: you came back after the cache had gone cold. A return after a compaction or a wakeup is judged by the same request.'],
   ['Read from scratch', 'What Home and the time-away slider say when a cold return makes Claude Code read the whole conversation again. The technical word is rewrite; "re-read" is the cheap read of a warm cache.'],
   ['Connected', 'What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Kept in memory only, so a restart waits for the next post.'],
+  ['Verdict', "One sentence that answers a screen's question from the loaded history and names how much history it rests on."],
+  ['Tie', 'Two costs that differ by at most 2% of what was actually paid. A choice beats what you did only when it costs less by more than a tie.'],
   ['Policy', 'A rule for what happens to a cache timeline across gaps, such as always the 5-minute window, always the 1-hour window, or keep-warm pings. Replays compare policies.'],
   ['Replay', 'Pricing past cache timelines again as if a given policy had been in force.'],
   ['Break-even', "Where a ping pays for itself: the chance you come back, times the penalty it avoids, equals the ping's cost."],
@@ -108,7 +112,7 @@ export function Guide({ section }: { section?: GuideSection }) {
           <li>Claude Code hook route lets a hook event make cachewise read the log early.</li>
           <li>Notify hook sends a notification the chosen number of minutes before a cache goes cold, with the wake cost.</li>
           <li>Notify channel picks the browser or Windows for that notification, and the other when it cannot deliver.</li>
-          <li>Rewrite alerts notify you when a new request rewrites 20,000 tokens or more for a model switch, an early prefix change or an unknown cause.</li>
+          <li>Rewrite alerts notify you when a new request rewrites 20,000 tokens or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}.</li>
         </ul>
       </Section>
       <Section id="glossary">

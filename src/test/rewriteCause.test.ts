@@ -292,10 +292,10 @@ const rw = (fields: Partial<Rewrite>): Rewrite => ({
 });
 
 describe('causeLabel', () => {
-  // Behaviour 10 quotes both wordings.
+  // Behaviour 10 quotes both reasons; ticket #73, Behaviour 32 puts "Cause not found: " before them.
   const rows: { name: string; rewrite: Rewrite; label: string }[] = [
-    { name: 'an unknown cause with a record missing', rewrite: rw({ isDetailMissing: true }), label: 'unknown: the log lacks the detail' },
-    { name: 'an unknown cause with both records and no change', rewrite: rw({ isDetailMissing: false }), label: 'unknown: nothing in the request changed' },
+    { name: 'an unknown cause with a record missing', rewrite: rw({ isDetailMissing: true }), label: 'cause not found: the log lacks the detail' },
+    { name: 'an unknown cause with both records and no change', rewrite: rw({ isDetailMissing: false }), label: 'cause not found: nothing in the request changed' },
   ];
 
   it.each(rows)('reads "$label" for $name', ({ rewrite: r, label }) => {

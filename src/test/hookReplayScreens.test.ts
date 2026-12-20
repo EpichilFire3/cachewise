@@ -9,11 +9,11 @@ import { Replay } from '../ui/screens/Replay';
 import { Shell } from '../ui/Shell';
 import { getJson, loadFixture, removeTempDirs } from './jsonl';
 import { textOf } from './liveFixtures';
-import { MIN, PRICES, workingSession } from './replayFixtures';
+import { chartsOf, MIN, nonBusyGaps, PRICES, workingSession } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 import { liveResponse, NOW } from './shellFixtures';
 
-// Spec Behaviour 9 and 10, Failure 38 and 39: the table that ends the Replay screen and the one line
+// Spec Behaviour 9 and 10, Failure 38 and 39: the notify-before-cold table of the Replay screen and the one line
 // Settings shows under the hook's timing. The figures of M = 10 are those of the Behaviour 10 example.
 
 afterEach(async () => {
@@ -177,14 +177,21 @@ describe('no away gap', () => {
 });
 
 describe('Replay screen', () => {
-  it('ends with the hook replay', () => {
+  // Ticket #71 Behaviour 22 to 24. Forty away gaps, so the next-ping chart is drawn.
+  it('puts the hook replay before the two secondary charts', () => {
     const hook = hookAt(10);
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay: replayHistory([workingSession([MIN])], PRICES), hook };
+    const replay = { ...replayHistory([workingSession([MIN])], PRICES), charts: chartsOf(nonBusyGaps()).charts };
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay, hook };
     const section = textOf(render(createElement(HookReplay, { hook }))).trim();
 
     const text = textOf(renderSeeded([[['replay'], response]], createElement(Replay), NOW)).trim();
 
-    expect({ figures: section.includes('$17.75'), end: text.endsWith(section) }).toEqual({ figures: true, end: true });
+    const at = [section, 'when did the difference build up?', 'how long were pings worth sending?'].map((part) => text.indexOf(part));
+    expect({ figures: section.includes('$17.75'), shown: at.every((index) => index >= 0), order: at }).toEqual({
+      figures: true,
+      shown: true,
+      order: [...at].sort((a, b) => a - b),
+    });
   });
 });
 

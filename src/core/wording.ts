@@ -1,8 +1,8 @@
 // Pure: the words and numbers both the interface and the server show, so the Windows notification and the browser one read the same (Behaviour 17).
 import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
-import type { Money, Window } from './pricing';
-import type { AlertRewrite, Rewrite } from './rewrites';
+import { NO_MONEY, type Money, type Window } from './pricing';
+import type { AlertRewrite, Rewrite, RewriteCause } from './rewrites';
 import { tokenTotal, type CostInputs, type RunTask, type TimelineView } from './sessions';
 
 /** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
@@ -20,13 +20,14 @@ export function formatMoney(m: Money, decimals = Math.max(Math.abs(m.low), Math.
 /** A token count to read at a glance, with the unit: 100,503 tokens. */
 export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
 
-/** A token count in millions or thousands, for a cell or a tip that has little room: 80.8k tokens. A count that would round to 1000.0k reads 1.0M. */
-export function formatCompactTokens(n: number): string {
-  if (n < 1000) return formatTokens(n);
+/** A count in millions or thousands for a label with little room: 80.8k. A count that would round to 1000.0k reads 1.0M. */
+export function compactCount(n: number): string {
   const thousands = (n / 1000).toFixed(1);
-  if (n >= 1_000_000 || thousands === '1000.0') return `${(n / 1_000_000).toFixed(1)}M tokens`;
-  return `${thousands}k tokens`;
+  return n >= 1_000_000 || thousands === '1000.0' ? `${(n / 1_000_000).toFixed(1)}M` : `${thousands}k`;
 }
+
+/** A token count in millions or thousands, for a cell or a tip that has little room: 80.8k tokens. */
+export const formatCompactTokens = (n: number): string => (n < 1000 ? formatTokens(n) : `${compactCount(n)} tokens`);
 
 /** A price per million tokens, wherever a rate is shown: $3 per 1M tokens. */
 export const perMillion = (dollars: number): string => `$${dollars} per 1M tokens`;
@@ -75,6 +76,54 @@ export function totalStatement({ cost, tokens, pricedTokens }: CostTotal, option
 /** What a sentence adds after the statement of a total that has priced and unpriced tokens; nothing when it has only one kind (Failure 26). */
 export const unpricedTokens = ({ tokens, pricedTokens }: CostTotal): string =>
   pricedTokens > 0 && tokens > pricedTokens ? `, and ${formatTokens(tokens - pricedTokens)} with no price` : '';
+
+/** A length of time rounded to the minute: 7 min, 4 h 5 min. */
+export function formatDuration(ms: number): string {
+  const minutes = Math.round(ms / MINUTE);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/** The tokens a request or ping wrote to the cache, among the ones its dollars price (Behaviour 18). */
+export const writtenTokens = ({ pricedTokens: t }: CostInputs): number => t.write5m + t.write1h + t.writeUnsplit;
+
+/** A total with the requests and pings it sums, which the difference between two of them is read from. */
+export interface Priced {
+  total: Money;
+  inputs: CostInputs;
+}
+
+/** What a choice wrote and cost against what was paid: the tokens written less actual's, and each end of the dollar range less the same end of actual's. */
+export interface Difference {
+  tokens: number;
+  cost: Money;
+}
+
+export function difference(row: Priced, actual: Priced | undefined): Difference {
+  const [a, b] = [row.total, actual?.total ?? NO_MONEY];
+  return { tokens: writtenTokens(row.inputs) - (actual ? writtenTokens(actual.inputs) : 0), cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
+}
+
+/** The difference as a cell or a bar reads it: the tokens written, then the point dollars, each signed (Behaviour 17, 18). */
+export const shortDifference = ({ tokens, cost }: Difference): string =>
+  `${tokens === 0 ? '' : tokens < 0 ? '-' : '+'}${formatCompactTokens(Math.abs(tokens))} written, ${cost.point < 0 ? '-' : '+'}${usd(Math.abs(cost.point))}`;
+
+/** The two ends of a difference's dollars, the smaller first. */
+export const differenceEnds = ({ cost }: Difference): [number, number] => [Math.min(cost.low, cost.high), Math.max(cost.low, cost.high)];
+
+/**
+ * The difference worded to follow a name and precede "than what you did": "wrote 1,015,085 fewer tokens to the cache (about $2.11 to
+ * $3.30 less at API prices)". The ends are printed smaller amount first. The sentence's own "than what you did" follows it, so equal tokens
+ * read "wrote no more and no fewer tokens", and ends on both sides of zero read "between $0.40 less and $1.10 more".
+ */
+export function differenceSentence(diff: Difference): string {
+  const { tokens, cost } = diff;
+  const [low, high] = differenceEnds(diff);
+  const [near, far] = [Math.min(Math.abs(low), Math.abs(high)), Math.max(Math.abs(low), Math.abs(high))];
+  const decimals = far < 1 ? 4 : 2;
+  const range = low < 0 && high > 0 ? `between ${usd(-low, decimals)} less and ${usd(high, decimals)} more` : `${formatMoney({ point: far, low: near, high: far }, decimals)} ${cost.point < 0 ? 'less' : 'more'}`;
+  const wrote = tokens === 0 ? 'wrote no more and no fewer tokens to the cache' : `wrote ${Math.abs(tokens).toLocaleString('en-US')} ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache`;
+  return `${wrote} (about ${range} at API prices)`;
+}
 
 /** Minutes and seconds, as a countdown reads. */
 export function formatCountdown(ms: number): string {
@@ -151,10 +200,41 @@ export function windowHeading(timeline: Pick<TimelineView, 'requests'>): string 
   return timeline.requests.some((r) => r.tokens.writeUnsplit > 0) ? `window ${NOT_IN_LOG}` : 'no cache write';
 }
 
-/** The rewrite cause as the page words it; an unknown one says which of its two reasons applies. */
+/** What each rewrite cause is called wherever a person reads it; the glossary's term stays in stored and copied data (Behaviour 32, 33). */
+const CAUSE_NAMES: Record<RewriteCause, string> = {
+  compaction: 'Conversation compacted',
+  expiry: 'Cache timed out',
+  'model switch': 'Model changed',
+  'early prefix change': 'Start of the prompt changed',
+  unknown: 'Cause not found',
+};
+
+/** The plain name of a cause alone, for a count of rewrites that have no one change to name. */
+export const causeName = (cause: RewriteCause): string => CAUSE_NAMES[cause];
+
+/** The rewrite cause as the page words it; an early prefix change names what changed and an unknown one says which of its two reasons applies. */
 export function causeLabel(r: Rewrite): string {
-  if (r.cause === 'unknown') return r.isDetailMissing ? 'unknown: the log lacks the detail' : 'unknown: nothing in the request changed';
-  return r.cause === 'early prefix change' ? `early prefix change: ${r.changed.join(', ')}` : r.cause;
+  const name = CAUSE_NAMES[r.cause];
+  if (r.cause === 'unknown') return `${name}: ${r.isDetailMissing ? 'the log lacks the detail' : 'nothing in the request changed'}`;
+  return r.cause === 'early prefix change' ? `${name}: ${r.changed.join(', ')}` : name;
+}
+
+const ADVICE: Record<Exclude<RewriteCause, 'unknown'>, string> = {
+  compaction: 'Nothing to fix: a summary is a new start. Compacting just before a break, while the cache is warm, costs less than compacting after it.',
+  expiry: 'Come back inside the cache window, or use the 1-hour window. Notify before cold, in Settings, can call you back in time.',
+  'model switch': 'Pick the model at the start: each model keeps a cache of its own.',
+  'early prefix change': 'Change tools, MCP servers, the system prompt and settings between sessions, not during one.',
+};
+
+const MISSING_DETAIL = 'A request record is missing, so a change could not be seen. Newer Claude Code versions write them.';
+const NO_CHANGE = 'Both request records show no change, so there is nothing to change on your side.';
+/** The two reasons of an unknown cause given as alternatives, for a total over many rewrites. */
+const EITHER_REASON = 'either a request record is missing, so a change could not be seen, or both records show no change.';
+
+/** The line saying what to do about a cause; an unknown one gives the explanation of its reason, or, when the reason is not known (a total over many rewrites), the two as alternatives. */
+export function causeAdvice(cause: RewriteCause, isDetailMissing?: boolean): string {
+  if (cause !== 'unknown') return ADVICE[cause];
+  return `Nothing to do: ${isDetailMissing === undefined ? EITHER_REASON : isDetailMissing ? MISSING_DETAIL : NO_CHANGE}`;
 }
 
 /** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs as cost statements (Behaviour 17, 21). */

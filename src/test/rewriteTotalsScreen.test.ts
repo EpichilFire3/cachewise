@@ -28,6 +28,15 @@ const SCREEN_NOW = T0 + 6 * HOUR;
 
 const CAUSES: RewriteCause[] = ['compaction', 'expiry', 'model switch', 'early prefix change', 'unknown'];
 
+// Ticket #73, Behaviour 32 and 33: the plain name each cause's row begins with, lower case as textOf gives it.
+const PLAIN_NAMES: Record<RewriteCause, string> = {
+  compaction: 'conversation compacted',
+  expiry: 'cache timed out',
+  'model switch': 'model changed',
+  'early prefix change': 'start of the prompt changed',
+  unknown: 'cause not found',
+};
+
 // Ticket #50, Behaviour 11: each project is named from the working folder its logs record. The fixtures' two
 // log folders record /home/a/work/app and /home/a/oss/app, so their project names read "work/app" and "oss/app".
 const WORKING_FOLDERS: Record<string, string> = { 'proj-a': '/home/a/work/app', 'proj-b': '/home/a/oss/app' };
@@ -63,10 +72,13 @@ function rowsOf(markup: string): Row[] {
 }
 
 function causeRow(markup: string, cause: RewriteCause): Row {
-  const found = rowsOf(markup).find((r) => r.text.startsWith(cause));
-  if (found === undefined) throw new Error(`the screen has no ${cause} row`);
+  const found = rowsOf(markup).find((r) => r.text.startsWith(PLAIN_NAMES[cause]));
+  if (found === undefined) throw new Error(`the screen has no ${PLAIN_NAMES[cause]} row`);
   return found;
 }
+
+/** The text of a cause's row after the cause's name. */
+const afterName = (markup: string, cause: RewriteCause): string => causeRow(markup, cause).text.slice(PLAIN_NAMES[cause].length);
 
 describe('project names', () => {
   // Behaviour 11: two last folders "app" each carry the folder above; the full path is in the popover (Behaviour 16, ticket #49).
@@ -93,7 +105,7 @@ describe('totals table', () => {
   ];
 
   it.each(rows)('shows the $cause row with its number and rewritten tokens', async ({ cause, count, tokens }) => {
-    const text = causeRow(await screenOf(fiveCauses), cause).text.slice(cause.length);
+    const text = afterName(await screenOf(fiveCauses), cause);
 
     expect({ count: count.test(text), tokens: text.includes(tokens) }).toEqual({ count: true, tokens: true });
   });
@@ -112,7 +124,7 @@ describe('totals table', () => {
   const zeroRows: { cause: RewriteCause }[] = [{ cause: 'compaction' }, { cause: 'expiry' }, { cause: 'model switch' }, { cause: 'early prefix change' }];
 
   it.each(zeroRows)('shows the $cause row as zeros when it has no rewrite', async ({ cause }) => {
-    const text = causeRow(await screenOf(oneRewrite), cause).text.slice(cause.length);
+    const text = afterName(await screenOf(oneRewrite), cause);
 
     expect({ zero: /\b0\b/.test(text), otherDigit: /[1-9]/.test(text) }).toEqual({ zero: true, otherDigit: false });
   });
@@ -128,7 +140,7 @@ describe('totals table', () => {
     const markup = await screenOf(fiveCauses);
 
     const says = (cause: RewriteCause): boolean => {
-      const text = causeRow(markup, cause).text.slice(cause.length);
+      const text = afterName(markup, cause);
       return text.includes('log') && text.includes('cost');
     };
     expect(CAUSES.map((cause) => ({ cause, says: says(cause) }))).toEqual([
@@ -171,7 +183,7 @@ describe('no rewrites', () => {
   it('shows none of the five cause rows when no loaded session has a rewrite', async () => {
     const rows = rowsOf(await screenOf(noRewrites));
 
-    expect(rows.filter((r) => CAUSES.some((cause) => r.text.startsWith(cause))).map((r) => r.text)).toEqual([]);
+    expect(rows.filter((r) => CAUSES.some((cause) => r.text.startsWith(PLAIN_NAMES[cause]))).map((r) => r.text)).toEqual([]);
   });
 
   it('does not say no rewrites in these logs when a session has one', async () => {

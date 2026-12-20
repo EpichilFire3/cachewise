@@ -1,5 +1,5 @@
 import type { Week } from '../../core/week';
-import { costStatement, formatTime, formatTokens, sessionName, totalStatement, unpricedTokens } from '../../core/wording';
+import { costStatement, formatDuration, formatTime, formatTokens, sessionName, totalStatement, unpricedTokens } from '../../core/wording';
 import { useReplay, useWeek } from '../api/history';
 import { useLive } from '../api/live';
 import { Column } from '../components/Column';
@@ -7,7 +7,6 @@ import { NoLogs } from '../components/NoLogs';
 import { Setup, setupTimes } from '../components/Setup';
 import { TimeAway, TIME_AWAY_HEADING } from '../components/TimeAway';
 import { Tip } from '../components/Tip';
-import { formatDuration } from '../lib/format';
 import { routeFragment } from '../lib/route';
 
 const OPENING =
