@@ -121,12 +121,13 @@ export function snippetElement(page: ModePage, text: string): FakeElement {
   return found;
 }
 
+/** The snippet's own Copy button: the first one after the snippet in document order. Several snippets share an ancestor, so no ancestor's first button will do. */
 function copyButton(page: ModePage, text: string): FakeElement {
-  for (let node = snippetElement(page, text).parentNode; node !== null; node = node.parentNode) {
-    const button = elementsIn(node).find((e) => e.nodeName === 'BUTTON' && /\bcopy\b/i.test(e.textContent));
-    if (button !== undefined) return button;
-  }
-  throw new Error('no Copy button stands by the snippet');
+  const shown = snippetElement(page, text);
+  const all = elementsIn(page.root);
+  const button = all.slice(all.indexOf(shown) + 1).find((e) => e.nodeName === 'BUTTON' && /\bcopy\b/i.test(e.textContent) && !shown.contains(e));
+  if (button === undefined) throw new Error('no Copy button follows the snippet');
+  return button;
 }
 
 const failed = (): Response => Response.json({ error: 'qx7' }, { status: 500 });
