@@ -16,7 +16,7 @@ const SETTINGS_FILE = (
 
 /** When each step connected, once setup is done: both routes have had a post and the notification (the notify setting alone) is on; otherwise null. */
 export function setupTimes({ receipts, settings }: Pick<LiveResponse, 'receipts' | 'settings'>): { statusLineAt: number; hookAt: number } | null {
-  const { firstHookAt = null, firstStatusLineAt = null } = receipts;
+  const { firstHookAt, firstStatusLineAt } = receipts;
   return firstHookAt !== null && firstStatusLineAt !== null && settings.notifyOn ? { statusLineAt: firstStatusLineAt, hookAt: firstHookAt } : null;
 }
 
@@ -78,7 +78,7 @@ interface StepsProps {
 
 function Steps({ live, permission, turnOn, saveError, isSaving }: StepsProps) {
   const { receipts, settings, demo } = live;
-  const { firstHookAt = null, firstStatusLineAt = null } = receipts;
+  const { firstHookAt, firstStatusLineAt } = receipts;
   const status = (firstAt: number | null) =>
     demo ? 'nothing to connect in the demo' : firstAt === null ? `waiting for the first report since cachewise started at ${formatHourMinute(receipts.startedAt)}` : `connected at ${formatHourMinute(firstAt)}`;
 

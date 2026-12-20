@@ -98,6 +98,7 @@ silence:
 - Home's slider moved past the window: the sentence, the first row of blocks and the marker on the graph are all cold. The audit never moves the slider.
 - Home's cold returns with some or no price: the extra cost is only the priced part, and a return with no price says so. The demo's returns all have a price.
 - Home's setup section after a first report: a step reading "connected at", the one done line with its link to Settings (and the opening's setup link gone), the warning for a post from a session the log folder does not hold, the warning for refused notifications, and the error beside "Turn on the notification". The audit's demo server takes no post and its notification stays off. The demo's own setup, with its line, both snippets and no button, is the default state and the audit renders it.
+- Home's setup section on a server that has had no report and is not the demo: both steps read "waiting for the first report since cachewise started at HH:MM", each with its Copy button, with the "Turn on the notification" button and the line about keeping a tab open. The audit runs on `--demo`, where those are replaced by "nothing to connect in the demo", so it never renders this state.
 - Home's snippet whose clipboard is refused: the text in a box to copy by hand. The audit presses nothing.
 - Home with the live state failing: the setup section says what could not be loaded and shows no snippet; the opening keeps its link.
 - Home with the replay or the week failing: that section says what could not be loaded and the rest shows.
