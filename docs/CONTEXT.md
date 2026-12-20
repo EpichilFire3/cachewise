@@ -22,7 +22,7 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Break.** The interface's plain word for an away gap that has ended. An away gap still open is not a break yet.
 
-**Cold return.** A break whose next request in that session is a rewrite caused by expiry: the cache ran out while the person was away, so the conversation was read again from scratch. A break longer than the cache window is not always one: a wakeup can keep the cache warm or take the rewrite itself.
+**Cold return.** A break whose next request in that session (the return's first request, in the session's own conversation) made a rewrite with the cause expiry: the cache ran out while the person was away, so the conversation was read again from scratch. A break longer than the cache window is not always one: a wakeup can keep the cache warm or take the rewrite itself. A return that a compaction or a wakeup came before is judged by that same request, so it is cold only when that request's own rewrite is an expiry.
 
 **Human prompt.** A user entry typed by the person, as opposed to one the harness injected.
 
@@ -103,8 +103,6 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 **Beat.** One step of the concept walkthrough, with its own caption and its own address.
 
 **Return.** The human prompt that ends an away gap: the moment the person comes back to a waiting session.
-
-**Cold return.** A return whose first request, in the session's own conversation, made a rewrite with the cause expiry: the person came back after the cache had gone cold. A return that a compaction or a wakeup came before is judged by the same request, so it is cold only when that request's own rewrite is an expiry.
 
 **Read from scratch.** How Home, the time-away slider and the first sentence of a Live card say, in plain words, what the next message after the cache went cold does to the conversation. The technical term is rewrite. Not "re-read", which is the cheap read of a warm cache.
 

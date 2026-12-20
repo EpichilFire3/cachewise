@@ -146,7 +146,6 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 .chart { display: block; width: 100%; min-width: 50rem; height: auto; box-sizing: border-box; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .chart .grid { stroke: var(--line); stroke-width: var(--grid-weight); }
 .chart .zero { stroke: var(--fg); stroke-dasharray: 4 3; }
-.chart .mark { stroke: var(--accent); stroke-width: var(--stroke); }
 .chart .axis { fill: var(--muted); font-size: var(--text-small); }
 .chart .line { fill: none; stroke: currentcolor; stroke-width: var(--stroke); }
 .chart .hit { fill: transparent; }
@@ -157,7 +156,6 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 .series-3 { --series: var(--s3); color: var(--series); }
 .series-4 { --series: var(--s4); color: var(--series); }
 .series-5 { --series: var(--s5); color: var(--series); }
-.chart .bar { fill: currentcolor; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space); list-style: none; padding: 0; margin: 0; }
 .legend li { color: var(--fg); }
 .legend .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; background: var(--series); vertical-align: middle; }
@@ -263,3 +261,36 @@ details > .details { margin-top: var(--space-2); }
 .context { font-size: var(--text-h2); font-weight: 600; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
 .shelf { display: grid; gap: var(--gap); }
 .continue-card :is(textarea, input[type='text']), .by-hand textarea { box-sizing: border-box; inline-size: 100%; padding: var(--space-2); font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: var(--radius); }
+.time-axis { display: block; width: 100%; }
+.time-axis .axis { fill: var(--muted); font-size: var(--text-small); }
+.time-axis .grid { stroke: var(--line); stroke-width: var(--grid-weight); }
+.time-axis .rule { stroke: var(--fg); stroke-width: var(--grid-weight); stroke-dasharray: 4 3; }
+.time-axis .slot { fill: var(--head); }
+.time-axis .zone { stroke: var(--fg); stroke-width: var(--grid-weight); }
+.time-axis .zone-nothing { fill: var(--heat-4); }
+.time-axis .zone-oneHour { fill: var(--heat-3); }
+.time-axis .zone-cold { fill: var(--heat-0); }
+.time-axis .zone-pings { fill: none; stroke-dasharray: 4 3; pointer-events: all; }
+.time-axis .zone-label { fill: var(--fg); font-size: var(--text-small); }
+.time-axis .zone:hover, .time-axis .zone:focus, .time-axis .dot:hover, .time-axis .dot:focus { stroke: var(--fg); stroke-width: var(--stroke); }
+.dot-warm { fill: var(--warm); }
+.dot-cold { fill: var(--cold); }
+.dot-busy { fill: none; stroke: var(--uncached); stroke-width: var(--stroke); pointer-events: all; }
+.swatch-dot { vertical-align: middle; }
+@media (max-width: 40rem) {
+  .time-axis .zone-name { display: none; }
+}
+/* Rows are blocks of labelled values wherever the seven columns would not fit the panel: at 40rem and below, up to where the panel is wide enough without the rail, and again while the 15rem rail takes its width (60rem to 69.5rem; past that the main column is at its widest). */
+@media (max-width: 40rem), (max-width: 54.5rem), (min-width: 60rem) and (max-width: 69.5rem) {
+  table.stacked thead { display: none; }
+  table.stacked, .stacked tbody, .stacked tr, .stacked td { display: block; }
+  .stacked tr { padding: var(--space) 0; border-bottom: 1px solid var(--line); }
+  .stacked tbody tr:last-child { border-bottom: 0; }
+  .stacked td { display: flex; justify-content: space-between; gap: var(--space); border-bottom: 0; padding-block: var(--space-1); text-align: end; white-space: normal; }
+  .stacked td::before { content: attr(data-label); flex: none; font-weight: 600; text-align: start; }
+  .stacked tr.working-row { padding: 0; }
+  .stacked .working-row td::before { content: none; }
+}
+td.stake { white-space: normal; min-width: 10rem; }
+table.stacked th.num { white-space: normal; }
+.stake-cost { display: block; }

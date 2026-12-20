@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { replayHistory } from '../core/replay';
 import { buildCharts, type ClosedAway } from '../core/replayCharts';
 import { T0 } from './jsonl';
-import { MIN, PREFIX, PRICES, REPLAY_MODEL, times } from './replayFixtures';
+import { awaySession, MIN, PREFIX, PRICES, REPLAY_MODEL, times } from './replayFixtures';
 
 // Spec Behaviour 17 and 18. PRICE: input 1 and output 5 per million, write 5m x1.25, read x0.1.
 // At the 100,000 median prefix: penalty (1.25 - 0.1) x 100,000 / 1e6 = 0.115; ping cost
@@ -44,41 +45,49 @@ describe('buildCharts', () => {
     expect(charts.median).toBeNull();
   });
 
-  it('draws the break-even curve from 0 to 8 hours', () => {
+  // Spec e4 Behaviour 12: "A zone is a stretch of gap lengths with one cheapest action, taken from the lower
+  // envelope of the three costs the replay computes today for a gap at the median prefix". One gap costs: on the
+  // 5-minute window a read, 0.01, up to 5 minutes and a write, 0.125, past it; on the 1-hour window 0.01 up to an
+  // hour and 0.2 past it; with fixed pings 0.01 and 0.01005 a ping, 13 of them past an hour, 0.14065. A tie goes
+  // to doing nothing first, then to the window.
+  it('splits the gap lengths from 0 to 8 hours into the stretches each cheapest action covers', () => {
     const charts = buildCharts([], atPrefix, PRICES);
 
-    expect([charts.breakEven[0]?.minutes, charts.breakEven[charts.breakEven.length - 1]?.minutes]).toEqual([0, 480]);
+    expect(charts.zones.map(({ action, fromMin, toMin, costs }) => ({ action, fromMin, toMin, costs }))).toEqual([
+      { action: 'nothing', fromMin: 0, toMin: 5, costs: [expect.closeTo(0.01, 9), expect.closeTo(0.01, 9)] },
+      { action: 'oneHour', fromMin: 5, toMin: 60, costs: [expect.closeTo(0.01, 9), expect.closeTo(0.01, 9)] },
+      { action: 'cold', fromMin: 60, toMin: 480, costs: [expect.closeTo(0.125, 9), expect.closeTo(0.125, 9)] },
+    ]);
   });
 
   // Behaviour 16: pings at 4.5 x k minutes; 4.5 x 106 = 477 < 480 < 481.5 = 4.5 x 107.
-  it('counts 106 fixed pings at the 8-hour end of the break-even curve', () => {
+  it('counts 106 fixed pings at the 8-hour end of the last zone', () => {
     const charts = buildCharts([], atPrefix, PRICES);
 
-    expect(charts.breakEven[charts.breakEven.length - 1]?.pings).toBe(106);
+    expect(charts.zones.at(-1)?.pings[1]).toBe(106);
   });
 
-  // A 10-minute non-busy gap is in range, a 20-minute busy gap is not marked, a 9-hour non-busy gap is past 8 hours.
-  const marked = (): ClosedAway[] => [...closedGaps([10 * MIN, 540 * MIN], false), ...closedGaps([20 * MIN], true)];
+  // Spec e4 Behaviour 17: "The chart draws one dot per break". A 10-minute break is on the axis, a 9-hour one is past
+  // its 8 hours, and both are in what the charts draw.
+  const breakMinutes = (): number[] =>
+    replayHistory([awaySession([10 * MIN, 540 * MIN])], PRICES)
+      .breaks.map((b) => b.durationMs / MIN)
+      .sort((a, b) => a - b);
 
-  it('marks the non-busy away gaps within range on the break-even axis', () => {
-    const charts = buildCharts(marked(), atPrefix, PRICES);
-
-    expect(charts.awayMarks).toEqual([10]);
+  it('gives the charts the break within the 8 hours of the axis', () => {
+    expect(breakMinutes().filter((minutes) => minutes <= 480)).toEqual([10]);
   });
 
-  it('counts the non-busy away gaps beyond the break-even range', () => {
-    const charts = buildCharts(marked(), atPrefix, PRICES);
-
-    expect(charts.awayBeyondRange).toBe(1);
+  it('gives the charts the break beyond the 8 hours of the axis', () => {
+    expect(breakMinutes().filter((minutes) => minutes > 480)).toEqual([540]);
   });
 
-  it('counts non-busy and busy away gaps as separate histogram series', () => {
+  it('counts the non-busy away gaps apart from the busy ones', () => {
     const closed = [...closedGaps([3 * MIN, 40 * MIN], false), ...closedGaps([15 * MIN], true)];
 
     const charts = buildCharts(closed, atPrefix, PRICES);
 
-    const sums = charts.histogram.reduce((acc, bin) => ({ nonBusy: acc.nonBusy + bin.nonBusy, busy: acc.busy + bin.busy }), { nonBusy: 0, busy: 0 });
-    expect(sums).toEqual({ nonBusy: 2, busy: 1 });
+    expect(charts.nonBusyCount).toBe(2);
   });
 
   // Behaviour 17 and Failure 45: fewer than 30 entries in the non-busy history give no ping.

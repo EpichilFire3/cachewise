@@ -1,13 +1,14 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Break } from '../core/breaks';
 import { replayHistory } from '../core/replay';
 import { buildCharts, type Charts, type ClosedAway, type MedianPrefix } from '../core/replayCharts';
 import { buildSession, type RequestView, type SessionView } from '../core/sessions';
 import { PARSER_VERSION, type ParsedFile, type RawRequest } from '../core/transcript';
 import type { ReplayResponse } from '../server/app';
 import { LineChart } from '../ui/components/LineChart';
-import { CumulativeChart, HistogramChart } from '../ui/screens/ReplayCharts';
+import { CumulativeChart, OutlastChart } from '../ui/screens/ReplayCharts';
 import { hoverWorking, inMode, someWorkingHolds, triggersIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 import { assistant, HOUR, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
@@ -177,15 +178,14 @@ function hoverHolds(build: () => Promise<ReactElement>, text: string): Promise<b
 }
 
 /**
- * As hoverHolds, but hovering only the chart's curve points (a trigger whose data-tip is not of the
- * `mark-` form, the away marks'), stopping at the first working that holds the text: with 150,000 away
- * marks, a hover of every trigger in document order would not finish, and only the curve points carry the
- * checked date (Round 5 ruling 1).
+ * As hoverHolds, but hovering only the first and the last ten triggers of the document, stopping at the first
+ * working that holds the text: with 150,000 dots, a hover of every trigger would not finish. The zones, at most
+ * a handful, are drawn together before or after the dots, and only they carry the checked date.
  */
-function curveHoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
+function zoneHoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
   return inMode('regular', build, async (page) => {
-    const curve = triggersIn(page.root).filter((trigger) => !String(trigger.element.getAttribute('data-tip') ?? '').startsWith('mark-'));
-    for (const trigger of curve) {
+    const all = triggersIn(page.root);
+    for (const trigger of [...all.slice(0, 10), ...all.slice(-10)]) {
       if ((await hoverWorking(trigger))?.includes(text) === true) return true;
     }
     return false;
@@ -193,8 +193,27 @@ function curveHoverHolds(build: () => Promise<ReactElement>, text: string): Prom
 }
 
 // Ruling 6: 300,000 closed away gaps of 1 to 480 minutes, every other one busy, so 150,000
-// non-busy gaps all inside the break-even curve's 8-hour range; 300,000 priced prefixes of PREFIX.
+// non-busy gaps, all inside the 8 hours of the time axis; 300,000 priced prefixes of PREFIX.
 const AWAY_GAPS = 300_000;
+
+/** The same gaps as breaks, `count` of them. */
+function largeBreaks(count: number): Break[] {
+  return Array.from({ length: count }, (_, k) => ({
+    end: T0 + (k + 1) * 9 * HOUR,
+    durationMs: ((k % 480) + 1) * MIN,
+    busy: k % 2 === 1,
+    isColdReturn: false,
+    tokens: 0,
+    session: 'sess-large',
+  }));
+}
+
+/** How many marks the markup draws: the elements ChartTips gives a tip. */
+function marksIn(markup: string): number {
+  let count = 0;
+  for (let at = markup.indexOf(' data-tip="'); at >= 0; at = markup.indexOf(' data-tip="', at + 1)) count += 1;
+  return count;
+}
 
 function largeCharts(): { charts: Charts; median: MedianPrefix } {
   const closed: ClosedAway[] = Array.from({ length: AWAY_GAPS }, (_, k) => ({
@@ -221,26 +240,26 @@ describe('Replay charts on a large history', () => {
     SCALE_MS,
   );
 
+  // Spec e4 Behaviour 17: "The chart draws one dot per break, busy ones included".
   it(
-    'draws the non-busy series on the histogram of 300,000 away gaps',
+    'draws a dot for each of 300,000 breaks on the outlast chart',
     () => {
-      const { charts } = largeCharts();
+      const markup = renderToStaticMarkup(createElement(OutlastChart, { breaks: largeBreaks(AWAY_GAPS) }));
 
-      const markup = renderToStaticMarkup(createElement(HistogramChart, { charts }));
-
-      expect(markup.toLowerCase()).toContain('non-busy');
+      expect(marksIn(markup)).toBeGreaterThanOrEqual(AWAY_GAPS);
     },
     SCALE_MS,
   );
 
   it(
-    'shows the checked date in a hover on the break-even chart with 150,000 away marks',
+    'shows the checked date in a hover on the zones chart with 150,000 breaks',
     async () => {
       const { charts, median } = largeCharts();
 
-      const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).BreakEvenChart, { charts, median });
+      const chart = async (): Promise<ReactElement> =>
+        createElement((await import('../ui/screens/ReplayCharts')).ZonesChart, { charts, breaks: largeBreaks(AWAY_GAPS / 2), median });
 
-      expect(await curveHoverHolds(chart, '2026-11-30')).toBe(true);
+      expect(await zoneHoverHolds(chart, '2026-11-30')).toBe(true);
     },
     SCALE_MS,
   );
