@@ -1,11 +1,15 @@
-import { ageOf, contextOf, copyTextOf, isWarmAt, SAFE_SESSION_ID, wakeSentence, type ContinueSession } from '../../core/continue';
-import { formatDayTime, formatTime, formatTokens, sessionName, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
+import { useEffect, useRef, useState } from 'react';
+import { ageOf, contextOf, copyTextOf, isPinned, isWarmAt, SAFE_SESSION_ID, wakeSentence, type ContinueSession } from '../../core/continue';
+import { markedName } from '../../core/marks';
+import { formatDayTime, formatTime, formatTokens, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
 import { useCopy } from '../lib/useCopy';
 import { useNow } from '../lib/useNow';
 import { formatClock, formatCountdown, priceTip, projectTip } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { CopyByHand } from './CopyByHand';
 import { Icon } from './Icon';
+import { MarkButton } from './MarkButton';
+import { NameField } from './NameField';
 import { NameTip } from './SessionTips';
 import { Tip } from './Tip';
 
@@ -50,19 +54,59 @@ function CopyResume({ session }: { session: ContinueSession }) {
   );
 }
 
+/**
+ * The button the keyboard focus goes to once a card has moved or come back. `pinned` is the pin the card must show before it takes the focus: until the fetched marks
+ * say so, the card is still where it was and a move is yet to come; null when the card is new on the screen.
+ */
+export interface CardFocus {
+  button: 'pin' | 'drop';
+  pinned: boolean | null;
+}
+
+interface ContinueCardProps {
+  session: ContinueSession;
+  /** On the Stale shelf: the card asks "Keep or drop?" and Keep stands in place of Pin. */
+  isStale: boolean;
+  focus: CardFocus | null;
+  /** The card took the focus it was sent. */
+  onFocused: () => void;
+  /** Pin, Unpin or Keep was saved: the card lands where it now belongs and keeps the keyboard focus. */
+  onMoved: () => void;
+  onDropped: () => void;
+}
+
 /** One session to pick up again; warm or cold follows the clock of the tab, so a card turns cold when its window ends with no reload (Behaviour 12). */
-export function ContinueCard({ session }: { session: ContinueSession }) {
+export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDropped }: ContinueCardProps) {
   const now = useNow();
+  const [isNaming, setNaming] = useState(false);
+  const pinButton = useRef<HTMLButtonElement>(null);
+  const dropButton = useRef<HTMLButtonElement>(null);
+  const nameButton = useRef<HTMLButtonElement>(null);
+  const isNameClosed = useRef(false);
   const isWarm = isWarmAt(session, now);
   const countdownTip = isWarm
     ? `from the last request at ${formatClock(session.lastTs)} to the end of its ${WINDOW_NAMES[session.window]} at ${formatClock(session.expiresAt)}`
     : `the ${WINDOW_NAMES[session.window]} of the last request ended on ${formatDayTime(session.expiresAt)}`;
 
+  const target = focus && (focus.pinned === null || focus.pinned === isPinned(session)) ? focus.button : null;
+  useEffect(() => {
+    if (target === null) return;
+    (target === 'pin' ? pinButton : dropButton).current?.focus();
+    onFocused();
+  }, [target, onFocused]);
+
+  // The field takes the focus when it opens; Name takes it back when it closes, saved or not.
+  useEffect(() => {
+    if (isNaming || !isNameClosed.current) return;
+    isNameClosed.current = false;
+    nameButton.current?.focus();
+  }, [isNaming]);
+
   return (
     <article className="card continue-card">
       <div className="continue-head">
         <h3>
-          <a href={routeFragment({ name: 'session', id: session.id })}>{sessionName(session)}</a>
+          <a href={routeFragment({ name: 'session', id: session.id })}>{markedName(session)}</a>
         </h3>
         <NameTip session={session} />
         {isWarm ? (
@@ -87,7 +131,29 @@ export function ContinueCard({ session }: { session: ContinueSession }) {
       <p>
         <Tip tip={wakeTip(session, isWarm)}>{wakeSentence(session, now)}</Tip>
       </p>
+      {isStale && <p>Keep or drop?</p>}
       <CopyResume session={session} />
+      <p>
+        {isNaming ? (
+          <NameField
+            session={session}
+            onClose={() => {
+              isNameClosed.current = true;
+              setNaming(false);
+            }}
+          />
+        ) : (
+          <button type="button" ref={nameButton} onClick={() => setNaming(true)}>
+            Name
+          </button>
+        )}{' '}
+        <MarkButton ref={pinButton} ids={[session.id]} change={{ pinned: !isPinned(session) }} onSaved={onMoved}>
+          {isStale ? 'Keep' : isPinned(session) ? 'Unpin' : 'Pin'}
+        </MarkButton>{' '}
+        <MarkButton ref={dropButton} ids={[session.id]} change={{ dropped: true }} onSaved={onDropped}>
+          Drop
+        </MarkButton>
+      </p>
     </article>
   );
 }

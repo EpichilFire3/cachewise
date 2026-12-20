@@ -77,8 +77,8 @@ ticking sessions.
 | --- | --- | --- | --- |
 | `/#/` | orient, then operate: what cachewise is, the time-away slider, the last 7 days of returns, three links | default, replay-loading, week-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading |
 | `/#/live` | one card per running session, and what a cache rewrite would cost now | default, loading, error | loading: intercept /api/live loading |
-| `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
-| `/#/sessions` | All sessions: every past session with its cost, sortable, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
+| `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it, buttons to name, pin or drop it, and below the list a Stale shelf of sessions idle for two days or more that asks "Keep or drop?" | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
+| `/#/sessions` | All sessions: every past session with its cost, sortable, showing the names you gave and a dropped mark with Undo, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
 | `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: when it went cold, the turn strip, rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
 | `/#/replay` | operate: a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
@@ -101,6 +101,7 @@ silence:
   rail's Live now list fails on it, so the page goes blank.
 - Live with logs but no running session: a "No live session" panel and the five most recent sessions.
 - Continue with logs but no session that made a request of its own: "No session has made a request yet", and a link to All sessions.
+- Continue with nothing recent (the list says there is nothing recent to pick up and the Stale shelf follows) and with every session dropped (it says so and links to All sessions), each with its undo lines; these and a failed save ("Could not save" beside the button pressed) are reached by pressing a button, which the audit cannot do.
 - Sessions with a log folder that holds no session.
 - Session detail when there are no logs at all.
 - Settings with no logs: the usual panels under a "No logs were found" panel.

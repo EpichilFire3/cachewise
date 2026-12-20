@@ -254,4 +254,5 @@ small.block { display: block; }
 .continue-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space); }
 .continue-head .working { flex-basis: 100%; }
 .context { font-size: var(--text-h2); font-weight: 600; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
-.continue-card textarea { box-sizing: border-box; inline-size: 100%; font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: var(--radius); }
+.shelf { display: grid; gap: var(--gap); }
+.continue-card :is(textarea, input[type='text']) { box-sizing: border-box; inline-size: 100%; padding: var(--space-2); font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--muted); border-radius: var(--radius); }

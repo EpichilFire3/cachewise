@@ -39,14 +39,14 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   timers and the hook replay) and the hook replay over every away gap of the history. `focus.ts` reads a
   session's folder and whether VS Code started it from its transcript and builds the
   session-focus helper's address. `projects.ts` derives every project's name and full path from the
-  working folders its sessions record, resolving projects that share a last folder. `continue.ts` builds the Continue screen's card of a session from its last request (its context size, window and wake costs) and holds the sort, the age wording, the wake sentence and the resume command's rule, all pure functions of a session and a time. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the plain names of the five rewrite causes and the line saying what to do about each (the glossary's term stays in stored and copied data), the money and time formatting, the cost statement (the tokens a cost prices, then the dollars, in three forms, which Sessions, Session detail, Live, Continue, Replay, the Settings notify line and price table, and the notification text and rewrite alert on both channels use; the Guide's worked example, prefix drawings and cost graph use it too; the difference from what was paid, in a short and a sentence form, which Replay's Totals, ranked bars, verdict and build-up chart share), a timeline's
+  working folders its sessions record, resolving projects that share a last folder. `continue.ts` builds the Continue screen's card of a session from its last request (its context size, window and wake costs) and holds the sort (pinned first), the stale rule (48 hours since the session's own last request, not pinned), the list and shelf grouping, the age wording, the wake sentence and the resume command's rule, all pure functions of a session and a time. `marks.ts` holds what a person sets on a session (a name, a pin, a drop), the name's cleaning and the one function that applies a change to it. `concept.ts` holds the concept walkthrough's story as data (its eight beats, captions, stills, save cards and rates) and the one pure function that gives the whole picture at a moment of it. `wording.ts` holds the plain names of the five rewrite causes and the line saying what to do about each (the glossary's term stays in stored and copied data), the money and time formatting, the cost statement (the tokens a cost prices, then the dollars, in three forms, which Sessions, Session detail, Live, Continue, Replay, the Settings notify line and price table, and the notification text and rewrite alert on both channels use; the Guide's worked example, prefix drawings and cost graph use it too; the difference from what was paid, in a short and a sentence form, which Replay's Totals, ranked bars, verdict and build-up chart share), a timeline's
   cache window heading and the session name, notify text and rewrite alert text the screens and the server's Windows
   notification share.
 - `src/server/`: everything that touches the disk or the network. `history.ts`
   lists the log folder, reads or reuses each file, and assembles the history.
   `parseCache.ts` is the per-file parse cache in the home folder.
   `prices.json` is the shipped price file. `app.ts` is the Hono app with the
-  read-only API (`/api/week` answers Home's week summary from the current history and the present time; `GET /api/continue` serves the Continue cards, one per session with a request of its own). `start.ts` serves the API and the built UI; `main.ts` is the
+  read-only API (`/api/week` answers Home's week summary from the current history and the present time; `GET /api/continue` serves the Continue cards, one per session with a request of its own, each with its marks; `PUT /api/marks` is the one route that changes marks). `start.ts` serves the API and the built UI; `main.ts` is the
   start command and `dev.ts` the development command with reload.
   `config.ts` reads the port, log folder and home folder, and the command line (`--port`, `--demo`).
   `demo.ts` serves `--demo`: it copies the shipped sample (`demoLogs.json`, a map of log-folder paths to text,
@@ -69,10 +69,11 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   (`core/planUsage.ts` parses them); the answer goes back to that page and is held nowhere;
   `clickTarget.ts` chooses where a click on one goes; `delivery.ts` sends a
   fired notify or a rewrite alert to the chosen channel, then the other, and removes the Windows
-  notification when the away gap closes. `homeFolder.ts` holds the
+  notification when the away gap closes. `marks.ts` keeps the marks in `marks.json` in the home folder: read at start, a file or an entry it cannot use is left out and the file kept
+  as `marks.json.bad` (or `.bad.2` and so on) before the first write, changes are applied one after another and the whole file is written to a temporary name and renamed into place; in the demo the marks are held in memory and no file is written. `homeFolder.ts` holds the
   home folder's modes (folder 0700, files 0600) and narrows what an earlier
   version left wider at start.
-- `src/ui/`: the React app. `screens/` holds Home (the first screen, at `#/` and the empty fragment: the opening, the time-away slider, the last 7 days and three links; the slider is one component, `components/TimeAway.tsx`, which the Guide's How it works section shows too), Live, Continue (a card for each session to pick up, with the button that copies its resume command), Sessions (titled All sessions, reached from Continue), Session detail,
+- `src/ui/`: the React app. `screens/` holds Home (the first screen, at `#/` and the empty fragment: the opening, the time-away slider, the last 7 days and three links; the slider is one component, `components/TimeAway.tsx`, which the Guide's How it works section shows too), Live, Continue (a card for each session to pick up, with the button that copies its resume command and the buttons that name, pin or drop it, and the Stale shelf below the list), Sessions (titled All sessions, reached from Continue), Session detail,
   Replay, Settings and the Guide (usage first, then the How it works theory), and the concept walkthrough (`screens/Concept.tsx`, at `#/concept`, reached from one Guide sentence and not in the rail, which asks the server for nothing); `api/` the query hooks; `components/` and `lib/` the shared
   pieces, among them the popover that shows every number's inputs (`Tip.tsx`, printed under
   the figure in Accessible mode), the display mode kept in browser storage under one key
@@ -110,7 +111,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
 - Parsing, pricing and view building in `src/core/` do no I/O; the server
   feeds them text and a price file.
 - The server only reads the log folder and writes only in the cachewise home
-  folder (parse cache, settings, hook log), private to the user: folder 0700,
+  folder (parse cache, settings, hook log, marks), private to the user: folder 0700,
   files 0600, with two exceptions. On native Windows the modes are not enforced: the
   folder is private through the user profile's own permissions, cachewise sets no
   permissions by any other means and still starts. The other: the first Windows notification registers a
@@ -130,7 +131,7 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   `claude.exe` is run directly and a `claude.cmd` shim through cmd.exe, with no other shell
   anywhere. Plan usage is never stored and is not in the live state.
 - `--demo` writes only inside its own two new temp folders (the copied sample and a home folder), ignores
-  `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`, holds the hook route, notify and rewrite alerts off, answers Check plan
+  `CACHEWISE_LOG_DIR` and `CACHEWISE_HOME`, holds the hook route, notify and rewrite alerts off, keeps the marks in memory with no marks file, answers Check plan
   usage with made-up figures and starts no process: `main.ts` gives the server no PowerShell step, so
   Windows notifications are unavailable and `/api/live/windows` answers without starting one or reading the user's registry or files.
 - Some state is held in memory only and is lost when the server stops or, for a report, when the

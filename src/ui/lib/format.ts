@@ -1,4 +1,5 @@
 import type { CompactionCall } from '../../core/compactionCalls';
+import type { Mark } from '../../core/marks';
 import { MINUTE } from '../../core/keepWarm';
 import type { Money, ModelPrice, Tokens } from '../../core/pricing';
 import type { AlsoChanged, Rewrite } from '../../core/rewrites';
@@ -41,9 +42,9 @@ export const forkTip = (fork: ForkSource | null): string =>
 /** A project name's hover: the full working folder, or that the log records none (Behaviour 11, Failure 32). */
 export const projectTip = (project: { projectPath: string | null }): string => project.projectPath ?? NO_FOLDER_TIP;
 
-/** A session name's hover: the project's folder when the name carries the project (no title), then where a fork came from; empty when neither applies. */
-export const nameTip = (s: { title: string | null; projectPath: string | null; forkedFrom: ForkSource | null }): string =>
-  [s.title === null ? projectTip(s) : '', forkTip(s.forkedFrom)].filter(Boolean).join(', ');
+/** A session name's hover: the session's title when the name is the person's own, the project's folder when the name carries the project (no title), then where a fork came from; empty when none applies. */
+export const nameTip = (s: { title: string | null; projectPath: string | null; forkedFrom: ForkSource | null; marks?: Mark }): string =>
+  [s.marks?.name !== undefined && s.title !== null ? `session title: ${s.title}` : '', s.title === null ? projectTip(s) : '', forkTip(s.forkedFrom)].filter(Boolean).join(', ');
 
 /** A whole number of minutes in words, in the singular at one: 1 minute, 10 minutes. */
 export const formatMinuteCount = (m: number): string => `${m} ${m === 1 ? 'minute' : 'minutes'}`;

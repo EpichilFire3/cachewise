@@ -42,8 +42,8 @@ The interface has six screens, and opens on Home.
 
 - **Home**: what cachewise is, a time-away slider that shows what a break costs at any length, and what the returns of the last 7 days found: how many times you came back to a cold cache, how many tokens that read from scratch, and the costliest one. New here? To set up the status line and the notification, see [Paste the hook snippet](#paste-the-hook-snippet).
 - **Live** (the live view): one card for each session running now, with its cache countdown, what the next prompt costs warm and cold, and, once there is enough history for it, whether it is worth returning before the cache goes cold.
-- **Continue**: one card for each past session that made a request of its own, with how long ago you left it, how much context it holds, whether its cache is warm or cold, what waking it costs, and a button that copies the command that reopens it (`claude --resume` and the session's id). cachewise never runs that command.
-- **All sessions** (the history dashboard, reached from Continue): every past session with its cost, and for each one its requests, cache timelines, away gaps and rewrites.
+- **Continue**: one card for each past session that made a request of its own, with how long ago you left it, how much context it holds, whether its cache is warm or cold, what waking it costs, and a button that copies the command that reopens it (`claude --resume` and the session's id). cachewise never runs that command. A card can be given a name of your own, pinned or dropped, and a drop can be undone; a session whose last request is 48 hours old or more, and that is not pinned, moves to a Stale shelf below the list that asks "Keep or drop?" on each card and offers Drop all. The names, pins and drops are kept in the marks file in cachewise's home folder (`marks.json`), never in Claude Code's folder; in the demo they are kept in memory only.
+- **All sessions** (the history dashboard, reached from Continue): every past session with its cost, and for each one its requests, cache timelines, away gaps and rewrites. It shows the names you gave, and marks each dropped session with an Undo.
 - **Replay**: every session priced again under each keep-warm policy, against what you actually paid.
 - **Settings**: the price file, the hook and status line snippets, notifications and the home folder.
 - **Guide**: how to read a Live card, a glossary, and a screen that shows what a cold cache does to the next message.
@@ -70,7 +70,7 @@ The idea behind cachewise is to save a session the way a game saves, so a local 
 
 ## What it reads and writes
 
-It reads the Claude Code log folder (`~/.claude/projects` by default) and nothing else of yours. It writes only in its own home folder (`~/.cachewise` by default): a parse cache, its settings and a hook log. It never writes under Claude Code's configuration folder, so pasting a hook snippet into `settings.json` is always your step. It serves on 127.0.0.1 and does not open a browser.
+It reads the Claude Code log folder (`~/.claude/projects` by default) and nothing else of yours. It writes only in its own home folder (`~/.cachewise` by default): a parse cache, its settings, a hook log and the marks file (the names, pins and drops you set on Continue). It never writes under Claude Code's configuration folder, so pasting a hook snippet into `settings.json` is always your step. It serves on 127.0.0.1 and does not open a browser.
 
 cachewise itself makes no requests to the internet. The one thing it runs is Claude Code, and only when you press Check plan usage on Live: `claude -p --no-session-persistence /usage`, to show your plan's usage limits. [What it touches](#what-it-touches) lists the rest, including the Windows notification channel.
 
@@ -132,7 +132,7 @@ The tool serves on 127.0.0.1, port 4178 by default (`CACHEWISE_PORT` or `--port`
 
 ## What it touches
 
-With `--demo` it reads and writes only inside its own two new temp folders. Otherwise it only reads the Claude Code log folder (`~/.claude/projects` by default) and keeps its own files in its own home folder (`~/.cachewise` by default): the parse cache, the settings file and the hook log. The Windows notification channel also writes a registry entry under HKCU and an icon file in your local app data folder (Settings shows both and the command that removes them). It never writes under the Claude Code configuration folder. The home folder is private to you: folder mode 0700 and files 0600, except on native Windows, where file modes are not enforced and the folder is private through your user profile's own permissions.
+With `--demo` it reads and writes only inside its own two new temp folders. Otherwise it only reads the Claude Code log folder (`~/.claude/projects` by default) and keeps its own files in its own home folder (`~/.cachewise` by default): the parse cache, the settings file, the hook log and the marks file. The Windows notification channel also writes a registry entry under HKCU and an icon file in your local app data folder (Settings shows both and the command that removes them). It never writes under the Claude Code configuration folder. The home folder is private to you: folder mode 0700 and files 0600, except on native Windows, where file modes are not enforced and the folder is private through your user profile's own permissions.
 
 ## Design
 
