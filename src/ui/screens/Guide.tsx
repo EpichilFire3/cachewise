@@ -93,11 +93,11 @@ export function Guide({ section }: { section?: GuideSection }) {
           cache&apos;s warmth: full right after a request, empty when the cache window runs out, with the time left under it. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones.
         </p>
         <p>
-          Details is one fold on each card, printed in full in Accessible mode. It holds the wake cost now (re-reads) and after expiry (rewrites), the last request&apos;s tokens with its reply, the cost of switching model here now, Claude Code&apos;s own reading of the cache, and the
-          subagent runs that have gone cold. When Claude Code&apos;s reading disagrees with cachewise&apos;s it is shown under the time left instead, marked as differing.
+          Details is one fold on each card, printed in full in Accessible mode. It holds the wake cost now (re-reads) and after expiry (rewrites, costing the penalty more, because the whole conversation is written to the cache again), the last request&apos;s tokens with its reply,
+          the cost of switching model here now, Claude Code&apos;s own reading of the cache, and the subagent runs that have gone cold. When Claude Code&apos;s reading disagrees with cachewise&apos;s it is shown under the time left instead, marked as differing.
         </p>
         <p>
-          Across your sessions, the last panel, is what a change that rewrites the cache would cost if made now: a tools or plugin change for every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
+          Across your sessions, the last panel, holds the exposure: what a change that rewrites the cache would cost if made now, such as a model switch for this session or a tools or plugin change for every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
         </p>
       </Section>
       <Section id="ranges">
