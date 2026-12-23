@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startServer } from '../server/start';
 import { fixtureDirs, tempDir } from './jsonl';
-import { closeRigs, freePort, liveOf, neverAnswers, runHookCommand, sendJson, snippetCommand, snippetHooks, startRig } from './liveFixtures';
+import { closeRigs, freePort, liveOf, measureFastest, neverAnswers, runHookCommand, sendJson, snippetCommand, snippetHooks, startRig } from './liveFixtures';
 
 // Spec Behaviour 27 and Failure 42: Settings shows the exact hook snippet to paste; the hook command
 // posts to the local server with a 1-second timeout and always exits with status 0, so a stopped
@@ -11,7 +11,8 @@ import { closeRigs, freePort, liveOf, neverAnswers, runHookCommand, sendJson, sn
 // ignored and answered with success. Ruling 4: "within about 1 second" is asserted as under 2 s against
 // a server that never answers, counted over the same command against a refused port (ticket #69), so the
 // start of sh, sed and curl on a busy runner is not counted; with the server stopped the limit is checked
-// relative to that run (ticket #28 repair), not against the runner's wall clock.
+// relative to that run (ticket #28 repair), not against the runner's wall clock. Each side is its fastest of
+// three runs (ticket #88), so one stalled start cannot fail either, and every run must exit 0.
 
 afterEach(async () => {
   await closeRigs();
@@ -71,20 +72,25 @@ describe('hook snippet', () => {
     // stopped server's real port as its configured port: the command then posts to that stopped server.
     const rig = await startRig(dirs, port);
     const snippet = (await liveOf(rig.app)).hookSnippet;
-
-    const run = await runHookCommand(snippetCommand(snippet, hook));
-
     // The 1-second limit is checked relative to the same command against a server that accepts and never
     // answers, which the 1-second timeout must end: a refused connection ends sooner than that wait, on
     // whatever load the runner is under, so no absolute wall-clock figure is asserted.
     const hangingPort = await neverAnswers();
     const hangingRig = await startRig(await fixtureDirs({}), hangingPort);
     const hangingSnippet = (await liveOf(hangingRig.app)).hookSnippet;
-    const hung = await runHookCommand(snippetCommand(hangingSnippet, hook));
 
-    expect({ code: run.code, hungCode: hung.code, endedBeforeTheTimeoutWait: run.ms < hung.ms }).toEqual({
-      code: 0,
-      hungCode: 0,
+    const { runs, fastest } = await measureFastest(
+      () => runHookCommand(snippetCommand(snippet, hook)),
+      () => runHookCommand(snippetCommand(hangingSnippet, hook)),
+    );
+
+    expect({
+      codes: runs.baseline.map((run) => run.code),
+      hungCodes: runs.target.map((run) => run.code),
+      endedBeforeTheTimeoutWait: fastest.baseline.ms < fastest.target.ms,
+    }).toEqual({
+      codes: runs.baseline.map(() => 0),
+      hungCodes: runs.target.map(() => 0),
       endedBeforeTheTimeoutWait: true,
     });
   }, 20_000);
@@ -96,12 +102,23 @@ describe('hook snippet', () => {
     const rig = await startRig(await fixtureDirs({}), port);
     const snippet = (await liveOf(rig.app)).hookSnippet;
     const refusedRig = await startRig(await fixtureDirs({}), await freePort());
-    const refused = await runHookCommand(snippetCommand((await liveOf(refusedRig.app)).hookSnippet, 'Stop'));
+    const refusedSnippet = (await liveOf(refusedRig.app)).hookSnippet;
 
-    const run = await runHookCommand(snippetCommand(snippet, 'Stop'));
+    const { runs, fastest } = await measureFastest(
+      () => runHookCommand(snippetCommand(refusedSnippet, 'Stop')),
+      () => runHookCommand(snippetCommand(snippet, 'Stop')),
+    );
 
-    expect({ code: run.code, addsUnderTwoSeconds: run.ms - refused.ms < 2_000 }).toEqual({ code: 0, addsUnderTwoSeconds: true });
-  }, 10_000);
+    expect({
+      refusedCodes: runs.baseline.map((run) => run.code),
+      codes: runs.target.map((run) => run.code),
+      addsUnderTwoSeconds: fastest.target.ms - fastest.baseline.ms < 2_000,
+    }).toEqual({
+      refusedCodes: runs.baseline.map(() => 0),
+      codes: runs.target.map(() => 0),
+      addsUnderTwoSeconds: true,
+    });
+  }, 20_000);
 
   // Spec cachewise-weekend Behaviour 27: a stopped server never blocks Claude Code. Under Git Bash on native
   // Windows, the curl Git for Windows ships (8.1.2 with Git 2.41) takes about 2 s to see a refused connect to
