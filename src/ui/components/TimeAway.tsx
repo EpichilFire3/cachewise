@@ -10,7 +10,6 @@ import { CostGraph } from './CostGraph';
 import { PrefixBlocks } from './PrefixBlocks';
 import { Sentence } from './Sentence';
 import { Tip } from './Tip';
-import { WithWorkings } from './WithWorkings';
 
 export const TIME_AWAY_HEADING = 'Drag to see what a break costs';
 
@@ -76,8 +75,9 @@ export function TimeAway({ replay, children }: TimeAwayProps) {
             {playback.playing ? 'Pause' : 'Play'}
           </button>
         </div>
-        <WithWorkings>
-          <p role="status">
+        {/* The live region holds the sentence and the list its workings print in after it, so a move of the slider announces both. */}
+        <div role="status" className="announce">
+          <Sentence>
             After {away} away your next message finds the cache {isRead ? 'warm and reuses the conversation' : 'cold and reads the conversation from scratch'}:{' '}
             <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{costStatement(how.tokens, cost, { form: 'full', decimals: 2 })}</Tip>
             {!isRead && (
@@ -86,8 +86,8 @@ export function TimeAway({ replay, children }: TimeAwayProps) {
               </>
             )}
             .
-          </p>
-        </WithWorkings>
+          </Sentence>
+        </div>
       </section>
       <section className="panel">
         <h2>The conversation, warm and cold, at API prices</h2>
