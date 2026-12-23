@@ -7,6 +7,7 @@ import { buildUp, pingWorth, policyChoices, replayVerdict, settingChoices, TIE, 
 import { costTotal, countOf, difference, differenceSentence, formatTokens, totalStatement, unpricedTokens } from '../../core/wording';
 import { Sentence } from '../components/Sentence';
 import { Tip } from '../components/Tip';
+import { useDisplayMode } from '../lib/displayMode';
 import { costTip, differenceTip, formatEdge, formatMinutes, priceTip } from '../lib/format';
 import { routeFragment } from '../lib/route';
 
@@ -29,13 +30,30 @@ const verdictOf = (replay: ReplayResult) => {
 /** Whether the verdict panel says what a ping is: it does when every named choice sends pings (Behaviour 4, 47). */
 export const isPingExplained = (replay: ReplayResult): boolean => (verdictOf(replay)?.windows ?? null) !== null;
 
+/**
+ * A Replay figure with its working, the working headed by the figure's plain form: in Accessible that heading prints after the
+ * paragraph, a second mention, and a Replay panel says "at API prices" once (e2-tokens-first Behaviour 7, ticket #84). Tip's
+ * `of` prints nothing in the figure's place in Accessible, so the figure is printed here.
+ */
+export function PlainTermTip({ tip, figure, plain }: { tip: string; figure: string; plain: string }) {
+  const isAccessible = useDisplayMode() === 'accessible';
+  return (
+    <>
+      <Tip tip={tip} of={plain}>
+        {figure}
+      </Tip>
+      {isAccessible && figure}
+    </>
+  );
+}
+
 /** "Smart keep-warm: wrote ... than what you did", the difference with its working; `full` for a panel's first figure only (e2-tokens-first Behaviour 7). */
 function Than({ choice, replay, form }: { choice: Choice; replay: ReplayResult; form?: 'full' | 'plain' }) {
   const actual = actualOf(replay);
   const diff = difference(choice, actual);
   return (
     <>
-      <Tip tip={differenceTip(choice.label, choice, actual, diff)}>{differenceSentence(diff, { form })}</Tip> than what you did
+      <PlainTermTip tip={differenceTip(choice.label, choice, actual, diff)} figure={differenceSentence(diff, { form })} plain={differenceSentence(diff)} /> than what you did
     </>
   );
 }

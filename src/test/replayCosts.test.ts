@@ -14,7 +14,7 @@ import { HOUR, jsonl, T0 } from './jsonl';
 import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICE, PRICES, replay, REPLAY_MODEL, req, session } from './replayFixtures';
 import { requestLine } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { COST_HEADING, costOfRow, said, tableHeaded, tips } from './statementText';
+import { apiPricesIn, COST_HEADING, costOfRow, said, tableHeaded, tips } from './statementText';
 import { costing, sectionUnder } from './verdictFixtures';
 
 // Spec e2-tokens-first Behaviour 3, 7, 8, 18 and 20 and Failure 26 on the Replay screen and in the notify line.
@@ -184,16 +184,6 @@ describe('chart panels', () => {
     },
   );
 });
-
-/** How often a text says "at API prices", and whether it says it before its first dollar figure or inside the cost statement that holds it. */
-function apiPricesIn(text: string): { mentions: number; isWithFirstFigure: boolean } {
-  const phrase = 'at api prices';
-  const at = text.indexOf(phrase);
-  const figure = text.indexOf('$');
-  const open = text.lastIndexOf('(', figure);
-  const isInStatement = figure !== -1 && open > text.lastIndexOf(')', figure) && at > open && at < text.indexOf(')', figure);
-  return { mentions: text.split(phrase).length - 1, isWithFirstFigure: at !== -1 && (figure === -1 || at < figure || isInStatement) };
-}
 
 describe('notify before cold', () => {
   /** Near misses of 120,000 tokens, 80,812 of them priced, for $0.24 to $0.38; a ceiling all priced. */

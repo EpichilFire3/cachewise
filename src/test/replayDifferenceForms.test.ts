@@ -7,15 +7,16 @@ import { restoreStorage } from './displayModeRig';
 import { chartsOf, nonBusyGaps } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
-import { said } from './statementText';
+import { HOOK } from './shellScreens';
+import { apiPricesIn, said } from './statementText';
 import { elementAt, elementOf } from './theme';
 import { costing, responseOf, sectionUnder } from './verdictFixtures';
 
-// Spec e2-tokens-first Behaviour 7 over the Replay epic's "difference" (ticket #86, the owner's ruling): a panel that
-// prints several differences says "at API prices" once, with the first, and the rest are plain. The panels are read as
-// replayCosts.test.ts reads them, popovers out; the bars also in Accessible, where the values table prints each whisker's
-// range. A working is not counted: in Accessible a sentence's working list (dl.working, the popovers of Regular) and a price
-// line ("<model> at API prices: ...") are left out. Text is lower case (statementText.ts).
+// Spec e2-tokens-first Behaviour 7 over the Replay epic's "difference" (ticket #86, the owner's ruling; spec e4 Addendum 2,
+// Behaviour 50 and 51): a panel that prints several differences says "at API prices" once, with the first, and the rest are
+// plain. In Regular the panels are read as replayCosts.test.ts reads them, popovers out. In Accessible every printed working
+// is read too: a working's term repeats its figure, so on Replay it is the plain form (ticket #84, the owner's ruling), and the
+// bars' values table prints each whisker's range. Text is lower case (statementText.ts).
 
 afterEach(() => {
   restoreStorage();
@@ -25,6 +26,7 @@ afterEach(() => {
 
 const BARS = 'which policy is cheapest?';
 const BUILD_UP = 'when did the difference build up?';
+const NOTIFY = 'notify before cold';
 
 /** Smart keep-warm cheapest, all 1-hour also beating actual and all 5-minute dearer: two differences in the verdict, two in the build-up. */
 const spread = (): ReplayResult => ({
@@ -41,17 +43,6 @@ const screenOf = (result: ReplayResult): string => renderSeeded([[['replay'], re
 const panelsOf = (markup: string): string[] =>
   [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)].filter((m) => elementOf(m[0]).classes.includes('panel')).map((m) => elementAt(markup, m.index ?? 0));
 
-/** How often a text says "at API prices", price lines aside, and whether it says it before its first dollar figure or inside the cost statement that holds it. */
-function apiPricesIn(shown: string): { mentions: number; isWithFirstFigure: boolean } {
-  const text = shown.replace(/at api prices:/g, 'price line:');
-  const phrase = 'at api prices';
-  const at = text.indexOf(phrase);
-  const figure = text.indexOf('$');
-  const open = text.lastIndexOf('(', figure);
-  const isInStatement = figure !== -1 && open > text.lastIndexOf(')', figure) && at > open && at < text.indexOf(')', figure);
-  return { mentions: text.split(phrase).length - 1, isWithFirstFigure: at !== -1 && (figure === -1 || at < figure || isInStatement) };
-}
-
 const ONCE = { mentions: 1, isWithFirstFigure: true };
 
 describe('a panel of several differences says "at API prices" once, with its first dollar figure', () => {
@@ -66,11 +57,17 @@ describe('a panel of several differences says "at API prices" once, with its fir
     expect(apiPricesIn(said(sectionUnder(screenOf(result()), BUILD_UP)))).toEqual(ONCE);
   });
 
-  // Mounting the whole screen on the fake page loads the application afresh: over 5 s on a busy machine (#69).
-  it('under "Which policy is cheapest?" in Accessible, its values table printing each whisker\'s range', async () => {
-    const markup = await inMode('accessible', async () => createElement((await import('../ui/screens/Replay')).Replay), (page) => page.markup(), [[['replay'], responseOf(spread())]]);
-    const shown = markup.replace(/<dl\b[^>]*\bclass="working"[^>]*>[\s\S]*?<\/dl>/g, '');
+  const accessible: { panel: string; read: (markup: string) => string }[] = [
+    { panel: 'the verdict', read: (markup) => panelsOf(markup)[0] ?? '' },
+    { panel: '"Which policy is cheapest?"', read: (markup) => sectionUnder(markup, BARS) },
+    { panel: '"When did the difference build up?"', read: (markup) => sectionUnder(markup, BUILD_UP) },
+    { panel: '"Notify before cold"', read: (markup) => sectionUnder(markup, NOTIFY) },
+  ];
 
-    expect({ whiskers: shown.includes('Price range of the difference'), ...apiPricesIn(said(sectionUnder(shown, BARS))) }).toEqual({ whiskers: true, ...ONCE });
-  }, 30_000);
+  it.each(accessible)('in Accessible, in $panel, its printed workings read with it', async ({ read }) => {
+    const data = { ...responseOf(spread()), hook: HOOK };
+    const panel = read(await inMode('accessible', async () => createElement((await import('../ui/screens/Replay')).Replay), (page) => page.markup(), [[['replay'], data]]));
+
+    expect({ printed: panel.includes('class="working"'), ...apiPricesIn(said(panel)) }).toEqual({ printed: true, ...ONCE });
+  });
 });
