@@ -51,15 +51,17 @@ describe('the verdict reads', () => {
       reads: `${NAMES.all1h} and ${NAMES.mainOn1h} tie as cheapest over your 40 breaks in 3 sessions: wrote 1,000,000 fewer tokens to the cache (about $8.00 to $12.50 less at api prices) than what you did.`,
     },
     {
+      // Ticket #86: the window's difference is plain; the panel said "at API prices" with its first figure (e2-tokens-first Behaviour 7).
       what: 'the cheapest window after a ping policy',
       result: () => costing({ smartKeepWarm: { cost: 80, written: 3_000_000, pings: 5 }, all1h: { cost: 90, written: 4_000_000 } }),
-      reads: `${NAMES.smartKeepWarm} would have been cheapest over your 40 breaks in 3 sessions: wrote 2,000,000 fewer tokens to the cache (about $16.00 to $25.00 less at api prices) than what you did. ${PINGS_SENTENCE} of the cache windows you can set, ${NAMES.all1h} was cheapest: wrote 1,000,000 fewer tokens to the cache (about $8.00 to $12.50 less at api prices) than what you did.`,
+      reads: `${NAMES.smartKeepWarm} would have been cheapest over your 40 breaks in 3 sessions: wrote 2,000,000 fewer tokens to the cache (about $16.00 to $25.00 less at api prices) than what you did. ${PINGS_SENTENCE} of the cache windows you can set, ${NAMES.all1h} was cheapest: wrote 1,000,000 fewer tokens to the cache (about $8.00 to $12.50 less) than what you did.`,
     },
     {
       // Failure 41: counted in, the session with no price would change the tokens. 3.00 - 1.8601 = 1.1399; 3.00 - 2.52 = 0.48.
+      // Ticket #86: the windows' difference is plain, as in the case above.
       what: 'two tied windows after a ping policy, over a history with no break and a session with no price',
       result: () => replayed(twoWrites(), unpricedWrites()),
-      reads: `${NAMES.fixedPings} would have been cheapest with no breaks yet in 2 sessions: wrote 1,200,000 fewer tokens to the cache (about $1.14 less at api prices) than what you did. ${PINGS_SENTENCE} of the cache windows you can set, ${NAMES.all1h} and ${NAMES.mainOn1h} were cheapest: wrote 1,200,000 fewer tokens to the cache (about $0.4800 less at api prices) than what you did.`,
+      reads: `${NAMES.fixedPings} would have been cheapest with no breaks yet in 2 sessions: wrote 1,200,000 fewer tokens to the cache (about $1.14 less at api prices) than what you did. ${PINGS_SENTENCE} of the cache windows you can set, ${NAMES.all1h} and ${NAMES.mainOn1h} were cheapest: wrote 1,200,000 fewer tokens to the cache (about $0.4800 less) than what you did.`,
     },
   ];
 

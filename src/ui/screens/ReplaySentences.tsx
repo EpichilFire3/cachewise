@@ -29,13 +29,13 @@ const verdictOf = (replay: ReplayResult) => {
 /** Whether the verdict panel says what a ping is: it does when every named choice sends pings (Behaviour 4, 47). */
 export const isPingExplained = (replay: ReplayResult): boolean => (verdictOf(replay)?.windows ?? null) !== null;
 
-/** "Smart keep-warm: wrote ... than what you did", the difference with its working. */
-function Than({ choice, replay }: { choice: Choice; replay: ReplayResult }) {
+/** "Smart keep-warm: wrote ... than what you did", the difference with its working; `full` for a panel's first figure only (e2-tokens-first Behaviour 7). */
+function Than({ choice, replay, form }: { choice: Choice; replay: ReplayResult; form?: 'full' | 'plain' }) {
   const actual = actualOf(replay);
   const diff = difference(choice, actual);
   return (
     <>
-      <Tip tip={differenceTip(choice.label, choice, actual, diff)}>{differenceSentence(diff)}</Tip> than what you did
+      <Tip tip={differenceTip(choice.label, choice, actual, diff)}>{differenceSentence(diff, { form })}</Tip> than what you did
     </>
   );
 }
@@ -79,7 +79,7 @@ export function ReplayVerdict({ replay }: { replay: ReplayResult }) {
           </>
         ) : (
           <>
-            <Named verdict={verdict} /> {history}: <Than choice={lead} replay={replay} />.
+            <Named verdict={verdict} /> {history}: <Than choice={lead} replay={replay} form="full" />.
           </>
         )}
       </Sentence>
@@ -116,7 +116,7 @@ export function CheapestSentence({ replay }: { replay: ReplayResult }) {
         <>What you did was as cheap as any of these: none would have saved more than {TIE_PERCENT} at API prices.</>
       ) : (
         <>
-          <Named verdict={verdict} />: <Than choice={lead} replay={replay} />.
+          <Named verdict={verdict} />: <Than choice={lead} replay={replay} form="full" />.
         </>
       )}
     </Sentence>
@@ -136,12 +136,13 @@ export function NoCachingSentence({ replay }: { replay: ReplayResult }) {
   );
 }
 
-function Side({ side, word, replay }: { side: BuildUpSide; word: string; replay: ReplayResult }) {
+/** One side of the build-up; `isFirst` when it is read first, so that its first difference is the panel's first figure. */
+function Side({ side, word, replay, isFirst }: { side: BuildUpSide; word: string; replay: ReplayResult; isFirst: boolean }) {
   return (
     <>
-      {side.named.map((c) => (
+      {side.named.map((c, i) => (
         <span key={c.id}>
-          {c.label} ended {side.isAmong ? `among the ${word}` : word}: <Than choice={c} replay={replay} />.{' '}
+          {c.label} ended {side.isAmong ? `among the ${word}` : word}: <Than choice={c} replay={replay} form={isFirst && i === 0 ? 'full' : 'plain'} />.{' '}
         </span>
       ))}
     </>
@@ -155,9 +156,9 @@ export function BuildUpSentence({ replay }: { replay: ReplayResult }) {
   const isPingNamed = [lowest, highest].some((side) => side?.named.some((c) => c.isPing));
   return (
     <Sentence>
-      {lowest && <Side side={lowest} word="lowest" replay={replay} />}
-      {highest && <Side side={highest} word="highest" replay={replay} />}
-      {!lowest && !highest && <>No policy moved more than {TIE_PERCENT} away from what was paid. </>}
+      {lowest && <Side side={lowest} word="lowest" replay={replay} isFirst />}
+      {highest && <Side side={highest} word="highest" replay={replay} isFirst={!lowest} />}
+      {!lowest && !highest && <>No policy moved more than {TIE_PERCENT} away from what was paid at API prices. </>}
       {isPingNamed && <>{PING_NOTE}.</>}
     </Sentence>
   );
