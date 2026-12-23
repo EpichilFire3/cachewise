@@ -60,6 +60,7 @@ function liveResponse(cards: LiveCard[], settings: Settings = HOOK_ON): LiveResp
     found: true,
     now: NOW,
     cards,
+    justCold: [],
     settings,
     receipts: { startedAt: T0, hook: null, statusLine: null, firstHookAt: null, firstStatusLineAt: null },
     hookSnippet: SNIPPET,

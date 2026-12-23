@@ -12,13 +12,12 @@ import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { liveResponse } from './shellFixtures';
 
-// Spec ui-revision Behaviour 22: Live with no live session shows the 5 most recent sessions, each with its session
-// name, project name, cost and when its cache went cold ("cold since Thu 11 Dec 14:05": weekday, day, month and
-// 24-hour time without seconds, Addendum 1 Behaviour 37), each linking to its session page, and a link to the
-// Guide; with fewer than 5 it shows those there are. Live is rendered with GET /api/live (no card) and
-// GET /api/sessions seeded under ['live'] and ['sessions'] (ledger Ruling 1). The sessions are served out of
-// recency order (Ruling 2); an entry runs from its session link to the next session's link (Ruling 3). The local
-// time zone is UTC: T0 is Sat 5 Dec 2026, 10:00.
+// Spec L1 Behaviour 29 (ticket #82): "The list of recent sessions no longer exists." The earlier list of the
+// 5 most recent sessions under the no-live-session panel (ui-revision Behaviour 22) is replaced: with logs and
+// no live card, Live links no session page and names none of the past sessions, and shows the panel headed
+// "No live session" with its Continue link (#/continue) and Home link (#/). Live is rendered with GET /api/live
+// (no card, no just-cold card) and GET /api/sessions seeded under ['live'] and ['sessions']. The local time
+// zone is UTC: T0 is Sat 5 Dec 2026, 10:00.
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
@@ -52,9 +51,6 @@ const PAST: Past[] = [
   { id: 'past-7', title: 'Golf', project: 'pylon', cost: 7.77, hour: 6 },
 ];
 
-/** The order GET /api/sessions serves them in: not by recency. */
-const SERVED = ['past-4', 'past-1', 'past-7', 'past-2', 'past-6', 'past-3', 'past-5'];
-
 function summary(past: Past): SessionSummary {
   const cost: Money = { point: past.cost, low: past.cost, high: past.cost };
   const startTs = T0 + past.hour * HOUR;
@@ -76,19 +72,19 @@ function summary(past: Past): SessionSummary {
   };
 }
 
-/** GET /api/sessions holding the oldest `n` past sessions, served in SERVED order. */
-function sessionsOf(n: number): SessionsResponse {
-  const held = PAST.slice(0, n);
-  const sessions = SERVED.flatMap((id) => held.filter((past) => past.id === id)).map(summary);
-  return { logDir: '/logs', found: true, sessions, totals: { cost: NO_MONEY, unpriced: 0, inputs: NO_INPUTS, rewrites: NO_REWRITES } };
-}
+const SESSIONS: SessionsResponse = {
+  logDir: '/logs',
+  found: true,
+  sessions: PAST.map(summary),
+  totals: { cost: NO_MONEY, unpriced: 0, inputs: NO_INPUTS, rewrites: NO_REWRITES },
+};
 
-function liveMarkup(n: number): string {
+function liveMarkup(): string {
   const live: LiveResponse = { ...liveResponse([]), now: LATER };
   return renderSeeded(
     [
       [['live'], live],
-      [['sessions'], sessionsOf(n)],
+      [['sessions'], SESSIONS],
     ],
     createElement(Live),
     LATER,
@@ -100,50 +96,25 @@ function sessionLinks(markup: string): string[] {
   return [...new Set([...markup.matchAll(/href="(#\/sessions\/[^"]*)"/g)].map((m) => m[1] ?? ''))].sort();
 }
 
-/** The text of one session's entry: from its first link to the first link of another session. */
-function entryText(markup: string, id: string): string {
-  const links = [...markup.matchAll(/href="#\/sessions\/([^"]*)"/g)].map((m) => ({ id: m[1] ?? '', at: m.index ?? 0 }));
-  const first = links.findIndex((link) => link.id === id);
-  const own = links[first];
-  if (own === undefined) return '';
-  const next = links.slice(first).find((link) => link.id !== id);
-  return textOf(markup.slice(markup.lastIndexOf('<', own.at), next === undefined ? markup.length : markup.lastIndexOf('<', next.at)));
-}
+describe('Live with logs and no live session', () => {
+  it('draws no list of recent sessions', () => {
+    const markup = liveMarkup();
+    const text = textOf(markup);
 
-describe('Live with no live session', () => {
-  const counts: { n: number; links: string[] }[] = [
-    { n: 1, links: ['#/sessions/past-1'] },
-    { n: 3, links: ['#/sessions/past-1', '#/sessions/past-2', '#/sessions/past-3'] },
-    { n: 5, links: ['#/sessions/past-1', '#/sessions/past-2', '#/sessions/past-3', '#/sessions/past-4', '#/sessions/past-5'] },
-    { n: 6, links: ['#/sessions/past-2', '#/sessions/past-3', '#/sessions/past-4', '#/sessions/past-5', '#/sessions/past-6'] },
-    { n: 7, links: ['#/sessions/past-3', '#/sessions/past-4', '#/sessions/past-5', '#/sessions/past-6', '#/sessions/past-7'] },
-  ];
-
-  it.each(counts)('links the $links.length most recent sessions given $n past sessions', ({ n, links }) => {
-    expect(sessionLinks(liveMarkup(n))).toEqual(links);
-  });
-
-  // Behaviour 22 and 37: "cold since Thu 11 Dec 14:05", no seconds after the time.
-  const entries: { id: string; name: string; project: string; cost: string; coldSince: RegExp }[] = [
-    { id: 'past-3', name: 'charlie', project: 'lumen', cost: '3.33', coldSince: /cold since sat 5 dec 13:05(?![:\d])/ },
-    { id: 'past-4', name: 'delta', project: 'mosaic', cost: '4.44', coldSince: /cold since sat 5 dec 14:05(?![:\d])/ },
-    { id: 'past-5', name: 'echo', project: 'nimbus', cost: '5.55', coldSince: /cold since sat 5 dec 15:05(?![:\d])/ },
-    { id: 'past-6', name: 'foxtrot', project: 'orbit', cost: '6.66', coldSince: /cold since sat 5 dec 16:05(?![:\d])/ },
-    { id: 'past-7', name: 'golf', project: 'pylon', cost: '7.77', coldSince: /cold since sat 5 dec 17:05(?![:\d])/ },
-  ];
-
-  it.each(entries)('shows $id with its name, project, cost and cold since', ({ id, name, project, cost, coldSince }) => {
-    const text = entryText(liveMarkup(7), id);
-
-    expect({ name: text.includes(name), project: text.includes(project), cost: text.includes(cost), coldSince: coldSince.test(text) }).toEqual({
-      name: true,
-      project: true,
-      cost: true,
-      coldSince: true,
+    expect({ links: sessionLinks(markup), named: PAST.map((past) => past.title.toLowerCase()).filter((title) => text.includes(title)) }).toEqual({
+      links: [],
+      named: [],
     });
   });
 
-  it('links to the Guide beside the recent sessions', () => {
-    expect(liveMarkup(7)).toMatch(/<a\b[^>]*href="#\/guide(\/[a-z-]+)?"/);
+  it('shows the panel headed No live session with its Continue and Home links', () => {
+    const markup = liveMarkup();
+    const headed = [...markup.matchAll(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/g)].some((m) => textOf(m[1] ?? '').trim() === 'no live session');
+
+    expect({ headed, continue: /<a\b[^>]*href="#\/continue"/.test(markup), home: /<a\b[^>]*href="#\/"/.test(markup) }).toEqual({
+      headed: true,
+      continue: true,
+      home: true,
+    });
   });
 });
