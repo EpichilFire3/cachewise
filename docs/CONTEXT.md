@@ -12,6 +12,8 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Segment.** The part of a session or subagent run between two compactions. A compaction rewrites the conversation, so each segment starts a fresh cache.
 
+**Prefix.** Everything a request sends ahead of the reply: the tools, the system prompt and the conversation so far, in that order. It is counted as the request's uncached input, cache reads and cache writes added up; output tokens are not part of it. The cache matches it from its start, so a change early in it makes everything after the change a new write (an early prefix change). Home and the time-away slider call it the conversation, the word a newcomer reads first.
+
 **Cache timeline.** The ordered requests that share one cached prefix: one segment of one session or subagent run.
 
 **Request.** One API call, seen in the log as one distinct message id with token usage. The log can repeat an assistant entry for one message id; the repeats are the same request.
