@@ -33,3 +33,12 @@ Origin:   implementation
 Instead:  a close that owns async work returns a promise that settles once that work has stopped (wait for the queue to drain, and make queued items return at once once closed), and every caller, test rigs included, awaits it before removing what the work writes to
 Seen:     #69 2026-12-23
 Status:   candidate
+
+## wall-clock-bound-on-subprocess-test: a test bounds a child command's run time by an absolute figure
+
+Pattern:  a test asserts a command it starts (sh, curl, node) finishes under a fixed number of milliseconds, so the start-up of each process on a busy runner is counted against a limit that was meant for one step inside the command
+Where:    src/test/hookRoute.test.ts; src/test/statusLineSnippet.test.ts (ticket #88); any later test that times a spawned command
+Origin:   implementation
+Instead:  measure against the same command run in the same test against a case with no wait (a refused port), and bound the difference; keep a test timeout to catch a missing limit
+Seen:     #69 2026-12-23
+Status:   candidate

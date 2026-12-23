@@ -3,14 +3,15 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startServer } from '../server/start';
 import { fixtureDirs, tempDir } from './jsonl';
-import { closeRigs, liveOf, neverAnswers, runHookCommand, sendJson, snippetCommand, snippetHooks, startRig } from './liveFixtures';
+import { closeRigs, freePort, liveOf, neverAnswers, runHookCommand, sendJson, snippetCommand, snippetHooks, startRig } from './liveFixtures';
 
 // Spec Behaviour 27 and Failure 42: Settings shows the exact hook snippet to paste; the hook command
 // posts to the local server with a 1-second timeout and always exits with status 0, so a stopped
 // server never blocks Claude Code; a hook event with an unknown session or a malformed body is
 // ignored and answered with success. Ruling 4: "within about 1 second" is asserted as under 2 s against
-// a server that never answers; with the server stopped the limit is checked relative to that run (ticket
-// #28 repair), not against the runner's wall clock.
+// a server that never answers, counted over the same command against a refused port (ticket #69), so the
+// start of sh, sed and curl on a busy runner is not counted; with the server stopped the limit is checked
+// relative to that run (ticket #28 repair), not against the runner's wall clock.
 
 afterEach(async () => {
   await closeRigs();
@@ -94,10 +95,12 @@ describe('hook snippet', () => {
     // hanging listener's port as its configured port: the command then posts to the listener.
     const rig = await startRig(await fixtureDirs({}), port);
     const snippet = (await liveOf(rig.app)).hookSnippet;
+    const refusedRig = await startRig(await fixtureDirs({}), await freePort());
+    const refused = await runHookCommand(snippetCommand((await liveOf(refusedRig.app)).hookSnippet, 'Stop'));
 
     const run = await runHookCommand(snippetCommand(snippet, 'Stop'));
 
-    expect({ code: run.code, underTwoSeconds: run.ms < 2_000 }).toEqual({ code: 0, underTwoSeconds: true });
+    expect({ code: run.code, addsUnderTwoSeconds: run.ms - refused.ms < 2_000 }).toEqual({ code: 0, addsUnderTwoSeconds: true });
   }, 10_000);
 
   // Spec cachewise-weekend Behaviour 27: a stopped server never blocks Claude Code. Under Git Bash on native
