@@ -3,7 +3,7 @@ import { NO_MONEY } from '../../core/pricing';
 import type { ReplayResult } from '../../core/replay';
 import { outlastCounts, type Break } from '../../core/breaks';
 import type { Charts, MedianPrefix, ZoneAction } from '../../core/replayCharts';
-import { buildUp, pingWorth, policyChoices, replayVerdict, settingChoices, TIE, type BuildUpSide, type Choice } from '../../core/verdict';
+import { buildUp, pingWorth, policyChoices, replayVerdict, settingChoices, TIE, type BuildUpSide, type Choice, type Verdict } from '../../core/verdict';
 import { costTotal, countOf, difference, differenceSentence, formatTokens, totalStatement, unpricedTokens } from '../../core/wording';
 import { Sentence } from '../components/Sentence';
 import { Tip } from '../components/Tip';
@@ -50,29 +50,35 @@ function History({ counts }: { counts: ReplayResult['counts'] }) {
   );
 }
 
+/** The named choices and their case, as the verdict and the sentence above the bars both open, so the two cannot disagree (Behaviour 3). */
+function Named({ verdict }: { verdict: Verdict }) {
+  const names = joinNames(verdict.named.map((c) => c.label));
+  if (verdict.kind === 'tie') return <>{names} tie as cheapest</>;
+  return (
+    <>
+      {names} would have been {verdict.kind === 'cheapest' ? 'cheapest' : 'as cheap as any policy'}
+    </>
+  );
+}
+
 /** The first panel's sentences: the verdict, and when only ping policies are named, what cachewise would do instead (Behaviour 1 to 5, Failure 38). */
 export function ReplayVerdict({ replay }: { replay: ReplayResult }) {
   const verdict = verdictOf(replay);
   if (!verdict) {
     return <Sentence>There is no priced request to compare yet. This fills in as Claude Code runs on a model that has a price.</Sentence>;
   }
-  const { lead, named, windows } = verdict;
+  const { lead, windows } = verdict;
   const history = <History counts={replay.counts} />;
-  const names = joinNames(named.map((c) => c.label));
   return (
     <>
       <Sentence className="verdict">
-        {lead === null && (
+        {lead === null ? (
           <>
             What you did was as cheap as any other policy {history}: none would have saved more than {TIE_PERCENT}.
           </>
-        )}
-        {lead !== null && verdict.kind === 'cheapest' && <>{names} would have been cheapest </>}
-        {lead !== null && verdict.kind === 'as-cheap-as-any' && <>{names} would have been as cheap as any policy </>}
-        {lead !== null && verdict.kind === 'tie' && <>{names} tie as cheapest </>}
-        {lead !== null && (
+        ) : (
           <>
-            {history}: <Than choice={lead} replay={replay} />.
+            <Named verdict={verdict} /> {history}: <Than choice={lead} replay={replay} />.
           </>
         )}
       </Sentence>
@@ -95,14 +101,35 @@ export function ReplayVerdict({ replay }: { replay: ReplayResult }) {
   );
 }
 
-/** What the same requests would have cost with no caching, as a cost statement; no chart draws it (Behaviour 8). */
+/**
+ * Opens "Which policy is cheapest?" with the verdict's answer. Its heading is a question, so this sentence is what says "at API
+ * prices" for the panel, before the first bar's dollars (e2-tokens-first Behaviour 7, ticket #84).
+ */
+export function CheapestSentence({ replay }: { replay: ReplayResult }) {
+  const verdict = verdictOf(replay);
+  if (!verdict) return null;
+  const { lead } = verdict;
+  return (
+    <Sentence>
+      {lead === null ? (
+        <>What you did was as cheap as any of these: none would have saved more than {TIE_PERCENT} at API prices.</>
+      ) : (
+        <>
+          <Named verdict={verdict} />: <Than choice={lead} replay={replay} />.
+        </>
+      )}
+    </Sentence>
+  );
+}
+
+/** What the same requests would have cost with no caching, as a cost statement; no chart draws it (Behaviour 8). Plain, since the sentence above the bars already said "at API prices". */
 export function NoCachingSentence({ replay }: { replay: ReplayResult }) {
   const { total, inputs } = replay.noCaching;
   const cost = costTotal(total, inputs);
   return (
     <Sentence>
       With no caching, the same requests would have cost{' '}
-      <Tip tip={costTip('every prompt token (uncached input, reads and writes) priced as uncached input', inputs)}>{totalStatement(cost, { form: 'full' })}</Tip>
+      <Tip tip={costTip('every prompt token (uncached input, reads and writes) priced as uncached input', inputs)}>{totalStatement(cost)}</Tip>
       {unpricedTokens(cost)}.
     </Sentence>
   );
@@ -140,11 +167,11 @@ export function PingWorthSentence({ charts }: { charts: Charts }) {
   const worth = pingWorth(charts.nextPing);
   return (
     <Sentence>
-      {worth.kind === 'never' && <>A ping was never worth its cost, however long you were away. </>}
-      {worth.kind === 'always' && <>A ping stayed worth its cost for the full 8 hours away. </>}
+      {worth.kind === 'never' && <>A ping was never worth its cost at API prices, however long you were away. </>}
+      {worth.kind === 'always' && <>A ping stayed worth its cost at API prices for the full 8 hours away. </>}
       {worth.kind === 'until' && (
         <>
-          A ping stopped being worth its cost after{' '}
+          A ping stopped being worth its cost at API prices after{' '}
           <Tip tip={`the time away at which P x penalty - ping cost first falls to zero or below, from ${charts.nonBusyCount} non-busy away gaps (at least ${MIN_HISTORY} are needed)`}>{formatMinutes(worth.minutes)}</Tip> away.{' '}
         </>
       )}
@@ -162,7 +189,7 @@ const PHRASES: Record<ZoneAction, string> = {
 
 const WITHOUT: Record<ZoneAction, string> = { nothing: 'doing nothing', cold: 'letting it go cold', oneHour: 'the 1-hour window', pings: 'pings' };
 
-/** The zones read out in order, and for a ping zone that cachewise sends none and what is cheapest there without them (Behaviour 10, Failure 38). */
+/** The zones read out in order, for a ping zone that cachewise sends none and what is cheapest there without them, then that the cheapest is at API prices (Behaviour 10, Failure 38; e2-tokens-first Behaviour 7). */
 export function ZonesSentence({ charts, median }: { charts: Charts; median: MedianPrefix }) {
   const { zones } = charts;
   const edgeTip = `a length of gap at which the cheapest of the three costs changes, at the median prefix of ${median.tokens} tokens (${median.model})\n${priceTip(median.model, median.price)}`;
@@ -184,6 +211,7 @@ export function ZonesSentence({ charts, median }: { charts: Charts; median: Medi
             {PING_NOTE}; from {edge(z.fromMin)} to {edge(z.toMin)} the cheapest choice without them is {joinNames(z.without.map((a) => WITHOUT[a]))}.{' '}
           </span>
         ))}
+      Each action is the cheapest at API prices for one gap at the median prefix.
     </Sentence>
   );
 }
