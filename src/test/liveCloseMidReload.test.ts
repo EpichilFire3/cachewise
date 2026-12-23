@@ -7,7 +7,7 @@ import { HOME_FILES } from '../server/homeFolder';
 import { assistant, humanPrompt, SEC } from './jsonl';
 import { appendLines, closeRigs, LIVE_NOW, seedSettings, sessionDirs, startRig, waitingLines } from './liveFixtures';
 
-// Ticket #69, after review: closing the live state while a reload is already running. Live.close "resolves once the
+// Ticket #69: closing the live state while a reload is already running. Live.close "resolves once the
 // reload already running has finished, after which nothing more is read or written". The reload here is parked in
 // its reconcile, writing the cancel of the first away gap's notify (a typed prompt closed it) to the hook log, with a
 // second away gap still to arm. The hook log is a named pipe, so that write waits until the test reads the pipe:
