@@ -5,6 +5,7 @@ import { CheckPlanUsage } from '../components/CheckPlanUsage';
 import { LiveCard } from '../components/LiveCard';
 import { NoLogs } from '../components/NoLogs';
 import { Column } from '../components/Column';
+import { Sentence } from '../components/Sentence';
 import { Tip } from '../components/Tip';
 import { EXPOSURE_NOTE } from '../lib/format';
 import { routeFragment } from '../lib/route';
@@ -24,12 +25,12 @@ function ExposureLine({ cards }: { cards: Card[] }) {
   const total = { cost: extra, tokens, pricedTokens };
   const tip = `${formatTokens(tokens)}: the last request's uncached input, reads and writes of each warm session; the extra cost is the ${formatTokens(pricedTokens)} of the ${priced} priced at the write price of each session's cache window less their read price`;
   return (
-    <p>
+    <Sentence>
       Exposure: a tools or plugin change now would rewrite{' '}
       <Tip tip={tip}>{totalStatement(total, { form: 'full', more: true, decimals: 2 })}</Tip>
       {unpricedTokens(total)} across {warm} warm {warm === 1 ? 'session' : 'sessions'}
       {unpriced > 0 && <span className="warn"> ({unpriced} could not be priced: no price for its model)</span>}. <small>This {EXPOSURE_NOTE}.</small>
-    </p>
+    </Sentence>
   );
 }
 

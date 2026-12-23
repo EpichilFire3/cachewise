@@ -15,6 +15,7 @@ import { RunName } from './RunName';
 import { Sentence } from './Sentence';
 import { Tip } from './Tip';
 import { TipOn } from './TipOn';
+import { WithWorkings } from './WithWorkings';
 import { WorkingList } from './WorkingList';
 
 interface LiveCardProps {
@@ -167,20 +168,20 @@ export function LiveCard({ card }: LiveCardProps) {
   const details = (
     <>
       {wake ? (
-        <p>
+        <Sentence>
           wake cost now: re-reads <Tip tip={wakeTip('read multiplier', wake)}>{costStatement(wake.tokens, wake.now, { form: 'full', decimals: 2 })}</Tip>; after expiry: rewrites{' '}
           <Tip tip={wakeTip(`${WINDOW_LENGTHS[card.window]} write multiplier, and the penalty, after expiry minus now`, wake)}>
             {costStatement(wake.tokens, wake.cold, { penalty: wake.penalty, decimals: 2 })}
           </Tip>
           ; last request {lastTokens} with its reply
-        </p>
+        </Sentence>
       ) : (
-        <p className="warn">
+        <Sentence className="warn">
           no price for this model, last request {lastTokens} with its reply
-        </p>
+        </Sentence>
       )}
       {!isCold && (
-        <p>
+        <Sentence>
           switching model here now: rewrites{' '}
           {wake ? (
             <Tip tip={wakeTip('write price for the window less the read price', wake)}>{costStatement(wake.tokens, wake.penalty, { more: true, decimals: 2 })}</Tip>
@@ -188,7 +189,7 @@ export function LiveCard({ card }: LiveCardProps) {
             <span className="warn">{costStatement(inputTotal(card.lastTokens), null)}</span>
           )}{' '}
           <small>This {EXPOSURE_NOTE}.</small>
-        </p>
+        </Sentence>
       )}
       <ClaudeCodeSays card={card} now={now} isCold={isCold} isOutside={false} />
       <ColdRuns runs={card.runs} now={now} />
@@ -197,21 +198,23 @@ export function LiveCard({ card }: LiveCardProps) {
 
   return (
     <article className="card">
-      <h2>
-        {nameTip(card) ? <Tip tip={nameTip(card)}>{name}</Tip> : name} {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
-        <span className={`badge state-${state}${isEnding(card, now) ? ' ended' : ''}`}>
-          <Cue kind={CUE_OF_STATE[state]} /> {label}
-        </span>
-      </h2>
+      <WithWorkings>
+        <h2>
+          {nameTip(card) ? <Tip tip={nameTip(card)}>{name}</Tip> : name} {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
+          <span className={`badge state-${state}${isEnding(card, now) ? ' ended' : ''}`}>
+            <Cue kind={CUE_OF_STATE[state]} /> {label}
+          </span>
+        </h2>
+      </WithWorkings>
       <Lead card={card} now={now} />
       <History card={card} now={now} />
       <WarmthMeter card={card} now={now} cold={isCold} />
       {!isCold && (
-        <p>
+        <Sentence>
           <Tip tip={`from the last request at ${formatClock(card.lastTs)} to the end of its ${WINDOW_NAMES[card.window]} at ${formatClock(card.expiresAt)}`}>
             {formatCountdown(left)} left
           </Tip>
-        </p>
+        </Sentence>
       )}
       {fuse && (
         <Fuse share={fuse.share} text={`notify in ${formatCountdown(fuse.due - now)}`} working={`the notify hook fires at ${formatClock(fuse.due)} unless you prompt or cancel`}>

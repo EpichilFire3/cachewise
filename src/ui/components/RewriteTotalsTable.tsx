@@ -2,6 +2,7 @@ import type { RewriteTotals } from '../../core/rewrites';
 import { causeAdvice, causeName, formatTime, totalStatement, unpricedTokens, type CostTotal } from '../../core/wording';
 import { COMPACTION_NOTE, formatTokens } from '../lib/format';
 import { routeFragment } from '../lib/route';
+import { Sentence } from './Sentence';
 import { Tip } from './Tip';
 import { TipRow } from './TipRow';
 
@@ -60,14 +61,14 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
             </table>
           </div>
           {unpriced > 0 && (
-            <p className="warn">
+            <Sentence className="warn">
               <Tip tip="rewrites whose model has no price-file entry: counted with their tokens, with no extra cost">{unpriced}</Tip> rewrites have no price and add nothing to the extra cost
-            </p>
+            </Sentence>
           )}
         </>
       )}
       {compactionCalls.count > 0 && (
-        <p>
+        <Sentence>
           Compaction calls (estimated): <Tip tip="compactions whose numbers the log records, from every loaded session and subagent run">{compactionCalls.count}</Tip>, {compactionCalls.cold} ran cold,{' '}
           {compactionCalls.auto} started by Claude Code, {formatTokens(compactionCalls.contextTokens)} summarised,{' '}
           <Tip tip="estimated: the log has the sizes of each compaction call and not its usage; these costs are in no total above, and calls with no price add nothing">
@@ -75,7 +76,7 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
           </Tip>
           {unpricedTokens(callsTotal)}
           {compactionCalls.unpriced > 0 && <span className="warn"> - {compactionCalls.unpriced} have no price</span>}
-        </p>
+        </Sentence>
       )}
     </section>
   );

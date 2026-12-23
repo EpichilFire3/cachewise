@@ -6,7 +6,8 @@ import type { ReplayResponse } from '../server/app';
 import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { TimeAway } from '../ui/components/TimeAway';
 import { readHeatColour } from '../ui/lib/heat';
-import { restoreStorage } from './displayModeRig';
+import { listsIn, restoreStorage } from './displayModeRig';
+import { elementsIn } from './fakePage';
 import { type HomeOptions, type HomePage, openHome, replayOf, SLIDER, unpricedReplay } from './homeRig';
 import { T0 } from './jsonl';
 import { MIN, PREFIX } from './replayFixtures';
@@ -32,6 +33,7 @@ afterEach(async () => {
   for (const { page } of open.splice(0)) await page.unmount();
   restoreStorage();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -133,6 +135,38 @@ describe('the sentence', () => {
     await home.dragTo(61);
 
     expect(tips(home.page.markup())).toContainEqual(expect.stringMatching(/(?:(?<![\d.])2\D{1,60}0\.1(?!\d)|\$10(?:\.00)?\D{1,60}0\.50?(?!\d))/));
+  });
+
+  // Bug #90: in Accessible the sentence's live region announces the working of each figure with the figure, and the
+  // working stays a definition list outside the paragraph (#68).
+  it('announces the cost and its working from one live region in Accessible, with no list in a paragraph', async () => {
+    const nesting: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation((format: unknown) => {
+      if (/cannot be a descendant of|cannot contain a nested/.test(String(format))) nesting.push(String(format));
+    });
+    const home = await opened({ storage: { kind: 'working', mode: 'accessible' } });
+
+    await home.dragTo(6);
+
+    const elements = elementsIn(home.page.root);
+    const region = elements.find((e) => e.getAttribute('role') === 'status' && /next message finds/.test(e.textContent));
+    const announced = region ? listsIn(region) : [];
+    const paragraphs = elements.filter((e) => e.nodeName === 'P');
+    const inParagraph = elements.filter((e) => e.nodeName === 'DL' && paragraphs.some((p) => p.contains(e)));
+
+    expect({
+      terms: announced.flatMap((list) => list.terms),
+      cost: announced.flatMap((list) => list.definitions).some((line) => line.startsWith('100,000 tokens written again: $1.00')),
+      times: announced.flatMap((list) => list.definitions).some((line) => line.includes('divided by reads')),
+      inParagraph: inParagraph.length,
+      nesting,
+    }).toEqual({
+      terms: ['100,000 tokens (about $1.00 at api prices)', '12.5 times the price of coming back in time'],
+      cost: true,
+      times: true,
+      inParagraph: 0,
+      nesting: [],
+    });
   });
 });
 

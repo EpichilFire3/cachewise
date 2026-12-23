@@ -15,10 +15,12 @@ import { NoLogs } from '../components/NoLogs';
 import { Rewrites } from '../components/Rewrites';
 import { Column } from '../components/Column';
 import { RunName } from '../components/RunName';
+import { Sentence } from '../components/Sentence';
 import { SessionSentences } from '../components/SessionSentences';
 import { TurnStrip } from '../components/TurnStrip';
 import { Cue } from '../components/Cue';
 import { Tip } from '../components/Tip';
+import { WithWorkings } from '../components/WithWorkings';
 import { costTip, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
 import { costStatement, costTotal, formatDuration, formatHourMinute, formatMoney, formatTime, sessionName, totalStatement, unpricedTokens, windowHeading } from '../../core/wording';
 
@@ -119,12 +121,14 @@ function Timelines({ timelines, prices, target }: { timelines: TimelineView[]; p
     <>
       {timelines.map((t) => (
         <Fragment key={t.segment}>
-          <h3>
-            Segment {t.segment + 1}, {windowHeading(t)}{' '}
-            <small>
-              <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
-            </small>
-          </h3>
+          <WithWorkings>
+            <h3>
+              Segment {t.segment + 1}, {windowHeading(t)}{' '}
+              <small>
+                <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
+              </small>
+            </h3>
+          </WithWorkings>
           <Timeline timeline={t} prices={prices} target={target} />
         </Fragment>
       ))}
@@ -232,21 +236,24 @@ function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice>
   const requests = run.timelines.flatMap((t) => t.requests);
   const { inputs } = run;
   const total = costTotal(run.cost, inputs);
+  // The summary's workings print after the whole fold, not after the summary, where a closed fold would hide them.
   return (
-    <details>
-      <summary>
-        <RunName task={run.task} />: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
-        <Tip tip={costTip("sum of this run's priced requests", inputs)}>{totalStatement(total)}</Tip>
-        {unpricedTokens(total)}
-        {run.unpriced > 0 && (
-          <span className="warn">
-            {' '}
-            - <Tip tip={unpricedTip(requests)}>{run.unpriced}</Tip> no price
-          </span>
-        )}
-      </summary>
-      <Timelines timelines={run.timelines} prices={prices} />
-    </details>
+    <WithWorkings>
+      <details>
+        <summary>
+          <RunName task={run.task} />: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
+          <Tip tip={costTip("sum of this run's priced requests", inputs)}>{totalStatement(total)}</Tip>
+          {unpricedTokens(total)}
+          {run.unpriced > 0 && (
+            <span className="warn">
+              {' '}
+              - <Tip tip={unpricedTip(requests)}>{run.unpriced}</Tip> no price
+            </span>
+          )}
+        </summary>
+        <Timelines timelines={run.timelines} prices={prices} />
+      </details>
+    </WithWorkings>
   );
 }
 
@@ -299,9 +306,11 @@ export function SessionDetail({ id }: { id: string }) {
 
   return (
     <section>
-      <h1>
-        {nameTip(data) ? <Tip tip={nameTip(data)}>{sessionName(data)}</Tip> : sessionName(data)}
-      </h1>
+      <WithWorkings>
+        <h1>
+          {nameTip(data) ? <Tip tip={nameTip(data)}>{sessionName(data)}</Tip> : sessionName(data)}
+        </h1>
+      </WithWorkings>
       {sentences.length > 0 && (
         <section className="panel">
           <SessionSentences sentences={sentences} />
@@ -310,7 +319,7 @@ export function SessionDetail({ id }: { id: string }) {
       )}
       <section className="panel">
         <BackLink />
-        <p>
+        <Sentence>
           project <Tip tip={projectTip(data)}>{data.project}</Tip>, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests,{' '}
           <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{totalStatement(total, { form: 'full' })}</Tip>
           {unpricedTokens(total)}
@@ -320,7 +329,7 @@ export function SessionDetail({ id }: { id: string }) {
               - <Tip tip={unpricedTip(allRequests)}>{data.unpriced}</Tip> requests have no price and are left out
             </span>
           )}
-        </p>
+        </Sentence>
       </section>
       <section className="panel">
         <h2>Rewrites</h2>

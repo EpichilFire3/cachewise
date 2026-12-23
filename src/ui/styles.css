@@ -75,8 +75,8 @@ h1 { font-size: var(--text-h1); margin: 0; }
 h2 { font-size: var(--text-h2); margin: 0; }
 h3 { font-size: var(--text-h3); margin: 0; }
 .panel, .card, .empty { box-sizing: border-box; padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-.panel, .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); }
-.panel > *, .card > * { margin: 0; }
+.panel, .card, .announce { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); }
+.panel > *, .card > *, .announce > * { margin: 0; }
 .panel > :is(h2, h3):not(:first-child) { margin-top: var(--space); }
 .panel > button, .card > button { justify-self: start; }
 .panel .empty { padding: 0; border: 0; background: none; }
