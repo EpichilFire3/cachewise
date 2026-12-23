@@ -29,7 +29,7 @@ export function CostGraph({ windowMinutes, read, write, awayMinutes, tokens, inp
   const series = [
     {
       id: 'cost',
-      label: "Cost of the next message's prefix",
+      label: 'Cost of the conversation for the next message',
       points: [
         { x: 0, y: read.point, value: readCost, tip: readTip },
         { x: windowMinutes, y: read.point, value: readCost, tip: readTip },
@@ -42,8 +42,8 @@ export function CostGraph({ windowMinutes, read, write, awayMinutes, tokens, inp
 
   return (
     <>
-      <LineChart title="Cost of the next message's prefix against time away" series={series} formatX={formatMinutes} formatY={usd} formatYAxis={usdScale} marker={marker} />
-      <p>Output tokens are left out: this is the prefix alone.</p>
+      <LineChart title="Cost of the conversation for the next message against time away" series={series} formatX={formatMinutes} formatY={usd} formatYAxis={usdScale} marker={marker} />
+      <p>Output tokens are left out: this is the conversation alone, not the reply.</p>
     </>
   );
 }

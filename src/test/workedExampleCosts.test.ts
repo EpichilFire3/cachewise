@@ -70,10 +70,10 @@ function seenIn(node: FakeNode): string {
   return ` ${node.childNodes.map(seenIn).join('')} `;
 }
 
-/** What a reader sees of the panel whose heading starts with the words: the smallest element that holds the heading and every caption. */
+/** What a reader sees of the panel whose heading holds the words: the smallest element that holds the heading and every caption. */
 function panelOf(page: ModePage, heading: string, captions: string[]): string {
-  const start = elementsIn(page.root).findLast((e) => said(seenIn(e)).startsWith(heading));
-  if (start === undefined) throw new Error(`no heading starts with "${heading}"`);
+  const start = elementsIn(page.root).findLast((e) => said(seenIn(e)).includes(heading));
+  if (start === undefined) throw new Error(`no heading holds "${heading}"`);
   for (let node: FakeNode | null = start; node !== null; node = node.parentNode) {
     const text = said(seenIn(node));
     if (captions.every((caption) => text.includes(caption))) return text;
@@ -125,7 +125,7 @@ describe('the worked example', () => {
       howItWorks,
       async (page) => {
         await dragTo(page, 60);
-        return panelOf(page, 'the prefix, warm and cold', [READ_SHORT, WRITE_SHORT]);
+        return panelOf(page, 'warm and cold, at api prices', [READ_SHORT, WRITE_SHORT]);
       },
       replayOf([oneWrite()]),
     );
