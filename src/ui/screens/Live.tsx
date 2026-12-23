@@ -38,7 +38,8 @@ export function Live() {
   const now = useNow();
 
   if (isPending) return <Column title="Live"><section className="panel"><p role="status">Loading live view...</p></section></Column>;
-  if (error) return <Column title="Live"><section className="panel"><p role="alert">Could not load the live view: {error.message}</p></section></Column>;
+  // With the cards held, a failed refetch leaves them to move and leave by the tab's clock (Failure 34).
+  if (error && !data) return <Column title="Live"><section className="panel"><p role="alert">Could not load the live view: {error.message}</p></section></Column>;
   if (!data.found) return <Column title="Live"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   const { above, group } = groupCards(data, now);
@@ -66,7 +67,7 @@ export function Live() {
         ...(group.length > 0
           ? [
               <h2 key="just-cold">Just went cold</h2>,
-              <p key="just-cold-note">
+              <p key="just-cold-note" className="group-note">
                 The cache window of these sessions has ended. <a href={routeFragment({ name: 'continue' })}>Continue</a> has the command that reopens each one.
               </p>,
             ]
