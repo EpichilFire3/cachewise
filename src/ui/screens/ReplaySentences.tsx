@@ -222,7 +222,7 @@ export function ZonesNote({ median }: { median: MedianPrefix }) {
   return (
     <Sentence>
       The costs are for one gap at the median prefix of your history (the conversation a request sends; see{' '}
-      <a href={routeFragment({ name: 'guide', section: 'glossary' })}>Prefix in the glossary</a>),{' '}
+      <a href={routeFragment({ name: 'guide', section: 'glossary' })}>Prefix</a> in the glossary),{' '}
       <Tip tip={`the middle prefix (reads plus writes) of every priced request in the loaded history, from ${median.model}`}>{formatTokens(median.tokens)}</Tip>. 1-hour writes cost more each time they happen, which the strip leaves out and the ranked bars count.
     </Sentence>
   );
