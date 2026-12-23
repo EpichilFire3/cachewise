@@ -10,6 +10,7 @@ import { CopyByHand } from './CopyByHand';
 import { Icon } from './Icon';
 import { MarkButton } from './MarkButton';
 import { NameField } from './NameField';
+import { Sentence } from './Sentence';
 import { NameTip } from './SessionTips';
 import { Tip } from './Tip';
 
@@ -120,17 +121,17 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
           <Icon name="info" label="about the cache window" />
         </Tip>
       </div>
-      <p>
+      <Sentence>
         <small>
           <Tip tip={projectTip(session)}>{session.project}</Tip>, left <Tip tip={`the last request was at ${formatTime(session.lastTs)}`}>{ageOf(now - session.lastTs)}</Tip>, {session.model}
         </small>
-      </p>
-      <p className="context">
+      </Sentence>
+      <Sentence className="context">
         <Tip tip={contextTip(session)}>{formatTokens(contextOf(session))}</Tip> <small>of context</small>
-      </p>
-      <p>
+      </Sentence>
+      <Sentence>
         <Tip tip={wakeTip(session, isWarm)}>{wakeSentence(session, now)}</Tip>
-      </p>
+      </Sentence>
       {isStale && <p>Keep or drop?</p>}
       <CopyResume session={session} />
       <p>

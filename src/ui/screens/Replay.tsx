@@ -4,6 +4,7 @@ import { useReplay } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Column } from '../components/Column';
 import { Cue } from '../components/Cue';
+import { Sentence } from '../components/Sentence';
 import { Tip } from '../components/Tip';
 import { tokenTotal, type CostInputs } from '../../core/sessions';
 import { costTip, formatTokens, sideTip, tokensTip } from '../lib/format';
@@ -130,9 +131,9 @@ export function Replay() {
           </table>
         </div>
         {unpriced > 0 && (
-          <p className="warn">
+          <Sentence className="warn">
             <Tip tip="requests whose model has no price-file entry, left out of every total">{unpriced}</Tip> {unpriced === 1 ? 'request has' : 'requests have'} no price and {unpriced === 1 ? 'is' : 'are'} left out
-          </p>
+          </Sentence>
         )}
       </section>
       <section className="panel">
@@ -173,10 +174,10 @@ export function Replay() {
             <NextPingChart charts={charts} median={charts.median} />
           </>
         ) : charts.median ? (
-          <p className="empty">
+          <Sentence className="empty">
             Fewer than {MIN_HISTORY} non-busy away gaps (<Tip tip="closed non-busy away gaps in the loaded history">{charts.nonBusyCount}</Tip>): smart keep-warm sends no pings. It needs that many to judge how long you stay away, and they build up as you use Claude Code; the{' '}
             <a href={routeFragment({ name: 'guide', section: 'how' })}>Guide</a> explains how a ping is judged.
-          </p>
+          </Sentence>
         ) : (
           <p className="empty">No priced request in the history, so there is no ping to price yet.</p>
         )}

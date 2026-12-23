@@ -51,3 +51,12 @@ Origin:   spec gap
 Instead:  when a heading or sentence that says "at API prices" is reworded, move the phrase into the heading or the sentence above the chart in the same change, and keep a per-panel test that counts it once and finds it before or with the panel's first dollar figure (replayCosts.test.ts, chart panels)
 Seen:     #84 2026-12-23
 Status:   candidate
+
+## working-list-in-phrasing-content: an Accessible working prints as a list inside a paragraph
+
+Pattern:  a Tip placed in phrasing-only content (p, small, span, summary, h1-h3, figcaption text) with no Sentence, WithWorkings or TipRow above it prints its Accessible working as a <dl> right there, which HTML does not allow and React warns about
+Where:    src/ui/components/Tip.tsx (the no-collector Accessible branch); every screen and card that puts a Tip in a paragraph or heading: src/ui/screens/, src/ui/components/
+Origin:   spec gap
+Instead:  wrap each paragraph that holds a Tip in Sentence, and each heading, summary's details or figcaption content in WithWorkings, so the working list prints after the element; src/test/workingsOutsideParagraphs.test.ts fails on a miss in any screen the demo draws
+Seen:     #68 2026-12-23
+Status:   encoded: src/test/workingsOutsideParagraphs.test.ts (screens the demo draws; branches the demo never draws, such as unpriced and empty states, are not covered)

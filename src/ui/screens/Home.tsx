@@ -4,6 +4,7 @@ import { useReplay, useWeek } from '../api/history';
 import { useLive } from '../api/live';
 import { Column } from '../components/Column';
 import { NoLogs } from '../components/NoLogs';
+import { Sentence } from '../components/Sentence';
 import { Setup, setupTimes } from '../components/Setup';
 import { TimeAway, TIME_AWAY_HEADING } from '../components/TimeAway';
 import { Tip } from '../components/Tip';
@@ -40,7 +41,7 @@ function Returns({ week }: { week: Week }) {
   const { returns, cold } = week;
   const rule = `a return is a human prompt that ended an away gap between ${formatTime(week.from)} and ${formatTime(week.to)}; it is cold when the first request after it rewrote the cache because the window had run out`;
   if (cold === 0) {
-    return <p><Tip tip={`${returns} returns, none cold: ${rule}`}>{returns === 1 ? 'The one time' : `All ${returns} times`}</Tip> you came back, the cache was still warm.</p>;
+    return <Sentence><Tip tip={`${returns} returns, none cold: ${rule}`}>{returns === 1 ? 'The one time' : `All ${returns} times`}</Tip> you came back, the cache was still warm.</Sentence>;
   }
   const total = { cost: week.extra, tokens: week.tokens, pricedTokens: week.pricedTokens };
   const { costliest } = week;
@@ -50,17 +51,17 @@ function Returns({ week }: { week: Week }) {
     : '';
   return (
     <>
-      <p>
+      <Sentence>
         <Tip tip={`${cold} cold returns of ${returns}: ${rule}`}>{returns === 1 ? 'The one time' : `${cold} of the ${returns} times`}</Tip> you came back, the cache had gone cold. In all,{' '}
         <Tip tip={tip}>{totalStatement(total, { form: 'full', more: true, decimals: 2 })}</Tip>
         {unpricedTokens(total)} had to be read from scratch. The other screens call this a rewrite.
-      </p>
+      </Sentence>
       {costliest && (
-        <p>
+        <Sentence>
           The costliest was <a href={routeFragment({ name: 'session', id: costliest.sessionId })}>{sessionName(costliest)}</a>: you came back {formatTime(costliest.at)}, after{' '}
           <Tip tip={`from the end-of-turn request at ${formatTime(costliest.at - costliest.awayMs)} to the human prompt at ${formatTime(costliest.at)}`}>{formatDuration(costliest.awayMs)}</Tip> away, and{' '}
           <Tip tip={costliestTip}>{costStatement(costliest.tokens, costliest.extra, { form: 'full', more: true, decimals: 2 })}</Tip> had to be read from scratch.
-        </p>
+        </Sentence>
       )}
     </>
   );

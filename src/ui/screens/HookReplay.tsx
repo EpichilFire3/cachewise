@@ -22,14 +22,14 @@ export function HookLine({ hook }: { hook: Hook }) {
   // Near misses with nothing priced state no dollars, so "at API prices" is first met in the ceiling (Behaviour 7).
   const ceilingForm = near.pricedTokens === 0 && near.tokens > 0 ? 'full' : 'plain';
   return (
-    <p>
+    <Sentence>
       <Tip tip={`the hook replay's row for ${formatMinuteCount(row.minutes)}: every away gap of the loaded history, ${MOST_SAVED}`}>
         {formatMinuteCount(row.minutes)} before cold: {row.perDay.toFixed(1)} notifies a day, near misses at most{' '}
         {totalStatement(near, { form: 'full', more: true, decimals: 2 })}
         {unpricedTokens(near)}, ceiling {totalStatement(ceiling, { form: ceilingForm, more: true, decimals: 2 })}
         {unpricedTokens(ceiling)}
       </Tip>
-    </p>
+    </Sentence>
   );
 }
 
@@ -147,10 +147,10 @@ export function HookReplay({ hook }: { hook: Hook }) {
           </table>
           {isAccessible && <WorkingList items={[BACK_IN_TIME, NEVER_RESUMED]} />}
           {hook.unpricedGaps > 0 && (
-            <p className="warn">
+            <Sentence className="warn">
               <Tip tip="away gaps whose last request before the return has a model with no price-file entry: counted, and left out of the money">{hook.unpricedGaps}</Tip>{' '}
               {hook.unpricedGaps === 1 ? 'away gap has' : 'away gaps have'} no price and {hook.unpricedGaps === 1 ? 'is' : 'are'} left out of the money
-            </p>
+            </Sentence>
           )}
         </>
       )}
