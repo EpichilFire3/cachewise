@@ -1,4 +1,4 @@
-import { computeWarmth, inputTotal, isColdAt, pendingFuse, type LiveCard as Card, type WakeCosts } from '../../core/live';
+import { computeWarmth, inputTotal, isColdAt, isEnding, lastShare, pendingFuse, type LiveCard as Card, type WakeCosts } from '../../core/live';
 import { historyLine, leadSentence } from '../../core/liveSentence';
 import { tokenTotal } from '../../core/sessions';
 import { differs, missesLine, saysLine } from '../../core/statusLine';
@@ -20,10 +20,6 @@ import { WorkingList } from './WorkingList';
 interface LiveCardProps {
   card: Card;
 }
-
-/** How long after its window ends a card is drawn with the one-second motion of going cold; over a second, so one tick of the clock always lands in it. */
-const ENDING_MS = 1500;
-const isEnding = (card: Card, now: number): boolean => now > card.expiresAt && now - card.expiresAt <= ENDING_MS;
 
 const wakeTip = (what: string, wake: WakeCosts): string =>
   [
@@ -84,8 +80,7 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
   const reading = `${percent}% of the ${WINDOW_NAMES[card.window]} left; expires at ${formatClock(card.expiresAt)}`;
   const isAccessible = useDisplayMode() === 'accessible';
   const isDraining = isEnding(card, now);
-  // What the meter drains from when the window ends: the share one second before its end.
-  const style = { '--warmth': share, ...(isDraining && { '--last': computeWarmth(card.lastTs, card.expiresAt, card.expiresAt - 1000) }) } as CSSProperties;
+  const style = { '--warmth': share, ...(isDraining && { '--last': lastShare(card) }) } as CSSProperties;
   const meter = (id?: string, onClick?: MouseEventHandler) => (
     <div
       className={isDraining ? 'meter ended' : 'meter'}
@@ -218,7 +213,6 @@ export function LiveCard({ card }: LiveCardProps) {
           </Tip>
         </p>
       )}
-      <ClaudeCodeSays card={card} now={now} isCold={isCold} isOutside />
       {fuse && (
         <Fuse share={fuse.share} text={`notify in ${formatCountdown(fuse.due - now)}`} working={`the notify hook fires at ${formatClock(fuse.due)} unless you prompt or cancel`}>
           {' '}
@@ -227,6 +221,7 @@ export function LiveCard({ card }: LiveCardProps) {
           </button>
         </Fuse>
       )}
+      <ClaudeCodeSays card={card} now={now} isCold={isCold} isOutside />
       <WarmRuns runs={card.runs} now={now} />
       {isAccessible ? (
         <div className="details">{details}</div>

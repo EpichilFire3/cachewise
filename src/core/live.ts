@@ -162,6 +162,15 @@ export function inputTokensAt(session: Pick<SessionView, 'timelines'>, at: numbe
 /** Whether the card is cold at `now`: the server's state can be older than the clock a tab ticks from. */
 export const isColdAt = (card: LiveCard, now: number): boolean => card.state === 'cold' || card.expiresAt < now;
 
+/** How long after its window ends a card is drawn with the one-second motion of going cold; over a second, so one tick of the clock always lands in it. */
+export const ENDING_MS = 1500;
+
+/** Whether the end-of-window motion plays at `now`: the window ended no more than ENDING_MS ago (spec Behaviour 21, 22). */
+export const isEnding = (card: LiveCard, now: number): boolean => now > card.expiresAt && now - card.expiresAt <= ENDING_MS;
+
+/** The share the meter drains from when the window ends: the warmth one second before its end. */
+export const lastShare = (card: LiveCard): number => computeWarmth(card.lastTs, card.expiresAt, card.expiresAt - 1000);
+
 /** The order the screen draws the cards above the group in: waiting and warm first, the window ending soonest first; then working, then cold, each the most recent request first. */
 export function sortCards(cards: LiveCard[], now: number): LiveCard[] {
   const rank = (c: LiveCard): number => (isColdAt(c, now) ? 2 : c.state === 'waiting' ? 0 : 1);
