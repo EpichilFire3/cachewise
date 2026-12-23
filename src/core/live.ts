@@ -192,7 +192,9 @@ export function groupCards({ cards, justCold, now: madeAt }: LiveLists, now: num
     else if (isListedLive && madeAt - card.expiresAt > JUST_COLD_MS) above.push(card);
   };
   for (const card of cards) place(card, true);
-  for (const card of justCold) place(card, false);
+  // One card per session: a session in both lists has made a new request since it went cold, so the live list's card wins.
+  const live = new Set(cards.map((card) => card.sessionId));
+  for (const card of justCold) if (!live.has(card.sessionId)) place(card, false);
   return { above: sortCards(above, now), group: group.sort((a, b) => b.expiresAt - a.expiresAt) };
 }
 
