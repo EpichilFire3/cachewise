@@ -13,6 +13,7 @@ import { elementsIn, FakeElement } from './fakePage';
 import { detailPath, getJson } from './jsonl';
 import { fakeNotification, liveOf } from './liveFixtures';
 import { popovers, textIn, withoutPopovers } from './screens';
+import { PHRASING_ONLY as PHRASING_TAGS } from './tipPlacement';
 
 // Bug #68, on the whole demo: "Given Accessible mode, when any screen of the demo is rendered, then no
 // definition list stands inside a paragraph and React logs no nesting warning", and "when a figure in a
@@ -25,8 +26,8 @@ import { popovers, textIn, withoutPopovers } from './screens';
 
 const SCAN_MS = 120_000;
 
-/** Elements whose content model is phrasing content (headings and summary also take headings), where a list is not allowed. */
-const PHRASING_ONLY = new Set(['P', 'SPAN', 'SMALL', 'STRONG', 'EM', 'B', 'I', 'CODE', 'TIME', 'LABEL', 'BUTTON', 'SUMMARY', 'LEGEND', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+/** Elements whose content model is phrasing content (headings and summary also take headings), where a list is not allowed; tipPlacement.ts's list, by node name. */
+const PHRASING_ONLY = new Set([...PHRASING_TAGS].map((tag) => tag.toUpperCase()));
 
 interface Screen {
   name: string;

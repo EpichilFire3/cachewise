@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'vite';
+import { type ESTree, parseSync } from 'vite';
 
 // Where a working list can land, read from the source of src/ui rather than from a drawn page, so a branch no test
 // draws (an unpriced warning, an empty state) is read too (bug #89). In Accessible a Tip, and the WorkingList it
@@ -13,8 +13,8 @@ import { parseSync } from 'vite';
 // placement puts under a collector is collected wherever it is used, so what it does inside is safe. JSX passed as a
 // prop is read as if it stood among the receiving component's children. Not read: JSX a function call returns.
 
-/** Host elements whose content is phrasing alone (summary and headings also take headings). */
-const PHRASING_ONLY = new Set(['p', 'span', 'small', 'strong', 'em', 'b', 'i', 'code', 'time', 'label', 'button', 'summary', 'legend', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+/** Host elements whose content is phrasing alone (summary and headings also take headings), as JSX writes them; workingsOutsideParagraphs.test.ts reads the same list. */
+export const PHRASING_ONLY: ReadonlySet<string> = new Set(['p', 'span', 'small', 'strong', 'em', 'b', 'i', 'code', 'time', 'label', 'button', 'summary', 'legend', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 
 /** Components whose children's workings print after them, in lib/workingStore.ts's context. */
 const COLLECTORS = new Set(['components/Sentence.tsx#Sentence', 'components/WithWorkings.tsx#WithWorkings', 'components/TipRow.tsx#TipRow']);
@@ -31,12 +31,6 @@ export interface Misplaced {
   what: string;
   /** The nearest phrasing element above it. */
   inside: string;
-}
-
-interface Node {
-  type: string;
-  start: number;
-  [key: string]: unknown;
 }
 
 /** One element or fragment above a placement, nearest last. */
@@ -57,11 +51,14 @@ interface Unit {
   placements: Placement[];
 }
 
-const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
+/** A field of a parsed node is a node when it is an object with a string type: every node of the tree parseSync returns carries one, and nothing else in it does. */
+const isNode = (value: unknown): value is ESTree.Node => typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
 
-function childrenOf(node: Node): [string, Node][] {
-  return Object.entries(node).flatMap(([key, value]): [string, Node][] =>
-    Array.isArray(value) ? value.filter(isNode).map((child): [string, Node] => [key, child]) : isNode(value) ? [[key, value]] : [],
+/** Every node held in a field of the node, with the field's name, whatever its type; read from the parsed object itself. */
+function childrenOf(node: ESTree.Node): [string, ESTree.Node][] {
+  const fields: [string, unknown][] = Object.entries(node);
+  return fields.flatMap(([key, value]): [string, ESTree.Node][] =>
+    Array.isArray(value) ? value.filter(isNode).map((child): [string, ESTree.Node] => [key, child]) : isNode(value) ? [[key, value]] : [],
   );
 }
 
@@ -79,16 +76,10 @@ const RENDERED: Record<string, string[]> = {
 const FUNCTIONS = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
 
 /** Whether JSX is reachable from the node without entering a function. */
-function holdsJsx(node: Node): boolean {
+function holdsJsx(node: ESTree.Node): boolean {
   if (node.type === 'JSXElement' || node.type === 'JSXFragment') return true;
   if (FUNCTIONS.has(node.type)) return false;
   return childrenOf(node).some(([, child]) => holdsJsx(child));
-}
-
-/** The element's name; null for a member name such as Context.Provider, which places nothing of its own. */
-function nameOf(element: Node): string | null {
-  const name = (element.openingElement as Node).name as Node;
-  return name.type === 'JSXIdentifier' ? (name.name as string) : null;
 }
 
 /** The file an import names, relative to src/ui, or null for a package; a planted source may import a file it does not hold. */
@@ -103,23 +94,23 @@ function unitsOf(file: string, source: string, files: Set<string>): Unit[] {
   const { program, errors } = parseSync(file, source, { lang: file.endsWith('.tsx') ? 'tsx' : 'ts' });
   if (errors.length > 0) throw new Error(`${file} does not parse: ${errors.map((e) => e.message).join('; ')}`);
   const names = new Map<string, string>();
-  const declared: [string, Node][] = [];
-  for (const statement of (program as unknown as Node).body as Node[]) {
+  const declared: [string, ESTree.Node][] = [];
+  for (const statement of program.body) {
     if (statement.type === 'ImportDeclaration') {
-      const target = importedFile(file, (statement.source as Node).value as string, files);
-      for (const spec of statement.specifiers as Node[]) {
-        const local = (spec.local as Node).name as string;
-        const imported = spec.type === 'ImportSpecifier' ? ((spec.imported as Node).name as string) : 'default';
-        if (target) names.set(local, `${target}#${imported}`);
+      const target = importedFile(file, statement.source.value, files);
+      for (const spec of statement.specifiers) {
+        // An imported name is an identifier, or a string such as `import { 'a-b' as c }`; a namespace or default import is read as the default.
+        const imported = spec.type !== 'ImportSpecifier' ? 'default' : spec.imported.type === 'Literal' ? spec.imported.value : spec.imported.name;
+        if (target) names.set(spec.local.name, `${target}#${imported}`);
       }
       continue;
     }
-    const declaration = statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration' ? (statement.declaration as Node | null) : statement;
+    const declaration = statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration' ? statement.declaration : statement;
     if (!declaration) continue;
-    if (declaration.type === 'FunctionDeclaration' && declaration.id) declared.push([(declaration.id as Node).name as string, declaration]);
+    if (declaration.type === 'FunctionDeclaration' && declaration.id) declared.push([declaration.id.name, declaration]);
     if (declaration.type === 'VariableDeclaration') {
-      for (const one of declaration.declarations as Node[]) {
-        if ((one.id as Node).type === 'Identifier' && one.init) declared.push([(one.id as Node).name as string, one.init as Node]);
+      for (const one of declaration.declarations) {
+        if (one.id.type === 'Identifier' && one.init) declared.push([one.id.name, one.init]);
       }
     }
   }
@@ -128,18 +119,18 @@ function unitsOf(file: string, source: string, files: Set<string>): Unit[] {
   return declared.map(([name, body]) => {
     const placements: Placement[] = [];
     // A local that holds JSX is placed where it is used, not where it is declared.
-    const locals = new Map<string, Node>();
-    const collectLocals = (node: Node): void => {
-      if (node.type === 'VariableDeclarator' && (node.id as Node).type === 'Identifier' && isNode(node.init) && holdsJsx(node.init)) locals.set((node.id as Node).name as string, node.init);
+    const locals = new Map<string, ESTree.Node>();
+    const collectLocals = (node: ESTree.Node): void => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init && holdsJsx(node.init)) locals.set(node.id.name, node.init);
       for (const [, child] of childrenOf(node)) collectLocals(child);
     };
     collectLocals(body);
 
     const walking = new Set<string>();
-    const walk = (node: Node, above: Above[], isRendered: boolean): void => {
-      if (node.type === 'VariableDeclarator' && (node.id as Node).type === 'Identifier' && locals.has((node.id as Node).name as string)) return;
+    const walk = (node: ESTree.Node, above: Above[], isRendered: boolean): void => {
+      if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && locals.has(node.id.name)) return;
       if (node.type === 'Identifier' && isRendered) {
-        const name = node.name as string;
+        const name = node.name;
         const local = locals.get(name);
         if (local && !walking.has(name)) {
           walking.add(name);
@@ -151,7 +142,9 @@ function unitsOf(file: string, source: string, files: Set<string>): Unit[] {
         return;
       }
       if (node.type === 'JSXElement') {
-        const tag = nameOf(node);
+        // A member name such as Context.Provider places nothing of its own.
+        const tagName = node.openingElement.name;
+        const tag = tagName.type === 'JSXIdentifier' ? tagName.name : null;
         let inner = above;
         if (tag && /^[a-z]/.test(tag)) inner = [...above, { host: tag }];
         else if (tag) {
@@ -159,10 +152,10 @@ function unitsOf(file: string, source: string, files: Set<string>): Unit[] {
           placements.push({ target, what: tag, at: node.start, above });
           inner = [...above, { unit: target }];
         }
-        for (const attribute of (node.openingElement as Node).attributes as Node[]) {
-          if (isNode(attribute.value)) walk(attribute.value, inner, true);
+        for (const attribute of node.openingElement.attributes) {
+          if (attribute.type === 'JSXAttribute' && attribute.value) walk(attribute.value, inner, true);
         }
-        for (const child of node.children as Node[]) walk(child, inner, true);
+        for (const child of node.children) walk(child, inner, true);
         return;
       }
       const rendered = RENDERED[node.type] ?? [];
@@ -182,8 +175,6 @@ function phrasingIn(above: Above[]): string | null {
   }
   return null;
 }
-
-const lineAt = (source: string, at: number): number => source.slice(0, at).split('\n').length;
 
 /** Every list the sources can place inside phrasing content with no collector above it; `sources` maps a path relative to src/ui to its text. */
 export function misplacedLists(sources: Map<string, string>): Misplaced[] {
@@ -226,7 +217,7 @@ export function misplacedLists(sources: Map<string, string>): Misplaced[] {
     for (const p of unit.placements) {
       const inside = phrasingIn(p.above);
       if (!lists.has(p.target) || inside === null || p.above.some(isCollector)) continue;
-      const one = { file: unit.file, line: lineAt(unit.source, p.at), what: p.what, inside };
+      const one = { file: unit.file, line: unit.source.slice(0, p.at).split('\n').length, what: p.what, inside };
       found.set(`${one.file}:${one.line}:${one.what}:${one.inside}`, one);
     }
   }

@@ -5,11 +5,10 @@ import { type Misplaced, misplacedLists, uiSources } from './tipPlacement';
 // collector above it, then a test fails, also on screens and branches the demo never draws (unpriced, empty states)."
 // The working stays a definition list printed after the element that holds it (ui-revision Behaviour 18; #68), so
 // the check reads where the source places each Tip (tipPlacement.ts), not a drawn page.
+// Each planted case is one file alone, so a fault in the real tree does not show there; the Tip, WorkingList and
+// collectors it imports are known by path.
 
 const named = (found: Misplaced[]): string[] => found.map((m) => `${m.file}:${m.line}: <${m.what}> inside <${m.inside}>`);
-
-/** One planted file alone, so a fault in the real tree does not show here; the Tip, WorkingList and collectors it imports are known by path. */
-const plantedIn = (file: string, source: string): Map<string, string> => new Map([[file, source]]);
 
 describe('every Tip in src/ui', () => {
   it('stands under a Sentence, WithWorkings or TipRow wherever it is inside phrasing content', () => {
@@ -19,23 +18,25 @@ describe('every Tip in src/ui', () => {
 
 describe('a Tip planted inside phrasing content', () => {
   it('is named by file and line in a branch no screen draws', () => {
-    const planted = plantedIn(
-      'screens/Planted.tsx',
+    const planted = new Map([
       [
-        "import { Tip } from '../components/Tip';",
-        'export function Planted({ unpriced }: { unpriced: number }) {',
-        '  return (',
-        '    <section className="panel">',
-        '      {unpriced > 0 && (',
-        '        <p className="warn">',
-        '          <Tip tip="no price">{unpriced}</Tip> requests have no price',
-        '        </p>',
-        '      )}',
-        '    </section>',
-        '  );',
-        '}',
-      ].join('\n'),
-    );
+        'screens/Planted.tsx',
+        [
+          "import { Tip } from '../components/Tip';",
+          'export function Planted({ unpriced }: { unpriced: number }) {',
+          '  return (',
+          '    <section className="panel">',
+          '      {unpriced > 0 && (',
+          '        <p className="warn">',
+          '          <Tip tip="no price">{unpriced}</Tip> requests have no price',
+          '        </p>',
+          '      )}',
+          '    </section>',
+          '  );',
+          '}',
+        ].join('\n'),
+      ],
+    ]);
 
     expect(named(misplacedLists(planted))).toEqual(['screens/Planted.tsx:7: <Tip> inside <p>']);
   });
@@ -80,42 +81,46 @@ describe('a Tip planted inside phrasing content', () => {
   ];
 
   it.each(cases)('is found $what', ({ source, found }) => {
-    expect(named(misplacedLists(plantedIn('components/Planted.tsx', source)))).toEqual(found);
+    expect(named(misplacedLists(new Map([['components/Planted.tsx', source]])))).toEqual(found);
   });
 });
 
 describe('a Tip a collector moves', () => {
   it('is not named under a Sentence, nor in a cell of a component every TipRow holds', () => {
-    const planted = plantedIn(
-      'components/Planted.tsx',
+    const planted = new Map([
       [
-        "import { Sentence } from './Sentence';",
-        "import { Tip } from './Tip';",
-        "import { TipRow } from './TipRow';",
-        "const Cell = () => <td><span><Tip tip='inputs'>12</Tip></span></td>;",
-        'export const Said = () => (',
-        "  <Sentence>costs <small><Tip tip='inputs'>12</Tip></small></Sentence>",
-        ');',
-        'export const Rows = () => (',
-        '  <tbody><TipRow cols={1}><Cell /></TipRow></tbody>',
-        ');',
-      ].join('\n'),
-    );
+        'components/Planted.tsx',
+        [
+          "import { Sentence } from './Sentence';",
+          "import { Tip } from './Tip';",
+          "import { TipRow } from './TipRow';",
+          "const Cell = () => <td><span><Tip tip='inputs'>12</Tip></span></td>;",
+          'export const Said = () => (',
+          "  <Sentence>costs <small><Tip tip='inputs'>12</Tip></small></Sentence>",
+          ');',
+          'export const Rows = () => (',
+          '  <tbody><TipRow cols={1}><Cell /></TipRow></tbody>',
+          ');',
+        ].join('\n'),
+      ],
+    ]);
 
     expect(named(misplacedLists(planted))).toEqual([]);
   });
 
   it('is named once the same component is also placed outside a collector', () => {
-    const planted = plantedIn(
-      'components/Planted.tsx',
+    const planted = new Map([
       [
-        "import { Tip } from './Tip';",
-        "import { TipRow } from './TipRow';",
-        "const Cell = () => <span><Tip tip='inputs'>12</Tip></span>;",
-        'export const Rows = () => <tbody><TipRow cols={1}><td><Cell /></td></TipRow></tbody>;',
-        'export const Loose = () => <div><Cell /></div>;',
-      ].join('\n'),
-    );
+        'components/Planted.tsx',
+        [
+          "import { Tip } from './Tip';",
+          "import { TipRow } from './TipRow';",
+          "const Cell = () => <span><Tip tip='inputs'>12</Tip></span>;",
+          'export const Rows = () => <tbody><TipRow cols={1}><td><Cell /></td></TipRow></tbody>;',
+          'export const Loose = () => <div><Cell /></div>;',
+        ].join('\n'),
+      ],
+    ]);
 
     expect(named(misplacedLists(planted))).toEqual(['components/Planted.tsx:3: <Tip> inside <span>']);
   });
