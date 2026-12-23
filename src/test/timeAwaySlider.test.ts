@@ -7,7 +7,7 @@ import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { TimeAway } from '../ui/components/TimeAway';
 import { readHeatColour } from '../ui/lib/heat';
 import { restoreStorage } from './displayModeRig';
-import { type HomeOptions, type HomePage, openHome, replayOf, unpricedReplay } from './homeRig';
+import { type HomeOptions, type HomePage, openHome, replayOf, SLIDER, unpricedReplay } from './homeRig';
 import { T0 } from './jsonl';
 import { MIN, PREFIX } from './replayFixtures';
 import { renderSeeded } from './screens';
@@ -212,6 +212,43 @@ describe('the slider on Home and in the Guide', () => {
     const past = count(timeline(await markupAt('how it works', 6)), 'cold');
 
     expect(past).toBeGreaterThan(within);
+  });
+});
+
+// #83, from the spec's persona: a developer who has never heard of prompt caching. The sentence says "the
+// conversation"; a panel that says "prefix" also says what it is, as "prefix: ...", "prefix (...)" or "the
+// prefix, the ...". Accessible prints the workings, so they count there.
+describe('the word prefix', () => {
+  const SAYS_WHAT_IT_IS = /\bprefix\b(?::|\s\()|\bprefix, (?:the|that|which|what)\b|\bprefix (?:is|means) (?:the|what|everything|all)\b/;
+
+  /** The slider's three panels as a reader sees them: the slider and its sentence, the two rows of blocks, the cost graph. */
+  function sliderPanels(markup: string): string[] {
+    const panels = markup.split(/(?=<section\b)/).map(said);
+    const at = panels.findIndex((panel) => panel.startsWith(SLIDER));
+    if (at < 0) throw new Error('no panel opens with the slider heading');
+    return panels.slice(at, at + 3);
+  }
+
+  const modes: { what: string; options: HomeOptions }[] = [
+    { what: 'Regular mode', options: {} },
+    { what: 'Accessible mode', options: { storage: { kind: 'working', mode: 'accessible' } } },
+  ];
+
+  it.each(modes)("is said on Home's slider only on a panel that says what it is, in $what", async ({ options }) => {
+    const home = await opened(options);
+
+    const unexplained = sliderPanels(home.page.markup())
+      .filter((panel) => /\bprefix/.test(panel) && !SAYS_WHAT_IT_IS.test(panel))
+      .map((panel) => ({ panel: panel.slice(0, 40), says: /(?:\S+\s+){0,5}\S*\bprefix\S*(?:\s+\S+){0,5}/.exec(panel)?.[0] ?? '' }));
+
+    expect(unexplained).toEqual([]);
+  });
+
+  it.each(modes)("leaves the Guide's slider in Home's words, in $what", async ({ options }) => {
+    const home = await opened(options);
+    const guide = await opened({ ...options, screen: 'how it works' });
+
+    expect(sliderPanels(guide.page.markup())).toEqual(sliderPanels(home.page.markup()));
   });
 });
 
