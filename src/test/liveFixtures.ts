@@ -199,6 +199,8 @@ export interface LiveRig extends Dirs {
 }
 
 const lives: Live[] = [];
+/** The closes stopRig started, waited for by closeRigs before the folders are removed. */
+const closing: Promise<void>[] = [];
 const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
 const watchers: FSWatcher[] = [];
 
@@ -224,7 +226,7 @@ export async function liveRig(hookRoute: boolean): Promise<LiveRig> {
 export function stopRig(rig: LiveRig): void {
   const at = lives.indexOf(rig.live);
   if (at >= 0) lives.splice(at, 1);
-  rig.live.close();
+  closing.push(rig.live.close());
 }
 
 const listeners: HttpServer[] = [];
@@ -251,7 +253,7 @@ export async function closeRigs(): Promise<void> {
   );
   watchers.splice(0).forEach((watcher) => watcher.close());
   await Promise.all(readers.splice(0).map((reader) => reader.cancel()));
-  lives.splice(0).forEach((live) => live.close());
+  await Promise.all([...lives.splice(0).map((live) => live.close()), ...closing.splice(0)]);
   await removeTempDirs();
 }
 

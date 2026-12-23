@@ -40,7 +40,8 @@ export class DemoFolderError extends Error {
 export interface Demo {
   logDir: string;
   homeDir: string;
-  stopTicker: () => void;
+  /** Resolves once every ticker write already started has finished, so the log folder can then be removed. */
+  stopTicker: () => Promise<void>;
 }
 
 async function makeFolder(name: string): Promise<string> {
@@ -71,10 +72,11 @@ function shiftLines(text: string, offset: number): { text: string; newest: numbe
 }
 
 /** Writes one request to the next ticking session, a prompt then its reply, built by the builders the sample is built with. */
-function startTicker(logDir: string): Promise<() => void> {
+function startTicker(logDir: string): Promise<() => Promise<void>> {
   let count = 0;
   let timer: NodeJS.Timeout | undefined;
   let isStopped = false;
+  const writing = new Set<Promise<void>>();
   const stop = (): void => {
     isStopped = true;
     clearInterval(timer);
@@ -98,10 +100,17 @@ function startTicker(logDir: string): Promise<() => void> {
   }
   return tick().then(() => {
     if (!isStopped) {
-      timer = setInterval(() => void tick(), TICK_MS);
+      timer = setInterval(() => {
+        const write = tick();
+        writing.add(write);
+        void write.finally(() => writing.delete(write));
+      }, TICK_MS);
       timer.unref();
     }
-    return stop;
+    return async () => {
+      stop();
+      await Promise.all(writing);
+    };
   });
 }
 

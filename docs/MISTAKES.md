@@ -24,3 +24,12 @@ Origin:   implementation
 Instead:  when what follows needs the process to be gone, settle a stopped run on the child's 'exit', bounded: SIGTERM can be ignored and a kill can fail, so after a short grace send SIGKILL, wait once more, then go on regardless (planUsage.ts run, STOP_GRACE_MS); a spawn that failed to start has no pid and errors at once. In a test, check the pid in the same turn as the answer, since any awaited step gives Node time to reap it
 Seen:     #55 2026-12-17
 Status:   candidate
+
+## close-before-async-work-stops: a close or stop returns while the work it owns still runs
+
+Pattern:  a close or stop function clears its timers and listeners and returns at once, but work it already queued (a promise chain, a write in flight) keeps running afterwards and writes into state the caller is about to remove
+Where:    src/server/live.ts (startLive close, the exclusive reload chain); src/server/start.ts (Running.close); src/server/demo.ts (stopTicker); src/test/demoRig.ts (closeDemos); src/test/liveFixtures.ts (stopRig, closeRigs); any later close, stop or dispose that owns async work
+Origin:   implementation
+Instead:  a close that owns async work returns a promise that settles once that work has stopped (wait for the queue to drain, and make queued items return at once once closed), and every caller, test rigs included, awaits it before removing what the work writes to
+Seen:     #69 2026-12-23
+Status:   candidate
