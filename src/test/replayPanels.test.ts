@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayResult } from '../core/replay';
+import { policyChoices, replayVerdict, settingChoices } from '../core/verdict';
 import type { ReplayResponse } from '../server/app';
 import { Replay } from '../ui/screens/Replay';
 import { T0 } from './jsonl';
@@ -12,7 +13,7 @@ import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { said } from './statementText';
 import { elementAt, elementOf } from './theme';
-import { costing, NAMES, replayed, responseOf, sectionUnder, twoWrites, unpricedWrites } from './verdictFixtures';
+import { costing, NAMES, replayed, responseOf, sectionUnder, twoWrites, unpricedWrites, type ChoiceId } from './verdictFixtures';
 
 // Spec e4 Behaviour 1, 6, 8, 9 and 24, Failure 37, 38, 41 and 42: what the Replay screen holds, and in what
 // order, with prices, with none, and with nothing loaded. Text is lower case (statementText.ts).
@@ -59,6 +60,51 @@ describe('a priced history', () => {
     const panel = panelsOf(screenOf(priced())).map(said).find((text) => text.includes(BARS));
 
     expect(panel).toContain('against actual');
+  });
+});
+
+describe('the first line under "Which policy is cheapest?"', () => {
+  // Spec e4 Solution and Verification: every Replay section opens with one sentence that answers its heading, and
+  // reading only those answers it (ticket #84). It agrees with the verdict: it names the verdict's choices and no
+  // other, save the cache windows the verdict names after a ping policy (Behaviour 3, 4). Actual costs $100.
+  const cases: { history: string; result: () => ReplayResult }[] = [
+    { history: 'one choice that can be set is cheapest', result: () => costing({ all1h: { cost: 90, written: 4_000_000 } }) },
+    { history: 'two choices that can be set tie as cheapest', result: () => costing({ all1h: { cost: 90, written: 4_000_000 }, mainOn1h: { cost: 91, written: 4_200_000 } }) },
+    { history: 'a ping policy is cheapest and no cache window beats actual', result: () => costing({ smartKeepWarm: { cost: 86, written: 4_000_000, pings: 5 } }) },
+    {
+      history: 'a ping policy is cheapest and a cache window beats actual',
+      result: () => costing({ smartKeepWarm: { cost: 80, written: 4_000_000, pings: 5 }, all1h: { cost: 95, written: 4_500_000 } }),
+    },
+    { history: 'a ping policy is as cheap as any, tied with a window that saves 1%', result: () => costing({ fixedPings: { cost: 97.5, written: 4_900_000, pings: 3 }, all1h: { cost: 99, written: 4_950_000 } }) },
+    { history: 'no choice beats actual', result: () => costing({}) },
+  ];
+
+  /** The choices a text names, longest name first, so that one name inside another is not read twice. */
+  function namedIn(text: string): string[] {
+    let rest = text;
+    const found: string[] = [];
+    for (const name of Object.values(NAMES).sort((a, b) => b.length - a.length)) {
+      if (!rest.includes(name)) continue;
+      found.push(name);
+      rest = rest.split(name).join(' ');
+    }
+    return found.sort();
+  }
+
+  it.each(cases)('is a sentence that names what the verdict names when $history', ({ result }) => {
+    const replay = result();
+    const actual = replay.policies.find((p) => p.id === 'actual');
+    if (actual === undefined) throw new Error('the replay has no actual');
+    const verdict = replayVerdict([...policyChoices(replay), ...settingChoices(replay)], actual.total);
+    const nameOf = (c: { id: string }): string => NAMES[c.id as ChoiceId];
+    const windows = new Set((verdict.windows ?? []).map(nameOf));
+    const body = sectionUnder(screenOf(replay), BARS).trimStart();
+    const first = said(/^<p\b[\s\S]*?<\/p>/.exec(body)?.[0] ?? '');
+
+    expect({ opensWithSentence: /^[a-z].*\.$/.test(first), named: namedIn(first).filter((name) => !windows.has(name)) }).toEqual({
+      opensWithSentence: true,
+      named: verdict.named.map(nameOf).sort(),
+    });
   });
 });
 

@@ -11,7 +11,7 @@ import { costTotal, difference, shortDifference, totalStatement, type Priced } f
 import { routeFragment } from '../lib/route';
 import { HookReplay } from './HookReplay';
 import { CumulativeChart, NextPingChart, OutlastChart, PolicyBarsChart, ZoneList, ZonesChart } from './ReplayCharts';
-import { BuildUpSentence, NoCachingSentence, OutlastSentence, PingWorthSentence, ReplayVerdict, ZonesNote, ZonesSentence } from './ReplaySentences';
+import { BuildUpSentence, CheapestSentence, NoCachingSentence, OutlastSentence, PingWorthSentence, ReplayVerdict, ZonesNote, ZonesSentence } from './ReplaySentences';
 
 /** What a policy writes and costs against what was paid, the icon following the dollars: more in warn red with an up arrow, less in the foreground colour with a down arrow (Behaviour 17, 18). */
 function Delta({ row, actual }: { row: Priced; actual: Priced | undefined }) {
@@ -48,6 +48,7 @@ export function Replay() {
         <h2>Which policy is cheapest?</h2>
         {isPriced ? (
           <>
+            <CheapestSentence replay={replay} />
             <PolicyBarsChart replay={replay} />
             <NoCachingSentence replay={replay} />
           </>

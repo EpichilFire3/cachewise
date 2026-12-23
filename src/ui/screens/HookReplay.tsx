@@ -7,6 +7,7 @@ import { useDisplayMode } from '../lib/displayMode';
 import type { Working } from '../lib/workingStore';
 import { formatMinuteCount, formatTokens, priceTip } from '../lib/format';
 import { countOf, totalStatement, unpricedTokens, type CostTotal } from '../../core/wording';
+import { PlainTermTip } from './ReplaySentences';
 
 const NO_GAPS = 'There are no away gaps to replay. An away gap ends when you send a prompt after a reply that ended the turn, so they appear as sessions are used.';
 const MOST_SAVED = 'the most the hook could have saved: no log records why a person came back';
@@ -101,9 +102,11 @@ function Opening({ hook }: { hook: Hook }) {
       <Tip tip="the hook's setting, in Settings: how long before the cache goes cold it notifies">{formatMinuteCount(row.minutes)}</Tip> before cold, cachewise would have sent{' '}
       <Tip tip={`away gaps in which the hook would notify at ${formatMinuteCount(row.minutes)} before cold: ${count(row.notifies)}`}>{countOf(row.notifies, 'notification')}</Tip> over{' '}
       <Tip tip="first to last request of the loaded history, at least one day">{countOf(days, 'day')}</Tip>. The most they could have saved is{' '}
-      <Tip tip={`ceiling: near misses and later returns, ${MOST_SAVED}; each gap: the last request's input tokens written cold less the same tokens read warm\n${priceLines(hook.inputs).join('\n')}`}>
-        {totalStatement(ceiling, { form: 'full', decimals: 2 })}
-      </Tip>
+      <PlainTermTip
+        tip={`ceiling: near misses and later returns, ${MOST_SAVED}; each gap: the last request's input tokens written cold less the same tokens read warm\n${priceLines(hook.inputs).join('\n')}`}
+        figure={totalStatement(ceiling, { form: 'full', decimals: 2 })}
+        plain={totalStatement(ceiling, { decimals: 2 })}
+      />
       {unpricedTokens(ceiling)}: no log says why you came back.
     </Sentence>
   );

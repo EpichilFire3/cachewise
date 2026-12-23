@@ -42,3 +42,12 @@ Origin:   implementation
 Instead:  time spawned commands only through measureFastest in src/test/liveFixtures.ts (fastest of three runs for the bound, every run checked for its outcome), against a baseline of the same command in the same test, and keep a test timeout to catch a missing limit
 Seen:     #69 2026-12-23; #88 2026-12-23
 Status:   encoded: measureFastest in src/test/liveFixtures.ts, with every timing test in hookRoute and statusLineSnippet moved onto it
+
+## api-prices-once-per-panel: a reworded panel loses the one "at API prices" its dollar figures need
+
+Pattern:  a later epic rewrites a panel's heading or opening sentence that carried "at API prices" (the costs epic's once-per-panel rule, e2-tokens-first Behaviour 7) and puts nothing in its place, so the panel shows a dollar figure before anything says the prices are API prices; the rule lives in another epic's frozen spec and a test that only checks the phrase appears somewhere on the screen does not see it
+Where:    src/ui/screens/Replay.tsx; src/ui/screens/ReplaySentences.tsx; src/test/replayCosts.test.ts (chart panels); any panel, card or notification whose heading or first sentence changes
+Origin:   spec gap
+Instead:  when a heading or sentence that says "at API prices" is reworded, move the phrase into the heading or the sentence above the chart in the same change, and keep a per-panel test that counts it once and finds it before or with the panel's first dollar figure (replayCosts.test.ts, chart panels)
+Seen:     #84 2026-12-23
+Status:   candidate

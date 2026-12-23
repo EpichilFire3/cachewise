@@ -14,7 +14,8 @@ import { HOUR, jsonl, T0 } from './jsonl';
 import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICE, PRICES, replay, REPLAY_MODEL, req, session } from './replayFixtures';
 import { requestLine } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { COST_HEADING, costOfRow, said, tableHeaded, tips } from './statementText';
+import { apiPricesIn, COST_HEADING, costOfRow, said, tableHeaded, tips } from './statementText';
+import { costing, sectionUnder } from './verdictFixtures';
 
 // Spec e2-tokens-first Behaviour 3, 7, 8, 18 and 20 and Failure 26 on the Replay screen and in the notify line.
 // PRICE: $1 per million input, write 5m x1.25, write 1h x2, read x0.1, so a token count over a million is its
@@ -169,6 +170,19 @@ describe('chart panels', () => {
 
     expect(text).toContain(phrase.toLowerCase());
   });
+
+  // Behaviour 7: a chart panel says "at API prices" once, in its heading or the sentence above the chart, before or
+  // with its first dollar figure. The three question headings do not say it, so their text must (ticket #84). A
+  // section ends at the next heading, so the bars' panel is read without its Totals table, whose cost heading says
+  // it for the table (Behaviour 8). Smart keep-warm cheapest and forty away gaps, so every chart is drawn.
+  it.each(['Which policy is cheapest?', 'What should I do for a gap this long?', 'How long were pings worth sending?'])(
+    'says "at API prices" once under "%s", before or with its first dollar figure',
+    (heading) => {
+      const result = { ...costing({ smartKeepWarm: { cost: 86, written: 4_000_000, pings: 5 } }), charts: chartsOf(nonBusyGaps()).charts };
+
+      expect(apiPricesIn(said(sectionUnder(screenOf(result), heading.toLowerCase())))).toEqual({ mentions: 1, isWithFirstFigure: true });
+    },
+  );
 });
 
 describe('notify before cold', () => {

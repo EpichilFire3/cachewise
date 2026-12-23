@@ -75,3 +75,19 @@ export function costOfRow(table: Table, label: string): CostCells {
 /** The Sessions list's and the requests table's cost heading, not the "Extra cost" one. */
 export const COST_HEADING = /(?<!extra )cost at api prices/;
 export const EXTRA_HEADING = /extra cost at api prices/;
+
+/**
+ * Whether a panel's text says "at API prices" as e2-tokens-first Behaviour 7 asks: how often, and whether it says it before its
+ * first dollar figure or inside the cost statement that holds it. A printed working's term is text like any other and counts. A
+ * model's price line in a working ("<model> at API prices: ...") is the popover line Behaviour 7 allows and does not (spec e4
+ * Addendum 2, Failure 52).
+ */
+export function apiPricesIn(panel: string): { mentions: number; isWithFirstFigure: boolean } {
+  const text = panel.replace(/at api prices:/g, 'price line:');
+  const phrase = 'at api prices';
+  const at = text.indexOf(phrase);
+  const figure = text.indexOf('$');
+  const open = text.lastIndexOf('(', figure);
+  const isInStatement = figure !== -1 && open > text.lastIndexOf(')', figure) && at > open && at < text.indexOf(')', figure);
+  return { mentions: text.split(phrase).length - 1, isWithFirstFigure: at !== -1 && (figure === -1 || at < figure || isInStatement) };
+}
