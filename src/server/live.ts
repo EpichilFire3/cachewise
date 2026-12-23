@@ -61,7 +61,8 @@ export interface Live {
   /** Cancels the session's pending notify for its current away gap; false when none is pending. */
   cancel: (sessionId: string) => Promise<boolean>;
   subscribe: (listener: (event: LiveEvent) => void) => () => void;
-  close: () => void;
+  /** Stops the live state; resolves once the reload already running has finished, after which nothing more is read or written. */
+  close: () => Promise<void>;
 }
 
 interface Pending {
@@ -187,6 +188,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
 
   /** Brings the pending notifies in line with the transcripts and settings: arms, re-arms, cancels, and records misses. */
   async function reconcile(): Promise<void> {
+    if (isClosed) return;
     const wanted = new Map<string, Omit<Pending, 'timer'>>();
     const cancelled: Omit<Pending, 'timer'>[] = [];
     const missed: Omit<Pending, 'timer'>[] = [];
@@ -220,6 +222,8 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       await record({ kind: 'cancelled', ...c, delivered: null, tabOpen: null });
     }
     for (const m of missed) await record({ kind: 'missed', ...m, delivered: null, tabOpen: null });
+    // A close during the writes above has already cleared the pending notifies; one armed now would fire after it.
+    if (isClosed) return;
     for (const [key, w] of wanted) {
       if (pending.has(key)) continue;
       const timer = setTimeout(() => void fire(key, w.dueAt).catch(report), Math.max(0, w.dueAt - Date.now()));
@@ -263,6 +267,8 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   }
 
   async function reload(): Promise<void> {
+    // Scans queued before a close still reach the chain; a load then would write the parse cache into a home folder its owner may be removing.
+    if (isClosed) return;
     const next = await scanSignature(logDir);
     if (next === signature) return;
     history = await loadHistory(logDir, homeDir);
@@ -347,7 +353,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    close: () => {
+    close: async () => {
       isClosed = true;
       watcher?.close();
       clearInterval(scan);
@@ -364,6 +370,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       });
       listeners.clear();
       receipts.clear();
+      await chain;
     },
   };
   return live;

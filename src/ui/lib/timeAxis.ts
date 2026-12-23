@@ -45,15 +45,60 @@ interface Stack {
 
 /** Each dot at the lowest row where it clears the dots already there, so none covers another; past 12 rows the dots and the rows shrink together. */
 export function stackDots(shares: number[]): Stack {
-  const lastIn: number[] = [];
   const levels: number[] = shares.map(() => 0);
   const order = shares.map((_, i) => i).sort((a, b) => (shares[a] ?? 0) - (shares[b] ?? 0));
+  // Scanning every row for each dot took 10 s for 300,000 breaks of 480 lengths (70,000 rows). Dots come in rising share, so a
+  // row cleared once stays clear and rows clear in the order they were filled: they wait in that order until the dot coming in
+  // clears them, and the lowest cleared row is taken first.
+  const filled: { row: number; last: number }[] = [];
+  let next = 0;
+  const cleared = new MinHeap();
+  let rows = 0;
   for (const i of order) {
     const x = shares[i] ?? 0;
-    let level = lastIn.findIndex((last) => x - last >= CLEAR);
-    if (level < 0) level = lastIn.length;
-    lastIn[level] = x;
+    for (let f = filled[next]; f !== undefined && x - f.last >= CLEAR; f = filled[++next]) cleared.push(f.row);
+    const level = cleared.pop() ?? rows++;
+    filled.push({ row: level, last: x });
     levels[i] = level;
   }
-  return { levels, scale: Math.min(1, MAX_LEVELS / Math.max(1, lastIn.length)) };
+  return { levels, scale: Math.min(1, MAX_LEVELS / Math.max(1, rows)) };
+}
+
+/** The smallest of the numbers pushed and not yet popped comes out first. */
+class MinHeap {
+  private readonly items: number[] = [];
+
+  push(value: number): void {
+    const items = this.items;
+    let at = items.length;
+    items.push(value);
+    while (at > 0) {
+      const parent = (at - 1) >> 1;
+      const above = items[parent] ?? 0;
+      if (above <= value) break;
+      items[at] = above;
+      at = parent;
+    }
+    items[at] = value;
+  }
+
+  pop(): number | undefined {
+    const items = this.items;
+    const top = items[0];
+    const last = items.pop();
+    if (top === undefined || last === undefined || items.length === 0) return top;
+    let at = 0;
+    for (;;) {
+      const left = 2 * at + 1;
+      if (left >= items.length) break;
+      const right = left + 1;
+      const child = right < items.length && (items[right] ?? 0) < (items[left] ?? 0) ? right : left;
+      const below = items[child] ?? 0;
+      if (below >= last) break;
+      items[at] = below;
+      at = child;
+    }
+    items[at] = last;
+    return top;
+  }
 }

@@ -24,3 +24,30 @@ Origin:   implementation
 Instead:  when what follows needs the process to be gone, settle a stopped run on the child's 'exit', bounded: SIGTERM can be ignored and a kill can fail, so after a short grace send SIGKILL, wait once more, then go on regardless (planUsage.ts run, STOP_GRACE_MS); a spawn that failed to start has no pid and errors at once. In a test, check the pid in the same turn as the answer, since any awaited step gives Node time to reap it
 Seen:     #55 2026-12-17
 Status:   candidate
+
+## close-before-async-work-stops: a close or stop returns while the work it owns still runs
+
+Pattern:  a close or stop function clears its timers and listeners and returns at once, but work it already queued (a promise chain, a write in flight) keeps running afterwards and writes into state the caller is about to remove
+Where:    src/server/live.ts (startLive close, the exclusive reload chain); src/server/start.ts (Running.close); src/server/demo.ts (stopTicker); src/test/demoRig.ts (closeDemos); src/test/liveFixtures.ts (stopRig, closeRigs); any later close, stop or dispose that owns async work
+Origin:   implementation
+Instead:  a close that owns async work returns a promise that settles once that work has stopped (wait for the queue to drain, and make queued items return at once once closed), and every caller, test rigs included, awaits it before removing what the work writes to
+Seen:     #69 2026-12-23
+Status:   candidate
+
+## wall-clock-bound-on-subprocess-test: a test bounds a child command's run time by a figure taken from one run
+
+Pattern:  a test asserts a command it starts (sh, curl, node) finishes within a bound measured from a single run, either an absolute number of milliseconds or one run of a baseline, so one stalled process start on a busy runner fails it while the command behaves correctly
+Where:    src/test/hookRoute.test.ts; src/test/statusLineSnippet.test.ts; src/test/liveFixtures.ts (the helper); any later test that times a spawned command
+Origin:   implementation
+Instead:  time spawned commands only through measureFastest in src/test/liveFixtures.ts (fastest of three runs for the bound, every run checked for its outcome), against a baseline of the same command in the same test, and keep a test timeout to catch a missing limit
+Seen:     #69 2026-12-23; #88 2026-12-23
+Status:   encoded: measureFastest in src/test/liveFixtures.ts, with every timing test in hookRoute and statusLineSnippet moved onto it
+
+## api-prices-once-per-panel: a reworded panel loses the one "at API prices" its dollar figures need
+
+Pattern:  a later epic rewrites a panel's heading or opening sentence that carried "at API prices" (the costs epic's once-per-panel rule, e2-tokens-first Behaviour 7) and puts nothing in its place, so the panel shows a dollar figure before anything says the prices are API prices; the rule lives in another epic's frozen spec and a test that only checks the phrase appears somewhere on the screen does not see it
+Where:    src/ui/screens/Replay.tsx; src/ui/screens/ReplaySentences.tsx; src/test/replayCosts.test.ts (chart panels); any panel, card or notification whose heading or first sentence changes
+Origin:   spec gap
+Instead:  when a heading or sentence that says "at API prices" is reworded, move the phrase into the heading or the sentence above the chart in the same change, and keep a per-panel test that counts it once and finds it before or with the panel's first dollar figure (replayCosts.test.ts, chart panels)
+Seen:     #84 2026-12-23
+Status:   candidate
