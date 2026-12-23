@@ -9,7 +9,8 @@ import { readRepoFile } from './theme';
 
 // Spec e6-live-card Behaviour 31 (ticket #81): the Guide's section on reading a Live card and its glossary, and the
 // project glossary's new entries. The markers are the names the spec gives; the wording around them is the writer's.
-// That the section names each part is in guideScreen.test.ts, the "Read from scratch" entry in homeDocs.test.ts.
+// That the section names each part is in guideScreen.test.ts, the "Read from scratch" entry in homeDocs.test.ts, the
+// Guide's glossary entry for Just went cold and the three documents in justColdDocs.test.ts.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -26,11 +27,11 @@ function guideSection(from: string, to: string): string {
 
 describe('the Guide', () => {
   // "from top to bottom": each part is looked for after the one before it.
-  // The fuse and Just went cold parts are LC-02's (ticket Out of scope), so the order stops at the details.
+  // Spec Behaviour 31: the sentence and its source, the meter and countdown, the fuse, the details, Just went cold.
   it('follows the card from the sentence to the details', () => {
     let rest = guideSection('reading a live card', 'why some costs are ranges');
 
-    const missing = ['sentence', 'meter', 'countdown', 'details'].filter((part) => {
+    const missing = ['sentence', 'meter', 'countdown', 'fuse', 'details', 'just went cold'].filter((part) => {
       const at = rest.indexOf(part);
       if (at >= 0) rest = rest.slice(at + part.length);
       return at < 0;
@@ -45,6 +46,7 @@ describe('the Guide', () => {
 
   const terms: { what: string; marker: RegExp }[] = [
     { what: 'says of Read from scratch that Live uses it', marker: /\bread from scratch\b.{0,400}\blive\b/ },
+    { what: 'has an entry for Just went cold', marker: /\bjust went cold\b/ },
   ];
 
   it.each(terms)('$what in its glossary', ({ marker }) => {

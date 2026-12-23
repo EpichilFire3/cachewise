@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buttonsIn, declared, elementAt, elementOf, elementWithValues, ownRules, resolve, rootVars, rulesCovering, unconditional, words, type El } from './theme';
+import { textOf } from './liveFixtures';
 import { buttonInCell, buttonWith, detailMarkup, liveMarkup, sessionsMarkup } from './themeScreens';
 
 // ui-revision Behaviour 5 and 6 (ticket #48). Buttons come in three kinds by class name on a button
 // element (bundle seam): primary (the class primary, filled), secondary (no kind class, outlined) and
-// quiet (the class quiet, text only, accent colour). Cancel notify is primary; Check plan usage and
-// table sort headers are quiet; no panel holds more than one primary button. The select, number input
+// quiet (the class quiet, text only, accent colour). Cancel notify is not primary (L1 Behaviour 18,
+// ticket #82); Check plan usage and table sort headers are quiet; no panel holds more than one primary button. The select, number input
 // and checkbox have the secondary button's font, font size, border colour and corner radius. The theme's
 // stylesheet is read as rules and matched against the rendered markup; the cascade is read in file
 // order, the last value winning (ledger Ruling R3-9).
@@ -61,22 +62,37 @@ function primariesPerPanel(markup: string): number[] {
     .map((m) => buttonsIn(elementAt(markup, m.index ?? 0)).filter((b) => elementOf(b.tag).classes.includes('primary')).length);
 }
 
+/** The opening tag of the first button whose whole visible text is the phrase, attribute values read. */
+function buttonReading(markup: string, phrase: string): El {
+  return elementWithValues(buttonsIn(markup).find((b) => textOf(b.inner).trim() === phrase)?.tag ?? '');
+}
+
 describe('button roles', () => {
   // Spec L1 Behaviour 30 (ticket #81): Check plan usage is a quiet button.
-  const roles: { name: string; kind: string; el: () => El }[] = [
-    { name: 'Check plan usage', kind: 'quiet', el: () => buttonWith(liveMarkup(), 'check plan usage') },
-    { name: 'Cancel notify', kind: 'primary', el: () => buttonWith(liveMarkup(), 'cancel') },
-  ];
+  const roles: { name: string; kind: string; el: () => El }[] = [{ name: 'Check plan usage', kind: 'quiet', el: () => buttonWith(liveMarkup(), 'check plan usage') }];
 
   it.each(roles)('marks $name as $kind', ({ kind, el }) => {
     expect(el().classes).toContain(kind);
+  });
+
+  // Spec L1 Behaviour 18 (ticket #82): the pending notify's button reads "Cancel", is named "Cancel notify"
+  // to assistive technology, and is an ordinary button, not the primary kind. The name is read as the
+  // aria-label, else the visible text (ledger Ruling on the accessible name).
+  it('draws the Cancel notify button reading Cancel, named Cancel notify, and not of the primary kind', () => {
+    const cancel = buttonReading(liveMarkup(), 'cancel');
+
+    expect({ tag: cancel.tag, name: cancel.values?.['aria-label'] ?? 'Cancel', primary: cancel.classes.includes('primary') }).toEqual({
+      tag: 'button',
+      name: 'Cancel notify',
+      primary: false,
+    });
   });
 
   it('marks the sort header of the Sessions table as quiet', () => {
     expect(buttonInCell(sessionsMarkup(), 'th').classes).toContain('quiet');
   });
 
-  // Live over a card with a notify due shows the primary button the spec names.
+  // Live over a card with a notify due, and the session detail.
   const screens: { name: string; markup: () => string }[] = [
     { name: 'Live with a notify due', markup: liveMarkup },
     { name: 'the session detail', markup: detailMarkup },

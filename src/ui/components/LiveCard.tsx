@@ -1,4 +1,4 @@
-import { computeWarmth, inputTotal, isColdAt, type LiveCard as Card, type WakeCosts } from '../../core/live';
+import { computeWarmth, inputTotal, isColdAt, isEnding, lastShare, pendingFuse, type LiveCard as Card, type WakeCosts } from '../../core/live';
 import { historyLine, leadSentence } from '../../core/liveSentence';
 import { tokenTotal } from '../../core/sessions';
 import { differs, missesLine, saysLine } from '../../core/statusLine';
@@ -10,6 +10,7 @@ import { useDisplayMode } from '../lib/displayMode';
 import { useNow } from '../lib/useNow';
 import { Capped } from './Capped';
 import { Cue, CUE_OF_STATE } from './Cue';
+import { Fuse } from './Fuse';
 import { RunName } from './RunName';
 import { Sentence } from './Sentence';
 import { Tip } from './Tip';
@@ -78,9 +79,11 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
   const percent = Math.round(share * 100);
   const reading = `${percent}% of the ${WINDOW_NAMES[card.window]} left; expires at ${formatClock(card.expiresAt)}`;
   const isAccessible = useDisplayMode() === 'accessible';
+  const isDraining = isEnding(card, now);
+  const style = { '--warmth': share, ...(isDraining && { '--last': lastShare(card) }) } as CSSProperties;
   const meter = (id?: string, onClick?: MouseEventHandler) => (
     <div
-      className="meter"
+      className={isDraining ? 'meter ended' : 'meter'}
       role="meter"
       aria-label="cache warmth"
       aria-valuemin={0}
@@ -90,7 +93,7 @@ function WarmthMeter({ card, now, cold }: { card: Card; now: number; cold: boole
       aria-describedby={id}
       tabIndex={0}
       onClick={onClick}
-      style={{ '--warmth': share } as CSSProperties}
+      style={style}
     />
   );
   if (isAccessible) {
@@ -160,6 +163,7 @@ export function LiveCard({ card }: LiveCardProps) {
   );
 
   const isCold = state === 'cold';
+  const fuse = pendingFuse(card, now);
   const details = (
     <>
       {wake ? (
@@ -195,7 +199,7 @@ export function LiveCard({ card }: LiveCardProps) {
     <article className="card">
       <h2>
         {nameTip(card) ? <Tip tip={nameTip(card)}>{name}</Tip> : name} {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
-        <span className={`badge state-${state}`}>
+        <span className={`badge state-${state}${isEnding(card, now) ? ' ended' : ''}`}>
           <Cue kind={CUE_OF_STATE[state]} /> {label}
         </span>
       </h2>
@@ -209,15 +213,15 @@ export function LiveCard({ card }: LiveCardProps) {
           </Tip>
         </p>
       )}
-      <ClaudeCodeSays card={card} now={now} isCold={isCold} isOutside />
-      {card.notifyDue !== null && card.notifyDue > now && (
-        <p>
-          <Tip tip={`the notify hook fires at ${formatClock(card.notifyDue)} unless you prompt or cancel`}>notify in {formatCountdown(card.notifyDue - now)}</Tip>{' '}
-          <button type="button" className="primary" onClick={() => cancel.mutate(card.sessionId)} disabled={cancel.isPending}>
-            Cancel notify
+      {fuse && (
+        <Fuse share={fuse.share} text={`notify in ${formatCountdown(fuse.due - now)}`} working={`the notify hook fires at ${formatClock(fuse.due)} unless you prompt or cancel`}>
+          {' '}
+          <button type="button" aria-label="Cancel notify" onClick={() => cancel.mutate(card.sessionId)} disabled={cancel.isPending}>
+            Cancel
           </button>
-        </p>
+        </Fuse>
       )}
+      <ClaudeCodeSays card={card} now={now} isCold={isCold} isOutside />
       <WarmRuns runs={card.runs} now={now} />
       {isAccessible ? (
         <div className="details">{details}</div>

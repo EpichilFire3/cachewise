@@ -86,6 +86,7 @@ function liveResponse(cards: Card[], now: number): LiveResponse {
     found: true,
     now,
     cards,
+    justCold: [],
     settings: SETTINGS,
     receipts: { startedAt: T0, hook: null, statusLine: null, firstHookAt: null, firstStatusLineAt: null },
     hookSnippet: SNIPPET,

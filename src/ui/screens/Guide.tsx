@@ -18,6 +18,7 @@ const GLOSSARY: [term: string, definition: string][] = [
   ['Return', 'The human prompt that ends an away gap: the moment you come back to a waiting session. Home counts the returns of the last 7 days.'],
   ['Cold return', 'A return (the prompt that ends a break) whose first request made a rewrite because the cache window had expired: you came back after the cache had gone cold. A return after a compaction or a wakeup is judged by the same request.'],
   ['Read from scratch', 'What Home, the time-away slider and the first sentence of a Live card say when the next message after the cache went cold makes Claude Code read the whole conversation again. The technical word is rewrite; "re-read" is the cheap read of a warm cache.'],
+  ['Just went cold', 'Said of a session whose cache window ended 30 minutes ago or less and which has no subagent run still warm. Live keeps its card, in a group of that name, until the 30 minutes are over.'],
   ['Connected', 'What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Kept in memory only, so a restart waits for the next post.'],
   ['Verdict', "One sentence that answers a screen's question from the loaded history and names how much history it rests on."],
   ['Tie', 'Two costs that differ by at most 2% of what was actually paid. A choice beats what you did only when it costs less by more than a tie.'],
@@ -90,7 +91,11 @@ export function Guide({ section }: { section?: GuideSection }) {
         </p>
         <p>
           The state beside the name says what the session is doing: agent working (Claude is mid-turn, or you have sent a prompt since it finished), waiting for you (Claude has finished and the cache is cooling), or cold (the window has run out). The meter, the
-          bar under the sentence and the history line, is the cache&apos;s warmth: full right after a request, empty when the cache window runs out. The countdown under it is the time left. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones.
+          bar under the sentence and the history line, is the cache&apos;s warmth: full right after a request, empty when the cache window runs out. The countdown under it is the time left. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones that are not in the Just went cold group, which comes last.
+        </p>
+        <p>
+          The fuse is the thin line beside the countdown when a notification is pending, with the time it will be sent and a Cancel button. It burns down to the moment the notification is sent: full at the session&apos;s last request, empty when it fires. It
+          goes with the notification, at that time or when you cancel.
         </p>
         <p>
           Details is one fold on each card, printed in full in Accessible mode. It holds the wake cost now (re-reads) and after expiry (rewrites, costing the penalty more, because the whole conversation is written to the cache again), the last request&apos;s tokens with its reply,
@@ -98,6 +103,10 @@ export function Guide({ section }: { section?: GuideSection }) {
         </p>
         <p>
           Across your sessions, the last panel, holds the exposure: what a change that rewrites the cache would cost if made now, such as a model switch for this session or a tools or plugin change for every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
+        </p>
+        <p>
+          A session whose cache window ended 30 minutes ago or less, with no subagent run still warm, moves to a group called Just went cold, with its card as it was, and stays on screen until the 30 minutes are over, also after a reload. With nothing running, Live says so and
+          points to Continue, which has the command that reopens a session, and to Home.
         </p>
       </Section>
       <Section id="ranges">

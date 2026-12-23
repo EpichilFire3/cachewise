@@ -14,11 +14,11 @@ import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { drawingStart } from './timeAxisRig';
 import { buttonsIn, compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
-import { buttonInCell, buttonWith, detailMarkup, liveCard, NOW, sessionsMarkup, view } from './themeScreens';
+import { buttonInCell, detailMarkup, liveCard, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
-// accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). The action buttons are
-// filled with fg and lettered in panel (Back to Sessions is a link, ui-revision Behaviour 10); the session names in the Sessions table and its sorting column
+// accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). Back to Sessions is a link
+// (ui-revision Behaviour 10); the session names in the Sessions table and its sorting column
 // headers take no fill (Ruling 6, observed on the buttons as drawn). Cards, tables, charts and empty
 // states have a 1px border in the line colour, and nothing has a shadow (Ruling 7). Charts take their
 // colours from the stylesheet, so their markup carries no colour literal. Elements are found in the
@@ -107,16 +107,6 @@ describe('focus', () => {
 });
 
 describe('buttons', () => {
-  const actions: { name: string; el: () => El }[] = [{ name: 'Cancel notify', el: () => buttonWith(cardMarkup(), 'cancel') }];
-
-  it.each(actions)('fills the $name button with fg and letters it in panel', ({ el }) => {
-    const covering = rulesCovering(el());
-    const fills = declared(covering, ['background', 'background-color']).flatMap(words);
-    const letters = declared(covering, ['color']);
-
-    expect({ fill: fills.includes('var(--fg)'), letter: letters.includes('var(--panel)') }).toEqual({ fill: true, letter: true });
-  });
-
   // ui-revision Behaviour 10: Back to Sessions is a link, so no button on the session detail reads it.
   it('draws Back to Sessions as a link, not a button', () => {
     const markup = detailMarkup();

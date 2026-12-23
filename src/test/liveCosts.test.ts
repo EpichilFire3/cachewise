@@ -2,12 +2,10 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
 import type { SessionView } from '../core/sessions';
-import type { SessionsResponse } from '../server/app';
 import { LiveCard } from '../ui/components/LiveCard';
 import { Live } from '../ui/screens/Live';
-import { getJson, HOUR, humanPrompt, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
+import { HOUR, humanPrompt, removeTempDirs, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, NO_ADVICE, WAKE_1H } from './liveFixtures';
-import { twoSessions, unpricedSession } from './pricedMixFixtures';
 import { MIN, times } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { liveResponse, NOW } from './shellFixtures';
@@ -121,43 +119,5 @@ describe('Live exposure line', () => {
     const text = liveText([cardOf(view)]);
 
     expect({ stated: text.includes(statement), added: text.includes('tokens with no price') }).toEqual({ stated: true, added: false });
-  });
-});
-
-describe('recent sessions', () => {
-  /** Live with no live session, over what GET /api/sessions serves for the files. */
-  async function recentText(files: Files): Promise<string> {
-    const later = T0 + 6 * HOUR;
-    const sessions = await getJson<SessionsResponse>((await loadFixture(files)).app, '/api/sessions');
-    return said(
-      renderSeeded(
-        [
-          [['live'], { ...liveResponse([]), now: later }],
-          [['sessions'], sessions],
-        ],
-        createElement(Live),
-        later,
-      ),
-    );
-  }
-
-  // Figures from pricedMixFixtures.ts. Behaviour 3 does not name this list, so it has the default four decimals.
-  const rows: { what: string; files: Files; statement: string }[] = [
-    { what: 'a session whose requests are all priced', files: twoSessions, statement: '19,188 tokens (about $0.0947 to $0.1480)' },
-    { what: 'a session with priced and unpriced requests', files: twoSessions, statement: '80,812 tokens (about $0.0925 to $0.1445)' },
-    { what: 'a session with nothing priced', files: unpricedSession, statement: '80,812 tokens (no price for this model)' },
-  ];
-
-  it.each(rows)('states the cost of $what', async ({ files, statement }) => {
-    expect(await recentText(files)).toContain(statement);
-  });
-
-  it('says at API prices in the lead-in and not in the rows', async () => {
-    const [leadIn = '', ...listed] = (await recentText(twoSessions)).split(/[\d,]+ tokens \(about/);
-
-    expect({ leadIn: leadIn.includes('at api prices'), rows: listed.map((row) => row.includes('at api prices')) }).toEqual({
-      leadIn: true,
-      rows: [false, false],
-    });
   });
 });

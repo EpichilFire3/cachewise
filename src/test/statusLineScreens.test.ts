@@ -55,6 +55,7 @@ function liveResponse(receipts: Receipts): LiveResponse {
     found: true,
     now: NOW,
     cards: [],
+    justCold: [],
     settings: SETTINGS,
     receipts,
     hookSnippet: SNIPPET,

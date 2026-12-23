@@ -15,12 +15,13 @@ const SNIPPET_POWERSHELL = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'c
 const STATUS_LINE_SNIPPET = JSON.stringify({ statusLine: { type: 'command', command: 'true' } });
 const SETTINGS: Settings = { hookRoute: false, notifyOn: true, notifyBeforeMinutes: 10, notifyChannel: 'browser', rewriteAlerts: true, notifyOnSince: T0 - MIN };
 
-export function liveResponse(cards: LiveCard[]): LiveResponse {
+export function liveResponse(cards: LiveCard[], justCold: LiveCard[] = []): LiveResponse {
   return {
     logDir: '/logs',
     found: true,
     now: NOW,
     cards,
+    justCold,
     settings: SETTINGS,
     receipts: { startedAt: T0, hook: null, statusLine: null, firstHookAt: null, firstStatusLineAt: null },
     hookSnippet: SNIPPET,

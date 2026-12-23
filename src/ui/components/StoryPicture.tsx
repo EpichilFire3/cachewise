@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { SIMULATION_LABEL, WAKE_SENTENCE, type Bar, type CardState, type Picture, type SaveCard, type SessionCard } from '../../core/concept';
 import { Cue, CUE_OF_STATE } from './Cue';
+import { Fuse } from './Fuse';
 import { Tip } from './Tip';
 import { WithWorkings } from './WithWorkings';
 
@@ -39,17 +40,6 @@ function Session({ card, children }: { card: SessionCard; children?: ReactNode }
         {card.hasRestoredTurn && <li>restored</li>}
       </ul>
     </article>
-  );
-}
-
-function Fuse({ fuse }: { fuse: NonNullable<Picture['fuse']> }) {
-  return (
-    <div className="fuse-row">
-      <div className="fuse" aria-hidden="true" style={{ '--share': fuse.share } as CSSProperties} />
-      <div>
-        <Tip tip={fuse.working}>{fuse.text}</Tip>
-      </div>
-    </div>
   );
 }
 
@@ -114,7 +104,7 @@ export function StoryPicture({ picture }: { picture: Picture }) {
     <div className="picture">
       <div className="session-stack">
         <Session card={session}>
-          {fuse && <Fuse fuse={fuse} />}
+          {fuse && <Fuse share={fuse.share} text={fuse.text} working={fuse.working} />}
           {save && <Saving save={save} />}
         </Session>
         {fork && fork.progress > 0 && (
