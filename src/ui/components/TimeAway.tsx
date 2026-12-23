@@ -86,12 +86,12 @@ export function TimeAway({ replay, children }: TimeAwayProps) {
         </p>
       </section>
       <section className="panel">
-        <h2>The prefix, warm and cold, at API prices</h2>
+        <h2>The conversation, warm and cold, at API prices</h2>
         <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
       </section>
       <section className="panel">
         <h2>Cost of the next message at API prices</h2>
-        <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} tokens={how.tokens} inputs={`${formatTokens(how.tokens)} of prefix\n${prices}`} />
+        <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} tokens={how.tokens} inputs={`${formatTokens(how.tokens)} of conversation\n${prices}`} />
       </section>
       {children?.({ how, minutes })}
     </>
