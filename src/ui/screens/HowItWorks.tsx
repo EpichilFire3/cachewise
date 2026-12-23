@@ -20,7 +20,7 @@ export function HowItWorks() {
     <>
       <section className="panel">
         <GuideHeading section="how" />
-        <p>A cache that goes cold makes the next message cost more: the whole prefix is written again instead of read. Drag the time away and watch it happen.</p>
+        <p>A cache that goes cold makes the next message cost more: the whole prefix, the conversation the request sends, is written again instead of read. Drag the time away and watch it happen.</p>
         {!data.found && <NoLogs logDir={data.logDir} isInGuide />}
         {isExample && (
           <p className="empty">

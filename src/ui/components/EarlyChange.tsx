@@ -21,7 +21,7 @@ export function EarlyChange({ tokens, changedAt }: EarlyChangeProps) {
           Block {changedAt} changed. Blocks 1 to {changedAt - 1} are still read from cache (<Tip tip={`${split}: ${tokens} x ${changedAt - 1}/${BLOCKS}`}>{formatTokens(kept)}</Tip>). Block {changedAt} and every block after it are new writes (<Tip tip={`${split}: ${tokens} - ${kept}`}>{formatTokens(tokens - kept)}</Tip>).
         </span>
         <br />
-        <small>An illustration: the logs do not show edits inside a prefix. Hover or focus it to play.</small>
+        <small>An illustration: the prefix is everything a request sends, the tools and system prompt first, then the conversation, and the logs do not show edits inside it. Hover or focus it to play.</small>
       </figcaption>
     </figure>
   );

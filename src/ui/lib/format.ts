@@ -14,7 +14,7 @@ export { causeLabel, formatCountdown, formatTokens, runName } from '../../core/w
 export const formatClock = (ts: number): string => new Date(ts).toLocaleTimeString();
 
 /** What the prefix token count on the How it works screen is, for its hover. */
-export const PREFIX_TIP = "the request's prefix: its uncached input, cache reads and cache writes added up; output tokens are not part of it";
+export const PREFIX_TIP = "the request's prefix, the conversation it sends with its system prompt and tools: its uncached input, cache reads and cache writes added up; output tokens are not part of it";
 
 /** The inputs of one prefix price, for its hover: the tokens, how they are priced, and the prices behind it. */
 export const prefixCostTip = (tokens: number, isRead: boolean, cost: Money, inputs: string): string =>

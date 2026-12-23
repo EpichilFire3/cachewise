@@ -13,7 +13,7 @@ import { isPingExplained, PING_EXPLAINED } from './ReplaySentences';
 import { Tip } from '../components/Tip';
 import { LineChart } from '../components/LineChart';
 import { PolicyBars, type RankedBar } from '../components/PolicyBars';
-import { costTip, differenceTip, formatMinutes, priceTip, ZONE_NAMES, ZONE_SHORT, zoneRange } from '../lib/format';
+import { costTip, differenceTip, formatMinutes, PREFIX_TIP, priceTip, ZONE_NAMES, ZONE_SHORT, zoneRange } from '../lib/format';
 import { costStatement, difference, differenceEnds, differenceSentence, formatCompactTokens, formatDayTime, formatDuration, formatTime, formatTokens, perMillion, shortDifference, usd, usdScale } from '../../core/wording';
 
 const PING_POLICIES = 'Fixed pings go out every 4.5 minutes while you are away. Smart keep-warm sends one only while your past breaks make it likely to pay for itself.';
@@ -75,7 +75,7 @@ export function PolicyBarsChart({ replay }: { replay: ReplayResult }) {
 }
 
 function curveInputs(m: MedianPrefix): string {
-  return `median prefix ${m.tokens} tokens (${m.model})\n${priceTip(m.model, m.price)}`;
+  return `median prefix ${m.tokens} tokens (${m.model})\n${PREFIX_TIP}\n${priceTip(m.model, m.price)}`;
 }
 
 const kindOf = (b: Break): DotKind => (b.busy ? 'busy' : b.isColdReturn ? 'cold' : 'warm');
