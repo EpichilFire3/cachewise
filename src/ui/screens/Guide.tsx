@@ -6,6 +6,7 @@ import { GUIDE_SECTIONS, guideHeadingId, routeFragment, type GuideSection } from
 import { HowItWorks } from './HowItWorks';
 
 const GLOSSARY: [term: string, definition: string][] = [
+  ['Prefix', "Everything a request sends ahead of Claude's reply: the tools, the system prompt and the conversation so far, in that order. It is the request's uncached input, cache reads and cache writes added up; output tokens are not part of it. The cache matches it from the start, so a change near the start makes everything after it a new write. Home and the time-away slider call it the conversation."],
   ['Cache window', "How long a cache entry lives after the start of the request that wrote or read it: 5 minutes or 1 hour. Claude Code chooses it per request, and each request's cache write records which one it got. Not the model's context window."],
   ['Warmth', "The share of a cache timeline's window that is still left at a given moment: 1 at its last request, 0 at expiry and after."],
   ['Request gap', 'Wall time between two consecutive requests on the same cache timeline, from one reply to the next. Whether a rewrite was an expiry is judged from the start of one request to the start of the next, because the cache is counted from when a request starts.'],

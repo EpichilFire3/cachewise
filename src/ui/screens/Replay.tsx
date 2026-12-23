@@ -145,7 +145,7 @@ export function Replay() {
             <ZoneList charts={charts} median={charts.median} />
           </>
         ) : (
-          <p className="empty">No priced request in the history, so there is no prefix to price, and requests on a model with no price in Settings are left out.</p>
+          <p className="empty">No priced request in the history, so there is no conversation to price, and requests on a model with no price in Settings are left out.</p>
         )}
       </section>
       <section className="panel">
