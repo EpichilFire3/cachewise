@@ -107,9 +107,6 @@ describe('focus', () => {
 });
 
 describe('buttons', () => {
-  // L1 Behaviour 18 (ticket #82): Cancel notify is an ordinary button, not the primary kind, so it is no
-  // longer held to the primary fill here; its kind is read in buttonKinds.test.ts.
-
   // ui-revision Behaviour 10: Back to Sessions is a link, so no button on the session detail reads it.
   it('draws Back to Sessions as a link, not a button', () => {
     const markup = detailMarkup();

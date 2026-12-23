@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type LiveCard as Card } from '../core/live';
+import type { StatusLineReport } from '../core/statusLine';
 import { Shell } from '../ui/Shell';
 import { Live } from '../ui/screens/Live';
 import { humanPrompt, SEC, T0 } from './jsonl';
@@ -129,6 +130,26 @@ describe('the fuse', () => {
     const markup = liveMarkup([{ ...WAITING, notifyDue }], [], now, now);
 
     expect({ words: said(markup).includes('notify in'), cancel: buttonsIn(markup).some((b) => said(b.inner) === 'cancel') }).toEqual({ words: false, cancel: false });
+  });
+
+  // Behaviour 18: the time row holds the fuse; Behaviour 16: Claude Code's reading, its misses and "differs from
+  // cachewise's reading" show on the card under the time row. A 5-minute reading against the card's 1-hour window differs.
+  it("puts notify in before differs from cachewise's reading", () => {
+    const statusLine: StatusLineReport = {
+      ttl: '5m',
+      warm: true,
+      expiresAt: T0 + 60 * MIN,
+      requests: 12,
+      misses: 3,
+      lastMissAt: T0 + 30 * SEC,
+      lastMissCause: 'tools_changed',
+      missCauses: [{ cause: 'tools_changed', count: 3 }],
+      at: T0 + MIN,
+    };
+    const text = said(liveMarkup([{ ...WAITING, notifyDue: DUE, statusLine }], [], T0 + 4 * MIN, T0 + 4 * MIN));
+    const at = { fuse: text.indexOf('notify in'), differs: text.indexOf("differs from cachewise's reading") };
+
+    expect({ both: at.fuse >= 0 && at.differs >= 0, fuseFirst: at.fuse < at.differs }).toEqual({ both: true, fuseFirst: true });
   });
 });
 

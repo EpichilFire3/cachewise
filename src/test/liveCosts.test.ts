@@ -121,6 +121,3 @@ describe('Live exposure line', () => {
     expect({ stated: text.includes(statement), added: text.includes('tokens with no price') }).toEqual({ stated: true, added: false });
   });
 });
-
-// The recent sessions cases are gone: spec L1 Behaviour 29 (ticket #82), "The list of recent sessions no
-// longer exists." The costs that list stated are asserted nowhere on Live.

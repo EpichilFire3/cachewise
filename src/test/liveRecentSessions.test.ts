@@ -12,12 +12,11 @@ import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { liveResponse } from './shellFixtures';
 
-// Spec L1 Behaviour 29 (ticket #82): "The list of recent sessions no longer exists." The earlier list of the
-// 5 most recent sessions under the no-live-session panel (ui-revision Behaviour 22) is replaced: with logs and
-// no live card, Live links no session page and names none of the past sessions, and shows the panel headed
-// "No live session" with its Continue link (#/continue) and Home link (#/). Live is rendered with GET /api/live
-// (no card, no just-cold card) and GET /api/sessions seeded under ['live'] and ['sessions']. The local time
-// zone is UTC: T0 is Sat 5 Dec 2026, 10:00.
+// Spec L1 Behaviour 29 (ticket #82): "The list of recent sessions no longer exists." With logs and no live card,
+// Live links no session page and names none of the past sessions, and shows the panel headed "No live session"
+// with its Continue link (#/continue) and Home link (#/). Live is rendered with GET /api/live (no card, no
+// just-cold card) and GET /api/sessions seeded under ['live'] and ['sessions']. The local time zone is UTC: T0 is
+// Sat 5 Dec 2026, 10:00.
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');

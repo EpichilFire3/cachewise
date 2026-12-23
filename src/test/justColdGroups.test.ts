@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildJustColdCards, buildLiveCards, groupCards, pendingFuse, type LiveCard as Card } from '../core/live';
+import { buildJustColdCards, buildLiveCards, ENDING_MS, groupCards, isEnding, lastShare, pendingFuse, type LiveCard as Card } from '../core/live';
 import type { SessionView } from '../core/sessions';
 import { humanPrompt, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession } from './liveFixtures';
@@ -118,6 +118,45 @@ describe('buildJustColdCards', () => {
       expiresAt: END_X,
       state: 'cold',
     });
+  });
+});
+
+// Behaviour 22: the motion plays over about a second after the window ends, once, at the moment the window ends; a
+// session already cold when the page opened shows none. Behaviour 36: at the exact instant a window ends the session is
+// still warm, so nothing is ending then.
+describe('isEnding', () => {
+  const rows: { name: string; now: number; ending: boolean }[] = [
+    { name: 'not before the window ends', now: END_X - SEC, ending: false },
+    { name: 'not at the instant the window ends', now: END_X, ending: false },
+    { name: 'just after the window ends', now: END_X + 1, ending: true },
+    // The clock ticks once a second, so one tick always lands in the second after the end.
+    { name: 'a second after the window ended', now: END_X + SEC, ending: true },
+    { name: 'ENDING_MS after the window ended', now: END_X + ENDING_MS, ending: true },
+    { name: 'not a millisecond after ENDING_MS', now: END_X + ENDING_MS + 1, ending: false },
+    { name: 'not a minute after the window ended, as on a page opened on a cold session', now: END_X + MIN, ending: false },
+  ];
+
+  it.each(rows)('is $ending for $name', ({ now, ending }) => {
+    expect(isEnding(liveX, now)).toBe(ending);
+  });
+
+  it('plays for about a second, not for several', () => {
+    expect(isEnding(liveX, END_X + 10 * SEC)).toBe(false);
+  });
+});
+
+// Behaviour 22: the last of the meter's fill drains to nothing; the fill left a second before the end is the share of
+// the window still left then: 1 second of 3600 on a 1-hour window, 1 second of 300 on a 5-minute one.
+describe('lastShare', () => {
+  const fiveMinutes = liveCardOf(viewOf('m', T0, MINUTES_WRITE), T0 + MIN);
+  const rows: { name: string; card: Card; share: number }[] = [
+    { name: 'a 1-hour window', card: liveX, share: 1 / 3600 },
+    { name: 'a 1-hour window of a request made 10 minutes later', card: liveCardOf(viewY, T0 + 12 * MIN), share: 1 / 3600 },
+    { name: 'a 5-minute window', card: fiveMinutes, share: 1 / 300 },
+  ];
+
+  it.each(rows)('is the share left a second before the end of $name', ({ card, share }) => {
+    expect(lastShare(card)).toBeCloseTo(share, 9);
   });
 });
 

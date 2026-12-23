@@ -7,16 +7,18 @@ import { type ModePage, openMode, restoreStorage } from './displayModeRig';
 import { elementsIn } from './fakePage';
 import { headings } from './homeRig';
 import { SEC, T0 } from './jsonl';
+import { off, still } from './motionRig';
 import { MIN } from './replayFixtures';
 import { liveResponse, WAITING } from './shellFixtures';
-import { bothSheets, compoundCovers, type El, elementWithValues, openAncestors, splitTop, words } from './theme';
+import { selects } from './timeAxisRig';
+import { type El, elementWithValues, openAncestors, readRepoFile, type Rule, rulesOf, splitTop, withoutComments, words } from './theme';
 
 // Spec e6-live-card Behaviour 14, 21 to 23 (ticket #82): Live mounted on the fake page of displayModeRig.ts with the
 // clock and the timers faked, so the tab's one-second tick runs; the live state is seeded and no server answers.
 // WAITING (shellFixtures.ts) waits since T0 on a 1-hour window, which ends at END. Motion is read from styles.css and
-// shell.css (theme.ts) for each element the screen draws above the panel "Across your sessions": a rule covers an
-// element when its last compound covers it and every compound before it covers one of its ancestors (ledger Ruling),
-// the element with class shell holding data-mode as the shell gives it.
+// shell.css for each element the screen draws above the panel "Across your sessions", the element with class shell
+// holding data-mode as the shell gives it. Whether an element moves is what the cascade leaves it: the declarations
+// that set the kind of motion are ranked by importance, then specificity, then file order, the last winning.
 
 const END = T0 + 60 * MIN;
 
@@ -78,33 +80,47 @@ async function openLive(cards: Card[], madeAt: number, now: number, setting: Set
   };
 }
 
-// Reading motion from the stylesheets.
+const IMPORTANT = '__important__';
 
-const STATE = /:(?:hover|focus-within|focus-visible|focus|active)(?![\w-])/;
-
-/** The compounds of a selector, split at its combinators outside brackets and parentheses. */
-function compoundsOf(selector: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let current = '';
-  for (const ch of selector.trim()) {
-    if (ch === '(' || ch === '[') depth += 1;
-    if (ch === ')' || ch === ']') depth -= 1;
-    if (depth === 0 && /[\s>+~]/.test(ch)) {
-      if (current !== '') out.push(current);
-      current = '';
-      continue;
-    }
-    current += ch;
-  }
-  if (current !== '') out.push(current);
-  return out;
+/** The rules of a stylesheet in file order, with each !important declaration marked at the end of its value. */
+function sheet(relative: string): Rule[] {
+  return rulesOf(withoutComments(readRepoFile(relative)).replace(/\s*!important/gi, ` ${IMPORTANT}`));
 }
 
-function selects(selector: string, el: El, ancestors: El[]): boolean {
-  const parts = compoundsOf(selector);
-  const last = parts.pop() ?? '';
-  return !STATE.test(selector) && compoundCovers(last, el) && parts.every((part) => ancestors.some((a) => compoundCovers(part, a)));
+const SHEETS = [...sheet('../ui/styles.css'), ...sheet('../ui/shell.css')];
+
+type Weight = [number, number, number];
+
+const FUNCTIONAL = /:(where|is|not)\(((?:[^()]|\([^()]*\))*)\)/g;
+
+const heavier = (a: Weight, b: Weight): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/** The specificity of a selector as ids, classes with attributes and pseudo-classes, and tags with pseudo-elements. */
+function weightOf(selector: string): Weight {
+  let ids = 0;
+  let classes = 0;
+  let tags = 0;
+  const rest = selector.replace(FUNCTIONAL, (_match, name: string, args: string) => {
+    if (name !== 'where') {
+      const widest: Weight = splitTop(args, ',').map(weightOf).sort(heavier).at(-1) ?? [0, 0, 0];
+      ids += widest[0];
+      classes += widest[1];
+      tags += widest[2];
+    }
+    return '';
+  });
+  const count = (text: string, pattern: RegExp): number => (text.match(pattern) ?? []).length;
+  const noAttrs = rest.replace(/\[[^\]]*\]/g, '');
+  const noElements = noAttrs.replace(/::[\w-]+(\([^)]*\))?/g, '');
+  const noPseudo = noElements.replace(/:[\w-]+(\([^)]*\))?/g, '');
+  ids += count(noPseudo, /#[\w-]+/g);
+  classes += count(rest, /\[[^\]]*\]/g) + count(noElements, /:[\w-]+(\([^)]*\))?/g) + count(noPseudo, /\.[\w-]+/g);
+  tags += count(noAttrs, /::[\w-]+/g);
+  tags += noPseudo
+    .replace(/[#.][\w-]+/g, '')
+    .split(/[\s>+~]+/)
+    .filter((part) => /^[a-zA-Z]/.test(part)).length;
+  return [ids, classes, tags];
 }
 
 function mediaApplies(media: string | null, reduced: boolean): boolean {
@@ -112,12 +128,6 @@ function mediaApplies(media: string | null, reduced: boolean): boolean {
   if (/prefers-reduced-motion\s*:\s*reduce/.test(media)) return reduced;
   if (/prefers-reduced-motion\s*:\s*no-preference/.test(media)) return !reduced;
   return !/\bprint\b/.test(media);
-}
-
-/** A time of at most 0.01ms: motion that does not move. */
-function still(value: string): boolean {
-  const time = /^([\d.]+)(ms|s)$/.exec(value.trim());
-  return time !== null && Number(time[1]) * (time[2] === 's' ? 1000 : 1) <= 0.01;
 }
 
 type Kind = 'animation' | 'transition';
@@ -133,14 +143,34 @@ function moves(decls: [string, string][], kind: Kind): boolean {
   });
 }
 
-function off(decls: [string, string][], kind: Kind): boolean {
-  return decls.some(([prop, value]) => {
-    const parts = words(value);
-    if (prop === kind) return parts.includes('none') || parts.some(still);
-    if (prop === `${kind}-name` || prop === `${kind}-property`) return parts.includes('none');
-    if (prop === `${kind}-duration`) return splitTop(value, ',').every(still);
-    return false;
+interface Candidate {
+  important: boolean;
+  weight: Weight;
+  /** The rule's place in the files. */
+  index: number;
+  decls: [string, string][];
+}
+
+/** Whether the rules leave the element moving by the kind: the declarations that set it, the winning ones read. */
+function movesAfterCascade(rules: Rule[], chain: El[], kind: Kind): boolean {
+  const sets = [kind, `${kind}-name`, `${kind}-property`, `${kind}-duration`];
+  const candidates: Candidate[] = [];
+  rules.forEach((rule, index) => {
+    const weight = rule.selectors
+      .filter((selector) => selects(selector, chain))
+      .map(weightOf)
+      .sort(heavier)
+      .at(-1);
+    if (weight === undefined) return;
+    for (const important of [false, true]) {
+      const decls = rule.decls
+        .filter(([prop, value]) => sets.includes(prop) && value.endsWith(IMPORTANT) === important)
+        .map(([prop, value]): [string, string] => [prop, value.replace(IMPORTANT, '').trim()]);
+      if (decls.length > 0) candidates.push({ important, weight, index, decls });
+    }
   });
+  const winner = candidates.sort((a, b) => Number(a.important) - Number(b.important) || heavier(a.weight, b.weight) || a.index - b.index).at(-1);
+  return winner !== undefined && moves(winner.decls, kind) && !off(winner.decls, kind);
 }
 
 interface Drawn {
@@ -155,16 +185,15 @@ interface Drawn {
 function drawn(markup: string, setting: Setting): Drawn[] {
   const end = headings(markup).find((h) => h.text === 'across your sessions')?.from ?? markup.length;
   const outer = [elementWithValues('<html>'), elementWithValues('<body>'), elementWithValues(`<div class="shell" data-mode="${setting.mode}">`)];
-  const sheets = bothSheets.filter((rule) => mediaApplies(rule.media, setting.reduced));
+  const applying = SHEETS.filter((rule) => mediaApplies(rule.media, setting.reduced));
   return [...markup.slice(0, end).matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)].map((m) => {
     const el = elementWithValues(m[0]);
     const ancestors = [...outer, ...openAncestors(markup, m.index ?? 0, elementWithValues)];
-    const covering = sheets.filter((rule) => rule.selectors.some((s) => selects(s, el, ancestors)));
     const kinds: Kind[] = ['animation', 'transition'];
     return {
       name: [el.tag, ...el.classes].join('.'),
       inMeter: el.values?.['role'] === 'meter' || ancestors.some((a) => a.values?.['role'] === 'meter'),
-      moving: kinds.filter((kind) => covering.some((rule) => moves(rule.decls, kind)) && !covering.some((rule) => off(rule.decls, kind))),
+      moving: kinds.filter((kind) => movesAfterCascade(applying, [...ancestors, el], kind)),
     };
   });
 }

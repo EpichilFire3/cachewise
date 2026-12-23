@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bothSheets, compoundCovers, type El, elementOf, lastCompound, resolve, rootVars, type Rule, splitTop, words } from './theme';
+import { off } from './motionRig';
+import { bothSheets, compoundCovers, type El, elementOf, lastCompound, resolve, rootVars, type Rule, splitTop } from './theme';
 
 // Spec Behaviour 17: "Actions may appear on hover of their row or card; on a device with no hover they are
 // shown all the time." Behaviour 18: in Accessible "an action that Regular reveals on hover is always shown;
@@ -60,24 +61,6 @@ describe('click targets in Accessible', () => {
     expect({ height: size.height >= 44, width: size.width >= 44 }).toEqual({ height: true, width: true });
   });
 });
-
-/** A time of at most 0.01ms: motion that does not move. */
-function still(value: string): boolean {
-  const time = /^([\d.]+)(ms|s)?$/.exec(value.trim());
-  if (time === null) return false;
-  return Number(time[1]) * (time[2] === 's' ? 1000 : 1) <= 0.01;
-}
-
-/** Whether the declarations turn the kind of motion (animation or transition) off. */
-function off(decls: [string, string][], kind: 'animation' | 'transition'): boolean {
-  return decls.some(([prop, value]) => {
-    const parts = words(value);
-    if (prop === kind) return parts.includes('none') || parts.some(still);
-    if (prop === `${kind}-name` || prop === `${kind}-property`) return parts.includes('none');
-    if (prop === `${kind}-duration`) return splitTop(value, ',').every(still);
-    return false;
-  });
-}
 
 describe('motion in Accessible', () => {
   it('turns animation and transitions off outside any motion preference query', () => {
