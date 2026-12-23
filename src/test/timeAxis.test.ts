@@ -5,7 +5,7 @@ import type { Break } from '../core/breaks';
 import { BreakDots } from '../ui/components/BreakDots';
 import { type AxisDot, type DotKind, DotLegend, layoutDots } from '../ui/components/TimeAxis';
 import { ZoneStrip, type ZoneBar } from '../ui/components/ZoneStrip';
-import { AXIS_TICKS, axisShare, breakShare, LEVEL_PX, OVER_LABEL, SLOTS, UNDER_LABEL } from '../ui/lib/timeAxis';
+import { AXIS_TICKS, axisShare, breakShare, LEVEL_PX, OVER_LABEL, SLOTS, stackDots, UNDER_LABEL } from '../ui/lib/timeAxis';
 import { OutlastChart } from '../ui/screens/ReplayCharts';
 import { inMode, triggersIn, unshown } from './chartTipsRig';
 import { settle } from './detailsRig';
@@ -133,6 +133,20 @@ describe('the stack of dots', () => {
     const twelve = layoutDots(dotsOf(times(12, 10))).height;
 
     expect(layoutDots(dotsOf(times(60, 10))).height).toBeCloseTo(twelve, 6);
+  });
+
+  // The rule of stackDots: in rising share, each dot takes the lowest row it clears, where a dot clears a row when its share
+  // is at least 3.5 past that row's last dot. Levels come back in the order the shares came in; equal shares keep it.
+  // [20, 10, 14, 10]: 10 (index 1) row 0; 10 (index 3) row 1; 14 row 0, row 1 clear too; 20 clears rows 0 (last 14) and 1
+  // (last 10) and takes row 0, the lowest, though row 1 cleared first.
+  // Four at 10 take rows 0 to 3; the three at 20 clear all four and take rows 0, 1 and 2, lowest first.
+  const rules: { what: string; shares: number[]; levels: number[] }[] = [
+    { what: 'the lowest cleared row, not the first to clear', shares: [20, 10, 14, 10], levels: [0, 0, 0, 1] },
+    { what: 'the lowest of four cleared rows, three times over', shares: [10, 10, 10, 10, 20, 20, 20], levels: [0, 1, 2, 3, 0, 1, 2] },
+  ];
+
+  it.each(rules)('puts each dot on the lowest row it clears: $what', ({ shares, levels }) => {
+    expect(stackDots(shares).levels).toEqual(levels);
   });
 });
 

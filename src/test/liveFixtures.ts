@@ -199,6 +199,8 @@ export interface LiveRig extends Dirs {
 }
 
 const lives: Live[] = [];
+/** The closes stopRig started, waited for by closeRigs before the folders are removed. */
+const closing: Promise<void>[] = [];
 const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
 const watchers: FSWatcher[] = [];
 
@@ -224,7 +226,7 @@ export async function liveRig(hookRoute: boolean): Promise<LiveRig> {
 export function stopRig(rig: LiveRig): void {
   const at = lives.indexOf(rig.live);
   if (at >= 0) lives.splice(at, 1);
-  rig.live.close();
+  closing.push(rig.live.close());
 }
 
 const listeners: HttpServer[] = [];
@@ -251,7 +253,7 @@ export async function closeRigs(): Promise<void> {
   );
   watchers.splice(0).forEach((watcher) => watcher.close());
   await Promise.all(readers.splice(0).map((reader) => reader.cancel()));
-  lives.splice(0).forEach((live) => live.close());
+  await Promise.all([...lives.splice(0).map((live) => live.close()), ...closing.splice(0)]);
   await removeTempDirs();
 }
 
@@ -572,4 +574,26 @@ export function runHookCommand(
     child.stdin.once('error', () => undefined);
     child.stdin.end(input);
   });
+}
+
+/** Every run of a baseline and of a target, in the order they ran, and the fastest run of each. */
+export interface Measured<T> {
+  runs: { baseline: T[]; target: T[] };
+  fastest: { baseline: T; target: T };
+}
+
+/**
+ * Runs a baseline and a target three times each, in turn, for a test that bounds how much longer the target takes:
+ * the bound reads the fastest runs, and the test checks every run's outcome. On a busy machine one process start can
+ * stall by a second (ticket #88), so one run of either is no measure of what it costs; a wait the target really makes
+ * is in every run, so its fastest run still shows it.
+ */
+export async function measureFastest<T extends { ms: number }>(baseline: () => Promise<T>, target: () => Promise<T>): Promise<Measured<T>> {
+  const runs = { baseline: [] as T[], target: [] as T[] };
+  for (let i = 0; i < 3; i++) {
+    runs.baseline.push(await baseline());
+    runs.target.push(await target());
+  }
+  const quickest = (all: T[]): T => all.reduce((best, run) => (run.ms < best.ms ? run : best));
+  return { runs, fastest: { baseline: quickest(runs.baseline), target: quickest(runs.target) } };
 }
