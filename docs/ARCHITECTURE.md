@@ -56,7 +56,9 @@ the notify hook are built. The design is in `docs/PROJECT_IDEA.md`.
   folders, moves every timestamp by one offset, and runs the ticker that appends a request to one of two demo sessions every 4 minutes. `live.ts` re-reads
   changed transcripts (file watcher plus a 5-second scan), keeps the notify
   timers, sends a rewrite alert for each new request that rewrites enough of the cache
-  and pushes state to open tabs by server-sent events; `liveRoutes.ts`
+  and pushes state to open tabs by server-sent events; its `close` settles only once the reload
+  already queued or running has finished, and the server stop and the test rigs await it before
+  the home folder is removed; `liveRoutes.ts`
   is its API and the hook and status line endpoints; `receipts.ts` holds the hook and status line
   receipts and the status line reports in memory; `liveSettings.ts` and `hookLog.ts` are the
   settings file and the hook log in the home folder. `windowsNotify.ts` sends and
@@ -173,6 +175,9 @@ Clock, the Save Catalogue, Memory Hooks and the rest) are defined in
   `prek run --all-files`.
 - Install with `npm ci`; check types with `npm run typecheck`; build with
   `npm run build`; run the suite with `npm test` (vitest).
+- `vite.config.ts` gives every test and hook a 30-second default budget; a test that
+  needs longer sets its own. Timing tests of a spawned command go through
+  `measureFastest` in `src/test/liveFixtures.ts`.
 - CI: `.github/workflows/tests.yml` (Tests) runs on every push to `main` and
   `development`, on pull requests and by hand: on Node 24 on Ubuntu,
   `npm ci --ignore-scripts`, the typecheck, the build, then the suite.

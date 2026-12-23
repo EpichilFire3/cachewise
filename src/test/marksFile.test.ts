@@ -250,7 +250,7 @@ describe('the demo', () => {
     const again = await buildApp({ port: 0, logDir: demo.logDir, homeDir: demo.homeDir, demo: true });
 
     const after = (await marksIn(again.app, '/api/continue'))[id];
-    again.live.close();
+    await again.live.close();
     expect({ before, after }).toEqual({ before: { pinned: true }, after: null });
   });
 });
