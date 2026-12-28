@@ -149,15 +149,16 @@ describe('what has been written on Windows', () => {
     expect({ ...holds(section), nothingLine: holds(page).nothingLine }).toEqual({ entry: true, icon: true, removal: true, nothingLine: false });
   });
 
-  const oneOfTwo: { name: string; status: WindowsStatus; entry: boolean; icon: boolean }[] = [
-    { name: 'registry entry', status: { ...STATUS, hasIcon: false, iconPath: null }, entry: true, icon: false },
-    { name: 'icon file', status: { ...STATUS, hasEntry: false }, entry: false, icon: true },
+  // While either is there, both are named. The status keeps the icon path when the file is missing.
+  const oneOfTwo: { name: string; status: WindowsStatus }[] = [
+    { name: 'registry entry', status: { ...STATUS, hasIcon: false } },
+    { name: 'icon file', status: { ...STATUS, hasEntry: false } },
   ];
 
-  it.each(oneOfTwo)('lists the $name with the removal command in Diagnostics when only it is there', async ({ status, entry, icon }) => {
+  it.each(oneOfTwo)('names both the registry entry and the icon file with the removal command in Diagnostics when only the $name is there', async ({ status }) => {
     const { section, page } = await diagnostics(status);
 
-    expect({ ...holds(section), nothingLine: holds(page).nothingLine }).toEqual({ entry, icon, removal: true, nothingLine: false });
+    expect({ ...holds(section), nothingLine: holds(page).nothingLine }).toEqual({ entry: true, icon: true, removal: true, nothingLine: false });
   });
 
   it('says in Diagnostics that nothing has been written when Windows is available and neither exists', async () => {
