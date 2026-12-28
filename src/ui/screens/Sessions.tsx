@@ -63,7 +63,7 @@ function Row({ session: s, client, card, now }: RowProps) {
       <SessionNameCell session={s} />
       <td data-label="Project">{s.project}</td>
       <td data-label="State">{expiresAt === null ? '-' : <StateChip state={isWorking ? 'working' : isWarmAt({ expiresAt }, now) ? 'waiting' : 'cold'} />}</td>
-      <td className="num" data-label="Last active">{lastTs === undefined ? '-' : formatDayTime(lastTs)}</td>
+      <td className="num" data-label="Last active">{lastTs === undefined ? 'no requests' : formatDayTime(lastTs)}</td>
       <td className="num" data-label="Requests">{s.requestCount}</td>
       <td className="num" data-label="Tokens">
         <TokenCell n={tokenTotal(s.inputs.tokens)} />

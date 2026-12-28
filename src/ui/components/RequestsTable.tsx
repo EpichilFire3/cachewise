@@ -83,8 +83,9 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const at = Math.min(page, pages - 1);
   const before = new Map(marks.slice(1).map((m, i) => [m.key, marks[i]?.request]));
-  // A compaction no request followed has no row to sit on.
-  const unrowed = calls.filter((c) => c.requestTs === null);
+  // A call shares the row of the re-read its compaction caused; one that caused none has no row to sit on.
+  const rowed = new Set(marks.flatMap((m) => (m.request.rewrite?.cause === 'compaction' ? [m.request.ts] : [])));
+  const unrowed = calls.filter((c) => c.requestTs === null || !rowed.has(c.requestTs));
 
   return (
     <>
@@ -153,7 +154,7 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
                     <td data-label="Why re-read">
                       {r.rewrite ? (
                         <>
-                          <CauseCell rewrite={r.rewrite} compaction={isTechnical && <CompactionCallCell call={call} />} />
+                          <CauseCell rewrite={r.rewrite} compaction={<CompactionCallCell call={call} />} />
                           {prior && (
                             <span className="block">
                               <CopyRewrite before={prior} request={r} rewrite={r.rewrite} />
@@ -185,9 +186,9 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
           </button>
         </nav>
       )}
-      {isTechnical && unrowed.map((c) => (
+      {unrowed.map((c) => (
         <p key={c.ts}>
-          Compaction at {formatDayTime(c.ts)}, no request after it.
+          Compaction at {formatDayTime(c.ts)}:
           <CompactionCallCell call={c.call} />
         </p>
       ))}

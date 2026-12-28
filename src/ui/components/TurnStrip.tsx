@@ -99,7 +99,7 @@ export function TurnStrip({ marks, onPress }: TurnStripProps) {
             </li>
           ))}
         </ul>
-        One mark per request, spaced by time. Dashed line: compaction. Press a mark to find its row.
+        Gaps drawn from 1 minute to 10 minutes. The first request starts cold. Dashed line: compaction. Press a mark for its row.
       </figcaption>
     </figure>
   );

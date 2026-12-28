@@ -36,7 +36,16 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
               <tbody>
                 {causes.map((c) => (
                   <tr key={c.cause}>
-                    <td data-label="Cause">{causeName(c.cause)}</td>
+                    <td data-label="Cause">
+                      {causeName(c.cause)}
+                      {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
+                      {c.cause === 'expiry' && (
+                        <>
+                          {' '}
+                          - <a href={routeFragment({ name: 'replay' })}>what other cache windows would have cost, in What-if</a>
+                        </>
+                      )}
+                    </td>
                     <td className="num" data-label="Times">{c.count}</td>
                     <td className="num" data-label="Tokens">
                       <TokenCell n={c.tokens} />
@@ -50,12 +59,6 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
               </tbody>
             </table>
           </div>
-          {causes.some((c) => c.cause === 'compaction' && c.count > 0) && <small className="block">Compaction: {COMPACTION_NOTE}.</small>}
-          {causes.some((c) => c.cause === 'expiry' && c.count > 0) && (
-            <p>
-              <a href={routeFragment({ name: 'replay' })}>What other cache windows would have cost, in What-if</a>
-            </p>
-          )}
           {unpriced > 0 && <p className="warn">{unpriced} re-reads have no price and add nothing to the cost</p>}
         </>
       )}
