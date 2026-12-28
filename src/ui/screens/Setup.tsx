@@ -6,12 +6,6 @@ import { Column } from '../components/Column';
 import { ConnectionChip } from '../components/ConnectionChip';
 import { routeFragment } from '../lib/route';
 
-/** When each step connected, once setup is done: both routes have had a post and the notification (the notify setting alone) is on; otherwise null. */
-export function setupTimes({ receipts, settings }: Pick<LiveResponse, 'receipts' | 'settings'>): { statusLineAt: number; hookAt: number } | null {
-  const { firstHookAt, firstStatusLineAt } = receipts;
-  return firstHookAt !== null && firstStatusLineAt !== null && settings.notifyOn ? { statusLineAt: firstStatusLineAt, hookAt: firstHookAt } : null;
-}
-
 /** The warning for a connected route whose last post came from a session the log folder does not hold; a route with no post has no receipt and no warning. */
 function NotInLogs({ post, receipt }: { post: string; receipt: Receipt<string> | null }) {
   if (receipt?.sessionName !== null) return null;
@@ -46,7 +40,7 @@ function Steps({ live }: { live: LiveResponse }) {
       <section className="panel">
         <h2>2. Get a warning before the cache goes cold</h2>
         <p>
-          A hook tells cachewise when a turn ends. Merge it with any hooks you have, then turn the warning on in <a href={routeFragment({ name: 'settings' })}>Settings</a>.
+          A hook tells cachewise when a turn ends. Merge it with your hooks, then turn on &quot;Instant updates&quot; and &quot;Warn me before the cache goes cold&quot; in <a href={routeFragment({ name: 'settings' })}>Settings</a>.
         </p>
         <StepStatus version="2.1.84" demo={demo} at={receipts.firstHookAt} />
         <CodeBlock

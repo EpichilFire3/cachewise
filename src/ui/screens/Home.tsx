@@ -9,7 +9,6 @@ import { Statement } from '../components/Figure';
 import { TimeAway, TIME_AWAY_HEADING } from '../components/TimeAway';
 import { useDisplayMode } from '../lib/displayMode';
 import { routeFragment } from '../lib/route';
-import { setupTimes } from './Setup';
 
 const OPENING =
   'Claude Code keeps what it has read of your conversation in a cache for 5 minutes, or for an hour in some sessions. Come back later than that and it has to read the whole conversation from scratch. cachewise shows the clock, what coming back will cost, and what to do before you walk away.';
@@ -19,7 +18,8 @@ const SETUP_LINK = <a href={routeFragment({ name: 'setup' })}>Set it up in two s
 /** The opening, which waits for nothing: its link to setup shows while the live state loads and after it fails, and goes only when that state says setup is done. */
 function Opening() {
   const { data, isError } = useLive();
-  const isDone = data !== undefined && !isError && setupTimes(data) !== null;
+  // Done: both routes have had a post and the notify setting is on.
+  const isDone = data !== undefined && !isError && data.receipts.firstHookAt !== null && data.receipts.firstStatusLineAt !== null && data.settings.notifyOn;
   return (
     <section className="panel">
       <p>
