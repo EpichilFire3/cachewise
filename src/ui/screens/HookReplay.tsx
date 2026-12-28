@@ -13,18 +13,18 @@ const stakeTotal = (stake: Stake): CostTotal => ({ cost: stake.money, tokens: st
 /** Whether the panel prints a dollar figure: a stake of no away gaps is $0.00 even where no request has a price. */
 export const hasHookDollars = (hook: Hook): boolean => hook.rows.some((row) => [row.nearMisses, row.ceiling].some((stake) => priced(stakeTotal(stake)).cost !== null));
 
-/** The help line under Settings' lead time, from the row of the current lead time: the alerts a day and the most they could have saved. */
+/** The help line under Settings' lead time, from the row of the current lead time: the alerts a day and the most they could have saved, counting the near misses only. */
 export function HookLine({ hook }: { hook: Hook }) {
   const isExact = useDisplayMode() === 'accessible';
   const row = hook.rows.find((r) => r.current);
   if (!row) return <>No break to count yet.</>;
-  const ceiling = stakeTotal(row.ceiling);
+  const nearMisses = stakeTotal(row.nearMisses);
   // Under one alert a day a whole number would read as none.
   const perDay = row.perDay >= 1 ? Math.round(row.perDay) : Number(row.perDay.toFixed(1));
   return (
     <>
-      About {perDay} {perDay === 1 ? 'alert' : 'alerts'} a day. Saves at most <Statement {...priced(ceiling)} />
-      {unpricedTokens(ceiling, isExact)}.
+      About {perDay} {perDay === 1 ? 'alert' : 'alerts'} a day. Saves at most <Statement {...priced(nearMisses)} />
+      {unpricedTokens(nearMisses, isExact)}.
     </>
   );
 }
