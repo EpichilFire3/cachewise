@@ -148,7 +148,7 @@ describe('the sorted column', () => {
     const named = (kept: (th: FakeElement) => boolean): string[] => headers(page).filter(kept).map((th) => norm(th.textContent));
     expect({
       sorted: named((th) => ['ascending', 'descending'].includes(th.getAttribute('aria-sort') ?? '')),
-      arrows: named((th) => elementsIn(th).some((e) => e.nodeName.toLowerCase() === 'svg')),
+      arrows: named((th) => elementsIn(th).some((e) => e.nodeName.toLowerCase() === 'svg' || ('innerHTML' in e && String(e.innerHTML).includes('<svg')))),
     }).toEqual({ sorted: ['session'], arrows: ['session'] });
   });
 });
