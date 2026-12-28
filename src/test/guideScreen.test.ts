@@ -9,6 +9,7 @@ import { T0 } from './jsonl';
 import { textOf } from './liveFixtures';
 import { PREFIX, PRICES, req, session } from './replayFixtures';
 import { renderSeeded } from './screens';
+import { served } from './servedReplay';
 import { NOW } from './shellFixtures';
 import { attrOf } from './theme';
 
@@ -24,7 +25,7 @@ afterEach(() => {
 });
 
 function replayOf(sessions: SessionView[], found = true): ReplayResponse {
-  return { logDir: '/logs/checked-here', found, replay: replayHistory(sessions, PRICES) };
+  return { logDir: '/logs/checked-here', found, replay: served(replayHistory(sessions, PRICES)) };
 }
 
 /** One priced request that wrote a 100,000-token prefix to the 1-hour cache. */

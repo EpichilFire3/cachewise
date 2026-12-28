@@ -10,6 +10,7 @@ import { around, countOf, inMode, tableText, unread, unshown, workingsIn } from 
 import { type ModePage, restoreStorage } from './displayModeRig';
 import { removeTempDirs, T0 } from './jsonl';
 import { MIN, PRICES, req, session } from './replayFixtures';
+import { served } from './servedReplay';
 import { screenData } from './shellScreens';
 import { hides } from './theme';
 
@@ -217,7 +218,7 @@ describe('on a screen', () => {
     const response: ReplayResponse = {
       logDir: '/logs/checked-here',
       found: true,
-      replay: replayHistory([session([req('msg_1', T0, { write5m: 84_321 })])], PRICES),
+      replay: served(replayHistory([session([req('msg_1', T0, { write5m: 84_321 })])], PRICES)),
     };
     const data: [QueryKey, unknown][] = [[['replay'], response]];
     const howItWorks = async (): Promise<ReactElement> => createElement((await import('../ui/screens/HowItWorks')).HowItWorks);
