@@ -96,8 +96,7 @@ export function Guide({ section }: { section?: GuideSection }) {
           goes with the notification, at that time or when you cancel.
         </p>
         <p>
-          Cost breakdown is one fold on each card, open in Accessible mode. It holds the details in a table: the tokens and cost of replying now, of replying after the window ends and of switching model now, and Claude Code&apos;s own reading of the cache when it disagrees with cachewise&apos;s. A second table lists the helper (subagent) runs and the time each cache has left.
-          the cost of switching model here now, Claude Code&apos;s own reading of the cache, and the subagent runs that have gone cold. When Claude Code&apos;s reading disagrees with cachewise&apos;s it is shown under the time left instead, marked as differing.
+          Cost breakdown is one fold on each card, open in Accessible mode. It holds the details in a table: the tokens and cost of replying now, of replying after the window ends and of switching model now, and Claude Code&apos;s own reading of the cache when it disagrees with cachewise&apos;s. A second table lists the helper (subagent) runs and the time each cache has left, or that it has gone cold.
         </p>
         <p>
           Across your sessions, the last panel, holds the exposure: what a tools or plugin change would re-read now across every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
