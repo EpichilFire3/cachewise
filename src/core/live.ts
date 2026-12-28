@@ -49,8 +49,6 @@ export interface LiveCard {
   /** Where the session was forked from, for its name's hover; null for a session that is no fork. */
   forkedFrom: ForkSource | null;
   state: LiveState;
-  /** Claude's turn ended and no prompt was sent since, so the away gap is still open; true also on a cold card, which words its sentence by it. */
-  awaitsPrompt: boolean;
   lastTs: number;
   /** The last request's tokens, for the count beside the wake costs. */
   lastTokens: Tokens;
@@ -221,8 +219,6 @@ export interface Exposure {
   pricedTokens: number;
   /** What re-reading the warm cards that have a price would cost. */
   cost: Money;
-  /** Warm cards whose model has no price-file entry; their tokens are in `tokens` and their cost is not in `cost`. */
-  unpriced: number;
 }
 
 export function sumExposure(cards: LiveCard[], now: number): Exposure {
@@ -232,7 +228,6 @@ export function sumExposure(cards: LiveCard[], now: number): Exposure {
     tokens: warm.reduce((sum, c) => sum + inputTotal(c.lastTokens), 0),
     pricedTokens: warm.reduce((sum, c) => (c.wake ? sum + c.wake.tokens : sum), 0),
     cost: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.cold) : sum), NO_MONEY),
-    unpriced: warm.filter((c) => !c.wake).length,
   };
 }
 
@@ -279,7 +274,6 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     startTs: session.startTs,
     forkedFrom: session.forkedFrom,
     state,
-    awaitsPrompt,
     lastTs: last.ts,
     lastTokens: last.tokens,
     window: last.window,
