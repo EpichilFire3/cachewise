@@ -1,30 +1,41 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Channel } from '../core/live';
+import type { SettingsResponse } from '../server/app';
 import type { LiveResponse } from '../server/liveRoutes';
 import type { WindowsStatus } from '../server/windowsNotify';
 import { LiveSettings } from '../ui/screens/LiveSettings';
+import { type ModePage, openMode, restoreStorage } from './displayModeRig';
+import { getJson, loadFixture, removeTempDirs } from './jsonl';
 import { fakeNotification, textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
+import { selectLabelled } from './settingRows';
+import { openDiagnostics, saving, sectionOf, visibleMarkup } from './settingsRig';
 import { liveResponse, NOW } from './shellFixtures';
 
-// Ticket #28, Behaviour 14 and 18 and Failure 32: the channel Settings shows as chosen, and what it says
-// about Windows notifications. It names the
-// registry entry, the icon file and the command that removes them while either is there, and says nothing
-// has been written while neither is. It says when Windows notifications are not available, and that the
-// hook is unable to notify only when the browser cannot notify either.
+// Ticket #28, Behaviour 14 and Failure 32, with spec ui-declutter-and-cache-actions Behaviour 65 and 68: the channel
+// Settings shows as chosen in the Channel select, and what it says about Windows notifications. It says when Windows notifications are not available, and that the
+// hook is unable to notify only when the browser cannot notify either. Its Diagnostics disclosure, once opened, lists
+// what has been written on Windows with the command that removes it.
 
-afterEach(() => {
+const pages: ModePage[] = [];
+
+afterEach(async () => {
+  for (const page of pages.splice(0)) await page.unmount();
+  restoreStorage();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  await removeTempDirs();
 });
+
+const ICON_PATH = 'C:\\Users\\u\\AppData\\Local\\example\\icon-qx7.png';
 
 const STATUS: WindowsStatus = {
   available: true,
   hasEntry: true,
   hasIcon: true,
   entry: 'HKCU:\\Software\\Example\\entry-qx7',
-  iconPath: 'C:\\Users\\u\\AppData\\Local\\example\\icon-qx7.png',
+  iconPath: ICON_PATH,
   removeCommand: 'Remove-Both-qx7',
 };
 
@@ -57,38 +68,7 @@ describe('channel control', () => {
 
     const markup = settingsMarkup(STATUS, channel);
 
-    const control = /Notify channel:[\s\S]*?<\/select>/.exec(markup)?.[0] ?? '';
-    const selected = [...control.matchAll(/<option\b[^>]*\sselected=""[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
-    expect(selected).toEqual([label]);
-  });
-});
-
-describe('what has been written on Windows', () => {
-  const written: { name: string; hasEntry: boolean; hasIcon: boolean }[] = [
-    { name: 'both are there', hasEntry: true, hasIcon: true },
-    { name: 'only the entry is there', hasEntry: true, hasIcon: false },
-    { name: 'only the icon file is there', hasEntry: false, hasIcon: true },
-  ];
-
-  it.each(written)('names the registry entry, the icon file and the removal command when $name', ({ hasEntry, hasIcon }) => {
-    fakeNotification('granted');
-
-    const text = settingsText({ ...STATUS, hasEntry, hasIcon });
-
-    const named = ['hkcu:\\software\\example\\entry-qx7', 'c:\\users\\u\\appdata\\local\\example\\icon-qx7.png', 'remove-both-qx7'];
-    expect(named.filter((part) => !text.includes(part))).toEqual([]);
-  });
-
-  it('says nothing has been written while neither is there', () => {
-    fakeNotification('granted');
-
-    expect(settingsText({ ...STATUS, hasEntry: false, hasIcon: false })).toContain('nothing has been written');
-  });
-
-  it('does not say nothing has been written while the entry is there', () => {
-    fakeNotification('granted');
-
-    expect(settingsText(STATUS)).not.toContain('nothing has been written');
+    expect(selectLabelled(markup, 'Channel').selected).toEqual([label]);
   });
 });
 
@@ -134,5 +114,63 @@ describe('whether the hook can notify', () => {
     browser();
 
     expect(settingsText(status)).not.toContain('unable to notify');
+  });
+});
+
+describe('what has been written on Windows', () => {
+  const NOTHING_WRITTEN = 'nothing has been written for windows notifications yet.';
+
+  /** Which of the Windows texts `text` holds. */
+  const holds = (text: string): { entry: boolean; icon: boolean; removal: boolean; nothingLine: boolean } => ({
+    entry: text.includes(STATUS.entry.toLowerCase()),
+    icon: text.includes(ICON_PATH.toLowerCase()),
+    removal: text.includes(STATUS.removeCommand.toLowerCase()),
+    nothingLine: text.includes(NOTHING_WRITTEN),
+  });
+
+  /** Settings with the Windows channel saved and Diagnostics opened: what is seen in that section, and all the page holds. */
+  async function diagnostics(status: WindowsStatus): Promise<{ section: string; page: string; homeDir: string }> {
+    fakeNotification('granted');
+    const { app, homeDir } = await loadFixture({});
+    const settings = await getJson<SettingsResponse>(app, '/api/settings');
+    const page = await openMode({ kind: 'working' }, async () => createElement((await import('../ui/screens/Settings')).Settings), NOW, [
+      [['live'], saving({ notifyChannel: 'windows' })(liveResponse([]))],
+      [['live', 'windows'], status],
+      [['settings'], settings],
+    ]);
+    pages.push(page);
+    await openDiagnostics(page);
+    return { section: textOf(sectionOf(visibleMarkup(page.markup()), 'diagnostics')), page: textOf(page.markup()), homeDir };
+  }
+
+  it('lists the registry entry and the icon file with the removal command in Diagnostics', async () => {
+    const { section, page } = await diagnostics(STATUS);
+
+    expect({ ...holds(section), nothingLine: holds(page).nothingLine }).toEqual({ entry: true, icon: true, removal: true, nothingLine: false });
+  });
+
+  // While either is there, both are named. The status keeps the icon path when the file is missing.
+  const oneOfTwo: { name: string; status: WindowsStatus }[] = [
+    { name: 'registry entry', status: { ...STATUS, hasIcon: false } },
+    { name: 'icon file', status: { ...STATUS, hasEntry: false } },
+  ];
+
+  it.each(oneOfTwo)('names both the registry entry and the icon file with the removal command in Diagnostics when only the $name is there', async ({ status }) => {
+    const { section, page } = await diagnostics(status);
+
+    expect({ ...holds(section), nothingLine: holds(page).nothingLine }).toEqual({ entry: true, icon: true, removal: true, nothingLine: false });
+  });
+
+  it('says in Diagnostics that nothing has been written when Windows is available and neither exists', async () => {
+    const { section, page } = await diagnostics({ ...STATUS, hasEntry: false, hasIcon: false, iconPath: null });
+
+    expect({ ...holds(page), nothingLine: holds(section).nothingLine }).toEqual({ entry: false, icon: false, removal: false, nothingLine: true });
+  });
+
+  it('lists nothing and does not say nothing has been written when Windows is not available', async () => {
+    const { section, page, homeDir } = await diagnostics(UNAVAILABLE);
+
+    // The home folder shows that Diagnostics did open, so what is missing is not merely still closed.
+    expect({ opened: section.includes(homeDir.toLowerCase()), ...holds(page) }).toEqual({ opened: true, entry: false, icon: false, removal: false, nothingLine: false });
   });
 });

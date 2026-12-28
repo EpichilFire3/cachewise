@@ -6,16 +6,15 @@ import { elementsIn, FakeElement, type FakeNode } from './fakePage';
 import { type CodeTabName, HOOK_SNIPPET, openSetup, POWERSHELL_SNIPPET, type SetupPage, snippetElement, STATUS_LINE_SNIPPET, textsIn } from './setupRig';
 import { bothSheets, declared, type El, type Rule, rulesCovering } from './theme';
 
-// Ticket #94, spec L1 Behaviour 16 and 17 and Failure 3: a snippet on Home and on Settings is shown whole under its
-// tab, never wraps, and is copied exactly as the server sent it; a refused clipboard leaves it selected. The fake
-// page has no layout, so the scrolling is read as the rules that cause it, as phoneLayout.test.ts does.
-
-type Screen = 'home' | 'settings';
+// Ticket #94, spec L1 Behaviour 16 and 17 and Failure 3: a snippet is shown whole under its tab, never wraps, and is
+// copied exactly as the server sent it; a refused clipboard leaves it selected. Ticket #96, Behaviour 33 and 66: the
+// snippets are on Setup alone. The fake page has no layout, so the scrolling is read as the rules that cause it, as
+// phoneLayout.test.ts does.
 
 const open: SetupPage[] = [];
 
-async function opened(screen: Screen): Promise<SetupPage> {
-  const page = await openSetup({ screen });
+async function opened(): Promise<SetupPage> {
+  const page = await openSetup();
   open.push(page);
   return page;
 }
@@ -27,15 +26,10 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const SCREENS: { screen: Screen }[] = [{ screen: 'home' }, { screen: 'settings' }];
-
-const SNIPPETS: { screen: Screen; what: string; tab: CodeTabName; text: string }[] = [
-  { screen: 'home', what: 'status line', tab: 'macos / linux', text: STATUS_LINE_SNIPPET },
-  { screen: 'home', what: 'hook', tab: 'macos / linux', text: HOOK_SNIPPET },
-  { screen: 'home', what: 'PowerShell hook', tab: 'windows', text: POWERSHELL_SNIPPET },
-  { screen: 'settings', what: 'status line', tab: 'macos / linux', text: STATUS_LINE_SNIPPET },
-  { screen: 'settings', what: 'hook', tab: 'macos / linux', text: HOOK_SNIPPET },
-  { screen: 'settings', what: 'PowerShell hook', tab: 'windows', text: POWERSHELL_SNIPPET },
+const SNIPPETS: { what: string; tab: CodeTabName; text: string }[] = [
+  { what: 'status line', tab: 'macos / linux', text: STATUS_LINE_SNIPPET },
+  { what: 'hook', tab: 'macos / linux', text: HOOK_SNIPPET },
+  { what: 'PowerShell hook', tab: 'windows', text: POWERSHELL_SNIPPET },
 ];
 
 /** Whether the copy button above the snippet says Copied. */
@@ -72,8 +66,8 @@ function codeBlockOf({ page }: SetupPage, text: string): FakeElement {
 
 describe('a snippet', () => {
   // Behaviour 17: a text with both variants has a tab for each.
-  it.each(SNIPPETS)('shows the $what snippet whole on $screen', async ({ screen, tab, text }) => {
-    const { page, tab: press } = await opened(screen);
+  it.each(SNIPPETS)('shows the $what snippet whole on Setup', async ({ tab, text }) => {
+    const { page, tab: press } = await opened();
 
     await press(tab);
 
@@ -81,8 +75,8 @@ describe('a snippet', () => {
   });
 
   // Behaviour 17: "Its body never wraps: lines keep their breaks and the block scrolls sideways."
-  it.each(SCREENS)('keeps the lines of a snippet on $screen and scrolls it sideways', async ({ screen }) => {
-    const { page } = await opened(screen);
+  it('keeps the lines of a snippet and scrolls it sideways', async () => {
+    const { page } = await opened();
     const shown = snippetElement(page, STATUS_LINE_SNIPPET);
 
     const space = inherited(shown, ['white-space'], ['pre']);
@@ -91,9 +85,9 @@ describe('a snippet', () => {
     expect({ space: [...new Set(space)], scrolls: overflow.some((v) => /^(?:auto|scroll)\b/.test(v)) }).toEqual({ space: ['pre'], scrolls: true });
   });
 
-  it.each(SNIPPETS)('copies exactly the $what snippet on $screen', async ({ screen, tab, text }) => {
+  it.each(SNIPPETS)('copies exactly the $what snippet', async ({ tab, text }) => {
     const written = clipboardTakes();
-    const page = await opened(screen);
+    const page = await opened();
     await page.tab(tab);
 
     await page.copy(text);
@@ -102,9 +96,9 @@ describe('a snippet', () => {
   });
 
   // Behaviour 16: "the button shows the check and "Copied", and 2 seconds later shows the copy icon again."
-  it.each(SCREENS)('says Copied for 2 seconds after a copy on $screen', async ({ screen }) => {
+  it('says Copied for 2 seconds after a copy', async () => {
     clipboardTakes();
-    const page = await opened(screen);
+    const page = await opened();
     const before = saysCopied(page, STATUS_LINE_SNIPPET);
 
     await page.copy(STATUS_LINE_SNIPPET);
@@ -117,16 +111,15 @@ describe('a snippet', () => {
 });
 
 describe('a browser that refuses the clipboard', () => {
-  const rows: { screen: Screen; browser: string; setUp: () => void }[] = [
-    { screen: 'home', browser: 'a refused write', setUp: clipboardRefuses },
-    { screen: 'home', browser: 'no clipboard', setUp: noClipboard },
-    { screen: 'settings', browser: 'a refused write', setUp: clipboardRefuses },
+  const rows: { browser: string; setUp: () => void }[] = [
+    { browser: 'a refused write', setUp: clipboardRefuses },
+    { browser: 'no clipboard', setUp: noClipboard },
   ];
 
   // Failure 3: "the block's text is selected and a line says to copy it by hand."
-  it.each(rows)('selects the text to copy by hand and says so given $browser on $screen', async ({ screen, setUp }) => {
+  it.each(rows)('selects the text to copy by hand and says so given $browser', async ({ setUp }) => {
     setUp();
-    const page = await opened(screen);
+    const page = await opened();
     await page.tab('macos / linux');
     const saysByHand = (): boolean => /\bby hand\b/.test(norm(textsIn(codeBlockOf(page, HOOK_SNIPPET)).join(' ')));
     const before = { selected: page.selected(), saysByHand: saysByHand() };

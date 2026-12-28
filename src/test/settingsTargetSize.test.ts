@@ -5,10 +5,10 @@ import { shellScreen } from './shellScreens';
 import { attrOf, declared, elementAt, elementWithValues, resolve, rootVars, rules, rulesCovering, sheetRules, splitTop, unconditional, type Rule } from './theme';
 
 // Ticket #25, criterion 4 (WCAG 2.5.8): every input on the Settings screen is at least 24 by 24 pixels,
-// or sits inside a label of that size; the ticket names the two checkboxes and the minutes field, and
-// the select is an input of the same screen. The suite has no layout, so sizes are read from the rules
+// or sits inside a label of that size. Its controls are switches and selects (spec ui-declutter-and-cache-actions
+// Behaviour 65: the lead time is a select, no longer a number field). The suite has no layout, so sizes are read from the rules
 // of styles.css and shell.css that cover each control (Ruling in the ledger): a declared height of at
-// least 24px and, for a checkbox or radio, a declared width of at least 24px (a number field or select
+// least 24px and, for a checkbox or radio, a declared width of at least 24px (a select
 // with no declared width keeps its intrinsic width); or an enclosing label with a display other than
 // inline, a declared height of at least 24px and text of its own. rem and em count 16px.
 
@@ -86,7 +86,7 @@ function underSized(markup: string, controls: Control[]): string[] {
 }
 
 describe('Settings targets', () => {
-  const kinds: { kind: string }[] = [{ kind: 'checkbox' }, { kind: 'number' }, { kind: 'select' }];
+  const kinds: { kind: string }[] = [{ kind: 'checkbox' }, { kind: 'select' }];
 
   it.each(kinds)('gives each $kind on Settings a 24 by 24 pixel target or a label of that size', async ({ kind }) => {
     const markup = await shellScreen({ name: 'settings' });

@@ -165,10 +165,11 @@ describe('notify before cold', () => {
   };
   const HOOK: Hook = { gaps: 200, unpricedGaps: 1, rows: [ROW], inputs: { prices: {}, days: 1 } };
 
-  // 120,000 - 80,812 = 39,188 tokens have no price.
-  it('says at most before the estimate and adds the tokens with no price on the Settings line', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 65: "About <n> alerts a day. Saves at most <T> tokens (<estimate>)." The
+  // dollars price 80,812 of the tokens. Behaviour 65 does not say where the 39,188 with no price go.
+  it('says at most before the priced tokens and their estimate on the Settings line', () => {
     const line = said(renderSeeded([], createElement(HookLine, { hook: HOOK }), NOW));
 
-    expect(line).toContain('near misses at most 81k tokens (~$0.30 more), and 39k tokens with no price, ceiling 5.1m tokens (~$46 more)');
+    expect(line).toMatch(/about 6(?:\.0)? alerts a day\. saves at most 81k tokens \(~\$0\.30\)/);
   });
 });

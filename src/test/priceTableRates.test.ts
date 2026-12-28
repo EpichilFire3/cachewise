@@ -7,10 +7,10 @@ import { removeTempDirs } from './jsonl';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
-import { said } from './statementText';
+import { said, tableHeaded } from './statementText';
 
-// Spec e2-tokens-first Behaviour 6 and 7 with ticket #93 Behaviour 2 ("in a table the unit is in the column header and
-// not in the cells"): the Settings price table, over one model of its own at $3 input and $15 output per million tokens.
+// Spec ui-declutter-and-cache-actions Behaviour 67 with ticket #93 Behaviour 2 ("in a table the unit is in the column
+// header and not in the cells"): the Settings price table, over one model of its own at $3 input and $15 output per million tokens.
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -30,19 +30,27 @@ async function settingsMarkup(): Promise<string> {
 }
 
 describe('Settings price table', () => {
-  // A listed price is no estimate, so it has no tilde. Whether it has decimals the spec does not say.
-  const rates: { kind: string; price: string; cell: RegExp }[] = [
-    { kind: 'input', price: '$3', cell: /(?<![~\d.,])\$3(?:\.00)?(?![\d.,]*\d)/ },
-    { kind: 'output', price: '$15', cell: /(?<![~\d.,])\$15(?:\.00)?(?![\d.,]*\d)/ },
-  ];
+  it('heads its columns with their units and has no Verified or Checked column', async () => {
+    const { headings } = tableHeaded(await settingsMarkup(), /^model$/);
 
-  it.each(rates)('shows the $kind price as $price, its unit left to the header', async ({ cell }) => {
-    const row = [...(await settingsMarkup()).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => said(m[0])).find((r) => r.includes('model-w')) ?? '';
-
-    expect({ row, unit: row.includes('tokens') }).toEqual({ row: expect.stringMatching(cell), unit: false });
+    expect(headings).toEqual(['model', 'input ($ per 1m)', 'output ($ per 1m)', 'write 5 min', 'write 1 h', 'read']);
   });
 
-  it('says the table holds API prices per million tokens', async () => {
-    expect(said(await settingsMarkup())).toContain('api prices per million tokens.');
+  // A listed price is no estimate, so it has no tilde. Whether it has decimals or repeats the header's $ the spec does not say.
+  const rates: { column: string; shown: string; cell: RegExp }[] = [
+    { column: 'input ($ per 1m)', shown: '3', cell: /^\$?3(?:\.00?)?$/ },
+    { column: 'output ($ per 1m)', shown: '15', cell: /^\$?15(?:\.00?)?$/ },
+    { column: 'write 5 min', shown: '1.25x', cell: /^1\.25x$/ },
+  ];
+
+  it.each(rates)('shows $shown under $column', async ({ column, cell }) => {
+    const { headings, rows } = tableHeaded(await settingsMarkup(), /^model$/);
+    const row = rows.find((cells) => (cells[0] ?? '').startsWith('model-w')) ?? [];
+
+    expect(row[headings.indexOf(column)]).toMatch(cell);
+  });
+
+  it('says under the table when the prices were checked and that costs are estimates', async () => {
+    expect(said(await settingsMarkup())).toContain('prices last checked 30 nov 2026. costs are estimates.');
   });
 });

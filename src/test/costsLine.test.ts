@@ -47,7 +47,8 @@ describe('the line about costs', () => {
   });
 
   const without: { name: string; route: Route; shown: string }[] = [
-    { name: 'Settings', route: { name: 'settings' }, shown: 'api prices per million tokens' },
+    // Behaviour 67: under the price table, "Prices last checked <date>. Costs are estimates."
+    { name: 'Settings', route: { name: 'settings' }, shown: 'prices last checked' },
     { name: 'the concept', route: { name: 'concept' }, shown: 'if your agent managed its cache' },
   ];
 
