@@ -45,10 +45,11 @@ describe('the clock', () => {
 
     await page.pass(3 * MIN + 14 * SEC);
 
-    expect({ before: before.chip, chip: chip(page), sentence: page.text().includes('not saved: a hosted session cannot be saved.'), fetches: page.asked() - before.asked }).toEqual({
+    // Spec L1 Behaviour 47: the large figure of a Cold card.
+    expect({ before: before.chip, chip: chip(page), figure: said(page.markup()).includes('re-reads 500k tokens (~$30)'), fetches: page.asked() - before.asked }).toEqual({
       before: true,
       chip: 'cold',
-      sentence: true,
+      figure: true,
       fetches: 0,
     });
   });

@@ -5,7 +5,7 @@ import type { SessionSummary } from '../../server/app';
 import { routeFragment } from '../lib/route';
 import { MarkButton } from './MarkButton';
 
-/** A row's name: the person's own when there is one, with a "dropped" mark and an Undo beside a dropped session, after which the focus is on its name (Behaviour 26, 27). */
+/** A row's name: the person's own when there is one, with an "Archived" mark and Restore beside an archived session, after which the focus is on its name (Behaviour 26, 27). */
 export function SessionNameCell({ session }: { session: SessionSummary }) {
   const name = useRef<HTMLAnchorElement>(null);
   return (
@@ -16,9 +16,9 @@ export function SessionNameCell({ session }: { session: SessionSummary }) {
       {isDropped(session) && (
         <>
           {' '}
-          <small>dropped</small>{' '}
+          <small>Archived</small>{' '}
           <MarkButton ids={[session.id]} change={{ dropped: false }} onSaved={() => name.current?.focus()}>
-            Undo
+            Restore
           </MarkButton>
         </>
       )}

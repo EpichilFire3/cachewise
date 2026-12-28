@@ -45,7 +45,7 @@ function isCostlier(a: Costliest, b: Costliest): boolean {
 }
 
 /** Every closed gap of the session that ended in [from, to], each with the rewrite its first request made, when it made one. A return is the human prompt that ended an away gap; a fork's copied prompts are not in the log view. Home's week and the replay's breaks both read it, so a cold return is one thing. */
-export function returnsOf(session: SessionView, from = -Infinity, to = Infinity): { at: number; awayMs: number; busy: boolean; rewrite: Rewrite | null }[] {
+export function returnsOf(session: SessionView, from = -Infinity, to = Infinity): { at: number; awayMs: number; rewrite: Rewrite | null }[] {
   const inPeriod = session.awayGaps.flatMap((gap, i) => (gap.end !== null && gap.end >= from && gap.end <= to ? [{ gap, end: gap.end, next: session.awayGaps[i + 1] }] : []));
   if (inPeriod.length === 0) return [];
   const own = session.timelines.flatMap((t) => t.requests).sort((a, b) => a.ts - b.ts || a.logIndex - b.logIndex);
@@ -54,7 +54,7 @@ export function returnsOf(session: SessionView, from = -Infinity, to = Infinity)
   return inPeriod.map(({ gap, end, next }) => {
     // Times are whole milliseconds, so the first one above end - 1 is the first at or after end.
     const first = own[above(times, end - 1)];
-    return { at: end, awayMs: end - gap.start, busy: gap.busy, rewrite: first && first.ts <= (next?.start ?? Infinity) ? first.rewrite : null };
+    return { at: end, awayMs: end - gap.start, rewrite: first && first.ts <= (next?.start ?? Infinity) ? first.rewrite : null };
   });
 }
 

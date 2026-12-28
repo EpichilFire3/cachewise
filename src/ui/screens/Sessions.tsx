@@ -5,7 +5,6 @@ import { useSessions } from '../api/history';
 import { Capped } from '../components/Capped';
 import { NoLogs } from '../components/NoLogs';
 import { RewriteTotalsTable } from '../components/RewriteTotalsTable';
-import { Column } from '../components/Column';
 import { CostCell, TokenCell } from '../components/Figure';
 import { CostsNote } from '../components/CostsNote';
 import { SessionNameCell } from '../components/SessionNameCell';
@@ -39,19 +38,17 @@ export function Sessions() {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
-  if (isPending) return <Column title="All sessions"><section className="panel"><p role="status">Loading sessions...</p></section></Column>;
-  if (error) return <Column title="All sessions"><section className="panel"><p role="alert">Could not load sessions: {error.message}</p></section></Column>;
-  if (!data.found) return <Column title="All sessions"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
+  if (isPending) return <section className="panel"><p role="status">Loading sessions...</p></section>;
+  if (error) return <section className="panel"><p role="alert">Could not load sessions: {error.message}</p></section>;
+  if (!data.found) return <section className="panel"><NoLogs logDir={data.logDir} /></section>;
 
   if (data.sessions.length === 0) {
     return (
-      <Column title="All sessions">
-        <section className="panel">
-          <p className="empty" role="status">
-            No sessions in the log folder yet. A session appears here once Claude Code has run one; the <a href={routeFragment({ name: 'guide', section: 'first-visit' })}>Guide</a> shows what to do first.
-          </p>
-        </section>
-      </Column>
+      <section className="panel">
+        <p className="empty" role="status">
+          No sessions in the log folder yet. A session appears here once Claude Code has run one; the <a href={routeFragment({ name: 'guide', section: 'first-visit' })}>Guide</a> shows what to do first.
+        </p>
+      </section>
     );
   }
 
@@ -64,7 +61,7 @@ export function Sessions() {
   });
 
   return (
-    <Column title="All sessions">
+    <>
       <CostsNote />
       <section className="panel">
         <p>
@@ -122,6 +119,6 @@ export function Sessions() {
         </Capped>
       </section>
       <RewriteTotalsTable totals={data.totals.rewrites} />
-    </Column>
+    </>
   );
 }

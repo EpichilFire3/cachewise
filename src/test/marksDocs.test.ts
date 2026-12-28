@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readRepoFile } from './theme';
 
 // Ticket #76, the rest of spec e5-continue-screen Behaviour 31 after continueDocs.test.ts: the marks file in the
-// README and the architecture document, and the shelf in the design document's row for Continue. The documents are
-// the software under test; the markers are the file's name and the spec's names for the shelf.
+// README and the architecture document, and the chips in the design document's row for Continue. The documents are
+// the software under test; the markers are the file's name and the spec's names for the chips.
 
 const readme = readRepoFile('../../README.md');
 const architecture = readRepoFile('../../docs/ARCHITECTURE.md');
@@ -24,9 +24,10 @@ describe('the marks file in the documents', () => {
 });
 
 describe('the design document', () => {
-  it('names the Stale shelf in the Screens row of Continue', () => {
+  // Spec L1 Behaviour 46: the chips "Idle <n>" and "Archived <n>" stand where the shelf stood.
+  it('names the Idle and Archived chips in the Screens row of Continue', () => {
     const rows = design.split('\n').filter((line) => line.trim().startsWith('|') && (line.split('|')[1] ?? '').includes('/#/continue'));
 
-    expect(rows).toContainEqual(expect.stringMatching(/\b(?:stale|shelf)\b/i));
+    expect(rows).toContainEqual(expect.stringMatching(/(?=.*\bidle\b)(?=.*\barchived\b)/i));
   });
 });

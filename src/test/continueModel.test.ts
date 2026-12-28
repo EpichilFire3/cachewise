@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ageOf, contextOf, copyTextOf, isWarmAt, sortSessions, wakeParts, type ContinueSession } from '../core/continue';
-import { costStatement, estimate } from '../core/wording';
-import { COLD, NOW, UNPRICED, WARM, wakeOf } from './continueFixtures';
+import { ageOf, contextOf, isWarmAt, resumeCommandOf, sortSessions, vsCodeAddressOf, type ContinueSession } from '../core/continue';
+import { COLD, WARM, wakeOf } from './continueFixtures';
 import { HOUR, SEC } from './jsonl';
 import { MIN } from './replayFixtures';
 
 // Ticket #75, the pure functions behind Continue: spec e5-continue-screen Behaviour 6 (the price a session is
-// sorted by), 10 (the age), 11 (the context size), 12 (warm until the window ends), 13, 14 and Failure 36 (the
-// wake sentence) and Failure 38 (the ids a terminal could act on). The instant the window ends is not asserted
-// (ledger Ruling R2).
+// sorted by), 10 (the age), 11 (the context size), 12 (warm until the window ends) and spec L1 Failure 8 (the ids a
+// terminal could act on). The large figure of a card is read on the card, in continueScreen.test.ts. The instant the
+// window ends is not asserted (ledger Ruling R2).
 
 const DAY = 24 * HOUR;
 
@@ -49,52 +48,6 @@ describe('isWarmAt', () => {
   });
 });
 
-describe('wakeParts', () => {
-  /** The sentence as Regular words its parts; a later cost of the same tokens names no count (Behaviour 5). */
-  const sentenceOf = (session: ContinueSession): string =>
-    wakeParts(session, NOW)
-      .map((part) => {
-        if (typeof part === 'string') return part;
-        if ('tokens' in part) return costStatement(part.tokens, part.cost);
-        return part.cost === null ? 'no price' : estimate(part.cost.point);
-      })
-      .join('');
-
-  // Spec ui-declutter-and-cache-actions Behaviour 2, 3 and 5. The words around the figures are those of e5-continue-screen.
-  const rows: { name: string; session: ContinueSession; text: string }[] = [
-    {
-      name: 'cold session',
-      session: COLD,
-      text: 'Not saved: a hosted session cannot be saved. Waking it re-reads 500K tokens (~$30).',
-    },
-    {
-      name: 'warm session',
-      session: WARM,
-      text: 'Still warm: waking it now re-reads 500K tokens (~$1.50) from the cache. Once cold, it costs ~$30. If it is still open in a terminal, go back to that one.',
-    },
-  ];
-
-  it.each(rows)('words a $name', ({ session, text }) => {
-    expect(sentenceOf(session)).toBe(text);
-  });
-
-  // Failure 4: "no price" and no dollar figure. How the once-cold clause goes on with no price is not in the spec.
-  const unpriced: { name: string; session: ContinueSession; text: RegExp }[] = [
-    { name: 'cold session with no price', session: UNPRICED, text: /^Not saved: a hosted session cannot be saved\. Waking it re-reads 500K tokens \(no price\b[^)$]*\)\.$/ },
-    {
-      name: 'warm session with no price',
-      session: { ...WARM, wake: null },
-      text: /^Still warm: waking it now re-reads 500K tokens \(no price\b[^)$]*\) from the cache\.[^$]* If it is still open in a terminal, go back to that one\.$/,
-    },
-  ];
-
-  it.each(unpriced)('words a $name', ({ session, text }) => {
-    const sentence = sentenceOf(session);
-
-    expect({ sentence, counts: sentence.split('500K').length - 1 }).toEqual({ sentence: expect.stringMatching(text) as unknown, counts: 1 });
-  });
-});
-
 describe('sortSessions', () => {
   // While warm it would cost $1.50, under the other's $6.00; after its window ends it costs $30.00.
   it('sorts a session by its cold price once its window has ended', () => {
@@ -106,18 +59,19 @@ describe('sortSessions', () => {
   });
 });
 
-describe('copyTextOf', () => {
-  const rows: { name: string; id: string; what: string; text: string }[] = [
-    { name: 'letters, digits, a dash and an underscore', id: 'aZ09-b_c', what: 'the command', text: 'claude --resume aZ09-b_c' },
-    { name: 'a space', id: 'a b', what: 'the id alone', text: 'a b' },
-    { name: 'a semicolon', id: 'a;b', what: 'the id alone', text: 'a;b' },
-    { name: 'a dot', id: 'a.b', what: 'the id alone', text: 'a.b' },
-    { name: 'a command substitution', id: '$(id)', what: 'the id alone', text: '$(id)' },
-    { name: 'a newline at its end', id: 'ab\n', what: 'the id alone', text: 'ab\n' },
-    { name: 'an accented letter', id: 'caf\u00e9', what: 'the id alone', text: 'caf\u00e9' },
+// Spec L1 Failure 8: an id that is not safe to paste has no command and no link.
+describe('resumeCommandOf and vsCodeAddressOf', () => {
+  const rows: { name: string; id: string; what: string; command: string | null }[] = [
+    { name: 'letters, digits, a dash and an underscore', id: 'aZ09-b_c', what: 'a command and a link', command: 'claude --resume aZ09-b_c' },
+    { name: 'a space', id: 'a b', what: 'neither', command: null },
+    { name: 'a semicolon', id: 'a;b', what: 'neither', command: null },
+    { name: 'a dot', id: 'a.b', what: 'neither', command: null },
+    { name: 'a command substitution', id: '$(id)', what: 'neither', command: null },
+    { name: 'a newline at its end', id: 'ab\n', what: 'neither', command: null },
+    { name: 'an accented letter', id: 'caf\u00e9', what: 'neither', command: null },
   ];
 
-  it.each(rows)('gives $what for an id with $name', ({ id, text }) => {
-    expect(copyTextOf(id)).toBe(text);
+  it.each(rows)('give $what for an id with $name', ({ id, command }) => {
+    expect({ command: resumeCommandOf(id), linked: vsCodeAddressOf(id) !== null }).toEqual({ command, linked: command !== null });
   });
 });

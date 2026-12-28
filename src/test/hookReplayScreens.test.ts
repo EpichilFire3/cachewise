@@ -2,24 +2,19 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayHook, type HookReplay as Hook, type HookRow } from '../core/hook';
 import type { Money } from '../core/pricing';
-import { replayHistory } from '../core/replay';
-import type { ReplayResponse, SettingsResponse } from '../server/app';
-import { HookLine, HookReplay } from '../ui/screens/HookReplay';
-import { Replay } from '../ui/screens/Replay';
+import type { SettingsResponse } from '../server/app';
+import { HookLine } from '../ui/screens/HookReplay';
 import { Shell } from '../ui/Shell';
-import { beyondFigure, inMode, workingsIn } from './chartTipsRig';
-import { restoreStorage } from './displayModeRig';
 import { getJson, loadFixture, removeTempDirs } from './jsonl';
 import { textOf } from './liveFixtures';
-import { chartsOf, MIN, nonBusyGaps, PRICES, workingSession } from './replayFixtures';
+import { MIN, workingSession } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 import { liveResponse, NOW } from './shellFixtures';
 
-// Spec Behaviour 9 and 10, Failure 38 and 39: the notify-before-cold table of the Replay screen and the one line
-// Settings shows under the hook's timing. The figures of M = 10 are those of the Behaviour 10 example.
+// Spec Behaviour 10 and Failure 39: the one line Settings shows under the hook's timing. The figures of M = 10 are
+// those of the Behaviour 10 example. What-if has no notify table (Behaviour 59; notifySentence.test.ts).
 
 afterEach(async () => {
-  restoreStorage();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   await removeTempDirs();
@@ -75,99 +70,9 @@ const render = (screen: ReactElement): string => renderSeeded([], screen, NOW);
 /** The text a reader sees before any popover opens, with no space left before a comma or colon by a tag. */
 const lineOf = (markup: string): string => textOf(withoutPopovers(markup)).replace(/\s+([,:])/g, '$1');
 
-function tableOf(markup: string): string {
-  const table = /<table\b[\s\S]*?<\/table>/.exec(markup)?.[0];
-  if (table === undefined) throw new Error('the section has no table');
-  return table;
-}
-
-/** The table's rows that hold data cells, in document order: one per HookRow. */
-function dataRows(markup: string): string[] {
-  return [...tableOf(markup).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => m[0]).filter((row) => row.includes('<td'));
-}
-
 // Spec e2-tokens-first Behaviour 20 with ticket #93 Behaviour 2 to 4 and 8: near misses and the ceiling each as tokens
 // and one estimate with more; Settings does not say "at API prices".
 const EXAMPLE = '10 min before cold: 6.0 notifies a day, near misses at most 2.3m tokens (~$18 more), ceiling 5.1m tokens (~$46 more)';
-
-describe('HookReplay', () => {
-  it('draws one row per M', () => {
-    expect(dataRows(render(createElement(HookReplay, { hook: hookAt(10) })))).toHaveLength(2);
-  });
-
-  it('names every column', () => {
-    const table = textOf(tableOf(render(createElement(HookReplay, { hook: hookAt(10) }))));
-
-    expect(['notifies', 'day', 'near miss', 'ceiling', 'back in time', 'never resumed'].filter((column) => !table.includes(column))).toEqual([]);
-  });
-
-  it('puts near misses before the ceiling', () => {
-    const table = textOf(tableOf(render(createElement(HookReplay, { hook: hookAt(10) }))));
-
-    expect(table.indexOf('near miss')).toBeLessThan(table.indexOf('ceiling'));
-  });
-
-  it("shows an M's counts and its money beside its tokens", () => {
-    const row = textOf(withoutPopovers(dataRows(render(createElement(HookReplay, { hook: hookAt(10) })))[0] ?? ''));
-
-    const figures = [/\b10\b/, /\b123\b/, /\b6(\.0)?\b/, /\b41\b/, /\$18(?![\d.])/, /2\.3m\b/, /\b72\b/, /\$46(?![\d.])/, /5\.1m\b/, /\b38\b/, /\b13\b/];
-    expect(figures.filter((figure) => !figure.test(row)).map(String)).toEqual([]);
-  });
-
-  it('marks the row of the current M alone', () => {
-    const atTen = dataRows(render(createElement(HookReplay, { hook: hookAt(10) })));
-
-    const atTwenty = dataRows(render(createElement(HookReplay, { hook: hookAt(20) })));
-
-    expect({ ten: atTen[0] === atTwenty[0], twenty: atTen[1] === atTwenty[1] }).toEqual({ ten: false, twenty: false });
-  });
-
-  it('labels the figures as the most the hook could have saved', () => {
-    expect(render(createElement(HookReplay, { hook: hookAt(10) })).toLowerCase()).toContain('could have saved');
-  });
-
-  it('says how many gaps have no price', () => {
-    const text = textOf(render(createElement(HookReplay, { hook: hookAt(10, 29) })));
-
-    expect({ count: /\b29\b/.test(text), noPrice: text.includes('no price') }).toEqual({ count: true, noPrice: true });
-  });
-});
-
-// Failure 40: "Counts of one read in the singular: "1 break", "1 session", "1 notification"." A count of one is never
-// followed by a plural noun, in the line that says how many gaps have no price or in the tip of a count.
-describe('a count of one', () => {
-  const PLURAL_ONE = /(?<![\d.,$])1 (?:gaps|breaks|sessions|notifications|returns|requests|models|near misses)\b/;
-  const LONE_ONE = /(?<![\d.,$])1(?![\d,]|\.\d)/;
-
-  /** A row whose every count is one: 1 notification, 1 near miss, 1 in the ceiling. */
-  const ONES: HookRow = {
-    ...TEN,
-    notifies: 3,
-    perDay: 1,
-    nearMisses: { count: 1, money: point(0.5), tokens: 50_000, pricedTokens: 50_000 },
-    ceiling: { count: 1, money: point(0.5), tokens: 50_000, pricedTokens: 50_000 },
-    backInTime: 1,
-    neverResumed: 1,
-  };
-
-  it('reads one gap with no price in the singular on the notify screen', () => {
-    const markup = render(createElement(HookReplay, { hook: hookAt(10, 1) }));
-
-    const text = textOf(markup);
-    const line = textOf(withoutPopovers(markup)).split(/(?<=[.?!])\s+/).find((sentence) => sentence.includes('no price')) ?? '';
-    expect({ line: LONE_ONE.test(line), plural: PLURAL_ONE.exec(text)?.[0] }).toEqual({ line: true, plural: undefined });
-  });
-
-  // Ticket #93 Behaviour 6: a tooltip holds the exact tokens and the range, so a count of one is read in its cell alone.
-  it('reads a count of one in the singular in the cells of the table, and in no tooltip', async () => {
-    const hook: Hook = { ...hookAt(10), rows: [ONES] };
-    const build = async (): Promise<ReactElement> => createElement((await import('../ui/screens/HookReplay')).HookReplay, { hook });
-
-    const found = await inMode('regular', build, async (page) => ({ text: dataRows(withoutPopovers(page.markup())).map(textOf).join('\n'), beyond: beyondFigure(await workingsIn(page.root)) }));
-
-    expect({ one: LONE_ONE.test(found.text), plural: PLURAL_ONE.exec(found.text)?.[0], beyond: found.beyond }).toEqual({ one: true, plural: undefined, beyond: [] });
-  });
-});
 
 describe('HookLine', () => {
   const rows: { current: number; line: string }[] = [
@@ -189,42 +94,16 @@ describe('HookLine', () => {
     expect(line).toMatch(/10 min before cold: 6\.0 notifies a day, near misses at most 2\.3m tokens \(no price\b[^)$]*\), ceiling 2\.8m tokens \(~\$28 more\)/);
     expect({ dollars: line.split('$').length - 1, mentions: line.split('at api prices').length - 1 }).toEqual({ dollars: 1, mentions: 0 });
   });
-});
 
-// Failure 39: "there are no away gaps to replay", no table and no zeros.
-describe('no away gap', () => {
-  const rows: { what: string; screen: () => ReactElement }[] = [
-    { what: 'the hook replay section', screen: () => createElement(HookReplay, { hook: noGaps() }) },
-    { what: 'the Settings line', screen: () => createElement(HookLine, { hook: noGaps() }) },
-  ];
-
-  it.each(rows)('is said by $what with no table and no zeros', ({ screen }) => {
-    const markup = render(screen());
+  // Failure 39: "there are no away gaps to replay", no table and no zeros.
+  it('says that there is no away gap, with no table and no zeros', () => {
+    const markup = render(createElement(HookLine, { hook: noGaps() }));
 
     const text = textOf(markup);
     expect({ said: text.includes('no away gaps to replay'), table: markup.includes('<table'), zero: /\b0\b/.test(text) }).toEqual({
       said: true,
       table: false,
       zero: false,
-    });
-  });
-});
-
-describe('Replay screen', () => {
-  // Ticket #71 Behaviour 22 to 24. Forty away gaps, so the next-ping chart is drawn.
-  it('puts the hook replay before the two secondary charts', () => {
-    const hook = hookAt(10);
-    const replay = { ...replayHistory([workingSession([MIN])], PRICES), charts: chartsOf(nonBusyGaps()).charts };
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay, hook };
-    const section = textOf(render(createElement(HookReplay, { hook }))).trim();
-
-    const text = textOf(renderSeeded([[['replay'], response]], createElement(Replay), NOW)).trim();
-
-    const at = [section, 'when did the difference build up?', 'how long were pings worth sending?'].map((part) => text.indexOf(part));
-    expect({ figures: section.includes('+$18'), shown:at.every((index) => index >= 0), order: at }).toEqual({
-      figures: true,
-      shown: true,
-      order: [...at].sort((a, b) => a - b),
     });
   });
 });

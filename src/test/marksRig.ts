@@ -160,8 +160,8 @@ export function buttonNamed(root: FakeElement, label: RegExp): FakeElement {
   return button;
 }
 
-/** A card has Copy, whatever else it offers (Behaviour 16); an undo line has not. */
-const isCard = (e: FakeElement): boolean => (e.getAttribute('class') ?? '').split(/\s+/).includes('continue-card') && buttonsNamed(e, /^copy\b/).length > 0;
+/** A card has the copy button of Reopen's Terminal form or, once archived, Restore (spec L1 Behaviour 42, 48); an undo line has neither. */
+const isCard = (e: FakeElement): boolean => (e.getAttribute('class') ?? '').split(/\s+/).includes('continue-card') && buttonsNamed(e, /^(?:copy|restore)\b/).length > 0;
 
 /** The card's name: the text of its link to the session's page. */
 function nameOn(card: FakeElement): string {
@@ -192,19 +192,24 @@ export function besideButton(button: FakeElement, what: RegExp): string {
   );
 }
 
-export const isShelfHeading = (e: FakeElement): boolean => /^H[1-6]$/.test(e.nodeName) && /^stale\b/.test(norm(e.textContent));
-
-/**
- * What stands on Continue from top to bottom, lower case: the name of each card, the text of each undo line
- * ("dropped bravo.") and "stale" where the shelf's heading stands.
- */
+/** What stands on Continue from top to bottom, lower case: the name of each card, and "archived." for each line "Archived. Undo" (spec L1 Behaviour 48). */
 export function outline(root: FakeElement): string[] {
   return elementsIn(root).flatMap((e) => {
     if (isCard(e)) return [nameOn(e)];
-    if (isShelfHeading(e)) return ['stale'];
     if (e.nodeName !== 'BUTTON' || !/^undo\b/.test(labelOf(e))) return [];
-    return [/dropped [^.]*\./.exec(besideButton(e, /dropped [^.]*\./))?.[0] ?? 'an undo button with no line'];
+    return [besideButton(e, /\barchived\./) === '' ? 'an undo button with no line' : 'archived.'];
   });
+}
+
+/** The filter chips of Pick up (spec L1 Behaviour 46), by their words in lower case. */
+export type ChipWord = 'warm' | 'cold' | 'idle' | 'archived';
+
+const chipNamed = (root: FakeElement, word: ChipWord): FakeElement => buttonNamed(root, new RegExp(`^${word}\\s*\\d+\\b`));
+
+/** The number each chip carries. */
+export function chipCounts(root: FakeElement): Record<ChipWord, number> {
+  const count = (word: ChipWord): number => Number(/\d+/.exec(labelOf(chipNamed(root, word)))?.[0]);
+  return { warm: count('warm'), cold: count('cold'), idle: count('idle'), archived: count('archived') };
 }
 
 function pageOf(root: FakeElement): FakeDocument {
@@ -261,14 +266,20 @@ export async function pressButton(page: Passing, button: FakeElement): Promise<v
 /** Presses the first button under the element whose label matches. */
 export const pressNamed = (page: Passing, within: FakeElement, label: RegExp): Promise<void> => pressButton(page, buttonNamed(within, label));
 
+/** Turns the chip on or off. */
+export const toggleChip = (page: Passing, word: ChipWord): Promise<void> => pressButton(page, chipNamed(page.root, word));
+
+/** A text field, which a radio button or a checkbox of the toolbar is not. */
+const isField = (e: FakeElement): boolean => e.nodeName === 'INPUT' && !/^(?:radio|checkbox)$/.test(e.type || (e.getAttribute('type') ?? ''));
+
 export function fieldIn(root: FakeElement): FakeElement {
-  const field = elementsIn(root).find((e) => e.nodeName === 'INPUT');
+  const field = elementsIn(root).find(isField);
   if (field === undefined) throw new Error('no text field is open');
   return field;
 }
 
 /** Whether a text field is open. */
-export const hasField = (root: FakeElement): boolean => elementsIn(root).some((e) => e.nodeName === 'INPUT');
+export const hasField = (root: FakeElement): boolean => elementsIn(root).some(isField);
 
 /** React writes a field's first text as its default value. */
 export const textOfField = (field: FakeElement): string => field.value || field.defaultValue;

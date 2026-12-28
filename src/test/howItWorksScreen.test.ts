@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 function screen(sessions: SessionView[], found = true): string {
-  const response: ReplayResponse = { logDir: '/logs/checked-here', found, replay: replayHistory(sessions, PRICES), hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
+  const response: ReplayResponse = { logDir: '/logs/checked-here', found, replay: replayHistory(sessions, PRICES) };
   return renderSeeded([[['replay'], response]], createElement(HowItWorks), NOW);
 }
 

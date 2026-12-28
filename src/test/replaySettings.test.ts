@@ -2,15 +2,18 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { replayHistory, type ReplayResult, type SettingId, type SettingResult } from '../core/replay';
 import type { SessionView } from '../core/sessions';
+import { compareOptions } from '../core/verdict';
 import type { ReplayResponse } from '../server/app';
 import { Replay } from '../ui/screens/Replay';
 import { HOUR, loadFixture, oneSession, removeTempDirs, T0 } from './jsonl';
 import { textOf } from './liveFixtures';
-import { MIN, policy, PRICES, req, session } from './replayFixtures';
+import { MIN, OPTION_NAMES, policy, PRICES, req, session } from './replayFixtures';
 import { requestLine } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
+import { withBreaks } from './timeAxisRig';
+import { costing, responseOf } from './verdictFixtures';
 
-// Spec Behaviour 14 and 15: two settings rows beside the policies. PRICE: input 1 per million, write
+// Spec Behaviour 14 and 15: two settings rows beside the policies, and Behaviour 54 and 56 for how What-if shows them. PRICE: input 1 per million, write
 // 5m x1.25, write 1h x2, read x0.1, so a token count over a million is its dollar figure. Re-priced on
 // the 1-hour window is the all 1-hour rule: the first request of a timeline cold, a later one warm
 // within an hour, reading the smaller prefix. A fork is a session whose first entry is a copy carrying
@@ -64,8 +67,6 @@ function setting(result: ReplayResult, id: SettingId): SettingResult {
   return found;
 }
 
-const SUBAGENTS_LABEL = 'Everything but the main conversation on the 1-hour window';
-const MAIN_LABEL = 'Main conversation on the 1-hour window';
 const SUBAGENTS_SETTING = '"subagentPromptCacheTtl": "1h"';
 const MAIN_SETTING = '"promptCacheTtl": "1h"';
 const MIN_VERSION = '2.1.242';
@@ -99,15 +100,17 @@ describe('replayHistory settings rows', () => {
     expect(policy(result, 'all1h').total.point).toBeCloseTo(0.357, 9);
   });
 
-  const labelRows: { id: SettingId; label: string }[] = [
-    { id: 'subagentsOn1h', label: SUBAGENTS_LABEL },
-    { id: 'mainOn1h', label: MAIN_LABEL },
+  // Behaviour 56 names the options.
+  const nameRows: { id: keyof typeof OPTION_NAMES; name: string }[] = [
+    { id: 'subagentsOn1h', name: '1-hour cache: helpers' },
+    { id: 'mainOn1h', name: '1-hour cache: main chat' },
+    { id: 'all1h', name: '1-hour cache: everything' },
   ];
 
-  it.each(labelRows)('labels $id "$label"', ({ id, label }) => {
-    const result = replayHistory(everything(), PRICES);
+  it.each(nameRows)('offers $id as "$name"', ({ id, name }) => {
+    const { options } = compareOptions(replayHistory(everything(), PRICES));
 
-    expect(setting(result, id).label).toBe(label);
+    expect(options.find((option) => option.id === id)?.name).toBe(name);
   });
 
   const settingRows: { id: SettingId; text: string }[] = [
@@ -150,36 +153,37 @@ describe('GET /api/replay settings', () => {
 
 const NOW = T0 + 3 * HOUR;
 
-/** What a reader sees on the Replay screen over the history, quotes decoded. */
-function screenText(sessions: SessionView[]): string {
-  const response: ReplayResponse = {
-    logDir: '/logs',
-    found: true,
-    replay: replayHistory(sessions, PRICES),
-    hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } },
-  };
-  return textOf(renderSeeded([[['replay'], response]], createElement(Replay), NOW)).replaceAll('&quot;', '"');
-}
+/** What a reader sees on What-if over the replay, quotes decoded. */
+const screenText = (result: ReplayResult): string => textOf(renderSeeded([[['replay'], responseOf(withBreaks(result))]], createElement(Replay), NOW)).replaceAll('&quot;', '"');
 
-describe('Replay screen settings rows', () => {
-  it('shows both settings rows by label', () => {
-    const text = screenText(everything());
+/** The option alone cheaper than what was paid, by 10%. */
+const winning = (id: SettingId): string => screenText(costing({ [id]: { cost: 90, written: 4_000_000 } }));
 
-    expect([SUBAGENTS_LABEL, MAIN_LABEL].map((label) => label.toLowerCase()).filter((label) => !text.includes(label))).toEqual([]);
+describe('What-if settings', () => {
+  it('shows every option by name', () => {
+    const text = screenText(replayHistory(everything(), PRICES));
+
+    expect(Object.values(OPTION_NAMES).filter((name) => !text.includes(name))).toEqual([]);
   });
 
-  const settingRows: { text: string }[] = [{ text: SUBAGENTS_SETTING }, { text: MAIN_SETTING }];
+  // Behaviour 54: "a code block titled "How to turn on" holds that option's Claude Code setting".
+  const settingRows: { id: SettingId; text: string; other: string }[] = [
+    { id: 'subagentsOn1h', text: SUBAGENTS_SETTING, other: MAIN_SETTING },
+    { id: 'mainOn1h', text: MAIN_SETTING, other: SUBAGENTS_SETTING },
+  ];
 
-  it.each(settingRows)('shows the setting text $text', ({ text }) => {
-    expect(screenText(everything())).toContain(text.toLowerCase());
+  it.each(settingRows)('shows the setting text $text, and not the other one, when $id wins', ({ id, text, other }) => {
+    const shown = winning(id);
+
+    expect({ title: shown.includes('how to turn on'), own: shown.includes(text.toLowerCase()), other: shown.includes(other.toLowerCase()) }).toEqual({ title: true, own: true, other: false });
   });
 
-  it('shows the minimum Claude Code version 2.1.242', () => {
-    expect(screenText(everything())).toContain(MIN_VERSION);
+  it('shows the minimum Claude Code version 2.1.242 with the setting', () => {
+    expect(winning('mainOn1h')).toContain(MIN_VERSION);
   });
 
-  it('shows what the subagent setting covers', () => {
-    const text = screenText(everything());
+  it('shows what the subagent setting covers when it wins', () => {
+    const text = winning('subagentsOn1h');
 
     expect(COVERS.filter((bucket) => !text.includes(bucket))).toEqual([]);
   });
