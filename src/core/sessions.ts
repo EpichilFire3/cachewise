@@ -35,6 +35,8 @@ export interface RequestView {
 
 export interface TimelineView {
   segment: number;
+  /** A compaction ended this segment, whether or not a request follows it; absent otherwise. */
+  isCompacted?: true;
   requests: RequestView[];
 }
 
@@ -251,8 +253,9 @@ function buildTimelines(parsed: ParsedFile, prices: PriceFile): Built {
     else bySegment.set(r.segment, [view]);
   });
 
+  const compacted = new Set(parsed.compactions.map((c) => requests[c.before - 1]?.segment));
   for (const [segment, group] of [...bySegment].sort((a, b) => a[0] - b[0])) {
-    built.timelines.push({ segment, requests: group.sort((a, b) => a.ts - b.ts) });
+    built.timelines.push({ segment, ...(compacted.has(segment) && { isCompacted: true as const }), requests: group.sort((a, b) => a.ts - b.ts) });
   }
   built.inputs = costInputs(built.timelines.flatMap((t) => t.requests), prices);
   built.compactionCalls = compactionCallsOf(parsed.compactions, requests, windows, (model) => priceOf(prices, model));

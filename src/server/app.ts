@@ -4,6 +4,7 @@ import { continueSessionOf, type ContinueSession } from '../core/continue';
 import type { Mark, MarksResponse } from '../core/marks';
 import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
+import { leftBehindOf } from '../core/leftBehind';
 import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
 import { coldSince, type HookRecord } from '../core/live';
 import { weekOf, type Week } from '../core/week';
@@ -163,7 +164,9 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
   app.get('/api/replay', (c) => {
     const history = current();
     if (replay?.of !== history) replay = { of: history, result: replayHistory(history.sessions, history.prices) };
-    const body: ReplayResponse = { logDir: history.logDir, found: history.found, replay: replay.result };
+    // Which sessions have ended depends on the clock, so this part is not kept with the replay.
+    const leftBehind = leftBehindOf(history.sessions, Date.now());
+    const body: ReplayResponse = { logDir: history.logDir, found: history.found, replay: { ...replay.result, leftBehind } };
     return c.json(body);
   });
 

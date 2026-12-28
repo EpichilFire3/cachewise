@@ -5,6 +5,7 @@ import { Column } from '../components/Column';
 import { CostsNote } from '../components/CostsNote';
 import { Cue } from '../components/Cue';
 import { CostCell, Dollars, TokenCell } from '../components/Figure';
+import { LeftBehindPanel } from '../components/LeftBehindPanel';
 import { NoLogs } from '../components/NoLogs';
 import { PolicyBars, type RankedBar } from '../components/PolicyBars';
 import { lengthBins } from '../../core/breaks';
@@ -184,6 +185,7 @@ export function Replay() {
         <Advice median={replay.median} />
         <small className="block">Cost per return is for your typical conversation.</small>
       </section>
+      <LeftBehindPanel leftBehind={replay.leftBehind} />
     </Column>
   );
 }
