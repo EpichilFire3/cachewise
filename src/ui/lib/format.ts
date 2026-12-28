@@ -11,4 +11,4 @@ export const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 export const EXPOSURE_NOTE = 'holds only if the change rewrites the cache; adding deferred MCP tools does not';
 
 /** What a compaction rewrite says wherever it is shown, alone or counted in a total (Behaviour 13). */
-export const COMPACTION_NOTE = "the compaction's own call is not in the log, so not in the cost; each row stands for the first request after a compaction";
+export const COMPACTION_NOTE = "the compaction's own call is not in the log, so not in the cost; each re-read is the first request after a compaction";

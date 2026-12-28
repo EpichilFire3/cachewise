@@ -1,9 +1,10 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { resumeCommandOf, vsCodeAddressOf, type Client } from '../../core/continue';
 import { useCopy } from '../lib/useCopy';
 import { CodeBlock } from './CodeBlock';
 import { CopyByHand } from './CopyByHand';
 import { CopyLabel } from './CopyLabel';
+import { Icon } from './Icon';
 
 interface ReopenProps {
   id: string;
@@ -27,6 +28,47 @@ function CopyName({ name }: { name: string }) {
       <p>
         <small>Open the conversation named &apos;{name}&apos; (phone: needs Remote Control on)</small>
       </p>
+      {copy.kind === 'refused' && <CopyByHand key={copy.attempt} text={copy.text} rows={2} anchor={button} />}
+    </>
+  );
+}
+
+/** Reopen in a table row: one icon button that does the client's action in one press. */
+export function RowReopen({ id, name, client }: Pick<ReopenProps, 'id' | 'name' | 'client'>) {
+  const [copy, press] = useCopy();
+  const button = useRef<HTMLButtonElement>(null);
+  const note = useId();
+  const command = resumeCommandOf(id);
+  const address = vsCodeAddressOf(id);
+  const isCopied = copy.kind === 'copied' && copy.isFresh;
+  const label = `Reopen ${name}`;
+
+  if (client === 'vscode' && address !== null) {
+    return (
+      <>
+        <a className="button icon-button" href={address} aria-label={label} aria-describedby={note}>
+          <Icon name="rotate-ccw" label="Reopen" />
+        </a>
+        <span id={note} className="sr-only">
+          or: Session history, then &apos;{name}&apos;
+        </span>
+      </>
+    );
+  }
+  const text = client === 'app' ? name : client === 'terminal' ? command : null;
+  return (
+    <>
+      <button type="button" ref={button} className="icon-button" aria-label={label} aria-describedby={text === null ? note : undefined} disabled={text === null} onClick={() => text !== null && void press(text)}>
+        <Icon name={isCopied ? 'check' : 'rotate-ccw'} label={isCopied ? 'Copied' : 'Reopen'} />
+      </button>
+      {text === null && (
+        <span id={note} className="sr-only">
+          {UNSAFE_NOTE}
+        </span>
+      )}
+      <span className="sr-only" role="status">
+        {isCopied && 'Copied'}
+      </span>
       {copy.kind === 'refused' && <CopyByHand key={copy.attempt} text={copy.text} rows={2} anchor={button} />}
     </>
   );
