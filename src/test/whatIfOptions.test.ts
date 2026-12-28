@@ -85,11 +85,16 @@ describe('the line on keep-warm pings', () => {
   });
 
   // Behaviour 58 links the line to the concept's keep-warm scene; each scene has its own address (Behaviour 75), and
-  // this one is named keep-warm (Behaviour 77).
+  // this one is named keep-warm (Behaviour 77). The panel "Cache left behind" links to the flush scene with or without the
+  // line (Behaviour 63), so the line's own link is the one that comes and goes with it.
   it('links to the concept', () => {
-    const targets = [...screenOf(PINGS_BEAT).matchAll(/<a\b[^>]*>/g)].map((m) => attrOf(m[0], 'href') ?? '').filter((href) => href.startsWith('#/concept'));
+    const conceptLinks = (choices: Choices): string[] =>
+      [...screenOf(choices).matchAll(/<a\b[^>]*>/g)].map((m) => attrOf(m[0], 'href') ?? '').filter((href) => href.startsWith('#/concept')).sort();
 
-    expect(targets).toEqual(['#/concept/keep-warm']);
+    expect({ withLine: conceptLinks(PINGS_BEAT), withoutLine: conceptLinks({ mainOn1h: at(88) }) }).toEqual({
+      withLine: ['#/concept/flush', '#/concept/keep-warm'],
+      withoutLine: ['#/concept/flush'],
+    });
   });
 
   it('is absent when pings beat the best option by less than the tie', () => {
