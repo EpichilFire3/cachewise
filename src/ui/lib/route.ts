@@ -28,7 +28,7 @@ export type Route = Page | { name: 'notFound' };
 const FRAGMENTS: Record<Screen, string> = { home: '#/', setup: '#/setup', live: '#/live', continue: '#/continue', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
 const TITLES: Record<Route['name'], string> = {
   home: 'Home',
-  setup: 'Home',
+  setup: 'Connect Claude Code',
   live: 'Live',
   continue: 'Continue',
   sessions: 'All sessions',

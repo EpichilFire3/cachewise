@@ -125,15 +125,15 @@ export function Guide({ section }: { section?: GuideSection }) {
       <Section id="hooks">
         <p>
           Without them, cachewise learns of a request when Claude Code writes it to the log. The notify hook tells cachewise the moment a turn ends, so it can warn you before the cache goes
-          cold. The status line snippet passes Claude Code&apos;s own cache reading to cachewise. <a href={routeFragment({ name: 'setup' })}>Set up in two steps</a> on Home shows the text to paste for each and says when the first
-          report has arrived; <a href={routeFragment({ name: 'settings' })}>Settings</a> has the switches, and each one says what it turns on:
+          cold. The status line snippet passes Claude Code&apos;s own cache reading to cachewise. <a href={routeFragment({ name: 'setup' })}>Connect Claude Code</a> shows the text to paste for each and says when the first
+          report has arrived; <a href={routeFragment({ name: 'settings' })}>Settings</a> has the switches:
         </p>
         <ul>
           <li>Accessible mode prints every figure in full, every icon label and colour word as text and shows every action all the time.</li>
-          <li>Claude Code hook route lets a hook event make cachewise read the log early.</li>
-          <li>Notify hook sends a notification the chosen number of minutes before a cache goes cold, with the wake cost.</li>
-          <li>Notify channel picks the browser or Windows for that notification, and the other when it cannot deliver.</li>
-          <li>Rewrite alerts notify you when a new request rewrites <Count n={20_000} /> or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}.</li>
+          <li>Instant updates lets a hook event make cachewise read the log early.</li>
+          <li>Warn me before the cache goes cold sends a notification the lead time before it does, with the wake cost.</li>
+          <li>Channel picks the browser or Windows for that notification, and the other when it cannot deliver.</li>
+          <li>Alert on unexpected re-reads notifies you when a new request rewrites <Count n={20_000} /> or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}.</li>
         </ul>
       </Section>
       <Section id="glossary">

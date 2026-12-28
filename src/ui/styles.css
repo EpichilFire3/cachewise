@@ -318,6 +318,11 @@ details > .details { margin-top: var(--space-2); }
 .continue-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space); }
 .context { font-size: var(--text-h2); font-weight: 600; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
 .shelf { display: grid; gap: var(--gap); }
+/* A setting: label, control, and its help line under the control. */
+.setting { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); align-items: center; justify-items: start; gap: var(--space-1) var(--gap); }
+.setting > small { grid-column: 2; }
+.setting-control, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
+.chip.connection { background: var(--uncached-tint); }
 /* A label with its control on a row of its own under it. */
 .field { display: grid; justify-items: start; gap: var(--space-1); }
 .continue-card input[type='text'] { inline-size: 100%; }
@@ -354,6 +359,8 @@ details > .details { margin-top: var(--space-2); }
 }
 /* At 40rem and below every table is one block of labelled values per row; a sortable table keeps its headers, as a row of controls. */
 @media (max-width: 40rem) {
+  .setting { grid-template-columns: minmax(0, 1fr) auto; }
+  .setting > small { grid-column: 1 / -1; }
   button, select, input[type='number'], input[type='text'] { min-block-size: 2.75rem; }
   table thead { display: none; }
   table, tbody, tfoot, tr, td { display: block; }

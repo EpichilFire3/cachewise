@@ -6,10 +6,10 @@ import { Column } from '../components/Column';
 import { NoLogs } from '../components/NoLogs';
 import { CostsNote } from '../components/CostsNote';
 import { Statement } from '../components/Figure';
-import { Setup, setupTimes } from '../components/Setup';
 import { TimeAway, TIME_AWAY_HEADING } from '../components/TimeAway';
 import { useDisplayMode } from '../lib/displayMode';
 import { routeFragment } from '../lib/route';
+import { setupTimes } from './Setup';
 
 const OPENING =
   'Claude Code keeps what it has read of your conversation in a cache for 5 minutes, or for an hour in some sessions. Come back later than that and it has to read the whole conversation from scratch. cachewise shows the clock, what coming back will cost, and what to do before you walk away.';
@@ -97,15 +97,14 @@ const NEXT: { screen: 'live' | 'replay' | 'concept'; link: string; clause: strin
   { screen: 'concept', link: 'Where this is going', clause: 'a simulation of saves for local models.' },
 ];
 
-/** The first screen: what cachewise is, what a break costs, what the last 7 days cost, and setup in two steps; the setup address opens it with focus on that heading. Its title, opening and links wait for nothing; each section loads on its own. */
-export function Home({ isSetup = false }: { isSetup?: boolean }) {
+/** The first screen: what cachewise is, what a break costs and what the last 7 days cost. Its title, opening and links wait for nothing; each section loads on its own. */
+export function Home() {
   return (
     <Column title="cachewise">
       <CostsNote />
       <Opening />
       <Slider />
       <LastWeek />
-      <Setup isTarget={isSetup} />
       <section className="panel">
         <h2>Where to go next</h2>
         <ul>

@@ -12,6 +12,7 @@ import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
 import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
+import { Setup } from './screens/Setup';
 import { isColdAt, type LiveCard } from '../core/live';
 import { formatCountdown, sessionName } from '../core/wording';
 import { routeFragment, type Route } from './lib/route';
@@ -80,7 +81,7 @@ function Screen({ route }: { route: Route }) {
     case 'home':
       return <Home />;
     case 'setup':
-      return <Home isSetup />;
+      return <Setup />;
     case 'live':
       return <Live />;
     case 'continue':
