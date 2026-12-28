@@ -4,10 +4,10 @@ import { costStatement, estimate, exactCount, exactTokens, figureTip, formatCoun
 import { Tip } from './Tip';
 
 /** A cost in prose, "423K tokens (~$1.06)"; `cost` null: the model has no price. */
-export function Statement({ tokens, cost, more, penalty }: { tokens: number; cost: Cost | null } & Omit<StatementOptions, 'exact'>) {
+export function Statement({ tokens, cost, more, penalty, brief }: { tokens: number; cost: Cost | null } & Omit<StatementOptions, 'exact'>) {
   return (
-    <Tip tip={figureTip(tokens, cost)} full={costStatement(tokens, cost, { more, penalty, exact: true })}>
-      {costStatement(tokens, cost, { more, penalty })}
+    <Tip tip={figureTip(tokens, cost)} full={costStatement(tokens, cost, { more, penalty, brief, exact: true })}>
+      {costStatement(tokens, cost, { more, penalty, brief })}
     </Tip>
   );
 }
