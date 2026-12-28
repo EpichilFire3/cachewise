@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ageOf, contextOf, copyTextOf, isPinned, isWarmAt, SAFE_SESSION_ID, wakeSentence, type ContinueSession } from '../../core/continue';
 import { markedName } from '../../core/marks';
 import { formatDayTime, formatTime, formatTokens, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
+import { useDisplayMode } from '../lib/displayMode';
 import { useCopy } from '../lib/useCopy';
 import { useNow } from '../lib/useNow';
 import { formatClock, formatCountdown, priceTip, projectTip } from '../lib/format';
@@ -81,6 +82,8 @@ interface ContinueCardProps {
 /** One session to pick up again; warm or cold follows the clock of the tab, so a card turns cold when its window ends with no reload (Behaviour 12). */
 export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDropped }: ContinueCardProps) {
   const now = useNow();
+  // Accessible shows every action all the time, and the shelf asks "Keep or drop?", so neither hides them in the menu.
+  const isAccessible = useDisplayMode() === 'accessible';
   const [isNaming, setNaming] = useState(false);
   // The button a moved or renamed card hands the focus back to: the menu's, or on the shelf the one pressed.
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -89,6 +92,7 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
   const nameButton = useRef<HTMLButtonElement>(null);
   const isNameClosed = useRef(false);
   const isWarm = isWarmAt(session, now);
+  const isInline = isStale || isAccessible;
   const countdownTip = isWarm
     ? `from the last request at ${formatClock(session.lastTs)} to the end of its ${WINDOW_NAMES[session.window]} at ${formatClock(session.expiresAt)}`
     : `the ${WINDOW_NAMES[session.window]} of the last request ended on ${formatDayTime(session.expiresAt)}`;
@@ -159,7 +163,7 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
         <Tip tip={countdownTip} of="cache window">
           <Icon name="info" label="about the cache window" />
         </Tip>
-        {!isStale && (
+        {!isInline && (
           <OverflowMenu ref={menuButton} label={`More actions for ${markedName(session)}`}>
             {actions}
           </OverflowMenu>
@@ -189,7 +193,7 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
           />
         </p>
       )}
-      {isStale && <p>{actions(() => undefined)}</p>}
+      {isInline && <p>{actions(() => undefined)}</p>}
     </article>
   );
 }

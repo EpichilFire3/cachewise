@@ -206,8 +206,8 @@ pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(
 .code-block pre { border: 0; background: none; max-block-size: 20rem; overflow: auto; white-space: pre; font-size: var(--text-small); padding-block-end: var(--gap); }
 .code-note { position: absolute; inset-block-end: 0; inset-inline: 0; margin: 0; padding-inline: var(--space); font-size: var(--text-small); }
 .tabs { display: flex; gap: var(--space-1); }
-.tabs button { background: none; border-color: transparent; }
-.tabs button[aria-selected='true'] { background: var(--panel); border-color: var(--muted); font-weight: 600; }
+.tabs [role='tab'] { background: none; border-color: transparent; }
+.tabs [role='tab'][aria-selected='true'] { background: var(--panel); border-color: var(--muted); font-weight: 600; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; min-inline-size: var(--control); padding: 0 var(--space-2); }
 .continue-head > .icon-button { margin-inline-start: auto; }
 .menu { position: fixed; inset: auto; left: var(--menu-x, 0); top: var(--menu-y, 0); margin: 0; padding: var(--space-2); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -220,7 +220,7 @@ pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(
 @keyframes drain { from { clip-path: inset(0 calc((1 - var(--last, 0)) * 100%) 0 0); } }
 @keyframes cool { from { color: var(--warm); } }
 .slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
-.slider input { flex: 1 1 16rem; margin: 0; font: inherit; background: none; accent-color: var(--accent); }
+.slider input[type='range'] { flex: 1 1 16rem; margin: 0; font: inherit; background: none; accent-color: var(--accent); }
 .slider output { min-width: 6rem; font-variant-numeric: tabular-nums; }
 .simulation { font-weight: 600; }
 .clock { font-variant-numeric: tabular-nums; }
