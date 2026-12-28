@@ -1,126 +1,128 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openConcept, STORY_BEATS, type StoryOptions, type Walkthrough } from './conceptRig';
+import { changesOf, openConcept, type Player, type PlayerOptions, stageTextAt, stepOf, STEPS } from './conceptRig';
 import { restoreStorage } from './displayModeRig';
 
-// Spec e7-concept-walkthrough Behaviour 14, 15 and 21 (a play in stills stops on reaching beat 8, and Play at
-// the end shows beat 1's still at once), 19 (while paused nothing moves, except to a still) and Failure 32
-// (switched off again during play, the story moves on from where it stands), each where reduced motion or
-// Accessible mode changes while the screen is open. Beat 8 starts 35 seconds into the story. 3.6 seconds in,
-// the moving picture reads 14:02 and beat 1's still reads 13:58, as conceptPlayback.test.ts explains. With
-// stills only, a dragged moment becomes its beat's still (Data flow, Scrubbing).
+// Ticket #102, Behaviour 74: "With reduced motion, in Accessible mode, and after Back or Next is pressed, the
+// player does not play: each step is a still, and Back and Next move one step." The step the player is on is read
+// from the caption it shows, and its still from core: the stage drawn alone at that moment has the text the
+// screen's stage has. Accessible may word a figure in its own way, so there the caption alone is read.
 
-const open: Walkthrough[] = [];
+const open: Player[] = [];
 
-async function concept(options: StoryOptions): Promise<Walkthrough> {
-  const story = await openConcept({ ...options, withSwitch: true });
-  open.push(story);
-  return story;
+async function concept(options: PlayerOptions = {}): Promise<Player> {
+  const player = await openConcept({ ...options, withSwitch: true });
+  open.push(player);
+  return player;
 }
 
 afterEach(async () => {
-  for (const story of open.splice(0)) await story.page.unmount();
+  for (const player of open.splice(0)) await player.page.unmount();
   restoreStorage();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-const WALK_AWAY_STILL = STORY_BEATS[1]?.still ?? Number.NaN;
+/** Longer than the longest scene (20 seconds), so longer than any step. */
+const PAST_A_STEP = 21_000;
 
-interface Mode {
-  what: string;
-  /** Opens the screen with the mode already on. */
-  on: StoryOptions;
-  turnOn: (story: Walkthrough) => Promise<void>;
-  turnOff: (story: Walkthrough) => Promise<void>;
+const captionOf = (place: number): string => stepOf(place).caption;
+
+/** The captions shown while the clock runs on past a step. */
+async function captionsAfter(player: Player): Promise<string[]> {
+  const readings = await player.run(PAST_A_STEP);
+  return changesOf(readings.map((r) => r.caption));
 }
 
-const MODES: Mode[] = [
-  { what: 'reduced motion', on: { reduced: true }, turnOn: (story) => story.setReduced(true), turnOff: (story) => story.setReduced(false) },
-  {
-    what: 'Accessible mode',
-    on: { storage: { kind: 'working', mode: 'accessible' } },
-    turnOn: (story) => story.page.press(),
-    turnOff: (story) => story.page.press(),
-  },
+/** The caption shown at first and after each of `presses` presses of Next. */
+async function captionsOnNext(player: Player, presses: number): Promise<string[]> {
+  const captions = [player.caption()];
+  for (let press = 0; press < presses; press++) {
+    await player.pressStep('Next');
+    captions.push(player.caption());
+  }
+  return captions;
+}
+
+/** Plays a second at a time until the caption shows, for no longer than a step can last; returns the caption shown then. */
+async function playUntil(player: Player, caption: string): Promise<string> {
+  for (let ms = 0; ms < PAST_A_STEP && player.caption() !== caption; ms += 1_000) await player.run(1_000);
+  return player.caption();
+}
+
+const MODES: { what: string; on: PlayerOptions; turnOn: (player: Player) => Promise<void> }[] = [
+  { what: 'reduced motion', on: { reduced: true }, turnOn: (player) => player.setReduced(true) },
+  { what: 'Accessible mode', on: { storage: { kind: 'working', mode: 'accessible' } }, turnOn: (player) => player.page.press() },
 ];
 
-/** The story playing with motion on, one second into beat 8. */
-async function playingInBeat8(): Promise<Walkthrough> {
-  const story = await concept({});
-  await story.drag(35_000);
-  await story.pressPlay();
-  await story.run(1_000);
-  return story;
-}
+describe('a player opened with stills only', () => {
+  it.each(MODES)('stays on the first step with $what', async ({ on }) => {
+    const player = await concept(on);
 
-describe('a mode switched on while beat 8 plays', () => {
-  it.each(MODES)("stops the story on beat 8's still with $what", async ({ turnOn }) => {
-    const story = await playingInBeat8();
-    const before = story.button();
-    await turnOn(story);
-
-    await story.run(1_000);
-
-    expect({ before, after: story.state() }).toEqual({ before: 'Pause', after: { at: 40_000, spoken: 'Beat 8 of 8: Fork', button: 'Play' } });
+    expect(await captionsAfter(player)).toEqual([captionOf(0)]);
   });
 
-  it.each(MODES)("shows beat 1's still at once when Play is pressed after the stop with $what", async ({ turnOn }) => {
-    const story = await playingInBeat8();
-    await turnOn(story);
-    await story.run(1_000);
-    await story.pressPlay();
+  it.each(MODES)('moves one step on each Next, through all six scenes, with $what', async ({ on }) => {
+    const player = await concept(on);
 
-    await story.run(100);
-
-    expect({ ...story.state(), clock: story.clock() }).toEqual({ at: 0, spoken: 'Beat 1 of 8: Working', button: 'Pause', clock: '13:58' });
-  });
-});
-
-describe('a mode switched off while the story is paused', () => {
-  it.each(MODES)('leaves the still of a dragged moment in place with $what', async ({ on, turnOff }) => {
-    const story = await concept(on);
-    await story.drag(3_600);
-    const before = { ...story.state(), clock: story.clock() };
-    await turnOff(story);
-    const after = { ...story.state(), clock: story.clock() };
-
-    await story.run(10_000);
-
-    const still = { at: 0, spoken: 'Beat 1 of 8: Working', button: 'Play', clock: '13:58' };
-    expect({ before, after, later: { ...story.state(), clock: story.clock() } }).toEqual({ before: still, after: still, later: still });
+    expect(await captionsOnNext(player, STEPS.length - 1)).toEqual(STEPS.map((step) => step.caption));
   });
 
-  // The moment was dragged to with motion on. The spec does not say whether the slider moves with the picture here, so only the picture is read.
-  it.each(MODES)('leaves the still that $what changed the picture to', async ({ turnOn, turnOff }) => {
-    const story = await concept({});
-    await story.drag(3_600);
-    await turnOn(story);
-    const before = story.clock();
-    await turnOff(story);
-    const after = story.clock();
+  it.each(MODES)('moves one step back on Back with $what', async ({ on }) => {
+    const player = await concept(on);
+    await player.pressStep('Next');
+    await player.pressStep('Next');
+    await player.pressStep('Back');
 
-    await story.run(10_000);
+    expect(await captionsAfter(player)).toEqual([captionOf(1)]);
+  });
 
-    expect({ before, after, later: story.clock() }).toEqual({ before: '13:58', after: '13:58', later: '13:58' });
+  it("draws each step's still with reduced motion", async () => {
+    const player = await concept({ reduced: true });
+    const first = player.text();
+    await player.pressStep('Next');
+
+    const stills = [stepOf(0), stepOf(1)].map((step): unknown => expect.stringContaining(stageTextAt(step.still)));
+    expect([first, player.text()]).toEqual(stills);
   });
 });
 
-describe('a mode switched off while the story plays', () => {
-  // 9 seconds is inside Walk away and past its still, so a story that kept the dragged moment would pass 9 seconds at once.
-  it.each(MODES)('moves on from the still of beat 2 and not from the dragged moment with $what', async ({ on, turnOff }) => {
-    const story = await concept(on);
-    await story.drag(9_000);
-    await story.pressPlay();
-    await story.run(1_000);
-    await turnOff(story);
+describe('a playing player', () => {
+  it('stands on the still of the next step after Next', async () => {
+    const player = await concept();
+    await player.run(1_000);
+    await player.pressStep('Next');
+    const captions = await captionsAfter(player);
 
-    await story.run(1_000);
+    expect({ captions, text: player.text() }).toEqual({ captions: [captionOf(1)], text: expect.stringContaining(stageTextAt(stepOf(1).still)) as unknown });
+  });
 
-    const { at, spoken, button } = story.state();
-    expect({ at, movedOn: at > WALK_AWAY_STILL && at <= WALK_AWAY_STILL + 1_100, spoken, button }).toMatchObject({
-      movedOn: true,
-      spoken: 'Beat 2 of 8: Walk away',
-      button: 'Pause',
+  it('stands on the still of the step before after Back', async () => {
+    const second = stepOf(1);
+    const player = await concept();
+    const before = await playUntil(player, second.caption);
+    await player.pressStep('Back');
+    const captions = await captionsAfter(player);
+
+    expect({ before, captions, text: player.text() }).toEqual({
+      before: second.caption,
+      captions: [captionOf(0)],
+      text: expect.stringContaining(stageTextAt(stepOf(0).still)) as unknown,
     });
+  });
+
+  it.each(MODES)('stops on the step it is on when $what is switched on', async ({ turnOn }) => {
+    const player = await concept();
+    await player.run(1_000);
+    await turnOn(player);
+
+    expect(await captionsAfter(player)).toEqual([captionOf(0)]);
+  });
+
+  it("changes to the step's still when reduced motion is switched on", async () => {
+    const player = await concept();
+    await player.run(1_000);
+    await player.setReduced(true);
+
+    expect(player.text()).toContain(stageTextAt(stepOf(0).still));
   });
 });

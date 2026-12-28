@@ -1,4 +1,4 @@
-import { BEAT_IDS, CONCEPT_TITLE, type BeatId } from '../../core/concept';
+import { CONCEPT_TITLE, SCENE_IDS, type SceneId } from '../../core/concept';
 import { sessionFragment } from '../../core/focus';
 
 type Screen = 'home' | 'setup' | 'live' | 'continue' | 'sessions' | 'replay' | 'settings';
@@ -22,7 +22,7 @@ export const guideHeadingId = (section: GuideSection): string => `guide-${sectio
 export const requestRowId = (key: string): string => `request-${key}`;
 
 /** A screen the interface can be on and write a fragment for. */
-export type Page = { name: Exclude<Screen, 'settings'> } | { name: 'settings'; section?: 'prices' } | { name: 'session'; id: string } | { name: 'guide'; section?: GuideSection } | { name: 'concept'; beat?: BeatId };
+export type Page = { name: Exclude<Screen, 'settings'> } | { name: 'settings'; section?: 'prices' } | { name: 'session'; id: string } | { name: 'guide'; section?: GuideSection } | { name: 'concept'; scene?: SceneId };
 export type Route = Page | { name: 'notFound' };
 
 const FRAGMENTS: Record<Screen, string> = { home: '#/', setup: '#/setup', live: '#/live', continue: '#/continue', sessions: '#/sessions', replay: '#/replay', settings: '#/settings' };
@@ -40,6 +40,8 @@ const TITLES: Record<Route['name'], string> = {
   notFound: 'Not found',
 };
 const NOT_FOUND: Route = { name: 'notFound' };
+/** The addresses of the story the six scenes replaced; each lands on the save scene. */
+const FORMER_BEATS = ['working', 'walk-away', 'quicksave', 'hibernate', 'hours-pass', 'continue', 'restore', 'fork'];
 
 /** Splits before decoding, so an encoded slash stays inside its id; a malformed escape is not a route. */
 export function parseRoute(fragment: string): Route {
@@ -64,8 +66,9 @@ export function parseRoute(fragment: string): Route {
   if (screen === 'settings' && id === 'prices') return { name: 'settings', section: 'prices' };
   if (screen === 'concept') {
     if (id === undefined) return { name: 'concept' };
-    const beat = BEAT_IDS.find((b) => b === id);
-    return beat ? { name: 'concept', beat } : NOT_FOUND;
+    if (FORMER_BEATS.includes(id)) return { name: 'concept', scene: 'save' };
+    const scene = SCENE_IDS.find((s) => s === id);
+    return scene ? { name: 'concept', scene } : NOT_FOUND;
   }
   // Home's own fragment is the empty one, so `#/home` names nothing.
   const match = (Object.keys(FRAGMENTS) as Screen[]).find((name) => FRAGMENTS[name] === `#/${screen}`);
@@ -75,7 +78,7 @@ export function parseRoute(fragment: string): Route {
 export function routeFragment(page: Page): string {
   if (page.name === 'session') return sessionFragment(page.id);
   if (page.name === 'guide') return page.section ? `#/guide/${page.section}` : '#/guide';
-  if (page.name === 'concept') return page.beat ? `#/concept/${page.beat}` : '#/concept';
+  if (page.name === 'concept') return page.scene ? `#/concept/${page.scene}` : '#/concept';
   if (page.name === 'settings' && page.section) return `${FRAGMENTS.settings}/${page.section}`;
   return FRAGMENTS[page.name];
 }

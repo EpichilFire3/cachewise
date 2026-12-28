@@ -11,13 +11,11 @@ const architecture = readRepoFile('../../docs/ARCHITECTURE.md');
 const glossary = readRepoFile('../../docs/CONTEXT.md');
 
 describe('the design document', () => {
-  it('has a table row for the walkthrough, with its address and the state of every beat', () => {
+  // Ticket #102 replaced the eight beats; its spec line gives no states for the row, so the address alone is read.
+  it('has a table row for the concept, with its address', () => {
     const rows = design.split('\n').filter((line) => line.trim().startsWith('|') && line.includes('#/concept'));
-    const states = ['default', 'walk-away', 'quicksave', 'hibernate', 'hours-pass', 'continue', 'restore', 'fork'];
 
-    const missing = rows.map((row) => states.filter((state) => !new RegExp(`(?<![\\w-])${state}(?![\\w-])`).test(row)));
-
-    expect(missing).toContainEqual([]);
+    expect(rows).not.toEqual([]);
   });
 });
 
