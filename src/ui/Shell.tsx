@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { useLive } from './api/live';
 import { Column } from './components/Column';
 import { Cue, CUE_OF_STATE } from './components/Cue';
-import { DisplayModeSwitch } from './components/DisplayModeSwitch';
+import { Icon } from './components/Icon';
 import { NameTip } from './components/SessionTips';
 import { Concept } from './screens/Concept';
 import { Continue } from './screens/Continue';
@@ -13,26 +13,30 @@ import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
 import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
-import { sessionName } from '../core/wording';
+import { isColdAt, type LiveCard } from '../core/live';
+import { formatCountdown, sessionName } from '../core/wording';
 import { routeFragment, type Route } from './lib/route';
 import { useDisplayMode } from './lib/displayMode';
+import { useNow } from './lib/useNow';
 import { navigate } from './lib/useRoute';
 
 const LINKS = [
-  { name: 'home', label: 'Home' },
-  { name: 'live', label: 'Live' },
-  { name: 'continue', label: 'Continue' },
-  { name: 'replay', label: 'Replay' },
-  { name: 'settings', label: 'Settings' },
-  { name: 'guide', label: 'Guide' },
+  { name: 'home', label: 'Home', icon: 'house' },
+  { name: 'guide', label: 'Guide', icon: 'book-open' },
+  { name: 'live', label: 'Live', icon: 'radio' },
+  { name: 'continue', label: 'Continue', icon: 'rotate-ccw' },
+  { name: 'replay', label: 'What-if', icon: 'split' },
+  { name: 'concept', label: 'Concept', icon: 'lightbulb' },
+  { name: 'settings', label: 'Settings', icon: 'settings' },
 ] as const;
 const RAIL_LIVE_LIMIT = 8;
-/** The screens that mark a rail link current beyond its own: Home's setup address, Continue's table and a session's page. */
-const SCREENS_OF: Partial<Record<(typeof LINKS)[number]['name'], readonly Route['name'][]>> = { home: ['home', 'setup'], continue: ['continue', 'sessions', 'session'] };
+/** The screens that mark a rail link current beyond its own: Continue's two tabs and a session's page. Setup marks none. */
+const SCREENS_OF: Partial<Record<(typeof LINKS)[number]['name'], readonly Route['name'][]>> = { continue: ['continue', 'sessions', 'session'] };
 
 /** Reads the live state the Live screen reads; with none yet, or none readable (a failed refetch keeps the last data), the group is absent and says nothing of it. */
 function LiveNow() {
   const { data, isError } = useLive();
+  const now = useNow();
   const cards = isError ? [] : (data?.cards.slice(0, RAIL_LIVE_LIMIT) ?? []);
   if (cards.length === 0) return null;
 
@@ -44,9 +48,7 @@ function LiveNow() {
       <ul>
         {cards.map((card) => (
           <li key={card.sessionId}>
-            <a href={routeFragment({ name: 'session', id: card.sessionId })}>
-              <Cue kind={CUE_OF_STATE[card.state]} /> {sessionName(card)}
-            </a>
+            <RailEntry card={card} now={now} />
             <NameTip session={card} />
           </li>
         ))}
@@ -55,10 +57,25 @@ function LiveNow() {
   );
 }
 
+function RailEntry({ card, now }: { card: LiveCard; now: number }) {
+  const state = isColdAt(card, now) ? 'cold' : card.state;
+  return (
+    <a href={routeFragment({ name: 'live' })}>
+      <Cue kind={CUE_OF_STATE[state]} /> {sessionName(card)}
+      {state === 'waiting' && <span className="shell-countdown"> {formatCountdown(card.expiresAt - now)}</span>}
+    </a>
+  );
+}
+
 /** Says on every screen that the figures are made up; absent on real logs and until the live state has loaded. */
 function DemoLabel() {
   const { data, isError } = useLive();
-  return data?.demo && !isError ? <p className="shell-demo">Demo data</p> : null;
+  if (!data?.demo || isError) return null;
+  return (
+    <p className="shell-demo">
+      <Icon name="flask-conical" /> Demo data
+    </p>
+  );
 }
 
 function Screen({ route }: { route: Route }) {
@@ -119,16 +136,14 @@ export function Shell({ route }: { route: Route }) {
         <strong>cachewise</strong>
         <DemoLabel />
         <nav aria-label="Screens">
-          {LINKS.map(({ name, label }) => (
+          {LINKS.map(({ name, label, icon }) => (
             <a key={name} href={routeFragment({ name })} aria-current={(SCREENS_OF[name] ?? [name]).includes(route.name) ? 'page' : undefined}>
+              <Icon name={icon} />
               {label}
             </a>
           ))}
         </nav>
         <LiveNow />
-        <div className="shell-foot">
-          <DisplayModeSwitch />
-        </div>
       </header>
       <main id="main" className="shell-main" tabIndex={-1} ref={main}>
         <Screen route={route} />

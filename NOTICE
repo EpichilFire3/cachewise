@@ -19,11 +19,15 @@ What is built into dist/ui (the browser interface, one JavaScript bundle):
   @tanstack/query-core 5.108.7
                              MIT   Copyright (c) 2021-present Tanner Linsley
                                    https://github.com/TanStack/query
-  Lucide icons (activity, arrow-down, arrow-up, ban, clock, flame, info,
-  snowflake; SVG files inlined as text)
+  Lucide icons (activity, archive, arrow-down, arrow-up, ban, bell, book-open,
+  check, chevron-left, chevron-right, clock, copy, ellipsis, external-link,
+  flame, flask-conical, folder, gauge, house, info, lightbulb, pause, pin, play,
+  radio, rotate-ccw, save, settings, snowflake, split, terminal,
+  triangle-alert; SVG files inlined as text or into the stylesheet)
                              ISC   Copyright (c) 2026 Lucide Icons and Contributors
-                             MIT   (arrow-down, arrow-up, clock and info derive from
-                                   Feather) Copyright (c) 2013-present Cole Bemis
+                             MIT   (arrow-down, arrow-up, check, chevron-left,
+                                   chevron-right, clock, external-link, info and
+                                   terminal derive from Feather) Copyright (c) 2013-present Cole Bemis
                                    https://github.com/lucide-icons/lucide
   Archivo font (Archivo-latin-ext.woff2, copied into dist/ui/assets)
                              OFL-1.1  Copyright 2020 The Archivo Project Authors

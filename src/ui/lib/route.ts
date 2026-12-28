@@ -33,7 +33,7 @@ const TITLES: Record<Route['name'], string> = {
   continue: 'Continue',
   sessions: 'All sessions',
   session: 'Session detail',
-  replay: 'Replay',
+  replay: 'What-if',
   settings: 'Settings',
   guide: 'Guide',
   concept: CONCEPT_TITLE,
