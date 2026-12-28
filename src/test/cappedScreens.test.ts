@@ -9,14 +9,14 @@ import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, 
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { detailMarkup, renderSeeded } from './screens';
-import { buttonWith } from './themeScreens';
+import { requestRows } from './sessionPageRig';
 import { metaJson, runPaths } from './titles';
 
 // ui-revision Behaviour 20, Failure 33 and Failure 34 on the screens that cap a long list:
 // - Session page: subagent runs ordered by cost, highest first, 10 shown; "Show all 119" under 119 runs.
 // - Sessions: the full list sorted by the current sort, then the first 50 rows (a sort changed while the list
 //   is closed: cappedSortChange.test.ts).
-// - Request timeline: 200 rows, on the same shared control.
+// The session page's Requests table has pages of 25 rows instead (spec ui-declutter-and-cache-actions Behaviour 52).
 // The control is absent where N is not above the cap. A row is shown when its unique name is in the shown
 // text (ledger Ruling 3).
 
@@ -127,23 +127,23 @@ describe('session page subagent runs', () => {
   });
 });
 
-// Request timeline: one session of n requests a minute apart on one timeline, none ending a turn.
-async function timelineMarkup(count: number): Promise<string> {
+// Requests table: one session of n requests a minute apart, none of them a re-read, so it opens on all of them (spec
+// ui-declutter-and-cache-actions Failure 15).
+async function requestsMarkup(count: number): Promise<string> {
   const loaded = await loadFixture(oneSession(humanPrompt(T0 - SEC), ...Array.from({ length: count }, (_, k) => assistant({ id: `msg_${k}`, at: T0 + k * MIN }))));
   return detailMarkup(loaded, onlyId(loaded), NOW);
 }
 
-describe('request timeline', () => {
-  it('shows show all 201 under 201 requests', async () => {
-    expect(textOf(await timelineMarkup(201))).toContain('show all 201');
-  });
+describe('Requests table', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 52: "25 rows per page with a pager".
+  const pageRows: { count: number; rows: number }[] = [
+    { count: 24, rows: 24 },
+    { count: 25, rows: 25 },
+    { count: 26, rows: 25 },
+    { count: 201, rows: 25 },
+  ];
 
-  it('shows no Show all control for 200 requests', async () => {
-    expect(textOf(await timelineMarkup(200))).not.toContain('show all');
-  });
-
-  // The shared control: the same quiet button every capped list ends with (Behaviour 5 and 6: class quiet).
-  it("draws the timeline's Show all control as a quiet button", async () => {
-    expect(buttonWith(await timelineMarkup(201), 'show all 201').classes).toContain('quiet');
+  it.each(pageRows)('shows $rows rows for $count requests', async ({ count, rows }) => {
+    expect(requestRows(await requestsMarkup(count))).toHaveLength(rows);
   });
 });
