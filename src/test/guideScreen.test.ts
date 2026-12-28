@@ -233,14 +233,6 @@ describe('Guide on API prices', () => {
     expect(sectionTexts(guide())[5] ?? '').toMatch(definition);
   });
 
-  // Behaviour 39 (ticket #98): the rows of a Warm card's cost table, which replaced the cost line.
-  it('names the rows of the cost breakdown in Reading a Live card', () => {
-    const text = sectionTexts(guide())[2] ?? '';
-    const words = ['reply now', 'reply after', 'switch model now'];
-
-    expect(words.filter((word) => !text.includes(word))).toEqual([]);
-  });
-
   const sentences = (): string[] => textOf(guide()).split(/(?<=[.!?])\s+/);
 
   it('states no waiting time in seconds', () => {

@@ -29,6 +29,9 @@ const countWords = (text: string): number => text.split(/\s+/).filter((part) => 
 
 const liveMarkup = (response: LiveResponse): string => renderSeeded([[['live'], response]], createElement(Live), NOW);
 
+// Behaviour 8's line and its link, which every screen with a dollar figure carries once: not words of the intro.
+const COSTS_LINE = 'Costs are estimates at API prices. How costs are estimated';
+
 describe('the intro of Live', () => {
   it('has at most 12 visible words between the page title and the next heading', () => {
     const markup = visibleMarkup(renderSeeded([[['live'], liveResponse([WAITING])]], createElement(Shell, { route: { name: 'live' } }), NOW));
@@ -36,7 +39,7 @@ describe('the intro of Live', () => {
     const title = all.findIndex(({ level }) => level === 'h1');
     const intro = markup.slice(all[title]?.to ?? 0, all[title + 1]?.from ?? markup.length);
 
-    expect({ titled: title >= 0, says: said(intro).includes('reply before it reaches zero.'), atMost12: countWords(textIn(intro)) <= 12 }).toEqual({ titled: true, says: true, atMost12: true });
+    expect({ titled: title >= 0, says: said(intro).includes('reply before it reaches zero.'), atMost12: countWords(textIn(intro).replace(COSTS_LINE, '')) <= 12 }).toEqual({ titled: true, says: true, atMost12: true });
   });
 });
 

@@ -88,10 +88,12 @@ describe('the countdown', () => {
 
   // Behaviour 35: "the countdown icon"; which icon of the set it is, is not said.
   it('has an icon next to it', () => {
-    const parts = textIn(withoutPopovers(warm()).replace(/<svg\b[\s\S]*?<\/svg>/g, ' [icon] ')).split(' ');
-    const at = parts.indexOf('3:00');
+    const markup = withoutPopovers(warm());
+    const countdowns = [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)]
+      .filter((m) => elementOf(m[0]).classes.includes('countdown'))
+      .map((m) => elementAt(markup, m.index ?? 0));
 
-    expect({ drawn: at >= 0, beside: [parts[at - 1], parts[at + 1]].includes('[icon]') }).toEqual({ drawn: true, beside: true });
+    expect(countdowns.map((whole) => ({ digits: /(?<!\d)3:00(?!\d)/.test(textIn(whole)), icon: /<svg\b/.test(whole) }))).toEqual([{ digits: true, icon: true }]);
   });
 });
 

@@ -5,12 +5,12 @@ import { LiveCard } from '../ui/components/LiveCard';
 import { humanPrompt, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { popovers, renderSeeded, withoutPopovers } from './screens';
+import { popovers, renderSeeded, textIn, withoutPopovers } from './screens';
 import { attrOf, classesIn, declared, elementAt, inMedia, rules, unconditional, type Rule } from './theme';
 
 // Spec Behaviour 12 to 16 and the inline-style constraint, and Behaviour 35 of ticket #98: a Warm live card shows one
 // meter under its countdown, role "meter", minimum 0, maximum 100, value warmth x 100
-// rounded, label "cache warmth", its length as one inline custom property, a value text "<n>% of the
+// rounded, a name that names its cache window ("5 min" or "1 h"), its length as one inline custom property, a value text "<n>% of the
 // <window> window left; expires at <HH:MM>"; a Working card and a Cold one have none; helper
 // runs carry no meter. The meter's rules in the theme's stylesheet glide its length over one
 // second, not under prefers-reduced-motion: reduce, and lay the heat ramp along the track (Ruling 11).
@@ -51,6 +51,19 @@ function meterOf(markup: string): string {
   return meters(markup)[0] ?? '';
 }
 
+/** The meter's name: the text of what aria-labelledby points to, else its aria-label. */
+function nameOf(markup: string, meter: string): string {
+  const ids = attrOf(meter, 'aria-labelledby')?.split(/\s+/).filter((id) => id !== '');
+  if (ids === undefined) return attrOf(meter, 'aria-label') ?? '';
+  const tags = [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)];
+  return ids
+    .map((id) => {
+      const at = tags.find((m) => attrOf(m[0], 'id') === id)?.index;
+      return at === undefined ? '' : textIn(elementAt(markup, at));
+    })
+    .join(' ');
+}
+
 /** Half of a 5-minute window left: 150 s after the last request. */
 const HALF = T0 + 150 * SEC;
 
@@ -67,15 +80,17 @@ describe('warmth meter markup', () => {
     expect(meters(markup)).toHaveLength(count);
   });
 
-  it('exposes the meter with minimum 0, maximum 100, value 50 and the label cache warmth', () => {
-    const meter = meterOf(render(cardOf('end_turn', WAKE_5M, HALF), HALF));
+  // Behaviour 35: "one label at its end naming the cache window"; this session wrote to the 5-minute one.
+  it('exposes the meter with minimum 0, maximum 100, value 50 and a name naming the 5 min window', () => {
+    const markup = render(cardOf('end_turn', WAKE_5M, HALF), HALF);
+    const meter = meterOf(markup);
 
     expect({
       min: attrOf(meter, 'aria-valuemin'),
       max: attrOf(meter, 'aria-valuemax'),
       now: attrOf(meter, 'aria-valuenow'),
-      label: attrOf(meter, 'aria-label'),
-    }).toEqual({ min: '0', max: '100', now: '50', label: 'cache warmth' });
+      name: nameOf(markup, meter),
+    }).toEqual({ min: '0', max: '100', now: '50', name: expect.stringMatching(/\b5 min\b/) as unknown });
   });
 
   // Behaviour 35: "top to bottom", the name, the row with the countdown, then the meter; at HALF the countdown reads 2:30.
