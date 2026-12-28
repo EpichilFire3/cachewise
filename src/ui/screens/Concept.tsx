@@ -10,8 +10,8 @@ const SCENE_ICONS: Record<SceneId, IconName> = { save: 'save', 'keep-warm': 'fla
 
 const startOf = (id: SceneId | undefined): number => SCENES[id ? sceneIndex(id) : 0]?.start ?? 0;
 
-/** The step of the whole run a moment stands in, counted over all six scenes. */
-const stillIndex = (ms: number): number => Math.max(0, STILLS.findIndex((still) => ms <= still));
+/** The step of the whole run a moment stands in, counted over all six scenes. A finished play stands past the last still, in the last step. */
+const stillIndex = (ms: number): number => Math.min(STILLS.filter((still) => still < ms).length, STILLS.length - 1);
 
 /** The concept: six scenes of a mock agent window, played from data in core. It asks the server for nothing. */
 export function Concept({ scene: named }: { scene?: SceneId }) {
