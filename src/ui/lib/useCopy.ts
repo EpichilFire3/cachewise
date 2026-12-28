@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 /** How long a copy button shows that it copied. */
 const COPIED_MS = 2000;
 
-export type CopyState = { kind: 'idle' } | { kind: 'copied'; isFresh: boolean } | { kind: 'refused'; text: string };
+export type CopyState = { kind: 'idle' } | { kind: 'copied'; isFresh: boolean } | { kind: 'refused'; text: string; attempt: number };
 
 /** The state of the last copy and the function that tries one. A copy stays `isFresh` for as long as its button says so; a browser that refuses the clipboard leaves the text in the state, to be shown for copying by hand. */
 export function useCopy(): [CopyState, (text: string) => Promise<void>] {
@@ -14,14 +14,13 @@ export function useCopy(): [CopyState, (text: string) => Promise<void>] {
 
   async function copy(text: string) {
     clearTimeout(reset.current);
-    // A second refusal draws its box anew, shown and selected again.
-    setState((last) => (last.kind === 'refused' ? { kind: 'idle' } : last));
     try {
       await navigator.clipboard.writeText(text);
       setState({ kind: 'copied', isFresh: true });
       reset.current = setTimeout(() => setState({ kind: 'copied', isFresh: false }), COPIED_MS);
     } catch {
-      setState({ kind: 'refused', text });
+      // Counted, so a caller can draw the box anew for every refusal, one thrown before any await included.
+      setState((last) => ({ kind: 'refused', text, attempt: last.kind === 'refused' ? last.attempt + 1 : 1 }));
     }
   }
 

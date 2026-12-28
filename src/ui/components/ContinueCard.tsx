@@ -59,7 +59,7 @@ function CopyResume({ session, children }: { session: ContinueSession; children?
         {copy.kind === 'copied' && <span>{copied}</span>}
       </small>
       {!isSafe && <small>There is no resume command: this id holds characters a terminal could act on.</small>}
-      {copy.kind === 'refused' && <CopyByHand text={copy.text} rows={2} anchor={button} />}
+      {copy.kind === 'refused' && <CopyByHand key={copy.attempt} text={copy.text} rows={2} anchor={button} />}
     </>
   );
 }

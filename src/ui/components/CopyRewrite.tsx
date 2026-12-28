@@ -28,12 +28,12 @@ export function CopyRewrite({ before, request, rewrite }: CopyRewriteProps) {
         aria-label={isCopied ? undefined : `Copy the rewrite at ${formatTime(request.ts)} as a table`}
         onClick={() => copy(rewriteTable(before, request, rewrite))}
       >
-        <CopyLabel idle="Copy" isCopied={isCopied} />
+        <CopyLabel idle="Copy" isCopied={isCopied} wordClass="reveal" />
       </button>
       <span className="sr-only" role="status">
         {isCopied && 'Copied'}
       </span>
-      {state.kind === 'refused' && <CopyByHand text={state.text} rows={5} cols={60} anchor={button} />}
+      {state.kind === 'refused' && <CopyByHand key={state.attempt} text={state.text} rows={5} cols={60} anchor={button} />}
     </>
   );
 }
