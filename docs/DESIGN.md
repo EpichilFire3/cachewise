@@ -135,6 +135,7 @@ silence:
 | `details:not([open]) > :not(summary), details:not([open]) > :not(summary) *` | target-size | as above: not drawn, so nothing to press |
 | `.reveal` | contrast | the Copy button is transparent until its row is hovered or focused; on a touch screen and in Accessible it always shows |
 | `/#/` | not-reached | the error text shows only after about 7 seconds of retries, later than the audit's picture |
+| `/#/setup` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/live` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/continue` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/sessions` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |

@@ -70,9 +70,9 @@ export function Setup() {
       <div className="details">
         <p>cachewise never writes this file; you paste it.</p>
         {live?.demo && !error && <p>Demo data: there is nothing to connect.</p>}
+        {isPending && <p role="status">Loading...</p>}
+        {error && <p role="alert">Could not load the setup steps: {error.message}</p>}
       </div>
-      {isPending && <p role="status">Loading...</p>}
-      {error && <p role="alert">Could not load the setup steps: {error.message}</p>}
       {live && !error && <Steps live={live} />}
     </Column>
   );
