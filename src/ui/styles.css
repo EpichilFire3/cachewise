@@ -198,7 +198,7 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 .chip.state-working { background: var(--uncached-tint); }
 .chip.state-waiting { background: var(--warm-tint); }
 .chip.state-cold { background: var(--cold-tint); }
-.shell-demo { background: var(--cold-tint); }
+.shell-demo { background: var(--warm-tint); }
 pre, code { font-family: ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; }
 pre { margin: 0; padding: var(--space); }
 .code-block { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
