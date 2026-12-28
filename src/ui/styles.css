@@ -200,12 +200,12 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 .chip.state-cold { background: var(--cold-tint); }
 .shell-demo { background: var(--cold-tint); }
 pre, code { font-family: ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; }
-pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(--line); background: var(--panel); }
+pre { margin: 0; padding: var(--space); }
 .code-block { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .code-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--head); border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
 .code-file { flex: 1 1 8rem; min-width: 0; font-size: var(--text-small); overflow-wrap: anywhere; }
 .code-copy { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-inline-size: 6rem; margin-inline-start: auto; }
-.code-block pre { border: 0; background: none; max-block-size: 20rem; overflow: auto; white-space: pre; font-size: var(--text-small); padding-block-end: var(--gap); }
+.code-block pre { max-block-size: 20rem; overflow: auto; white-space: pre; font-size: var(--text-small); padding-block-end: var(--gap); }
 .code-note { position: absolute; inset-block-end: 0; inset-inline: 0; margin: 0; padding-inline: var(--space); font-size: var(--text-small); }
 .tabs { display: flex; gap: var(--space-1); }
 .tabs [role='tab'] { background: none; border-color: transparent; }

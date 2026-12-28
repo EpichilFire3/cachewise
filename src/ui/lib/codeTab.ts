@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type CodeTab = 'posix' | 'windows';
+type CodeTab = 'posix' | 'windows';
 
 const KEY = 'cachewise.codeTab';
 const listeners = new Set<() => void>();
