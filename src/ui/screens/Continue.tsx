@@ -67,8 +67,8 @@ export function Continue() {
           <legend>Where do you use Claude?</legend>
           {CLIENTS.map(({ id, label }) => (
             <label key={id}>
-              {/* A click, not a change: pressing the radio that is already checked is a choice too, and fires no change. */}
-              <input type="radio" name="client" value={id} checked={client === id} readOnly onClick={() => setClient(id)} />
+              {/* Not onChange: pressing the radio that is already checked is a choice too. It fires no change, and Space on it fires no click in Chromium. */}
+              <input type="radio" name="client" value={id} checked={client === id} readOnly onClick={() => setClient(id)} onKeyUp={(e) => e.key === ' ' && setClient(id)} />
               <span className="segment">{label}</span>
             </label>
           ))}
