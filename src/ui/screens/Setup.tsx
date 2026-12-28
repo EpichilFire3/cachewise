@@ -36,7 +36,6 @@ function Steps({ live }: { live: LiveResponse }) {
   const { receipts, demo } = live;
   return (
     <>
-      {demo && <p>Demo data: there is nothing to connect.</p>}
       <section className="panel">
         <h2>1. Show the cache clock in your status line</h2>
         <p>Shows the cache clock in Claude Code&apos;s status line and on Live cards. Sends only the session id and cache reading to this machine. Replaces an existing status line.</p>
@@ -68,7 +67,10 @@ export function Setup() {
   const { data: live, isPending, error } = useLive();
   return (
     <Column title="Connect Claude Code">
-      <p>cachewise never writes this file; you paste it.</p>
+      <div className="details">
+        <p>cachewise never writes this file; you paste it.</p>
+        {live?.demo && !error && <p>Demo data: there is nothing to connect.</p>}
+      </div>
       {isPending && <p role="status">Loading...</p>}
       {error && <p role="alert">Could not load the setup steps: {error.message}</p>}
       {live && !error && <Steps live={live} />}
