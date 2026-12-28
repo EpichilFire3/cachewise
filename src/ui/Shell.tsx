@@ -18,7 +18,6 @@ import { formatCountdown, sessionName } from '../core/wording';
 import { routeFragment, type Route } from './lib/route';
 import { useDisplayMode } from './lib/displayMode';
 import { useNow } from './lib/useNow';
-import { navigate } from './lib/useRoute';
 
 const LINKS = [
   { name: 'home', label: 'Home', icon: 'house' },
@@ -89,7 +88,7 @@ function Screen({ route }: { route: Route }) {
     case 'continue':
       return <Continue />;
     case 'sessions':
-      return <Sessions onOpen={(id) => navigate({ name: 'session', id })} />;
+      return <Sessions />;
     case 'session':
       return <SessionDetail key={route.id} id={route.id} />;
     case 'replay':

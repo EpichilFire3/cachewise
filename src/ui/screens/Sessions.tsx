@@ -36,7 +36,7 @@ function sortValue(s: SessionSummary, key: SortKey): number | string | null {
   return key === 'tokens' ? tokenTotal(s.inputs.tokens) : s[key];
 }
 
-export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
+export function Sessions() {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
@@ -89,7 +89,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 <tbody>
                   {shown.map((s) => (
                     <TipRow cols={COLUMNS.length} key={s.id}>
-                      <SessionNameCell session={s} onOpen={onOpen} />
+                      <SessionNameCell session={s} />
                       <td data-label="Project">
                         <Tip tip={projectTip(s)}>{s.project}</Tip>
                       </td>
