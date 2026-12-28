@@ -40,11 +40,13 @@ export function Reopen({ id, name, projectPath, client }: ReopenProps) {
     <div className="reopen">
       {client === 'app' && <CopyName name={name} />}
       {client === 'terminal' && command !== null && <CodeBlock label={`resume command of ${name}`} file={projectPath ?? 'Folder not recorded'} text={command} isPrimary />}
-      {client === 'vscode' && address !== null && (
+      {client === 'vscode' && (
         <>
-          <a className="button primary" href={address}>
-            Open in VS Code
-          </a>
+          {address !== null && (
+            <a className="button primary" href={address}>
+              Open in VS Code
+            </a>
+          )}
           <p>
             <small>or: Session history, then &apos;{name}&apos;</small>
           </p>
