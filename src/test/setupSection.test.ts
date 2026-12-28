@@ -86,18 +86,26 @@ describe('the two steps of Setup', () => {
     expect({ posix, windows: shown() }).toEqual({ posix: { posix: true, powerShell: false }, windows: { posix: false, powerShell: true } });
   });
 
-  // Behaviour 33 leaves step two's version open.
   const facts: { step: 'one' | 'two'; fact: string; marker: RegExp }[] = [
     { step: 'one', fact: 'the settings file', marker: /~\/\.claude\/settings\.json/ },
     { step: 'one', fact: 'the Claude Code version it needs', marker: /\brequires claude code 2\.1\.251\+/ },
     { step: 'two', fact: 'the settings file', marker: /~\/\.claude\/settings\.json/ },
-    { step: 'two', fact: 'the Claude Code version it needs', marker: /\brequires claude code \d+(?:\.\d+)+\+/ },
   ];
 
   it.each(facts)('say $fact in step $step', async ({ step, marker }) => {
     const steps = stepsOf(await setup());
 
     expect(said(steps[step])).toMatch(marker);
+  });
+
+  // Decision #96: step two shows no version badge and no other number in its place; step one keeps its badge.
+  it('say no Claude Code version in step two', async () => {
+    const opened = await setup();
+
+    expect({
+      badges: occurrences(said(opened.page.markup()), 'requires claude code'),
+      inStepTwo: said(stepsOf(opened).two).match(/requires claude code|\d+\.\d+/g) ?? [],
+    }).toEqual({ badges: 1, inStepTwo: [] });
   });
 
   it('name the settings file on Windows under the Windows tab of step two', async () => {
