@@ -15,8 +15,8 @@ import {
 import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import { breaksOf, type Break } from './breaks';
 import type { HowItWorks } from './howItWorks';
-import { buildCharts, pickMedian, type Charts, type ClosedAway, type MedianPrefix } from './replayCharts';
-import { addCostInputs, costInputs, NO_INPUTS, type CostInputs, type RequestView, type SessionView } from './sessions';
+import { medianOf, pickMedian, type ClosedAway, type MedianPrefix } from './replayCharts';
+import { costInputs, type CostInputs, type RequestView, type SessionView } from './sessions';
 
 export type PolicyId = 'actual' | 'all5m' | 'all1h' | 'fixedPings' | 'smartKeepWarm';
 
@@ -39,7 +39,7 @@ export interface PolicyResult {
 
 export type SettingId = 'subagentsOn1h' | 'mainOn1h';
 
-/** A Claude Code setting that moves part of the history to the 1-hour window, priced as a policy row but kept out of `policies`: it is no line of the cumulative chart. */
+/** A Claude Code setting that moves part of the history to the 1-hour window, priced as a policy is but kept out of `policies`: it re-prices only some timelines. */
 export interface SettingResult {
   id: SettingId;
   label: string;
@@ -52,25 +52,17 @@ export interface SettingResult {
   minVersion: string;
 }
 
-export interface CumulativePoint {
-  ts: number;
-  /** Point figures, money only. */
-  costs: Record<PolicyId, number>;
-  /** The requests and pings each cost sums up to this time, for its hover. */
-  inputs: Record<PolicyId, CostInputs>;
-}
-
 export interface ReplayResult {
   policies: PolicyResult[];
-  /** The two settings rows, shown beside the policies. */
+  /** The two settings, each priced on its own. */
   settings: SettingResult[];
-  /** Every prompt token priced as uncached input, for the no-caching sentence and the Totals row: not a policy. */
+  /** Every prompt token priced as uncached input: not a policy. It says how many requests have a price. */
   noCaching: { total: Money; inputs: CostInputs };
-  cumulative: CumulativePoint[];
-  charts: Charts;
-  /** Every break of the loaded history, busy ones included: what the zones and the outlast chart draw as dots and their sentences count. */
+  /** The request at the median prefix, whose cost of one return What-if prices; null: no priced request in the history. */
+  median: MedianPrefix | null;
+  /** Every break of the loaded history, busy ones included: what the histogram counts. */
   breaks: Break[];
-  /** What a verdict says it rests on: the breaks (away gaps that have ended, busy ones included) and the sessions of the loaded history. */
+  /** What the opening sentence says it rests on: the breaks (away gaps that have ended, busy ones included) and the sessions of the loaded history. */
   counts: { breaks: number; sessions: number };
   /** null: no priced request in the history. */
   howItWorks: HowItWorks | null;
@@ -127,12 +119,12 @@ const SETTING_MIN_VERSION = '2.1.242';
 const SETTINGS: { id: SettingId; label: string; setting: string; covers: string | null; isRepriced: (line: Line) => boolean }[] = [
   {
     id: 'subagentsOn1h',
-    label: 'Everything but the main conversation on the 1-hour window',
+    label: '1-hour cache: helpers',
     setting: '"subagentPromptCacheTtl": "1h"',
     covers: 'subagents, forks, compaction, workflows and session titles',
     isRepriced: (line) => !line.isMain,
   },
-  { id: 'mainOn1h', label: 'Main conversation on the 1-hour window', setting: '"promptCacheTtl": "1h"', covers: null, isRepriced: (line) => line.isMain },
+  { id: 'mainOn1h', label: '1-hour cache: main chat', setting: '"promptCacheTtl": "1h"', covers: null, isRepriced: (line) => line.isMain },
 ];
 
 const COLD: GapPlan = { pings: 0, warm: false };
@@ -243,43 +235,6 @@ function howItWorksOf(median: MedianPrefix, request: RequestView, line: Line): H
 
 const sumCost = (charges: Charge[]): Money => charges.reduce((sum, c) => (c.cost ? addMoney(sum, c.cost) : sum), NO_MONEY);
 
-const SAMPLES = 240;
-const ZERO_COSTS: Record<PolicyId, number> = { actual: 0, all5m: 0, all1h: 0, fixedPings: 0, smartKeepWarm: 0 };
-const ZERO_INPUTS: Record<PolicyId, CostInputs> = {
-  actual: NO_INPUTS,
-  all5m: NO_INPUTS,
-  all1h: NO_INPUTS,
-  fixedPings: NO_INPUTS,
-  smartKeepWarm: NO_INPUTS,
-};
-
-/** Each line's running total at evenly spaced times, so the chart stays small however long the history is. */
-function sampleCumulative(bills: Record<PolicyId, Charge[]>, prices: PriceFile): CumulativePoint[] {
-  const ids = Object.keys(bills) as PolicyId[];
-  const all = ids.flatMap((id) => bills[id]);
-  if (all.length === 0) return [];
-  // Not Math.min(...array): spreading tens of thousands of charges overflows the call stack.
-  const first = all.reduce((min, c) => Math.min(min, c.ts), Infinity);
-  const last = all.reduce((max, c) => Math.max(max, c.ts), -Infinity);
-  const times = Array.from({ length: SAMPLES + 1 }, (_, i) => first + ((last - first) * i) / SAMPLES);
-  const points: CumulativePoint[] = times.map((ts) => ({ ts, costs: { ...ZERO_COSTS }, inputs: { ...ZERO_INPUTS } }));
-  for (const id of ids) {
-    const sorted = [...bills[id]].sort((a, b) => a.ts - b.ts);
-    let next = 0;
-    let running = 0;
-    let inputs = NO_INPUTS;
-    for (const point of points) {
-      for (let c = sorted[next]; c && c.ts <= point.ts; c = sorted[++next]) {
-        running += c.cost?.point ?? 0;
-        inputs = addCostInputs(inputs, costInputs([c], prices));
-      }
-      point.costs[id] = running;
-      point.inputs[id] = inputs;
-    }
-  }
-  return points;
-}
-
 export function replayHistory(sessions: SessionView[], prices: PriceFile): ReplayResult {
   const lines = buildLines(sessions);
   const closed = closedAwayGaps(sessions);
@@ -302,7 +257,7 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
   });
 
   const priced = lines.flatMap((line) => line.requests.filter((r) => r.cost).map((request) => ({ prefix: prefixOf(request.tokens), model: request.model, request, line })));
-  const charts = buildCharts(closed, priced, prices);
+  const median = medianOf(priced, prices);
   const middle = pickMedian(priced);
   const settings = SETTINGS.map(({ isRepriced, ...row }): SettingResult => {
     const charges = lines.flatMap((line): Charge[] => {
@@ -317,10 +272,9 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
     settings,
     policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
     noCaching: { total: sumCost(noCachingBill), inputs: costInputs(noCachingBill, prices) },
-    cumulative: sampleCumulative(bills, prices),
-    charts,
+    median,
     breaks,
     counts: { breaks: breaks.length, sessions: sessions.length },
-    howItWorks: charts.median && middle ? howItWorksOf(charts.median, middle.request, middle.line) : null,
+    howItWorks: median && middle ? howItWorksOf(median, middle.request, middle.line) : null,
   };
 }

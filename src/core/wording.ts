@@ -156,19 +156,6 @@ export function differenceRange(diff: Difference): string | null {
 export const differenceAmount = (diff: Difference, exact = false): string =>
   (exact && differenceRange(diff)) || `${estimate(Math.abs(diff.cost.point))} ${diff.cost.point < 0 ? 'less' : 'more'}`;
 
-/** The words round a difference's token count, which a screen draws as its own figure; no count when nothing differs. */
-export function differenceWords({ tokens }: Difference): { lead: string; count: number | null; tail: string } {
-  if (tokens === 0) return { lead: 'wrote no more and no fewer tokens to the cache', count: null, tail: '' };
-  return { lead: 'wrote ', count: Math.abs(tokens), tail: ` ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache` };
-}
-
-/** The difference worded to follow a name and precede "than what you did": "wrote 1.0M fewer tokens to the cache (~$2.64 less)". */
-export function differenceSentence(diff: Difference, exact = false): string {
-  const { lead, count, tail } = differenceWords(diff);
-  const figure = count === null ? '' : (exact ? exactCount : formatCount)(count);
-  return `${lead}${figure}${tail} (${differenceAmount(diff, exact)})`;
-}
-
 /** A countdown: m:ss under an hour, h:mm:ss from there on. */
 export function formatCountdown(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));

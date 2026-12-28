@@ -11,9 +11,10 @@ import { weekOfHome } from './homeRig';
 import { detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, onlyId, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq } from './liveFixtures';
 import { pricedRewrite } from './pricedMixFixtures';
-import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
+import { MIN, PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
 import { liveResponse, NOW } from './shellFixtures';
 import { HOOK, screenData } from './shellScreens';
+import { brk } from './timeAxisRig';
 
 // The example figure of spec ui-declutter-and-cache-actions, "423K tokens (~$1.06)" with the range $0.85 to $1.32,
 // as a session, a live card and what each screen's API serves. Every price here is unverified, so every cost has a
@@ -57,7 +58,7 @@ export interface FigureScreens {
 
 /**
  * Every query the screens read, at shellFixtures.ts's NOW: two example cards on Live, a session with a rewrite, a
- * replay with every chart drawn, a cold session on Continue and a cold return in Home's week. The caller removes the
+ * replay with a warm break and a cold one for What-if's histogram, a cold session on Continue and a cold return in Home's week. The caller removes the
  * temporary log folder and unstubs the globals.
  */
 export async function figureScreens(): Promise<FigureScreens> {
@@ -69,7 +70,7 @@ export async function figureScreens(): Promise<FigureScreens> {
   const replay: ReplayResponse = {
     logDir: '/logs',
     found: true,
-    replay: { ...replayHistory([view], prices), charts: chartsOf(nonBusyGaps()).charts },
+    replay: { ...replayHistory([view], prices), breaks: [brk(3), brk(90, { isColdReturn: true, tokens: PREFIX })], counts: { breaks: 2, sessions: 1 } },
     hook: HOOK,
   };
   const wake = COLD.wake === null ? null : { ...COLD.wake, cold: { point: 30, low: 24, high: 36 } };

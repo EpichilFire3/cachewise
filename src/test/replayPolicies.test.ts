@@ -41,19 +41,10 @@ describe('replayHistory policies', () => {
     expect(result.noCaching.total.point).toBeCloseTo(0.211, 9);
   });
 
-  it('ends the cumulative series at the actual total', () => {
+  it('prices actual with its uncached input and its two kinds of write', () => {
     const result = replayHistory([mixed()], PRICES);
 
-    const last = result.cumulative[result.cumulative.length - 1];
-    expect(last?.costs.actual).toBeCloseTo(0.2235, 9);
-  });
-
-  it('orders the cumulative series by time', () => {
-    const later = session([req('msg_9', T0 + 3 * HOUR, { input: 1_000 })], [], 'sess-2');
-    const result = replayHistory([later, mixed()], PRICES);
-
-    const ts = result.cumulative.map((p) => p.ts);
-    expect(ts).toEqual([...ts].sort((a, b) => a - b));
+    expect(policy(result, 'actual').total.point).toBeCloseTo(0.2235, 9);
   });
 });
 

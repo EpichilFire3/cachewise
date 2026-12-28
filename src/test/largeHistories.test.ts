@@ -1,25 +1,17 @@
-import { createElement, type ReactElement } from 'react';
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Break } from '../core/breaks';
+import { afterEach, describe, expect, it } from 'vitest';
+import { type Break, lengthBins } from '../core/breaks';
 import { replayHistory } from '../core/replay';
-import { buildCharts, type Charts, type ClosedAway, type MedianPrefix } from '../core/replayCharts';
 import { buildSession, type RequestView, type SessionView } from '../core/sessions';
 import { PARSER_VERSION, type ParsedFile, type RawRequest } from '../core/transcript';
 import type { ReplayResponse } from '../server/app';
+import { BreakBars } from '../ui/components/BreakBars';
 import { LineChart } from '../ui/components/LineChart';
-import { CumulativeChart, OutlastChart } from '../ui/screens/ReplayCharts';
-import { countOf, hoverWorking, inMode, triggersIn, workingsIn } from './chartTipsRig';
-import { restoreStorage } from './displayModeRig';
 import { assistant, HOUR, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN, policy, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 
-afterEach(async () => {
-  restoreStorage();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  await removeTempDirs();
-});
+afterEach(removeTempDirs);
 
 // Ticket #8: the replay, a session's start time and a line chart's x range on histories of any
 // size. Inputs of 200,000 to 300,000 items, built without passing a large array as call arguments,
@@ -105,19 +97,6 @@ describe('replayHistory on a large history', () => {
     SCALE_MS,
   );
 
-  it(
-    'ends the cumulative series of a 300,000-charge replay at the actual total',
-    () => {
-      const view = manyRequests();
-
-      const result = replayHistory([view], PRICES);
-
-      const last = result.cumulative.at(-1);
-      expect(last?.costs.actual).toBeCloseTo(6.0019, 6);
-    },
-    SCALE_MS,
-  );
-
   // Behaviour 16: pings at 4.5, 9, ... minutes until the next request. 4.5 minutes = 270,000 ms;
   // a gap of 1,350,001 minutes = 81,000,060,000 ms holds pings k = 1 to 300,000 (k x 270,000 ms
   // below the gap) and not k = 300,001 (81,000,270,000 ms).
@@ -168,117 +147,42 @@ describe('GET /api/replay on a large log folder', () => {
   );
 });
 
-/**
- * Whether the chart is drawn, and the tooltips a hover of its first and its last ten triggers opens in Regular, read on
- * the fake page of displayModeRig.ts: with 150,000 dots, a hover of every trigger would not finish. The zones, at most a
- * handful, are drawn together before or after the dots.
- */
-function endHovers(build: () => Promise<ReactElement>): Promise<{ drawn: boolean; opened: string[] }> {
-  return inMode('regular', build, async (page) => {
-    const all = triggersIn(page.root);
-    const opened: string[] = [];
-    for (const trigger of [...all.slice(0, 10), ...all.slice(-10)]) {
-      const tip = await hoverWorking(trigger);
-      if (tip !== null) opened.push(tip);
-    }
-    return { drawn: countOf(page.root, 'svg') > 0, opened };
-  });
-}
+// Ruling 6: 300,000 breaks of 1 to 480 minutes, every other one busy and every third one a cold return, all inside the
+// 8 hours of the time axis.
+const BREAKS = 300_000;
 
-// Ruling 6: 300,000 closed away gaps of 1 to 480 minutes, every other one busy, so 150,000
-// non-busy gaps, all inside the 8 hours of the time axis; 300,000 priced prefixes of PREFIX.
-const AWAY_GAPS = 300_000;
-
-/** The same gaps as breaks, `count` of them. */
-function largeBreaks(count: number): Break[] {
-  return Array.from({ length: count }, (_, k) => ({
+function largeBreaks(): Break[] {
+  return Array.from({ length: BREAKS }, (_, k) => ({
     end: T0 + (k + 1) * 9 * HOUR,
     durationMs: ((k % 480) + 1) * MIN,
     busy: k % 2 === 1,
-    isColdReturn: false,
-    tokens: 0,
+    isColdReturn: k % 3 === 0,
+    tokens: k % 3 === 0 ? PREFIX : 0,
     session: 'sess-large',
   }));
 }
 
-/** How many marks the markup draws: the elements ChartTips gives a tip. */
-function marksIn(markup: string): number {
-  let count = 0;
-  for (let at = markup.indexOf(' data-tip="'); at >= 0; at = markup.indexOf(' data-tip="', at + 1)) count += 1;
-  return count;
-}
-
-function largeCharts(): { charts: Charts; median: MedianPrefix } {
-  const closed: ClosedAway[] = Array.from({ length: AWAY_GAPS }, (_, k) => ({
-    end: T0 + (k + 1) * 9 * HOUR,
-    durationMs: ((k % 480) + 1) * MIN,
-    busy: k % 2 === 1,
-  }));
-  const priced = Array.from({ length: AWAY_GAPS }, () => ({ prefix: PREFIX, model: REPLAY_MODEL }));
-  const charts = buildCharts(closed, priced, PRICES);
-  if (charts.median === null) throw new Error('the charts carry no median prefix');
-  return { charts, median: charts.median };
-}
-
-describe('Replay charts on a large history', () => {
+// Spec Behaviour 59: "one histogram of break lengths", "each bar split Warm and Cold".
+describe('the histogram on a large history', () => {
   it(
-    'draws every policy line on the cumulative chart of a 300,000-charge replay',
+    'counts each of 300,000 breaks in one bar, 100,000 of them cold',
     () => {
-      const result = replayHistory([manyRequests()], PRICES);
+      const bins = lengthBins(largeBreaks());
 
-      const markup = renderToStaticMarkup(createElement(CumulativeChart, { replay: result }));
-
-      expect(result.policies.filter((p) => !markup.includes(p.label)).map((p) => p.id)).toEqual([]);
+      expect({ warm: bins.reduce((sum, bin) => sum + bin.warm, 0), cold: bins.reduce((sum, bin) => sum + bin.cold, 0) }).toEqual({ warm: 200_000, cold: 100_000 });
     },
     SCALE_MS,
   );
 
-  // Spec e4 Behaviour 17: "The chart draws one dot per break, busy ones included".
   it(
-    'draws a dot for each of 300,000 breaks on the outlast chart',
+    'draws 300,000 breaks',
     () => {
-      const markup = renderToStaticMarkup(createElement(OutlastChart, { breaks: largeBreaks(AWAY_GAPS) }));
+      const markup = renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: lengthBins(largeBreaks()) }));
 
-      expect(marksIn(markup)).toBeGreaterThanOrEqual(AWAY_GAPS);
+      expect(markup).toContain('<svg');
     },
     SCALE_MS,
   );
-
-  // Ticket #93 Behaviour 6: "A tooltip exists only on a rounded figure", and a dot shows none. The first and the last
-  // break are cold returns, so that a dot with tokens is among the ends whichever way the dots are drawn.
-  it(
-    'opens no tooltip on the zones chart with 150,000 breaks',
-    async () => {
-      const { charts, median } = largeCharts();
-      const count = AWAY_GAPS / 2;
-      const breaks = largeBreaks(count).map((b, k) => (k === 0 || k === count - 1 ? { ...b, busy: false, isColdReturn: true, tokens: PREFIX } : b));
-
-      const found = await endHovers(async () => createElement((await import('../ui/screens/ReplayCharts')).ZonesChart, { charts, breaks, median }));
-
-      expect(found).toEqual({ drawn: true, opened: [] });
-    },
-    SCALE_MS,
-  );
-
-  // The value of a ping is one estimate with no tokens and no range, so no point has a tooltip.
-  it(
-    'opens no tooltip on the next-ping chart of 150,000 non-busy away gaps',
-    async () => {
-      const { charts } = largeCharts();
-      const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).NextPingChart, { charts });
-
-      const found = await inMode('regular', chart, async (page) => ({ drawn: page.markup().includes('<svg'), opened: (await workingsIn(page.root)).filter((tip) => tip !== null) }));
-
-      expect(found).toEqual({ drawn: true, opened: [] });
-    },
-    SCALE_MS,
-  );
-
-  it('draws the cumulative chart of an empty history without error', () => {
-    const result = replayHistory([], PRICES);
-
-    expect(() => renderToStaticMarkup(createElement(CumulativeChart, { replay: result }))).not.toThrow();
-  });
 });
 
 // AC3a: the session's start time is its first request's time (Ruling 2).

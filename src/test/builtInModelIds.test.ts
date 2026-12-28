@@ -11,7 +11,7 @@ import { MIN, policy, PREFIX, PRICES, req, session } from './replayFixtures';
 
 // Ticket #18 (no spec; the ticket body is the authority). A model id naming a built-in property of a
 // plain object is priced exactly like a model id with no price entry, in session costs, wake costs, the
-// replay and its charts; a model that is not a string is the unknown model. PRICES prices only model-r
+// replay and what What-if draws from it; a model that is not a string is the unknown model. PRICES prices only model-r
 // at $1 per million input tokens, verified, so a priced 1,000,000-token input costs exactly 1.
 
 afterEach(async () => {
@@ -115,8 +115,8 @@ describe('replayHistory with a built-in model id', () => {
 
     const totals = {
       policies: result.policies.map((p) => p.total),
+      settings: result.settings.map((s) => s.total),
       noCaching: result.noCaching.total,
-      cumulative: result.cumulative.map((point) => point.costs),
     };
     expect(numbersWhere(totals, notFinite)).toEqual([]);
   });
@@ -127,10 +127,10 @@ describe('replayHistory with a built-in model id', () => {
     expect(policy(result, 'actual').total).toEqual(money(0.2));
   });
 
-  it.each(BUILT_INS)('draws the replay charts without NaN for requests whose model id is $model', ({ model }) => {
-    const result = replayHistory(history(model), PRICES);
+  it.each(BUILT_INS)('gives What-if its breaks and its median prefix without NaN for requests whose model id is $model', ({ model }) => {
+    const { breaks, median } = replayHistory(history(model), PRICES);
 
-    expect(numbersWhere(result.charts, Number.isNaN)).toEqual([]);
+    expect({ breaks: breaks.length, median: median?.tokens, notNumbers: numbersWhere({ breaks, median }, Number.isNaN) }).toEqual({ breaks: 2, median: PREFIX, notNumbers: [] });
   });
 });
 

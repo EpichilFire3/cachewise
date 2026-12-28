@@ -1,5 +1,5 @@
 // Pure: the breaks of the loaded history and which of them found the cache gone cold. Like week.ts, coldness is read from the rewrite the one deciding function already worked out, never estimated from the length of a gap.
-import { WINDOW_MS } from './keepWarm';
+import { MINUTE } from './keepWarm';
 import type { SessionView } from './sessions';
 import { returnsOf } from './week';
 import { sessionName } from './wording';
@@ -28,14 +28,22 @@ export function breaksOf(sessions: SessionView[]): Break[] {
   });
 }
 
-export interface Outlast {
-  /** Strictly longer than the window. */
-  over5m: number;
-  over1h: number;
+/** The lengths, in minutes, where one bar of the histogram ends and the next starts; 5 and 60 are where the cache windows end. */
+const BIN_ENDS = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480];
+
+/** One bar of the histogram: the breaks longer than `fromMin` and at most `toMin`; `toMin` null: however long. */
+export interface LengthBin {
+  fromMin: number;
+  toMin: number | null;
+  warm: number;
   cold: number;
 }
 
-export function outlastCounts(breaks: Break[]): Outlast {
-  const longer = (window: keyof typeof WINDOW_MS): number => breaks.filter((b) => b.durationMs > WINDOW_MS[window]).length;
-  return { over5m: longer('5m'), over1h: longer('1h'), cold: breaks.filter((b) => b.isColdReturn).length };
+export function lengthBins(breaks: Break[]): LengthBin[] {
+  const bins: LengthBin[] = [0, ...BIN_ENDS].map((fromMin, i) => ({ fromMin, toMin: BIN_ENDS[i] ?? null, warm: 0, cold: 0 }));
+  for (const b of breaks) {
+    const bin = bins.find((c) => c.toMin === null || b.durationMs <= c.toMin * MINUTE) as LengthBin;
+    bin[b.isColdReturn ? 'cold' : 'warm']++;
+  }
+  return bins;
 }

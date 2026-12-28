@@ -2,16 +2,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Money } from '../core/pricing';
-import type { Charts } from '../core/replayCharts';
 import { formatRange, shortDifference, usd } from '../core/wording';
 import { LineChart } from '../ui/components/LineChart';
-import { NextPingChart } from '../ui/screens/ReplayCharts';
 import { textOf } from './liveFixtures';
-import { PREFIX, PRICE, REPLAY_MODEL } from './replayFixtures';
 
 // Ticket #21: a negative amount of money is written with the minus sign before the currency sign wherever money
-// is formatted, and a line chart whose lowest value is negative labels that value on its axis minus first
-// ("$-0.0111" was seen on the value-of-the-next-ping chart). The decimals are those of spec ui-declutter
+// is formatted, and a line chart whose lowest value is negative labels that value on its axis minus first. The decimals are those of spec ui-declutter
 // Behaviour 3 (ticket #93): two under $10, and a table cell's difference reads "+$1.02" or "-$2.64".
 
 describe('usd', () => {
@@ -69,24 +65,5 @@ describe('charts', () => {
     );
 
     expect(drawnText(markup)).toContain('-$0.01');
-  });
-
-  // value = P x penalty - ping cost (NextPingPoint): 0 x 0.1222 - 0.0111 = -0.0111; 0.5 x 0.1222 - 0.0111 = 0.05.
-  it("labels the next-ping chart's negative axis value with the minus first", () => {
-    const charts: Charts = {
-      median: { tokens: PREFIX, model: REPLAY_MODEL, price: PRICE },
-      zones: [],
-      nextPing: [
-        { minutes: 5, probability: 0, value: -0.0111 },
-        { minutes: 10, probability: 0.5, value: 0.05 },
-      ],
-      nonBusyCount: 30,
-      pingCost: 0.0111,
-      penalty: 0.1222,
-    };
-
-    const text = drawnText(renderToStaticMarkup(createElement(NextPingChart, { charts })));
-
-    expect({ minusFirst: /-\$\d/.test(text), misplaced: text.includes('$-') }).toEqual({ minusFirst: true, misplaced: false });
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { breaksOf, outlastCounts } from '../core/breaks';
+import { breaksOf, lengthBins } from '../core/breaks';
 import type { SessionView } from '../core/sessions';
 import type { ReplayResponse } from '../server/app';
 import { assistant, compaction, getJson, HOUR, humanPrompt, jsonl, loadFixture, removeTempDirs, SEC, T0, taskNotification, toolResult, toolUse } from './jsonl';
@@ -9,7 +9,7 @@ import { brk } from './timeAxisRig';
 import { customTitle } from './titles';
 
 // Spec e4-replay-and-session-pages Behaviour 16 and Failure 46: a cold return is a break "whose next request in that
-// session is a rewrite caused by expiry", and outlasting is "strictly longer". A break runs from the reply that ended
+// session is a rewrite caused by expiry". A break runs from the reply that ended
 // a turn to the next typed prompt. A request rewrites what the one before it cached and it did not read, at most what
 // it wrote; more than the window after the request before it, the cause is expiry.
 
@@ -139,17 +139,33 @@ describe('the breaks of a history', () => {
   });
 });
 
-describe('outlastCounts', () => {
+// Spec Behaviour 59: "one histogram of break lengths on the existing time axis, with each bar split Warm and Cold and
+// marks at 5 minutes and 1 hour". A bar holds the breaks longer than its first length and at most its last.
+describe('lengthBins', () => {
   const second = 1 / 60;
+  const last = (toMin: number | null): number => toMin ?? Infinity;
 
-  it('counts only breaks longer than 5 minutes and 1 hour, and every cold return', () => {
-    const breaks = [brk(2, { isColdReturn: true, tokens: 5_000 }), brk(5), brk(5 + second), brk(60, { busy: true, isColdReturn: true, tokens: 5_000 }), brk(60 + second), brk(600)];
+  it.each([{ minutes: 2 }, { minutes: 5 }, { minutes: 5 + second }, { minutes: 60 }, { minutes: 60 + second }, { minutes: 600 }])('puts a break of $minutes minutes in the one bar of its length', ({ minutes }) => {
+    const holding = lengthBins([brk(minutes)]).filter((bin) => bin.warm + bin.cold > 0);
 
-    expect(outlastCounts(breaks)).toEqual({ over5m: 4, over1h: 2, cold: 2 });
+    expect(holding.map((bin) => ({ inside: bin.fromMin < minutes && minutes <= last(bin.toMin), warm: bin.warm, cold: bin.cold }))).toEqual([{ inside: true, warm: 1, cold: 0 }]);
+  });
+
+  it('splits a bar into warm and cold returns, busy ones included', () => {
+    const cold = { isColdReturn: true, tokens: 5_000 };
+    const holding = lengthBins([brk(10), brk(10, { busy: true }), brk(10, cold), brk(10, { busy: true, ...cold }), brk(10, cold)]).filter((bin) => bin.warm + bin.cold > 0);
+
+    expect(holding.map(({ warm, cold: colds }) => ({ warm, cold: colds }))).toEqual([{ warm: 2, cold: 3 }]);
+  });
+
+  it.each([{ mark: 5 }, { mark: 60 }])('has no bar on both sides of the mark at $mark minutes', ({ mark }) => {
+    const bins = lengthBins([brk(2), brk(30), brk(90)]);
+
+    expect({ bins: bins.length > 0, across: bins.filter((bin) => bin.fromMin < mark && last(bin.toMin) > mark) }).toEqual({ bins: true, across: [] });
   });
 
   it('counts nothing for no break', () => {
-    expect(outlastCounts([])).toEqual({ over5m: 0, over1h: 0, cold: 0 });
+    expect(lengthBins([]).filter((bin) => bin.warm + bin.cold > 0)).toEqual([]);
   });
 });
 

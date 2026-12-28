@@ -4,20 +4,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayResult } from '../core/replay';
 import { PolicyBars, type RankedBar } from '../ui/components/PolicyBars';
 import { Replay } from '../ui/screens/Replay';
-import { PolicyBarsChart } from '../ui/screens/ReplayCharts';
 import { beyondFigure, hoverWorking, inMode, tableText, triggersIn, unread, unshown, workingsIn } from './chartTipsRig';
 import { settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
 import { elementsIn, type FakeElement, focusOnto } from './fakePage';
+import { OPTION_NAMES } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
-import { said } from './statementText';
-import { bothSheets, declared, elementAt, elementOf, firstOpenTag, openAncestors, ownRules, rulesCovering } from './theme';
-import { costing, NAMES, replayed, responseOf, twoWrites, type ChoiceId } from './verdictFixtures';
+import { said, tableHeaded } from './statementText';
+import { bothSheets, declared, elementAt, elementOf, firstOpenTag, openAncestors, rulesCovering } from './theme';
+import { withBreaks } from './timeAxisRig';
+import { costing, responseOf, sectionUnder } from './verdictFixtures';
 
-// Spec e4 Behaviour 6, 7, 34 and 35: "Which policy is cheapest?" as ranked bars. A bar's place is read from its
-// drawing: the spec says horizontal positions are shares of the chart's width, so a bar and a whisker are
-// spans given in percent (a rect's x and width, a line's x1 and x2, or left and width in a style).
+// Spec Behaviour 56: "Which setting is cheapest?" shows ranked bars and a table of the options the person can turn on
+// today, and "The bars have no whiskers". With spec e4 Behaviour 6, 34 and 35 for how a bar is placed and read. A bar's
+// place is read from its drawing: horizontal positions are shares of the chart's width, so a bar is a span given in
+// percent (a rect's x and width, a line's x1 and x2, or left and width in a style). Text is lower case.
 
 afterEach(() => {
   restoreStorage();
@@ -25,106 +27,87 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Six choices at six costs against actual's $100 and 5,000,000 tokens written. Cheapest first: smart, all 1-hour, main, subagents, all 5-minute, fixed pings. */
-const ranked = (): ReplayResult =>
-  costing({
-    all5m: { cost: 110, written: 6_000_000 },
-    all1h: { cost: 90, written: 4_000_000 },
-    fixedPings: { cost: 120, written: 7_000_000, pings: 9 },
-    smartKeepWarm: { cost: 86, written: 4_500_000, pings: 4 },
-    subagentsOn1h: { cost: 96, written: 4_800_000 },
-    mainOn1h: { cost: 93, written: 4_200_000 },
-  });
+const HEADING = 'which setting is cheapest?';
 
-/** Every choice's signed difference as its table cell shows it (ticket #93 Behaviour 3), by hand from ranked(). */
-const DIFFERENCES: { id: ChoiceId; difference: string }[] = [
-  { id: 'smartKeepWarm', difference: '-$14' },
+type OptionId = keyof typeof OPTION_NAMES;
+
+/** Three options at three costs against actual's $100. Cheapest first: everything, main chat, helpers. Both ping policies cost more than actual, so nothing speaks of what pings would have saved. */
+const ranked = (): ReplayResult =>
+  withBreaks(
+    costing({
+      all5m: { cost: 110, written: 6_000_000 },
+      all1h: { cost: 90, written: 4_000_000 },
+      fixedPings: { cost: 120, written: 7_000_000, pings: 9 },
+      smartKeepWarm: { cost: 115, written: 4_500_000, pings: 4 },
+      subagentsOn1h: { cost: 96, written: 4_800_000 },
+      mainOn1h: { cost: 93, written: 4_200_000 },
+    }),
+  );
+
+/** Every option's signed difference as its table cell shows it (ticket #93 Behaviour 3), by hand from ranked(). */
+const DIFFERENCES: { id: OptionId; difference: string }[] = [
   { id: 'all1h', difference: '-$10' },
   { id: 'mainOn1h', difference: '-$7.00' },
   { id: 'subagentsOn1h', difference: '-$4.00' },
-  { id: 'all5m', difference: '+$10' },
-  { id: 'fixedPings', difference: '+$20' },
 ];
 
-const NOTE = 'needs pings, which cachewise does not send';
+const sectionMarkup = (): string => sectionUnder(renderSeeded([[['replay'], responseOf(ranked())]], createElement(Replay), NOW), HEADING);
 
-const chartMarkup = (): string => withoutPopovers(renderToStaticMarkup(createElement(PolicyBarsChart, { replay: ranked() })));
+/** The part of the section with the bars: what stands before the table. */
+const barsMarkup = (): string => sectionMarkup().split('<table')[0] ?? '';
 
-/** Where each choice is first named. The main conversation's label ends the other settings row's, so that one is read first and blanked. */
-function placesOf(text: string): Record<ChoiceId, number> {
-  const blanked = text.replaceAll(NAMES.subagentsOn1h, '#'.repeat(NAMES.subagentsOn1h.length));
-  const at = (id: ChoiceId): number => blanked.indexOf(NAMES[id]);
-  return { all5m: at('all5m'), all1h: at('all1h'), fixedPings: at('fixedPings'), smartKeepWarm: at('smartKeepWarm'), mainOn1h: at('mainOn1h'), subagentsOn1h: text.indexOf(NAMES.subagentsOn1h) };
-}
+const optionRows = (): string[][] => tableHeaded(sectionMarkup(), /^vs you$/).rows;
 
 describe('the bars of a history', () => {
-  it('are one per policy but actual and one per settings row, cheapest first', () => {
-    const places = Object.entries(placesOf(said(chartMarkup())));
+  it('are one per option a person can turn on, cheapest first', () => {
+    const text = said(barsMarkup());
+    const places = Object.entries(OPTION_NAMES).map(([id, name]) => ({ id, at: text.indexOf(name) }));
 
-    expect(places.filter(([, at]) => at < 0)).toEqual([]);
-    expect(places.sort(([, a], [, b]) => a - b).map(([id]) => id)).toEqual(['smartKeepWarm', 'all1h', 'mainOn1h', 'subagentsOn1h', 'all5m', 'fixedPings']);
+    expect(places.filter(({ at }) => at < 0)).toEqual([]);
+    expect(places.sort((a, b) => a.at - b.at).map(({ id }) => id)).toEqual(['all1h', 'mainOn1h', 'subagentsOn1h']);
   });
 
-  it('run from a line marked what you did', () => {
-    expect(said(chartMarkup())).toContain('what you did');
-  });
-
-  it('hold no bar for no caching', () => {
-    expect(said(chartMarkup())).not.toContain('no caching');
+  // The older labels, and the ping policies, are no option's name.
+  it('name no ping policy and no caching', () => {
+    expect(said(barsMarkup())).not.toMatch(/keep-warm|fixed pings|no caching/);
   });
 
   // Ticket #93 Behaviour 3 allows the bare "+$1.02" only "in a table cell whose column header says the column is an
   // estimate". A bar is no such cell, so its figure has the tilde; the line leaves open how the bar says the direction.
-  it.each(DIFFERENCES)('give $id, marked as an estimate, the difference $difference of its row in the Totals', ({ id, difference }) => {
-    const screen = renderSeeded([[['replay'], responseOf(ranked())]], createElement(Replay), NOW);
-    const rows = [...withoutPopovers(screen).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => said(m[0]));
-    const [sign, word] = difference.startsWith('-') ? ['-', 'less'] : ['\\+', 'more'];
+  it.each(DIFFERENCES)('give $id, marked as an estimate, the difference $difference of its row in the table', ({ id, difference }) => {
     const amount = difference.slice(1).replace(/[$.]/g, '\\$&');
-    const text = said(chartMarkup());
 
-    expect(text).toMatch(new RegExp(`(?:~${sign}${amount}|${sign}~${amount}|~${amount} ${word})(?![\\d,])`));
-    expect(text).not.toMatch(new RegExp(`(?<!~)${sign}${amount}(?![\\d,])`));
-    expect(rows.filter((row) => row.startsWith(NAMES[id]) && row.includes(difference))).toHaveLength(1);
+    expect(said(barsMarkup())).toMatch(new RegExp(`(?:~-${amount}|-~${amount}|~${amount} less)(?![\\d,])`));
+    expect(optionRows().filter((row) => row[0]?.startsWith(OPTION_NAMES[id]) && row.at(-1)?.includes(difference))).toHaveLength(1);
   });
 
-  it('say after the name of each ping policy, and of no other, that cachewise does not send pings', () => {
-    const text = said(chartMarkup());
+  // Every cost of costing() has a range, 0.8 to 1.25 of its point, so a whisker would have one to span.
+  it('have no whiskers', () => {
+    const markup = barsMarkup();
+    const drawings = [...markup.matchAll(/<svg\b/g)].map((m) => spansIn(elementAt(markup, m.index ?? 0))).filter((spans) => spans.length > 0);
 
-    expect(text.split(NOTE)).toHaveLength(3);
-    expect(['smartKeepWarm', 'fixedPings'].filter((id) => !new RegExp(`${NAMES[id as ChoiceId].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^a-z$]*${NOTE}`).test(text))).toEqual([]);
+    expect(drawings.map((spans) => new Set(spans.map((s) => `${s.from.toFixed(1)} ${s.to.toFixed(1)}`)).size)).toEqual([1, 1, 1]);
   });
 
-  const chartOf = (replay: ReplayResult) => async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).PolicyBarsChart, { replay });
+  const screen = async (): Promise<ReactElement> => createElement((await import('../ui/screens/Replay')).Replay);
 
-  // Smart keep-warm runs $68.80 to $107.50 against $80 to $125: $11.20 and $17.50 less.
-  it('give both ends of the range in the values table', async () => {
-    expect(await inMode('accessible', chartOf(ranked()), (page) => unread(page.root, ['$11', '$18']))).toEqual([]);
+  // The everything option runs $72 to $112.50 against $80 to $125: $8.00 and $12.50 less.
+  it('give both ends of the range in the values table in Accessible', async () => {
+    expect(await inMode('accessible', screen, (page) => unread(page.root, ['$8.00', '$13']), [[['replay'], responseOf(ranked())]])).toEqual([]);
   });
 
   it('show the range of the difference in a tooltip, and no price or checked date', async () => {
-    const opened = await inMode('regular', chartOf(ranked()), (page) => workingsIn(page.root));
+    const opened = await inMode('regular', screen, (page) => workingsIn(page.root), [[['replay'], responseOf(ranked())]]);
 
-    expect({ range: opened.some((tip) => /\$11\b.*\$18\b/.test(tip ?? '')), beyond: beyondFigure(opened) }).toEqual({ range: true, beyond: [] });
-  });
-
-  // Ticket #93 Failure 4: a dollar estimate shown alone at a confirmed price has no tooltip.
-  it('open no tooltip at a confirmed price', async () => {
-    const opened = await inMode('regular', chartOf(replayed(twoWrites())), (page) => workingsIn(page.root));
-
-    expect(opened.filter((tip) => tip !== null)).toEqual([]);
+    expect({ range: opened.some((tip) => /\$8\.00\b.*\$13\b/.test(tip ?? '')), beyond: beyondFigure(opened) }).toEqual({ range: true, beyond: [] });
   });
 });
 
 const bar = (name: string, value: number, more: Partial<RankedBar> = {}): RankedBar => ({
   key: name,
   name,
-  note: null,
-  isOutline: false,
   text: `${name} difference`,
   value,
-  low: value,
-  high: value,
-  rangeText: `${name} range`,
   full: `${name} in full`,
   tip: `${name} working`,
   ...more,
@@ -160,7 +143,7 @@ function partsOf(bars: RankedBar[]): string[] {
   return starts.map((start, k) => markup.slice(start, starts[k + 1] ?? markup.length));
 }
 
-/** The one span of a bar with no whisker. */
+/** The one span of a bar. */
 function barSpan(part: string | undefined): Span {
   const [span] = spansIn(part ?? '');
   if (span === undefined) throw new Error('the bar draws no span given in percent');
@@ -181,32 +164,6 @@ describe('a bar', () => {
 
     expect(lengthOf(ten ?? { from: 0, to: 0 }) / lengthOf(five ?? { from: 0, to: 0 })).toBeCloseTo(2, 1);
   });
-
-  // The bar ends 14 left of the centre; the whisker spans 11.2 to 17.5 left of it, 6.3 long.
-  it('has a whisker from the low end to the high end of its range', () => {
-    const bars = [bar('alpha qx', -14, { low: -17.5, high: -11.2 }), bar('beta qx', 14)];
-    const [withRange, plain] = partsOf(bars);
-    const reference = barSpan(plain);
-    const dollar = lengthOf(reference) / 14;
-    const centre = reference.from;
-
-    expect(spansIn(withRange ?? '')).toContainEqual({ from: expect.closeTo(centre - 17.5 * dollar, 1), to: expect.closeTo(centre - 11.2 * dollar, 1) });
-  });
-
-  it('has no whisker when its range has one end', () => {
-    const [plain] = partsOf([bar('alpha qx', -14), bar('beta qx', 14)]);
-
-    const spans = spansIn(plain ?? '');
-
-    expect(new Set(spans.map((s) => `${s.from.toFixed(1)} ${s.to.toFixed(1)}`)).size).toBe(1);
-  });
-
-  it('is drawn another way when it is an outline', () => {
-    const [filled] = partsOf([bar('alpha qx', -14)]);
-    const [outline] = partsOf([bar('alpha qx', -14, { isOutline: true })]);
-
-    expect(outline).not.toBe(filled);
-  });
 });
 
 /** How wide the element's own attributes draw it, in whatever unit they use; 0 when they give no width. */
@@ -216,7 +173,7 @@ function widthOf(element: FakeElement): number {
 }
 
 describe('the tips of the marks', () => {
-  const bars = [bar('alpha qx', -14, { low: -17.5, high: -11.2 }), bar('beta qx', 5)];
+  const bars = [bar('alpha qx', -14), bar('beta qx', 5)];
   const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/PolicyBars')).PolicyBars, { title: 'Bars qx', bars });
   const WORKINGS = ['alpha qx working', 'beta qx working'];
   const IN_FULL = ['alpha qx in full', 'beta qx in full'];
@@ -239,6 +196,15 @@ describe('the tips of the marks', () => {
     expect(unshown(opened, WORKINGS)).toEqual([]);
   });
 
+  // Ticket #93 Failure 4: a dollar estimate shown alone at a confirmed price has no tooltip; its tip is empty.
+  it('do not open when the range has one end', async () => {
+    const level = async (): Promise<ReactElement> => createElement((await import('../ui/components/PolicyBars')).PolicyBars, { title: 'Bars qx', bars: [bar('alpha qx', -14, { tip: '' })] });
+
+    const opened = await inMode('regular', level, (page) => workingsIn(page.root));
+
+    expect(opened.filter((tip) => tip !== null)).toEqual([]);
+  });
+
   // A shape with no width has no interior for a pointer to be over, which the fake page does not know.
   it('open from a shape with a width when the difference is exactly $0', async () => {
     const level = async (): Promise<ReactElement> => createElement((await import('../ui/components/PolicyBars')).PolicyBars, { title: 'Bars qx', bars: [bar('alpha qx', 0), bar('beta qx', 10)] });
@@ -254,14 +220,6 @@ describe('the tips of the marks', () => {
     expect(Math.max(0, ...widths)).toBeGreaterThan(0);
   });
 
-  // An unfilled shape takes the pointer on its stroke alone unless pointer-events says all.
-  it('open from the interior of an outlined bar', () => {
-    const markup = renderToStaticMarkup(createElement(PolicyBars, { title: 'Bars qx', bars: [bar('alpha qx', -14, { isOutline: true })] }));
-    const outlined = (markup.match(/<[a-zA-Z][\w-]*\b[^>]*>/g) ?? []).map(elementOf).filter((el) => ['bar', 'outline'].every((cls) => el.classes.includes(cls)));
-
-    expect(outlined.map((el) => declared(ownRules(el, 'outline'), ['pointer-events']))).toEqual([['all']]);
-  });
-
   it('give way to the differences in full in the values table in Accessible', async () => {
     const found = await inMode('accessible', chart, (page) => ({ missing: unread(page.root, IN_FULL), table: tableText(page.root).length > 0, triggers: triggersIn(page.root).length }));
 
@@ -272,7 +230,7 @@ describe('the tips of the marks', () => {
 describe('the bars in a panel 390 wide', () => {
   /** Every drawing with a mark placed as a share of its width, with the elements around it. */
   function drawings(): { tag: string; around: string[] }[] {
-    const markup = chartMarkup();
+    const markup = withoutPopovers(renderToStaticMarkup(createElement(PolicyBars, { title: 'Bars qx', bars: [bar('alpha qx', -14), bar('beta qx', 5)] })));
     return [...markup.matchAll(/<svg\b/g)]
       .map((m) => ({ drawing: elementAt(markup, m.index ?? 0), around: openAncestors(markup, m.index ?? 0).flatMap((e) => e.classes) }))
       .filter(({ drawing }) => spansIn(drawing).length > 0)

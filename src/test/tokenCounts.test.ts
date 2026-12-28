@@ -148,12 +148,14 @@ describe('replayHistory token totals', () => {
 });
 
 describe('Replay screen tokens', () => {
-  it('shows the fixed pings token total with its pings', () => {
+  // Spec Behaviour 56: the table holds the options a person can turn on, so the pings' 400,020 is not on the screen.
+  it("shows an option's token total and not the fixed pings'", () => {
     const response: ReplayResponse = { logDir: '/logs', found: true, replay: twelveMinuteGap(), hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
 
     const markup = renderSeeded([[['replay'], response]], createElement(Replay), SCREEN_NOW);
 
-    expect(textOf(markup)).toContain('400,020');
+    const text = textOf(markup);
+    expect({ option: text.includes('200,000 tokens'), pings: text.includes('400,020') }).toEqual({ option: true, pings: false });
   });
 });
 

@@ -4,9 +4,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveCard } from '../core/live';
-import { BreakDots } from '../ui/components/BreakDots';
+import { BreakBars } from '../ui/components/BreakBars';
 import { LineChart } from '../ui/components/LineChart';
-import type { AxisDot } from '../ui/components/TimeAxis';
 import { Shell } from '../ui/Shell';
 import { renderSeeded } from './screens';
 import { liveResponse, NOW, THREE } from './shellFixtures';
@@ -157,11 +156,6 @@ describe('shell stylesheet', () => {
 
   // Behaviour 24: no shell selector uses a class name a chart element carries.
   it('selects through no class name a chart element carries', () => {
-    const dots: AxisDot[] = [
-      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', facts: 'd' },
-      { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', facts: 'e' },
-      { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', facts: 'f' },
-    ];
     const series = [
       {
         id: 's1',
@@ -175,7 +169,7 @@ describe('shell stylesheet', () => {
     const formatX = (x: number) => `${x} min`;
     const formatY = (y: number) => `${y} usd`;
     const chart = new Set([
-      ...classNames(renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold: 1 }))),
+      ...classNames(renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }))),
       ...classNames(renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY, zeroLine: true }))),
     ]);
 
