@@ -134,6 +134,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 .working dd { margin: 0; }
 .working-row td { padding-top: 0; font-weight: 400; background: var(--panel); }
 .icon svg { width: 1em; height: 1em; vertical-align: -0.125em; }
+.icon-label { position: relative; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cue-more { color: var(--warn); }
 .cue-warm { color: var(--warm); }
@@ -197,6 +198,7 @@ small, figcaption { font-size: var(--text-small); color: var(--muted); font-weig
 .chip.state-working { background: var(--uncached-tint); }
 .chip.state-waiting { background: var(--warm-tint); }
 .chip.state-cold { background: var(--cold-tint); }
+.shell-demo { background: var(--cold-tint); }
 pre, code { font-family: ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; }
 pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(--line); background: var(--panel); }
 .code-block { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }

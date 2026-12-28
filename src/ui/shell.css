@@ -8,7 +8,7 @@
 .shell-nav nav a:active { background: var(--line); }
 .shell-nav nav a[aria-current='page'] { color: var(--accent); background: var(--head); font-weight: 600; }
 .shell-main { min-width: 0; max-width: 70rem; padding: calc(var(--space) * 2); overflow-x: auto; }
-.shell-demo { display: flex; align-items: center; gap: 0.5rem; align-self: flex-start; margin: 0; padding: 0.25rem 0.75rem; border-radius: 1.25rem; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--fg); }
+.shell-demo { display: flex; align-items: center; gap: 0.5rem; align-self: flex-start; margin: 0; padding: 0.25rem 0.75rem; border-radius: 0.375rem; color: var(--fg); }
 .shell-live { display: none; }
 .shell-live-title { margin: 0 0 var(--space); color: var(--muted); }
 .shell-live ul { margin: 0; padding: 0; list-style: none; }
