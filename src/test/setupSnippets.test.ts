@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clipboardRefuses, clipboardTakes, noClipboard } from './continueRig';
-import { elOf, settle } from './detailsRig';
+import { elOf, norm, settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
-import { FakeElement, type FakeNode } from './fakePage';
+import { elementsIn, FakeElement, type FakeNode } from './fakePage';
 import { type CodeTabName, HOOK_SNIPPET, openSetup, POWERSHELL_SNIPPET, type SetupPage, snippetElement, STATUS_LINE_SNIPPET } from './setupRig';
 import { bothSheets, declared, type El, type Rule, rulesCovering } from './theme';
 
@@ -54,6 +54,30 @@ function inherited(from: FakeElement, props: string[], ofBarePre: string[]): str
     if (el.tag === 'pre' && ofBarePre.length > 0) return ofBarePre;
   }
   return [];
+}
+
+/** The snippet's code block: the innermost element holding both the snippet and the copy button of the header above it. */
+function codeBlockOf({ page }: SetupPage, text: string): FakeElement {
+  const all = elementsIn(page.root);
+  const shown = snippetElement(page, text);
+  const button = all
+    .slice(0, all.indexOf(shown))
+    .filter((e) => e.nodeName === 'BUTTON' && e.getAttribute('role') !== 'tab')
+    .at(-1);
+  for (let node: FakeNode | null = shown; node !== null; node = node.parentNode) {
+    if (node instanceof FakeElement && button !== undefined && node.contains(button)) return node;
+  }
+  throw new Error('no code block holds the snippet and its copy button');
+}
+
+/** The text under the node, without what is not drawn. */
+function seenText(node: FakeNode): string {
+  if (node.nodeType === 3) return node.nodeValue ?? '';
+  if (node instanceof FakeElement) {
+    const covering = rulesCovering(elOf(node));
+    if (node.hasAttribute('hidden') || declared(covering, ['display']).includes('none') || declared(covering, ['visibility']).includes('hidden')) return '';
+  }
+  return node.childNodes.map(seenText).join(' ');
 }
 
 describe('a snippet', () => {
@@ -109,19 +133,19 @@ describe('a browser that refuses the clipboard', () => {
     { screen: 'settings', browser: 'a refused write', setUp: clipboardRefuses },
   ];
 
-  // Failure 3 gives no words for what the control says, so its label is only held to change and not to say Copied.
-  it.each(rows)('selects the text to copy by hand and says so on the button given $browser on $screen', async ({ screen, setUp }) => {
+  // Failure 3: "the block's text is selected and a line says to copy it by hand."
+  it.each(rows)('selects the text to copy by hand and says so given $browser on $screen', async ({ screen, setUp }) => {
     setUp();
     const page = await opened(screen);
     await page.tab('macos / linux');
-    const before = { selected: page.selected(), label: page.copyLabel(HOOK_SNIPPET) };
+    const saysByHand = (): boolean => /\bby hand\b/.test(norm(seenText(codeBlockOf(page, HOOK_SNIPPET))));
+    const before = { selected: page.selected(), saysByHand: saysByHand() };
 
     await page.copy(HOOK_SNIPPET);
 
-    expect({ before: before.selected, after: page.selected(), saysSo: page.copyLabel(HOOK_SNIPPET) !== before.label, copied: saysCopied(page, HOOK_SNIPPET) }).toEqual({
-      before: '',
-      after: HOOK_SNIPPET,
-      saysSo: true,
+    expect({ before, after: { selected: page.selected(), saysByHand: saysByHand() }, copied: saysCopied(page, HOOK_SNIPPET) }).toEqual({
+      before: { selected: '', saysByHand: false },
+      after: { selected: HOOK_SNIPPET, saysByHand: true },
       copied: false,
     });
   });

@@ -31,7 +31,8 @@ const card = (): string => cardIn(renderSeeded([[['continue'], responseOf([COLD]
 function menuButtons(markup: string): string[] {
   return elementsNamed(markup, ['button'])
     .filter(({ open }) => {
-      const id = attrOf(open, 'popovertarget');
+      // An attribute's name matches in any letter case in HTML, and React writes popoverTarget; the id keeps its own case.
+      const id = /\spopovertarget="([^"]*)"/i.exec(open)?.[1];
       const at = id === undefined ? -1 : markup.indexOf(` id="${id}"`);
       return at >= 0 && /<button\b/.test(elementAt(markup, markup.lastIndexOf('<', at)));
     })

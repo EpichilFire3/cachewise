@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../ui/components/Icon';
 import { Shell } from '../ui/Shell';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
-import { bothSheets, type El, elementAt, elementWithValues, openAncestors, resolve, rootVars, splitTop, unconditional } from './theme';
+import { bothSheets, type El, elementAt, elementWithValues, openAncestors, resolve, splitTop } from './theme';
 import { selects } from './timeAxisRig';
 
 // What the two stylesheets give an element of rendered markup at a window width, and in a state: hovered, pressed,
@@ -49,12 +49,23 @@ function holdsAt(media: string | null, width: number): boolean {
   });
 }
 
-/** The selector as `selects` reads it, with the state taken as given; null when it asks for something the element is not. */
-function inState(selector: string, state: State | undefined): string | null {
-  if (/::|:(?:first|last|nth|only|empty)/.test(selector)) return null;
-  if (state !== undefined && !selector.includes(`:${state}`)) return null;
+/** The document's root, around every chain and no part of it: the one element a :root rule reaches. */
+const ROOT = elementWithValues('<html data-document-root="">');
+
+const BEFORE = /::before$/;
+
+/**
+ * The selector as `selects` reads it, with the state taken as given; null when it asks for something the element is not.
+ * With `isBefore`, only a selector of the element's ::before is read, as one of the element itself.
+ */
+function inState(selector: string, state: State | undefined, isBefore: boolean): string | null {
+  if (isBefore && !BEFORE.test(selector)) return null;
+  const own = isBefore ? selector.replace(BEFORE, '') : selector;
+  if (/::|:(?:first|last|nth|only|empty)/.test(own)) return null;
+  if (state !== undefined && !own.includes(`:${state}`)) return null;
   const given = state === 'active' ? /:(?:active|hover)(?![\w-])/g : new RegExp(`:${state ?? 'no-state'}(?![\\w-])`, 'g');
-  return selector
+  return own
+    .replace(/:root(?![\w-])/g, '[data-document-root]')
     .replace(/:has\([^()]*disabled[^()]*\)/g, '[data-holds-disabled]')
     .replace(/:disabled/g, '[disabled]')
     .replace(/:enabled/g, ':not([disabled])')
@@ -76,17 +87,18 @@ function weightOf(selector: string): number {
 }
 
 /**
- * The declarations that reach the last element of the chain, the winning ones last. With a state, only those the state
- * brings; with `wanted`, only the properties it accepts.
+ * The declarations that reach the last element of the chain, the winning ones last; an empty chain is the document's
+ * root. With a state, only those the state brings; with `wanted`, only the properties it accepts; with `isBefore`,
+ * those of the element's ::before instead of its own.
  */
-export function declarationsAt(chain: El[], width = WIDE, state?: State, wanted: (prop: string) => boolean = () => true): [string, string][] {
+export function declarationsAt(chain: El[], width = WIDE, state?: State, wanted: (prop: string) => boolean = () => true, isBefore = false): [string, string][] {
   return bothSheets
     .map(({ selectors, media, decls }) => ({ selectors, media, decls: decls.filter(([prop]) => wanted(prop)) }))
     .map((rule, order) => {
       const weights = rule.decls.length > 0 && holdsAt(rule.media, width)
         ? rule.selectors.flatMap((selector) => {
-            const read = inState(selector, state);
-            return read !== null && selects(read, chain) ? [weightOf(read)] : [];
+            const read = inState(selector, state, isBefore);
+            return read !== null && selects(read, [ROOT, ...chain]) ? [weightOf(read)] : [];
           })
         : [];
       return { weight: Math.max(-1, ...weights), order, decls: rule.decls };
@@ -96,22 +108,28 @@ export function declarationsAt(chain: El[], width = WIDE, state?: State, wanted:
     .flatMap(({ decls }) => decls);
 }
 
-/** The custom properties the last element of the chain sees. */
+/** The document's root alone, then the chain down to each of its elements. */
+const downTo = (chain: El[]): El[][] => [[], ...chain.map((_el, i) => chain.slice(0, i + 1))];
+
+/** The custom properties the last element of the chain sees, those of the document's root included. */
 function varsAt(chain: El[], width: number): Record<string, string> {
-  const own = chain.flatMap((_el, i) => declarationsAt(chain.slice(0, i + 1), width, undefined, (prop) => prop.startsWith('--')));
-  return { ...rootVars(unconditional), ...Object.fromEntries(own.map(([prop, value]) => [prop.slice(2), value.toLowerCase()])) };
+  const seen = downTo(chain).flatMap((part) => declarationsAt(part, width, undefined, (prop) => prop.startsWith('--')));
+  return Object.fromEntries(seen.map(([prop, value]) => [prop.slice(2), value.toLowerCase()]));
 }
 
-/** The value the element is given for the first of the properties to win, var() resolved; undefined when no rule gives one. */
-export function valueAt(chain: El[], props: string[], width = WIDE): string | undefined {
-  const value = declarationsAt(chain, width, undefined, (prop) => props.includes(prop)).at(-1)?.[1].toLowerCase();
+/**
+ * The value the element, or with `isBefore` its ::before, is given for the first of the properties to win, var()
+ * resolved; undefined when no rule gives one.
+ */
+export function valueAt(chain: El[], props: string[], width = WIDE, isBefore = false): string | undefined {
+  const value = declarationsAt(chain, width, undefined, (prop) => props.includes(prop), isBefore).at(-1)?.[1].toLowerCase();
   if (value === undefined || !value.includes('var(')) return value;
   return resolve(value, varsAt(chain, width)).trim();
 }
 
 /** The value of an inherited property: the element's own, else the nearest one around it. */
 export function inheritedAt(chain: El[], props: string[], width = WIDE): string | undefined {
-  return chain.map((_el, i) => valueAt(chain.slice(0, i + 1), props, width)).filter((value) => value !== undefined).at(-1);
+  return downTo(chain).map((part) => valueAt(part, props, width)).filter((value) => value !== undefined).at(-1);
 }
 
 /** The chain of the element whose opening tag starts there. */

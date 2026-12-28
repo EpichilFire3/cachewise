@@ -60,7 +60,7 @@ const NAMES: IconName[] = [
 
 describe('the icon set', () => {
   it('holds at most 32 icon files', () => {
-    const files = readdirSync(fileURLToPath(new URL('../ui/components/icons/', import.meta.url))).filter((name) => name.endsWith('.svg'));
+    const files = readdirSync(fileURLToPath(new URL('../ui/icons/', import.meta.url))).filter((name) => name.endsWith('.svg'));
 
     expect({ some: files.length > 0, over: files.slice(32) }).toEqual({ some: true, over: [] });
   });

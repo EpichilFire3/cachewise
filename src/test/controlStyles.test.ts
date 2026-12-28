@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveResponse } from '../server/liveRoutes';
 import { LiveCard } from '../ui/components/LiveCard';
 import { Shell } from '../ui/Shell';
-import { chainAt, declarationsAt, elementsNamed, mainChain, pixels, shapeOf, type State, valueAt, WIDE } from './controlRig';
+import { chainAt, declarationsAt, elementsNamed, mainChain, pixels, type State, valueAt, WIDE } from './controlRig';
 import { removeTempDirs } from './jsonl';
 import { renderSeeded, textIn } from './screens';
 import { NOW, WAITING } from './shellFixtures';
@@ -122,30 +122,35 @@ describe('the states of a control', () => {
 });
 
 describe('a disclosure', () => {
+  // The chevron is the summary's ::before, drawn by the stylesheet from the vendored file: as a mask, a background or its content.
+  const DRAWN_BY = ['mask', 'mask-image', '-webkit-mask', '-webkit-mask-image', 'background', 'background-image', 'content'];
+  const CHEVRON_FILE = /url\(\s*["']?[^"')]*\bicons\/chevron-right\.svg["']?\s*\)/;
+
+  /** Whether the stylesheet draws the vendored chevron before the summary's label; a ::before with no content is not drawn at all. */
+  function hasChevron(summary: El[]): boolean {
+    const isDrawn = !['none', 'normal'].includes(valueAt(summary, ['content'], WIDE, true) ?? 'none');
+    return isDrawn && DRAWN_BY.some((prop) => CHEVRON_FILE.test(valueAt(summary, [prop], WIDE, true) ?? ''));
+  }
+
   it('draws a chevron and a label on every disclosure', async () => {
     const screens = [...(await Promise.all(SCREENS.map(({ route }) => shellScreen(route)))), renderSeeded([], createElement(LiveCard, { card: WAITING }), NOW)];
-    const summaries = screens.flatMap((markup) => elementsNamed(markup, ['summary']).map(({ whole }) => whole));
+    const summaries = screens.flatMap((markup) => elementsNamed(markup, ['summary']).map(({ at, whole }) => ({ chain: chainAt(markup, at), label: textIn(whole) })));
 
-    const bare = summaries.filter((summary) => !summary.includes(shapeOf('chevron-right')) || textIn(summary) === '').map(textIn);
+    const bare = summaries.filter(({ chain, label }) => !hasChevron(chain) || label === '').map(({ label }) => label);
     expect({ found: summaries.length > 0, bare }).toEqual({ found: true, bare: [] });
   });
 
-  /** The turns given to the parts of the Details heading of a Live card, from the summary inwards to its icon. */
-  function turns(isOpen: boolean): string[] {
+  /** Whether the chevron of a Live card's Details is drawn rotated. */
+  function isRotated(isOpen: boolean): boolean {
     const markup = renderSeeded([], createElement(LiveCard, { card: WAITING }), NOW);
     const summary = elementsNamed(markup, ['summary'])[0];
     if (summary === undefined) throw new Error('the card has no disclosure');
-    const icon = chainAt(markup, summary.at + summary.whole.search(/<svg\b/));
-    const chain = [...mainChain(), ...icon].map((el) => (el.tag === 'details' && isOpen ? { ...el, attrs: [...el.attrs, 'open'], values: { ...el.values, open: '' } } : el));
-    return chain
-      .map((el, i) => ({ el, turn: valueAt(chain.slice(0, i + 1), ['transform', 'rotate']) ?? 'none' }))
-      .slice(chain.findIndex((el) => el.tag === 'summary'))
-      .map(({ turn }) => turn)
-      .filter((turn) => /[1-9][\d.]*(?:deg|turn|rad)/.test(turn));
+    const chain = [...mainChain(), ...chainAt(markup, summary.at)].map((el) => (el.tag === 'details' && isOpen ? { ...el, attrs: [...el.attrs, 'open'], values: { ...el.values, open: '' } } : el));
+    return /[1-9][\d.]*(?:deg|turn|rad)/.test(valueAt(chain, ['transform', 'rotate'], WIDE, true) ?? 'none');
   }
 
   it('rotates the chevron of an open disclosure', () => {
-    expect({ closed: turns(false).length, open: turns(true).length }).toEqual({ closed: 0, open: 1 });
+    expect({ closed: isRotated(false), open: isRotated(true) }).toEqual({ closed: false, open: true });
   });
 
   it('gives a disclosure the focus ring of a button', () => {
