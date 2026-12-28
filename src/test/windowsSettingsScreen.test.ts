@@ -149,6 +149,17 @@ describe('what has been written on Windows', () => {
     expect({ ...holds(section), nothingLine: holds(page).nothingLine }).toEqual({ entry: true, icon: true, removal: true, nothingLine: false });
   });
 
+  const oneOfTwo: { name: string; status: WindowsStatus; entry: boolean; icon: boolean }[] = [
+    { name: 'registry entry', status: { ...STATUS, hasIcon: false, iconPath: null }, entry: true, icon: false },
+    { name: 'icon file', status: { ...STATUS, hasEntry: false }, entry: false, icon: true },
+  ];
+
+  it.each(oneOfTwo)('lists the $name with the removal command in Diagnostics when only it is there', async ({ status, entry, icon }) => {
+    const { section, page } = await diagnostics(status);
+
+    expect({ ...holds(section), nothingLine: holds(page).nothingLine }).toEqual({ entry, icon, removal: true, nothingLine: false });
+  });
+
   it('says in Diagnostics that nothing has been written when Windows is available and neither exists', async () => {
     const { section, page } = await diagnostics({ ...STATUS, hasEntry: false, hasIcon: false, iconPath: null });
 
