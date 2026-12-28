@@ -10,7 +10,7 @@ import { Settings } from '../ui/screens/Settings';
 import { fakeClockAndFrames } from './conceptRig';
 import { norm, settle } from './detailsRig';
 import { type ModePage, openMode } from './displayModeRig';
-import { elementsIn } from './fakePage';
+import { elementsIn, FakeElement, type FakeNode } from './fakePage';
 import { headings } from './homeRig';
 import { fakeNotification } from './liveFixtures';
 import { renderSeeded } from './screens';
@@ -95,6 +95,25 @@ export function visibleMarkup(markup: string): string {
     at = from + elementAt(markup, from).length;
   }
   return out + markup.slice(at);
+}
+
+function detailsAround(summary: FakeElement): FakeElement | undefined {
+  for (let node: FakeNode | null = summary; node !== null; node = node.parentNode) {
+    if (node instanceof FakeElement && node.nodeName === 'DETAILS') return node;
+  }
+  return undefined;
+}
+
+/** Opens the last disclosure of Settings, which is that of its last section, as a click does. */
+export async function openDiagnostics(page: ModePage): Promise<void> {
+  const opener = elementsIn(page.root).filter((e) => e.nodeName === 'SUMMARY' || (e.nodeName === 'BUTTON' && e.getAttribute('aria-expanded') === 'false')).at(-1);
+  if (opener === undefined) throw new Error('Settings has no closed disclosure');
+  opener.fire('click');
+  // A browser opens the details element of a clicked summary and then sends its toggle.
+  const details = opener.nodeName === 'SUMMARY' ? detailsAround(opener) : undefined;
+  details?.setAttribute('open', '');
+  details?.fire('toggle', undefined, { bubbles: false, oldState: 'closed', newState: 'open' });
+  await settle();
 }
 
 export interface SettingsPage {

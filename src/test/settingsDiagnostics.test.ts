@@ -4,10 +4,10 @@ import type { SettingsResponse } from '../server/app';
 import { clipboardTakes } from './continueRig';
 import { norm, settle } from './detailsRig';
 import { type ModePage, openMode, restoreStorage } from './displayModeRig';
-import { elementsIn, FakeElement, type FakeNode } from './fakePage';
+import { elementsIn } from './fakePage';
 import { getJson, loadFixture, removeTempDirs } from './jsonl';
 import { fakeNotification } from './liveFixtures';
-import { visibleMarkup, WINDOWS } from './settingsRig';
+import { openDiagnostics, visibleMarkup, WINDOWS } from './settingsRig';
 import { liveResponse, NOW } from './shellFixtures';
 import { said } from './statementText';
 
@@ -46,25 +46,6 @@ async function settings(): Promise<Diagnostics> {
   ]);
   pages.push(page);
   return { page, homeDir };
-}
-
-function detailsAround(summary: FakeElement): FakeElement | undefined {
-  for (let node: FakeNode | null = summary; node !== null; node = node.parentNode) {
-    if (node instanceof FakeElement && node.nodeName === 'DETAILS') return node;
-  }
-  return undefined;
-}
-
-/** Opens the last disclosure of Settings, which is that of its last section, as a click does. */
-async function openDiagnostics(page: ModePage): Promise<void> {
-  const opener = elementsIn(page.root).filter((e) => e.nodeName === 'SUMMARY' || (e.nodeName === 'BUTTON' && e.getAttribute('aria-expanded') === 'false')).at(-1);
-  if (opener === undefined) throw new Error('Settings has no closed disclosure');
-  opener.fire('click');
-  // A browser opens the details element of a clicked summary and then sends its toggle.
-  const details = opener.nodeName === 'SUMMARY' ? detailsAround(opener) : undefined;
-  details?.setAttribute('open', '');
-  details?.fire('toggle', undefined, { bubbles: false, oldState: 'closed', newState: 'open' });
-  await settle();
 }
 
 /** Which of the disclosure's two contents a person sees. */
