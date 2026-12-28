@@ -6,11 +6,11 @@ import { HOUR, humanPrompt, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { popovers } from './screens';
-import { said } from './statementText';
+import { said, tableHeaded } from './statementText';
 
-// Spec e6-live-card Behaviour 7 and 15 (ticket #81): a Live card in Accessible, mounted on the fake page of
-// displayModeRig.ts as accessibleMode.test.ts mounts one. The session waits since 10:50 UTC on a 1-hour window, its
-// subagent run went cold at 10:05, and Claude Code's reading agrees. Text is lower case.
+// Spec Behaviour 36 and 39 (ticket #98): a Live card in Accessible, which shows its Cost breakdown open, mounted on the
+// fake page of displayModeRig.ts as accessibleMode.test.ts mounts one. The session waits since 10:50 UTC on a 1-hour
+// window, its helper run went cold at 10:05, and Claude Code's reading agrees. Text is lower case.
 
 const pages: ModePage[] = [];
 
@@ -66,37 +66,44 @@ async function openCard(): Promise<ModePage> {
 }
 
 describe('a Live card in Accessible', () => {
-  it('has no fold', async () => {
+  it('has no closed fold', async () => {
     const page = await openCard();
 
-    expect({ drawn: page.text().includes('reply by 11:50'), fold: page.markup().includes('<details') }).toEqual({ drawn: true, fold: false });
+    expect({ drawn: page.text().includes('warm until 11:50.'), closed: /<details\b(?![^>]*\sopen[\s=>])/.test(page.markup()) }).toEqual({ drawn: true, closed: false });
   });
 
-  it.each([{ part: 'wake cost now' }, { part: 'switching model here now' }, { part: 'claude code says' }, ])('prints $part', async ({ part }) => {
+  it.each([{ part: 'reply now' }, { part: 'reply after 11:50' }, { part: 'switch model now' }])('prints $part', async ({ part }) => {
     const page = await openCard();
 
     expect(page.text()).toContain(part);
   });
 
-  // Behaviour 14 and 15: the cold run is today's folded line "N subagent runs cold"; its own name shows only after
-  // "Show all N", which is a fold of its own and not the Details fold the Accessible card drops.
-  it('prints the line of the cold subagent run', async () => {
+  // Behaviour 39: the row is added only when Claude Code's own reading differs.
+  it('prints no Claude Code says when its reading agrees', async () => {
     const page = await openCard();
 
-    expect(page.text()).toMatch(/1 subagent runs? cold/);
+    expect(page.text()).not.toContain('claude code says');
   });
 
-  it('prints the lead once', async () => {
+  // Behaviour 39: the columns Helper, Tokens and Cache, the last reading Cold.
+  it('prints the row of the cold helper run', async () => {
+    const page = await openCard();
+    const { rows } = tableHeaded(page.markup(), /^helper$/);
+
+    expect(rows.map((row) => ({ named: (row[0] ?? '').includes('read the old logs'), cache: row.at(-1) }))).toEqual([{ named: true, cache: 'cold' }]);
+  });
+
+  it('prints the sentence once', async () => {
     const page = await openCard();
 
-    expect(page.text().split('reply by 11:50 to stay warm').length - 1).toBe(1);
+    expect(page.text().split('warm until 11:50').length - 1).toBe(1);
   });
 
   // Spec ui-declutter Behaviour 10 and Failure 4 (ticket #93): the figure is printed in full in place of a tooltip, and
   // the fixture's price is confirmed, so one dollar figure is printed.
   it('prints the cost of the sentence in full, with no tooltip on the card', async () => {
     const page = await openCard();
-    const cost = /after that the next message reads (.+?) from scratch/.exec(said(page.markup()))?.[1];
+    const cost = /a late reply re-reads (.+?\))/.exec(said(page.markup()))?.[1];
 
     expect({ cost, tooltips: popovers(page.markup()) }).toEqual({ cost: '100,000 tokens (~$0.60)', tooltips: [] });
   });

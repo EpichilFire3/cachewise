@@ -6,7 +6,7 @@ import { buttonInCell, buttonWith, detailMarkup, liveMarkup, sessionsMarkup } fr
 // ui-revision Behaviour 5 and 6 (ticket #48). Buttons come in three kinds by class name on a button
 // element (bundle seam): primary (the class primary, filled), secondary (no kind class, outlined) and
 // quiet (the class quiet, text only, accent colour). Cancel notify is not primary (L1 Behaviour 18,
-// ticket #82); Check plan usage and table sort headers are quiet; no panel holds more than one primary button. The select, number input
+// ticket #82); Plan usage is secondary (Behaviour 40, ticket #98); table sort headers are quiet; no panel holds more than one primary button. The select, number input
 // and checkbox have the secondary button's font, font size, border colour and corner radius. The theme's
 // stylesheet is read as rules and matched against the rendered markup; the cascade is read in file
 // order, the last value winning (ledger Ruling R3-9).
@@ -68,11 +68,11 @@ function buttonReading(markup: string, phrase: string): El {
 }
 
 describe('button roles', () => {
-  // Spec L1 Behaviour 30 (ticket #81): Check plan usage is a quiet button.
-  const roles: { name: string; kind: string; el: () => El }[] = [{ name: 'Check plan usage', kind: 'quiet', el: () => buttonWith(liveMarkup(), 'check plan usage') }];
+  // Spec Behaviour 40 (ticket #98): "Plan usage is a secondary button"; the secondary kind carries no kind class.
+  it('draws Plan usage as a secondary button', () => {
+    const button = buttonWith(liveMarkup(), 'plan usage');
 
-  it.each(roles)('marks $name as $kind', ({ kind, el }) => {
-    expect(el().classes).toContain(kind);
+    expect({ tag: button.tag, kinds: button.classes.filter((c) => c === 'primary' || c === 'quiet') }).toEqual({ tag: 'button', kinds: [] });
   });
 
   // Spec L1 Behaviour 18 (ticket #82): the pending notify's button reads "Cancel", is named "Cancel notify"

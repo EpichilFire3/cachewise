@@ -8,11 +8,11 @@ import { MIN } from './replayFixtures';
 import { popovers, renderSeeded, withoutPopovers } from './screens';
 import { attrOf, classesIn, declared, elementAt, inMedia, rules, unconditional, type Rule } from './theme';
 
-// Spec Behaviour 12 to 16, Failure 32 and the inline-style constraint: each live card shows one meter
-// between its lead and its time row (spec L1 Behaviour 12), role "meter", minimum 0, maximum 100, value warmth x 100
+// Spec Behaviour 12 to 16 and the inline-style constraint, and Behaviour 35 of ticket #98: a Warm live card shows one
+// meter under its countdown, role "meter", minimum 0, maximum 100, value warmth x 100
 // rounded, label "cache warmth", its length as one inline custom property, a value text "<n>% of the
-// <window> window left; expires at <HH:MM>"; an empty track with value 0 and no fill (Ruling 9) on a cold or expired card; subagent
-// run lines carry no meter. The meter's rules in the theme's stylesheet glide its length over one
+// <window> window left; expires at <HH:MM>"; a Working card and a Cold one have none; helper
+// runs carry no meter. The meter's rules in the theme's stylesheet glide its length over one
 // second, not under prefers-reduced-motion: reduce, and lay the heat ramp along the track (Ruling 11).
 // The card's last request is at T0; a 5-minute write expires at T0 + 5 min, a 1-hour write at T0 + 1 h.
 
@@ -55,15 +55,16 @@ function meterOf(markup: string): string {
 const HALF = T0 + 150 * SEC;
 
 describe('warmth meter markup', () => {
-  const states: { state: string; stop: string }[] = [
-    { state: 'working', stop: 'tool_use' },
-    { state: 'waiting', stop: 'end_turn' },
+  // Behaviour 35: "while Warm, the meter".
+  const states: { state: string; stop: string; count: number }[] = [
+    { state: 'Working', stop: 'tool_use', count: 0 },
+    { state: 'Warm', stop: 'end_turn', count: 1 },
   ];
 
-  it.each(states)('draws exactly one meter on a $state card with two subagent runs', ({ stop }) => {
+  it.each(states)('draws $count meters on a $state card with two helper runs', ({ stop, count }) => {
     const markup = render(cardOf(stop, WAKE_5M, HALF), HALF);
 
-    expect(meters(markup)).toHaveLength(1);
+    expect(meters(markup)).toHaveLength(count);
   });
 
   it('exposes the meter with minimum 0, maximum 100, value 50 and the label cache warmth', () => {
@@ -77,11 +78,11 @@ describe('warmth meter markup', () => {
     }).toEqual({ min: '0', max: '100', now: '50', label: 'cache warmth' });
   });
 
-  // Spec L1 Behaviour 12 (ticket #81): the lead opens with "Reply by" (Behaviour 2); at HALF the time row counts down from 2:30.
-  it('places the meter after the lead sentence and before the time row', () => {
+  // Behaviour 35: "top to bottom", the name, the row with the countdown, then the meter; at HALF the countdown reads 2:30.
+  it('places the meter after the name and the countdown', () => {
     const shown = withoutPopovers(render(cardOf('end_turn', WAKE_5M, HALF), HALF)).toLowerCase();
 
-    const positions = [shown.search(/<h[1-6]\b/), shown.indexOf('reply by'), shown.indexOf(meterOf(shown)), shown.indexOf('2:30')];
+    const positions = [shown.search(/<h[1-6]\b/), shown.indexOf('2:30'), shown.search(/\srole="meter"/)];
 
     expect({ found: positions.every((p) => p >= 0), ordered: [...positions].sort((a, b) => a - b) }).toEqual({ found: true, ordered: positions });
   });
@@ -130,23 +131,14 @@ describe('warmth meter markup', () => {
     }).toEqual({ value: true, tooltips: [] });
   });
 
-  // Failure 32: a cold card, and a card whose expiry passed after it was built (the clock ticked on).
+  // Behaviour 35: "A Cold card has no meter". A cold card, and a card whose expiry passed after it was built (the clock ticked on).
   const empty: { name: string; stop: string; builtAt: number; now: number }[] = [
     { name: 'a cold card', stop: 'end_turn', builtAt: T0 + 6 * MIN, now: T0 + 6 * MIN },
-    { name: 'a working card whose expiry has passed', stop: 'tool_use', builtAt: T0 + 4 * MIN, now: T0 + 6 * MIN },
+    { name: 'a warm card whose expiry has passed', stop: 'end_turn', builtAt: T0 + 4 * MIN, now: T0 + 6 * MIN },
   ];
 
-  it.each(empty)('publishes value 0 on $name', ({ stop, builtAt, now }) => {
-    const meter = meterOf(render(cardOf(stop, WAKE_5M, builtAt), now));
-
-    expect(attrOf(meter, 'aria-valuenow')).toBe('0');
-  });
-
-  it.each(empty)('draws no fill on $name', ({ stop, builtAt, now }) => {
-    const meter = meterOf(render(cardOf(stop, WAKE_5M, builtAt), now));
-    const length = /^\s*--[\w-]+\s*:\s*([^;]+)/.exec(attrOf(meter, 'style') ?? '')?.[1]?.trim();
-
-    expect(length).toMatch(/^0(\.0+)?(%|px|rem)?$/);
+  it.each(empty)('draws no meter on $name', ({ stop, builtAt, now }) => {
+    expect(meters(render(cardOf(stop, WAKE_5M, builtAt), now))).toEqual([]);
   });
 });
 

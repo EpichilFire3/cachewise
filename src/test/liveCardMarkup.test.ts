@@ -1,23 +1,26 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
-import { historyLine } from '../core/liveSentence';
 import { LiveCard } from '../ui/components/LiveCard';
 import { withClass } from './continueFixtures';
 import { humanPrompt, HOUR, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
 import { popovers } from './screens';
-import { said } from './statementText';
+import { costOfRow, said, tableHeaded } from './statementText';
 
-// Spec Behaviour 24, 25 and 30, and spec L1 Behaviour 2 and 8 to 10: the card's state words, warmth countdown,
-// pending notify with a cancel button, wake costs, lead and history line. The clock the card ticks from is pinned to the
-// `now` the card was built at. Price: $3 per million, C = 100,000, 1-hour window: now $0.03, after
-// expiry $0.60, penalty $0.57.
+// Spec Behaviour 35 to 37 and 39 (ticket #98): the card's state words, warmth countdown, pending warning with a cancel
+// button, costs and sentence. The clock the card ticks from is pinned to the `now` the card was built at. The request is
+// at T0 (10:00 UTC). Price: $3 per million, C = 100,000, 1-hour window: now $0.03, after expiry (11:00) $0.60.
+
+beforeEach(() => {
+  vi.stubEnv('TZ', 'UTC');
+});
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -62,18 +65,18 @@ describe('LiveCard markup', () => {
     expect(textOf(render(cardAt('end_turn', now), now))).toContain('cold since');
   });
 
-  // AC1 with Ruling 1: 58 minutes left reads as minutes and seconds.
+  // AC1 with Ruling 1: 58 minutes left reads as minutes and seconds. Behaviour 35: the countdown is there "while Warm".
   it('counts down 58:00 two minutes after a 1-hour write', () => {
-    const card = cardAt('tool_use', WORKING_NOW);
+    const card = cardAt('end_turn', WORKING_NOW);
 
     expect(textOf(render(card, WORKING_NOW))).toContain('58:00');
   });
 
-  // Behaviour 30 quotes "notify in 3:40".
-  it('shows notify in 3:40 under the countdown', () => {
-    const card = cardAt('end_turn', WORKING_NOW, NO_ADVICE, { 'sess-1': WORKING_NOW + 3 * MIN + 40 * SEC });
+  // Behaviour 37 quotes "Warning at <HH:MM>"; the notify is due at 10:06.
+  it('shows Warning at 10:06 for a notify due then', () => {
+    const card = cardAt('end_turn', WORKING_NOW, NO_ADVICE, { 'sess-1': T0 + 6 * MIN });
 
-    expect(textOf(render(card, WORKING_NOW))).toContain('notify in 3:40');
+    expect(said(render(card, WORKING_NOW))).toContain('warning at 10:06');
   });
 
   it('shows a cancel button beside a pending notify', () => {
@@ -84,48 +87,34 @@ describe('LiveCard markup', () => {
     expect(buttons.some((b) => b.includes('cancel'))).toBe(true);
   });
 
-  it('shows the wake cost now, after expiry and the penalty to the cent', () => {
-    const card = cardAt('end_turn', WORKING_NOW);
+  // Behaviour 39: the rows "Reply now" and "Reply after <HH:MM>" of the cost table.
+  it('shows the cost of a reply now and of one after the window ends, to the cent', () => {
+    const table = tableHeaded(render(cardAt('end_turn', WORKING_NOW), WORKING_NOW), /^when$/);
 
-    const text = textOf(render(card, WORKING_NOW));
-
-    expect(['$0.03', '$0.60', '$0.57'].filter((v) => !text.includes(v))).toEqual([]);
+    expect({ now: costOfRow(table, 'reply now').cost, after: costOfRow(table, 'reply after 11:00').cost }).toEqual({ now: '~$0.03', after: '~$0.60' });
   });
 
   // Spec ui-declutter Behaviour 6 and Failure 4 (ticket #93): a tooltip holds no price, formula or advice; at a confirmed
-  // price it holds the exact token count only. A history sentence and a caption are not triggers.
+  // price it holds the exact token count only.
   it.each([{ counted: 29 }, { counted: 30 }])('holds an exact token count and nothing else in every tooltip, at $counted counted breaks', ({ counted }) => {
     const tooltips = popovers(render(cardAt('end_turn', WORKING_NOW, gateOf(counted)), WORKING_NOW));
 
     expect({ any: tooltips.length > 0, other: tooltips.filter((text) => !/^\d[\d,]* tokens\.$/.test(text)) }).toEqual({ any: true, other: [] });
   });
 
-  // Spec L1 Behaviour 2 (ticket #81) quotes "Reply by <T> to stay warm. After that the next message reads <the cost>
-  // from scratch."; the cost is the one after expiry, $0.60. Each break count gives the same lead.
-  it.each([{ counted: 29 }, { counted: 30 }])('leads a waiting, warm card with the reply time and the cost after it, at $counted counted breaks', ({ counted }) => {
+  // Behaviour 36 quotes "Warm until <HH:MM>. A late reply re-reads <T> tokens (<estimate>)."; the cost is the one after
+  // expiry, $0.60. Each break count gives the same sentence.
+  it.each([{ counted: 29 }, { counted: 30 }])('says until when a waiting card is warm and the cost of a late reply, at $counted counted breaks', ({ counted }) => {
     const card = cardAt('end_turn', WORKING_NOW, gateOf(counted));
 
-    const text = said(render(card, WORKING_NOW));
-
-    expect(text).toMatch(
-      /reply by \d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)? to stay warm\. after that the next message reads (?:(?! from scratch).)*\$0\.60(?!\d)(?:(?! from scratch).)* from scratch\./,
-    );
+    expect(said(render(card, WORKING_NOW))).toContain('warm until 11:00. a late reply re-reads 100k tokens (~$0.60).');
   });
 
-  // Spec L1 Behaviour 8 and 9: 30 or more counted breaks give the history sentence, fewer the caption.
-  const lineRows: { counted: number; kind: 'sentence' | 'caption' }[] = [
-    { counted: 29, kind: 'caption' },
-    { counted: 30, kind: 'sentence' },
-  ];
-
-  it.each(lineRows)('shows the history $kind at $counted counted breaks', ({ counted, kind }) => {
+  // Behaviour 36: "The card has no sentence about the person's history of breaks."
+  it.each([{ counted: 29 }, { counted: 30 }])('says nothing of the breaks at $counted counted breaks', ({ counted }) => {
     const card = cardAt('end_turn', WORKING_NOW, gateOf(counted));
-    const line = historyLine(card, WORKING_NOW);
-    if (line === null) throw new Error('a waiting, warm, priced card has no history line');
 
-    const text = said(render(card, WORKING_NOW));
-
-    expect({ kind: line.kind, shown: text.includes(said(`${line.before}${line.figure}${line.after}`)) }).toEqual({ kind, shown: true });
+    expect(said(render(card, WORKING_NOW)).match(/\bbreaks?\b|\byour history\b/g) ?? []).toEqual([]);
   });
 
   // Spec L1 Behaviour 10: the "calculator only" badge no longer exists. Popovers are read too.
