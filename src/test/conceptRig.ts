@@ -6,7 +6,7 @@ import { SceneStage } from '../ui/components/SceneStage';
 import type { Route } from '../ui/lib/route';
 import { settle } from './detailsRig';
 import { type ModePage, openMode, type StorageSetup } from './displayModeRig';
-import { clickOn, elementsIn, type FakeElement, type FakeEvent, focusOnto, pressKey } from './fakePage';
+import { clickOn, elementsIn, FakeElement, type FakeEvent, focusOnto, pressKey } from './fakePage';
 import { textIn, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
@@ -316,6 +316,133 @@ export function openConcept({ scene, storage = { kind: 'working' }, reduced = fa
     },
     [],
   );
+}
+
+/** The six segments of the progress track and the six entries of the scene list, each in document order. */
+export interface SceneControls {
+  track: FakeElement[];
+  list: FakeElement[];
+}
+
+/** Whether the element or one around it is inert, so nothing in it responds. */
+function isInert(element: FakeElement): boolean {
+  for (let node: FakeElement['parentNode'] = element; node !== null; node = node.parentNode) {
+    if (node instanceof FakeElement && node.hasAttribute('inert')) return true;
+  }
+  return false;
+}
+
+/**
+ * The controls that pick a scene. The spec names no label for a segment, so they are found by what it does say: on
+ * the Concept screen, besides Play, Back, Next and the Today line's link, a person can press six segments and six
+ * titles. The six whose text holds the titles are the list.
+ */
+export function sceneControlsIn(page: ModePage): SceneControls {
+  const play = controlIn(page, PLAY).element;
+  const titles = SCENES.map(({ title }) => title);
+  const screen = elementsIn(page.root)
+    .filter((e) => e.contains(play) && [TITLE, 'Today:', ...titles].every((words) => e.textContent.includes(words)))
+    .at(-1);
+  if (screen === undefined) throw new Error('no element holds the title, the player, the six scene titles and the Today line');
+  const isTransport = (e: FakeElement): boolean =>
+    [e.textContent, e.getAttribute('aria-label') ?? ''].some((name) => [PLAY, STEP.Back, STEP.Next].some((word) => word.test(name.trim())));
+  const picks = elementsIn(screen).filter((e) => {
+    if (e.hasAttribute('disabled') || isInert(e)) return false;
+    if (e.nodeName === 'A') return (e.getAttribute('href') ?? '').startsWith('#/concept/');
+    return (e.nodeName === 'BUTTON' || ['button', 'tab', 'link'].includes(e.getAttribute('role') ?? '')) && !isTransport(e);
+  });
+  if (picks.length !== 12) throw new Error(`the screen has ${picks.length} controls that pick a scene, not six segments and six titles`);
+  const [first, last] = [picks.slice(0, 6), picks.slice(6)];
+  const isList = (six: FakeElement[]): boolean => six.every((e, k) => e.textContent.includes(titles[k] ?? TITLE));
+  if (isList(last)) return { track: first, list: last };
+  if (isList(first)) return { track: last, list: first };
+  throw new Error('no six controls in a row show the six titles in order');
+}
+
+/** The list item around a title's control, or the control itself where there is none. */
+export function entryOf(control: FakeElement): FakeElement {
+  for (let node = control.parentNode; node !== null; node = node.parentNode) {
+    if (node instanceof FakeElement && node.nodeName === 'LI') return node;
+  }
+  return control;
+}
+
+const ORIGIN = 'http://127.0.0.1:4179/';
+
+/** The page's address as a browser keeps it: a new hash is told to the window, a history call is not. */
+function fakeAddress(start: string): { hash: string } {
+  let hash = start;
+  const move = (url: string, isTold: boolean): void => {
+    const next = new URL(url, `${ORIGIN}${hash}`).hash;
+    if (next === hash) return;
+    hash = next;
+    const win = globalThis as unknown as { dispatchEvent?: (event: Event) => boolean };
+    if (isTold) queueMicrotask(() => win.dispatchEvent?.(new Event('hashchange')));
+  };
+  const address = {
+    origin: 'http://127.0.0.1:4179',
+    pathname: '/',
+    search: '',
+    get hash(): string {
+      return hash;
+    },
+    set hash(value: string) {
+      move(`#${value.replace(/^#/, '')}`, true);
+    },
+    get href(): string {
+      return `${ORIGIN}${hash}`;
+    },
+    set href(value: string) {
+      move(value, true);
+    },
+    assign: (url: string | URL) => move(String(url), true),
+    replace: (url: string | URL) => move(String(url), true),
+  };
+  const write = (_state: unknown, _title: string, url?: string | URL | null): void => {
+    if (url !== undefined && url !== null) move(String(url), false);
+  };
+  vi.stubGlobal('location', address);
+  vi.stubGlobal('history', { state: null, length: 1, pushState: write, replaceState: write });
+  return address;
+}
+
+export interface AppPlayer extends Player {
+  /** The fragment of the page's address. */
+  hash: () => string;
+  /** Clicks a segment of the track or a title of the list, 0 first; an uncancelled click on a link follows it. */
+  pick: (from: keyof SceneControls, place: number) => Promise<void>;
+}
+
+/** The whole App opened at a fragment, with every screen's data seeded; the caller removes the temporary folders. */
+export async function openApp(fragment: string, { storage = { kind: 'working' }, reduced = false }: Pick<PlayerOptions, 'storage' | 'reduced'> = {}): Promise<AppPlayer> {
+  const held: { address: { hash: string } } = { address: { hash: '' } };
+  const player = await mountPlayer(
+    storage,
+    reduced,
+    async () => {
+      held.address = fakeAddress(fragment);
+      return createElement((await import('../ui/App')).App);
+    },
+    await screenData(),
+  );
+  return {
+    ...player,
+    hash: () => held.address.hash,
+    pick: async (from, place) => {
+      const control = sceneControlsIn(player.page)[from][place];
+      const page = control?.ownerDocument;
+      if (control === undefined || page === null || page === undefined) throw new Error(`the ${from} has no control ${place}`);
+      const clicks: FakeEvent[] = [];
+      const keep = (event: FakeEvent): void => {
+        clicks.push(event);
+      };
+      page.addEventListener('click', keep);
+      clickOn(control);
+      page.removeEventListener('click', keep);
+      if (control.nodeName === 'A' && !clicks.some((event) => event.defaultPrevented)) held.address.hash = control.getAttribute('href') ?? '';
+      await settle();
+    },
+  };
 }
 
 export interface ShellPlayer extends Player {
