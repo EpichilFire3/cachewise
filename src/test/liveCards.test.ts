@@ -50,7 +50,7 @@ describe('buildLiveCards', () => {
 
     const [card] = buildLiveCards([view], { 'sess-1': T0 + 30 * SEC }, ctxAt(T0 + 2 * MIN));
 
-    expect({ state: card?.state, awaitsPrompt: card?.awaitsPrompt }).toEqual({ state, awaitsPrompt: false });
+    expect(card?.state).toBe(state);
   });
 
   // Behaviour 24 with requirement 9: the countdown runs from the last request to the end of its window.

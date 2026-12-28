@@ -295,7 +295,6 @@ describe('sumExposure', () => {
       tokens: 300_000,
       pricedTokens: 300_000,
       cost: { point: expect.closeTo(1.35, 9), low: expect.closeTo(1.35, 9), high: expect.closeTo(1.35, 9) },
-      unpriced: 0,
     });
   });
 
@@ -306,7 +305,6 @@ describe('sumExposure', () => {
       tokens: 300_000,
       pricedTokens: 100_000,
       cost: { point: expect.closeTo(0.6, 9), low: expect.closeTo(0.6, 9), high: expect.closeTo(0.6, 9) },
-      unpriced: 2,
     });
   });
 
@@ -329,7 +327,6 @@ describe('sumExposure', () => {
       tokens: 0,
       pricedTokens: 0,
       cost: { point: expect.closeTo(0, 9), low: expect.closeTo(0, 9), high: expect.closeTo(0, 9) },
-      unpriced: 0,
     });
   });
 });

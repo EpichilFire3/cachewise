@@ -51,7 +51,8 @@ function cardOf(stop: string, now: number, patch: Partial<Card> = {}, usage: Usa
   return { ...card, title: 'Juliet', projectPath: '/home/u/work/orrery', ...patch };
 }
 
-const render = (card: Card, now: number): string => renderSeeded([], createElement(LiveCard, { card }), now);
+// Reopen waits until the client is known, which the card reads from what GET /api/continue serves.
+const render = (card: Card, now: number): string => renderSeeded([[['continue'], responseOf([])]], createElement(LiveCard, { card }), now);
 
 const warm = (patch: Partial<Card> = {}): string => render(cardOf('end_turn', NOW, patch), NOW);
 const cold = (patch: Partial<Card> = {}): string => render(cardOf('end_turn', COLD_NOW, patch), COLD_NOW);

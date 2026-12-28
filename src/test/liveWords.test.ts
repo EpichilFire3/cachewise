@@ -1,10 +1,12 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveCard as Card } from '../core/live';
+import type { ContinueResponse } from '../server/app';
 import type { LiveResponse } from '../server/liveRoutes';
 import { LiveCard } from '../ui/components/LiveCard';
 import { Live } from '../ui/screens/Live';
 import { Shell } from '../ui/Shell';
+import { responseOf } from './continueFixtures';
 import { closeDemos, demoApp } from './demoRig';
 import { headings } from './homeRig';
 import { HOUR, removeTempDirs, SEC, T0 } from './jsonl';
@@ -27,14 +29,17 @@ afterEach(async () => {
 
 const countWords = (text: string): number => text.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
 
-const liveMarkup = (response: LiveResponse): string => renderSeeded([[['live'], response]], createElement(Live), NOW);
+// No session is known to have run in VS Code, so a card's Reopen has its Terminal form once this is served.
+const NO_SESSIONS: [string[], ContinueResponse] = [['continue'], responseOf([])];
+
+const liveMarkup = (response: LiveResponse): string => renderSeeded([[['live'], response], NO_SESSIONS], createElement(Live), NOW);
 
 // Behaviour 8's line and its link, which every screen with a dollar figure carries once: not words of the intro.
 const COSTS_LINE = 'Costs are estimates at API prices. How costs are estimated';
 
 describe('the intro of Live', () => {
   it('has at most 12 visible words between the page title and the next heading', () => {
-    const markup = visibleMarkup(renderSeeded([[['live'], liveResponse([WAITING])]], createElement(Shell, { route: { name: 'live' } }), NOW));
+    const markup = visibleMarkup(renderSeeded([[['live'], liveResponse([WAITING])], NO_SESSIONS], createElement(Shell, { route: { name: 'live' } }), NOW));
     const all = headings(markup);
     const title = all.findIndex(({ level }) => level === 'h1');
     const intro = markup.slice(all[title]?.to ?? 0, all[title + 1]?.from ?? markup.length);
@@ -56,7 +61,7 @@ describe('the words of a demo card with its disclosure closed', () => {
     const { app } = await demoApp(LIVE_NOW);
     const waiting = (await liveOf(app)).cards.filter((card) => card.state === 'waiting');
 
-    const cards = waiting.map((card) => textIn(visibleMarkup(renderSeeded([], createElement(LiveCard, { card }), LIVE_NOW + after))));
+    const cards = waiting.map((card) => textIn(visibleMarkup(renderSeeded([NO_SESSIONS], createElement(LiveCard, { card }), LIVE_NOW + after))));
 
     // The resume command shows that Reopen has its Terminal form.
     const drawn = cards.filter((text) => text.toLowerCase().includes(opens) && text.includes('--resume'));
