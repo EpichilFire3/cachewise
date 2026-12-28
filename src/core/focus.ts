@@ -7,7 +7,7 @@ interface Origin {
   isVsCode: boolean;
 }
 
-const VSCODE_ENTRYPOINT = 'claude-vscode';
+export const VSCODE_ENTRYPOINT = 'claude-vscode';
 
 /** The first entries that name a folder and an entrypoint; a log with neither reads as no folder, not from VS Code. */
 export function sessionOrigin(text: string): Origin {
