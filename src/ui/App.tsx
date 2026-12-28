@@ -9,8 +9,9 @@ export function App() {
   const title = routeTitle(route);
   useLiveStream();
   useEffect(() => {
-    document.title = title;
-  }, [title]);
+    // A session's page is titled by its name, which only that page has loaded.
+    if (route.name !== 'session') document.title = title;
+  }, [route.name, title]);
 
   return <Shell route={route} />;
 }

@@ -11,7 +11,9 @@ import { Icon } from './Icon';
 import { MarkButton } from './MarkButton';
 import { NameField } from './NameField';
 import { Sentence } from './Sentence';
+import { OverflowMenu } from './OverflowMenu';
 import { NameTip } from './SessionTips';
+import { StateChip } from './StateChip';
 import { Tip } from './Tip';
 
 /** The working of the context size: the three kinds of input token it adds up, and what is not in it. */
@@ -80,6 +82,8 @@ interface ContinueCardProps {
 export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDropped }: ContinueCardProps) {
   const now = useNow();
   const [isNaming, setNaming] = useState(false);
+  // The button a moved or renamed card hands the focus back to: the menu's, or on the shelf the one pressed.
+  const menuButton = useRef<HTMLButtonElement>(null);
   const pinButton = useRef<HTMLButtonElement>(null);
   const dropButton = useRef<HTMLButtonElement>(null);
   const nameButton = useRef<HTMLButtonElement>(null);
@@ -92,7 +96,7 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
   const target = focus && (focus.pinned === null || focus.pinned === isPinned(session)) ? focus.button : null;
   useEffect(() => {
     if (target === null) return;
-    (target === 'pin' ? pinButton : dropButton).current?.focus();
+    (menuButton.current ?? (target === 'pin' ? pinButton : dropButton).current)?.focus();
     onFocused();
   }, [target, onFocused]);
 
@@ -100,8 +104,48 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
   useEffect(() => {
     if (isNaming || !isNameClosed.current) return;
     isNameClosed.current = false;
-    nameButton.current?.focus();
+    (menuButton.current ?? nameButton.current)?.focus();
   }, [isNaming]);
+
+  /** Name, Pin and Drop; `done` closes the menu they are in once a press has taken effect. */
+  const actions = (done: () => void) => (
+    <>
+      {!isNaming && (
+        <button
+          type="button"
+          ref={nameButton}
+          onClick={() => {
+            done();
+            setNaming(true);
+          }}
+        >
+          Name
+        </button>
+      )}{' '}
+      <MarkButton
+        ref={pinButton}
+        ids={[session.id]}
+        change={{ pinned: !isPinned(session) }}
+        onSaved={() => {
+          done();
+          onMoved();
+        }}
+      >
+        {isStale ? 'Keep' : isPinned(session) ? 'Unpin' : 'Pin'}
+      </MarkButton>{' '}
+      <MarkButton
+        ref={dropButton}
+        ids={[session.id]}
+        change={{ dropped: true }}
+        onSaved={() => {
+          done();
+          onDropped();
+        }}
+      >
+        Drop
+      </MarkButton>
+    </>
+  );
 
   return (
     <article className="card continue-card">
@@ -110,16 +154,16 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
           <a href={routeFragment({ name: 'session', id: session.id })}>{markedName(session)}</a>
         </h3>
         <NameTip session={session} />
-        {isWarm ? (
-          <a className="badge state-waiting" href={routeFragment({ name: 'live' })}>
-            warm, {formatCountdown(session.expiresAt - now)} left
-          </a>
-        ) : (
-          <span className="badge state-cold">cold</span>
-        )}
+        <StateChip state={isWarm ? 'waiting' : 'cold'} />
+        {isWarm && <small>{formatCountdown(session.expiresAt - now)} left</small>}
         <Tip tip={countdownTip} of="cache window">
           <Icon name="info" label="about the cache window" />
         </Tip>
+        {!isStale && (
+          <OverflowMenu ref={menuButton} label={`More actions for ${markedName(session)}`}>
+            {actions}
+          </OverflowMenu>
+        )}
       </div>
       <Sentence>
         <small>
@@ -134,8 +178,8 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
       </Sentence>
       {isStale && <p>Keep or drop?</p>}
       <CopyResume session={session} />
-      <p>
-        {isNaming ? (
+      {isNaming && (
+        <p>
           <NameField
             session={session}
             onClose={() => {
@@ -143,18 +187,9 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
               setNaming(false);
             }}
           />
-        ) : (
-          <button type="button" ref={nameButton} onClick={() => setNaming(true)}>
-            Name
-          </button>
-        )}{' '}
-        <MarkButton ref={pinButton} ids={[session.id]} change={{ pinned: !isPinned(session) }} onSaved={onMoved}>
-          {isStale ? 'Keep' : isPinned(session) ? 'Unpin' : 'Pin'}
-        </MarkButton>{' '}
-        <MarkButton ref={dropButton} ids={[session.id]} change={{ dropped: true }} onSaved={onDropped}>
-          Drop
-        </MarkButton>
-      </p>
+        </p>
+      )}
+      {isStale && <p>{actions(() => undefined)}</p>}
     </article>
   );
 }

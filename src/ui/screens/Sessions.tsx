@@ -73,7 +73,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
         <Capped items={rows} cap={ROW_LIMIT}>
           {(shown) => (
             <div className="scroll">
-              <table>
+              <table className="sortable">
                 <thead>
                   <tr>
                     {COLUMNS.map((c) => (
@@ -90,26 +90,26 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                   {shown.map((s) => (
                     <TipRow cols={COLUMNS.length} key={s.id}>
                       <SessionNameCell session={s} onOpen={onOpen} />
-                      <td>
+                      <td data-label="Project">
                         <Tip tip={projectTip(s)}>{s.project}</Tip>
                       </td>
-                      <td className="num">
+                      <td className="num" data-label="Started">
                         {s.startTs === null ? (
                           <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
                         ) : (
                           <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
                         )}
                       </td>
-                      <td className="num">
+                      <td className="num" data-label="Requests">
                         <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
                       </td>
-                      <td className="num">
+                      <td className="num" data-label="Tokens">
                         <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
                       </td>
-                      <td className="num">
+                      <td className="num" data-label="Cost at API prices">
                         <SessionCost session={s} />
                       </td>
-                      <td className="num">
+                      <td className="num" data-label="Subagent runs">
                         <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
                       </td>
                     </TipRow>
@@ -118,10 +118,10 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 <tfoot>
                   <TipRow cols={COLUMNS.length}>
                     <td colSpan={4}>Total</td>
-                    <td className="num">
+                    <td className="num" data-label="Tokens">
                       <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Cost at API prices">
                       <Tip tip={costTip('sum of all the session costs', data.totals.inputs)}>{totalStatement(costTotal(data.totals.cost, data.totals.inputs), { form: 'short' })}</Tip>
                       {data.totals.unpriced > 0 && (
                         <span className="warn">

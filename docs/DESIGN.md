@@ -34,6 +34,9 @@ the second is the dark scheme's.
 | `--cold` | colour | #3b3a98 / #9d9bf0 | text that says a cache is cold |
 | `--warn` | colour | #8f1d1d / #ff6f6f | warnings, and figures that cost more |
 | `--uncached` | colour | #5b6275 / #9aa1b5 | text for uncached or still working |
+| `--warm-tint` | colour | #f4ebe8 / #3b312f | the fill of a Warm state chip |
+| `--cold-tint` | colour | #e2e3f0 / #2e3047 | the fill of a Cold state chip |
+| `--uncached-tint` | colour | #e6e8ed / #2e313e | the fill of a Working state chip |
 | `--heat-0` | colour | #2b2a6b | heat ramp, coldest |
 | `--heat-1` | colour | #7a2a8f | heat ramp |
 | `--heat-2` | colour | #c43a6e | heat ramp |
@@ -59,9 +62,13 @@ bare value there, equal to the property.
 The family is Archivo, then the system sans-serif stack. Code uses the ui-monospace stack. Headings and numeric
 cells are semi-condensed (`font-stretch: 87.5%`). `themeType.test.ts` allows no size outside the five above.
 
+### Controls
+
+A button, a text or number input and a select are `--control` (2rem, 32px) tall with the small type size, and 2.75rem (44px) in Accessible and, for all of them, at 40rem and below. Each has a hover and a pressed style, and a disabled one is at half opacity. An on/off setting is a switch. A state chip is Working, Warm or Cold with its icon, filled with its tint, and is never a link. A disclosure's chevron turns when it opens. Every snippet and command is one code block: OS tabs where the text differs, the target file's name, a copy button, lines that never wrap, at most 20rem tall. Secondary actions of a card sit in an overflow menu. Running text is at most `--measure` (68ch) wide.
+
 ### Layout
 
-The rail shows at 60rem (960px) and above; below that it is a strip across the top. At 40rem (640px) and below the
+The rail shows at 60rem (960px) and above; below that it is a strip across the top whose seven items are one row that scrolls sideways. At 40rem (640px) and below every table is one block of labelled values per row. At 40rem (640px) and below the
 Guide's glossary is one column instead of two. The content column is at most 70rem wide. A line chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
 the panel is narrower; a table scrolls the same way. The ranked bars of Replay ("Which policy is cheapest?") are one drawing per row, as wide as
 the panel with positions as shares of its width, so they fit at any width with text at its normal size and never scroll sideways. A
@@ -88,10 +95,10 @@ ticking sessions.
 | `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it, buttons to name, pin or drop it, and below the list a Stale shelf of sessions idle for two days or more that asks "Keep or drop?" | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
 | `/#/sessions` | All sessions: every past session with its cost, sortable, showing the names you gave and a dropped mark with Undo, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
 | `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: when it went cold, the turn strip, rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
-| `/#/replay` | operate: a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question: zones on a time axis, breaks as dots, notify before cold, the build-up and the value of a ping | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+| `/#/replay` | operate (What-if): a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question: zones on a time axis, breaks as dots, notify before cold, the build-up and the value of a ping | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | display mode, live switches, hook snippets, prices, parse report | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
-| `/#/concept` | persuade: a simulation of saves for local models, in eight captioned beats, with what exists today and what the idea needs; not in the rail | default, walk-away, quicksave, hibernate, hours-pass, continue, restore, fork | walk-away: url /#/concept/walk-away; quicksave: url /#/concept/quicksave; hibernate: url /#/concept/hibernate; hours-pass: url /#/concept/hours-pass; continue: url /#/concept/continue; restore: url /#/concept/restore; fork: url /#/concept/fork |
+| `/#/concept` | persuade: a simulation of saves for local models, in eight captioned beats, with what exists today and what the idea needs | default, walk-away, quicksave, hibernate, hours-pass, continue, restore, fork | walk-away: url /#/concept/walk-away; quicksave: url /#/concept/quicksave; hibernate: url /#/concept/hibernate; hours-pass: url /#/concept/hours-pass; continue: url /#/concept/continue; restore: url /#/concept/restore; fork: url /#/concept/fork |
 | `/#/no-such-page` | the screen for a fragment that names no page: "No such page" and a link to Home | default | |
 
 `error` has no way on purpose. A failed request is retried after 1, 2 and 4 seconds, and the screen says loading

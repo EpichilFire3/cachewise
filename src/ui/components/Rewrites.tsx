@@ -79,9 +79,9 @@ export function Rewrites({ session }: { session: SessionView }) {
           <tbody>
             {rows.map((row, i) => (
               <TipRow cols={6} key={`${row.ts}-${i}`}>
-                <td>{formatTime(row.ts)}</td>
-                <td>{row.conversation}</td>
-                <td>
+                <td data-label="Time">{formatTime(row.ts)}</td>
+                <td data-label="Conversation">{row.conversation}</td>
+                <td data-label="Rewrite cause">
                   {row.rewrite ? (
                     <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} prices={session.prices} />} />
                   ) : (
@@ -91,9 +91,9 @@ export function Rewrites({ session }: { session: SessionView }) {
                     </>
                   )}
                 </td>
-                <td className="num">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
-                <td className="num">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
-                <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
+                <td className="num" data-label="Rewritten tokens">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
+                <td className="num" data-label="Extra cost at API prices">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
+                <td data-label="Copy">{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
               </TipRow>
             ))}
           </tbody>

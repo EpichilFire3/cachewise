@@ -9,7 +9,7 @@ import { NameTip } from './SessionTips';
 export function SessionNameCell({ session, onOpen }: { session: SessionSummary; onOpen: (id: string) => void }) {
   const name = useRef<HTMLButtonElement>(null);
   return (
-    <td>
+    <td data-label="Session">
       <button type="button" ref={name} className="quiet link" onClick={() => onOpen(session.id)}>
         {markedName(session)}
       </button>{' '}
