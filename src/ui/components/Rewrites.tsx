@@ -60,10 +60,11 @@ function adviceLines(rows: RewriteRow[]): { key: string; name: string; advice: s
 
 export function Rewrites({ session }: { session: SessionView }) {
   const rows = rewriteRows(session);
-  if (rows.length === 0) return <p>No rewrites in this session.</p>;
+  if (rows.length === 0) return null;
   const lines = adviceLines(rows);
   return (
-    <>
+    <section className="panel">
+      <h2>Rewrites</h2>
       <div className="scroll">
         <table>
           <thead>
@@ -108,6 +109,6 @@ export function Rewrites({ session }: { session: SessionView }) {
           ))}
         </ul>
       )}
-    </>
+    </section>
   );
 }

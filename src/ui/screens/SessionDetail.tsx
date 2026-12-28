@@ -336,10 +336,7 @@ export function SessionDetail({ id }: { id: string }) {
           )}
         </Sentence>
       </section>
-      <section className="panel">
-        <h2>Rewrites</h2>
-        <Rewrites session={data} />
-      </section>
+      <Rewrites session={data} />
       <section className="panel">
         <h2>Requests</h2>
         <Timelines timelines={data.timelines} prices={data.prices} target={target} />
