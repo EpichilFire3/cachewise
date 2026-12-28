@@ -195,7 +195,6 @@ export function LiveSettings() {
       <ul>
         <li>Needs Claude Code 2.1.251 or later; the miss causes need 2.1.260 or later.</li>
         <li>Reports the main conversation only.</li>
-        <li>Checked in the terminal CLI. The VS Code extension's panel has not been checked.</li>
         <li>Claude Code takes one status line per settings file, so pasting this replaces a status line already there.</li>
       </ul>
       <CodeBlock label="status line snippet" file={SETTINGS_PATH} text={data.statusLineSnippet} canCopy={!demo} />
