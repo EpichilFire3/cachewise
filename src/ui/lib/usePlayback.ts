@@ -23,6 +23,8 @@ function stillStops(from: number, max: number): number[] {
 export interface PlaybackShape {
   length: number;
   stills?: readonly number[];
+  /** A play that is running when the page opens. */
+  isStarted?: boolean;
 }
 
 const TIME_AWAY: PlaybackShape = { length: PLAY_MS };
@@ -31,6 +33,8 @@ interface Playback {
   playing: boolean;
   toggle: () => void;
   pause: () => void;
+  /** Moves the value there and plays on from it, whether or not a play was running. */
+  playFrom: (value: number) => void;
 }
 
 /** Whether pictures are stills only: reduced motion is asked for, or Accessible, which turns animation off whatever the operating system asks (Behaviour 18). */
@@ -41,11 +45,13 @@ export function useStillsOnly(): boolean {
 
 /**
  * Moves a value from where it is to `max` in the shape's time, once. With stills only it steps through the still positions instead.
- * Nothing starts until `toggle` is called. Switching between the two while it plays carries on from where the value stands.
+ * Unless the shape says it is started, nothing starts until `toggle` or `playFrom` is called. Switching between the two while it plays carries on from where the value stands.
  */
 export function usePlayback(value: number, max: number, setValue: (value: number) => void, shape: PlaybackShape = TIME_AWAY): Playback {
   const reduced = useStillsOnly();
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(shape.isStarted ?? false);
+  // Counts the calls of playFrom, so a play already running starts again from the new value.
+  const [run, setRun] = useState(0);
   const { length, stills } = shape;
   // Where the value stands, read when a play starts or its kind changes, so the frames that move the value do not restart it.
   const standing = useRef(value);
@@ -83,7 +89,7 @@ export function usePlayback(value: number, max: number, setValue: (value: number
       else done();
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, max, reduced, setValue, length, stills]);
+  }, [playing, run, max, reduced, setValue, length, stills]);
 
   function toggle() {
     if (playing) {
@@ -95,5 +101,12 @@ export function usePlayback(value: number, max: number, setValue: (value: number
     setPlaying(true);
   }
 
-  return { playing, toggle, pause: () => setPlaying(false) };
+  function playFrom(next: number) {
+    origin.current = next;
+    setValue(next);
+    setRun((n) => n + 1);
+    setPlaying(true);
+  }
+
+  return { playing, toggle, pause: () => setPlaying(false), playFrom };
 }

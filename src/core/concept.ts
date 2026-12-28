@@ -1,215 +1,255 @@
-// Pure: the concept walkthrough's story as data, and the whole picture at any moment of it (spec Behaviour 7 to 13).
+// Pure: the concept's six scenes as data, and the whole stage at any moment of one (spec Behaviour 71 to 79).
 import { formatCountdown } from './wording';
 
 export const CONCEPT_TITLE = 'If your agent managed its cache';
-export const SIMULATION_LABEL = 'Simulation: nothing here is measured or running';
-export const MADE_UP_NOTE = 'The names, times and sizes are made up to illustrate it.';
+export const BANNER = 'Illustration only. None of this exists yet.';
 
 const SECOND = 1000;
-/** Every change a beat draws is complete this long before the beat ends, so its still shows the finished picture. */
-const SETTLE_MS = 500;
-/** A beat's still is its last moment: this long before the next beat starts. */
-const BEFORE_NEXT_MS = 100;
-const FUSE_SECONDS = 300;
-/** The fuse stands at 2:30 in Walk away's still: halfway. */
-const FUSE_STILL_SHARE = 0.5;
-const SAVING_MS = 2 * SECOND;
-const SAVING_TURNS = 2;
+const MINUTE = 60 * SECOND;
+/** The share of a step the pointer takes to reach its button; it presses in what is left after PRESS_AT. */
+const REACH_BY = 0.6;
+const PRESS_AT = 0.75;
 
-const SESSION_NAME = 'refactor-auth';
-const MODEL = 'local-8B-q4';
-/** Slots the memory bar is measured in, so it is never completely full. */
-const MEMORY_SESSIONS = 4;
-/** Tokens the disk bar is measured in, so it is never completely full. */
-const DISK_TOKENS = 240_000;
+export type SceneId = 'save' | 'keep-warm' | 'flush' | 'auto-flush' | 'auto' | 'clean-history';
 
-const at = (hours: number, minutes: number): number => hours * 60 + minutes;
+/** The mock buttons the drawn pointer presses. */
+export type Target = 'save' | 'keep-warm' | 'flush' | 'auto';
 
-// Each beat's clock is in minutes of the day, from where it starts to where it settles.
-const DEFINITIONS = [
-  { id: 'working', name: 'Working', seconds: 4, clock: [at(13, 58), at(14, 2)], caption: 'You and the agent are working. The model holds the session in memory, so each turn is quick.' },
-  { id: 'walk-away', name: 'Walk away', seconds: 6, clock: [at(14, 2), at(14, 7)], caption: 'The agent stops and you walk away. A fuse lights: quicksave, then hibernate in 5:00.' },
-  { id: 'quicksave', name: 'Quicksave', seconds: 4, clock: [at(14, 7), at(14, 7)], caption: 'You did not come back, so a quicksave writes the session to disk.' },
-  { id: 'hibernate', name: 'Hibernate', seconds: 5, clock: [at(14, 7), at(14, 8)], caption: 'Hibernate: the memory is freed, and the session now lives only on disk.' },
-  { id: 'hours-pass', name: 'Hours pass', seconds: 4, clock: [at(14, 8), at(17, 40)], caption: 'Hours pass. Nothing runs, and nothing is lost.' },
-  { id: 'continue', name: 'Continue', seconds: 8, clock: [at(17, 40), at(17, 40)], caption: 'You come back to a Continue screen. Each save says what it costs to wake.' },
-  { id: 'restore', name: 'Restore', seconds: 4, clock: [at(17, 40), at(17, 40)], caption: 'Restore: the save loads in seconds, and the session is warm again.' },
-  { id: 'fork', name: 'Fork', seconds: 5, clock: [at(17, 40), at(17, 40)], caption: 'Fork: a second session starts from the same save, to try another approach.' },
-] as const;
-
-export type BeatId = (typeof DEFINITIONS)[number]['id'];
-
-export interface Beat {
-  id: BeatId;
-  name: string;
-  caption: string;
-  /** Milliseconds into the story where the beat's first moment is, and where the next beat's is. */
-  start: number;
-  end: number;
-  clock: readonly [from: number, to: number];
-}
-
-export const BEATS: readonly Beat[] = DEFINITIONS.map((definition, i) => {
-  const start = DEFINITIONS.slice(0, i).reduce((sum, { seconds }) => sum + seconds * SECOND, 0);
-  return { ...definition, start, end: start + definition.seconds * SECOND };
-});
-
-export const BEAT_IDS: readonly BeatId[] = DEFINITIONS.map(({ id }) => id);
-export const LAST_BEAT = BEATS.length - 1;
-export const STORY_MS = BEATS.reduce((sum, beat) => sum + (beat.end - beat.start), 0);
-
-export function beatOf(index: number): Beat {
-  const beat = BEATS[Math.min(Math.max(index, 0), LAST_BEAT)];
-  if (!beat) throw new Error('the story has no beats');
-  return beat;
-}
-
-/** The beat a moment belongs to: from its first moment up to, and not including, the next beat's. */
-export const beatIndexAt = (ms: number): number => Math.max(0, BEATS.findLastIndex((beat) => beat.start <= ms));
-
-/** The share of a beat's change that has happened: 0 at its first moment, 1 from half a second before it ends. */
-const progress = (beat: Beat, ms: number): number => Math.min(1, Math.max(0, (ms - beat.start) / (beat.end - beat.start - SETTLE_MS)));
-
-/** The one moment that stands for a beat: the first for Working, the fuse at 2:30 for Walk away, the story's end for Fork, and the end of the others. */
-export function stillOf(index: number): number {
-  const beat = beatOf(index);
-  if (beat.id === 'working') return beat.start;
-  if (beat.id === 'walk-away') return beat.start + (beat.end - SETTLE_MS - beat.start) * FUSE_STILL_SHARE;
-  return beat.id === 'fork' ? STORY_MS : beat.end - BEFORE_NEXT_MS;
-}
-
-export const STILLS: readonly number[] = BEATS.map((_, i) => stillOf(i));
-
-export type CardState = 'agent working' | 'waiting for you' | 'hibernated' | 'restoring';
-
-export interface SessionCard {
-  name: string;
-  model: string;
-  state: CardState;
-  turns: number;
-  /** The turn marked "restored", which joins the others once the save has loaded. */
-  hasRestoredTurn: boolean;
-  /** How full the warmth meter is: full in memory, empty on disk only. */
-  warmth: number;
-  place: 'in memory' | 'on disk only';
-  note: string | null;
-}
-
-export interface Bar {
-  /** 0 to under 1: memory in proportion to the sessions held, disk to the tokens of the saves held. */
-  fill: number;
+export interface Line {
+  who: 'you' | 'agent' | 'note' | 'ping';
   text: string;
 }
 
-export interface SaveCard {
-  kind: string;
+export interface Status {
+  state: 'working' | 'waiting' | 'cold';
+  /** Milliseconds left of the cache window; null when nothing counts down. */
+  left: number | null;
+  size: string;
+  note: string | null;
+}
+
+export interface CacheBar {
   name: string;
-  model: string;
-  /** When the session was left, as a clock time. */
-  left: string;
-  tokens: number;
-  what: string;
-  /** "Wake in 4 s, or 3 min 5 s to read it all again". */
-  wake: string;
+  size: string;
+  /** 0 to 1. */
+  fill: number;
 }
 
-export interface Picture {
-  /** Index of the beat in BEATS. */
-  beat: number;
-  clock: string;
-  /** Null in the Continue beat, where the save cards stand in its place. */
-  session: SessionCard | null;
-  memory: Bar | null;
-  disk: Bar | null;
-  fuse: { secondsLeft: number; text: string; share: number } | null;
-  save: { state: 'saving' | 'saved'; text: string; degrees: number } | null;
-  saves: SaveCard[] | null;
-  fork: { progress: number; block: string; second: SessionCard } | null;
+/** What the mock window holds during a step. */
+interface Props {
+  session: string;
+  lines: Line[];
+  /** What the person has typed and not yet sent. */
+  draft: string | null;
+  status: Status;
+  popup: string | null;
+  slot: string | null;
+  picker: string | null;
+  quota: number | null;
+  caches: CacheBar[] | null;
+  mode: string | null;
+  rows: string[] | null;
 }
 
-const REREAD_TOKENS_PER_SECOND = 260;
-const RESTORE_RATE = { tokens: 48_000, seconds: 4 };
-
-const SAVES = [
-  { kind: 'Quicksave', name: SESSION_NAME, left: at(14, 7), tokens: 48_000, what: 'Overwrites the last quicksave.' },
-  { kind: 'Named save', name: 'before the refactor', left: at(11, 30), tokens: 32_000, what: 'A moment you labelled to come back to.' },
-  { kind: 'Checkpoint before risk', name: 'before compacting', left: at(13, 20), tokens: 64_000, what: 'Made just before something hard to undo.' },
-] as const;
-
-/** The two older saves are the Named save and the Checkpoint before risk. */
-const OLDER_SAVE_TOKENS = SAVES[1].tokens + SAVES[2].tokens;
-const QUICKSAVE_TOKENS = SAVES[0].tokens;
-
-export const restoreSeconds = (tokens: number): number => Math.round((tokens * RESTORE_RATE.seconds) / RESTORE_RATE.tokens);
-export const rereadSeconds = (tokens: number): number => Math.round(tokens / REREAD_TOKENS_PER_SECOND);
-
-/** Whole seconds as "4 s" or "3 min 5 s". */
-export function formatSeconds(seconds: number): string {
-  if (seconds < 60) return `${seconds} s`;
-  const rest = seconds % 60;
-  return `${Math.floor(seconds / 60)} min${rest > 0 ? ` ${rest} s` : ''}`;
+export interface Stage extends Omit<Props, 'status'> {
+  status: Status & { countdown: string | null };
+  /** The button the pointer is making for: `reach` runs 0 to 1, then the button is pressed. */
+  pointer: { target: Target; reach: number; isPressed: boolean } | null;
 }
 
-const formatClock = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-
-function saveCard({ kind, name, left, tokens, what }: (typeof SAVES)[number]): SaveCard {
-  const wake = `Wake in ${formatSeconds(restoreSeconds(tokens))}, or ${formatSeconds(rereadSeconds(tokens))} to read it all again`;
-  return { kind, name, model: MODEL, left: formatClock(left), tokens, what, wake };
+interface StepData {
+  seconds: number;
+  /** At most 16 words. */
+  caption: string;
+  props: Props;
+  press?: Target;
+  /** The countdown and the quota run from the first figure to the second over the step. */
+  countdown?: [from: number, to: number];
+  quota?: [from: number, to: number];
 }
 
-const BASE_CARD: SessionCard = { name: SESSION_NAME, model: MODEL, state: 'waiting for you', turns: 6, hasRestoredTurn: false, warmth: 1, place: 'in memory', note: null };
+interface SceneData {
+  id: SceneId;
+  title: string;
+  today: { text: string; link: 'continue' | 'replay'; label: string };
+  steps: StepData[];
+}
 
-const sessionCount = (n: number): string => (n === 0 ? 'no sessions' : `${n} ${n === 1 ? 'session' : 'sessions'}`);
-const memoryBar = (held: number, sessions: number): Bar => ({ fill: sessions / MEMORY_SESSIONS, text: sessionCount(held) });
-const olderSaves: Bar = { fill: OLDER_SAVE_TOKENS / DISK_TOKENS, text: '2 older saves' };
-const allSaves: Bar = { fill: (OLDER_SAVE_TOKENS + QUICKSAVE_TOKENS) / DISK_TOKENS, text: '3 saves' };
+const BARE: Omit<Props, 'session' | 'lines' | 'status'> = { draft: null, popup: null, slot: null, picker: null, quota: null, caches: null, mode: null, rows: null };
 
-const EMPTY: Picture = { beat: 0, clock: '', session: null, memory: null, disk: null, fuse: null, save: null, saves: null, fork: null };
+const you = (text: string): Line => ({ who: 'you', text });
+const agent = (text: string): Line => ({ who: 'agent', text });
+const note = (text: string): Line => ({ who: 'note', text });
+const ping = (text: string): Line => ({ who: 'ping', text });
 
-/** The whole picture at a moment of the story. It depends on the moment alone, so any route to a moment draws the same picture. */
-export function pictureAt(ms: number): Picture {
-  const moment = Math.min(Math.max(ms, 0), STORY_MS);
-  const index = beatIndexAt(moment);
-  const beat = beatOf(index);
-  const p = progress(beat, moment);
-  const [from, to] = beat.clock;
-  const picture: Picture = { ...EMPTY, beat: index, clock: formatClock(Math.floor(from + (to - from) * p)) };
-  const held = { ...BASE_CARD };
+const status = (state: Status['state'], size: string, extra: Partial<Status> = {}): Status => ({ state, size, left: null, note: null, ...extra });
 
-  switch (beat.id) {
-    case 'working':
-      return { ...picture, session: { ...held, state: 'agent working', turns: 3 + Math.floor(3 * p) }, memory: memoryBar(1, 1), disk: olderSaves };
-    case 'walk-away': {
-      const secondsLeft = Math.round(FUSE_SECONDS * (1 - p));
-      const text = `quicksave, then hibernate in ${formatCountdown(secondsLeft * SECOND)}`;
-      return { ...picture, session: held, memory: memoryBar(1, 1), disk: olderSaves, fuse: { secondsLeft, text, share: 1 - p } };
-    }
-    case 'quicksave': {
-      const isSaving = moment - beat.start < SAVING_MS;
-      const save = isSaving
-        ? { state: 'saving' as const, text: 'saving', degrees: Math.round(((moment - beat.start) / SAVING_MS) * 360 * SAVING_TURNS) % 360 }
-        : { state: 'saved' as const, text: 'saved', degrees: 0 };
-      return { ...picture, session: held, memory: memoryBar(1, 1), disk: olderSaves, save };
-    }
-    case 'hibernate': {
-      const warmth = 1 - p;
-      const session: SessionCard = { ...held, state: 'hibernated', warmth, place: warmth > 0 ? 'in memory' : 'on disk only' };
-      const disk: Bar = { fill: (OLDER_SAVE_TOKENS + p * QUICKSAVE_TOKENS) / DISK_TOKENS, text: p < 1 ? olderSaves.text : allSaves.text };
-      return { ...picture, session, memory: memoryBar(p < 1 ? 1 : 0, warmth), disk };
-    }
-    case 'hours-pass':
-      return { ...picture, session: { ...held, state: 'hibernated', warmth: 0, place: 'on disk only' }, memory: memoryBar(0, 0), disk: allSaves };
-    case 'continue':
-      return { ...picture, saves: SAVES.map(saveCard) };
-    case 'restore': {
-      const isLoaded = p >= 1;
-      const session: SessionCard = { ...held, state: isLoaded ? 'waiting for you' : 'restoring', warmth: p, place: p > 0 ? 'in memory' : 'on disk only', hasRestoredTurn: isLoaded };
-      return { ...picture, session, memory: memoryBar(isLoaded ? 1 : 0, p), disk: allSaves };
-    }
-    case 'fork': {
-      const second: SessionCard = { ...held, name: `${SESSION_NAME}, second approach`, note: 'from the same save', hasRestoredTurn: false };
-      const block = `${SAVES[0].kind} ${formatClock(SAVES[0].left)}`;
-      return { ...picture, session: { ...held, hasRestoredTurn: true }, memory: memoryBar(p < 1 ? 1 : 2, 1 + p), disk: allSaves, fork: { progress: p, block, second } };
-    }
-  }
+const SAVED_SLOT = 'Saved 14:07, 142K tokens, 310 MB';
+const WORK = [you('Move the token check into the middleware.'), agent('Done. The tests pass.')];
+const save = { ...BARE, session: 'refactor-auth', lines: WORK };
+
+const ASKED = [you('Split the report job in two.'), agent('Done. Both halves run.')];
+const BACK = "I'll be back at 14:15";
+const keeping = { ...BARE, session: 'report-job', lines: ASKED };
+const KEEPING_NOTE = 'Keeping warm until 14:15, 9 pings, ~$0.19';
+
+const CACHES = [
+  { name: 'refactor-auth', size: '620K tokens', fill: 1 },
+  { name: 'api-tests', size: '310K tokens', fill: 0.5 },
+  { name: 'docs-site', size: '190K tokens', fill: 0.3 },
+];
+const EMPTIED: CacheBar[] = CACHES.map(({ name }) => ({ name, size: '0 tokens', fill: 0 }));
+const OUT_OF_QUOTA = note('You are out of quota until 18:00.');
+const quotaStage = { ...BARE, session: 'refactor-auth' };
+
+const summary = { ...BARE, session: 'data-import' };
+const LONG_TALK = [you('Now handle the duplicate rows.'), agent('Merged them on import.')];
+const SUMMARY_LINE = note('Summary of the conversation so far, 12K tokens.');
+
+const AUTO_ROWS = ['Working hours: 1-hour cache', 'Lunch: keep warm', 'Evenings: save and let go'];
+const auto = { ...BARE, session: 'settings', lines: [] as Line[] };
+const READS = note('It reads your history: most breaks last 20 to 40 minutes.');
+
+const TESTS = [you('Run the tests again.'), agent('All 42 pass.')];
+const PINGS = [ping('ping'), ping('pong'), ping('ping'), ping('pong')];
+const clean = { ...BARE, session: 'api-tests' };
+const REMOVED = note('4 pings removed');
+
+const DATA: readonly SceneData[] = [
+  {
+    id: 'save',
+    title: 'Save on idle',
+    today: { text: 'A hosted cache cannot be saved. A late return re-reads everything.', link: 'continue', label: 'Continue' },
+    steps: [
+      { seconds: 3, caption: 'You stop replying, and the cache counts down.', countdown: [60 * MINUTE, 55 * MINUTE], props: { ...save, status: status('waiting', '142K tokens') } },
+      { seconds: 4, caption: 'After 5 minutes idle, the agent offers to save.', press: 'save', props: { ...save, popup: 'Save this for when you come back?', status: status('waiting', '142K tokens', { left: 55 * MINUTE }) } },
+      { seconds: 4, caption: 'One press keeps what the model has read in a save slot.', props: { ...save, slot: SAVED_SLOT, status: status('waiting', '142K tokens', { left: 54 * MINUTE }) } },
+      { seconds: 3, caption: 'Hours pass. The cache expires and the save stays.', props: { ...save, slot: SAVED_SLOT, status: status('cold', '0 tokens') } },
+      { seconds: 4, caption: 'You come back, and the save loads.', props: { ...save, slot: SAVED_SLOT, lines: [...WORK, you('Back. Carry on.'), note('0 tokens re-read')], status: status('waiting', '142K tokens', { left: 60 * MINUTE }) } },
+    ],
+  },
+  {
+    id: 'keep-warm',
+    title: 'Keep warm until',
+    today: { text: 'What-if prices what pings would have cost. Nothing sends them.', link: 'replay', label: 'What-if' },
+    steps: [
+      { seconds: 4, caption: 'Before a break, you press Keep warm.', press: 'keep-warm', countdown: [5 * MINUTE, 4 * MINUTE], props: { ...keeping, status: status('waiting', '210K tokens') } },
+      { seconds: 4, caption: 'You say when you will be back.', props: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { left: 4 * MINUTE }) } },
+      { seconds: 4, caption: 'The agent shows what staying warm will cost.', props: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { note: KEEPING_NOTE }) } },
+      { seconds: 4, caption: 'At 14:15 you reply, and the cache is still warm.', props: { ...keeping, lines: [...ASKED, you('I am back.'), note('~$0.04 instead of ~$1.06')], status: status('waiting', '210K tokens', { left: 5 * MINUTE }) } },
+    ],
+  },
+  {
+    id: 'flush',
+    title: 'Free your caches',
+    today: { text: 'What-if shows the cache your finished sessions left behind.', link: 'replay', label: 'Cache left behind' },
+    steps: [
+      { seconds: 4, caption: 'Your quota runs out in the middle of the afternoon.', quota: [80, 100], props: { ...quotaStage, lines: [OUT_OF_QUOTA], status: status('waiting', '620K tokens') } },
+      { seconds: 6, caption: 'Three chats still hold caches you cannot use.', press: 'flush', props: { ...quotaStage, lines: [OUT_OF_QUOTA], quota: 100, caches: CACHES, popup: 'You cannot use these until then. Free them for others?', status: status('waiting', '620K tokens') } },
+      { seconds: 4, caption: 'One press hands the memory back.', props: { ...quotaStage, lines: [OUT_OF_QUOTA, note('Freed 1.1M tokens of provider memory.')], quota: 100, caches: EMPTIED, status: status('cold', '0 tokens') } },
+    ],
+  },
+  {
+    id: 'auto-flush',
+    title: 'Flush on summary',
+    today: { text: 'After a summary, the old cache sits until it expires.', link: 'replay', label: 'Cache left behind' },
+    steps: [
+      { seconds: 4, caption: 'A long conversation fills the context.', props: { ...summary, lines: [...LONG_TALK, note('Context is full. Summarising.')], status: status('working', '180K tokens') } },
+      { seconds: 4, caption: 'The conversation folds into a short summary.', props: { ...summary, lines: [SUMMARY_LINE], status: status('working', '12K tokens') } },
+      { seconds: 6, caption: 'The old cache goes as soon as the new one is made.', props: { ...summary, lines: [SUMMARY_LINE, note('The old cache is useless after a summary, so it is dropped at once.')], status: status('waiting', '12K tokens', { left: 5 * MINUTE, note: 'Old 180K cache flushed' }) } },
+    ],
+  },
+  {
+    id: 'auto',
+    title: 'Auto mode',
+    today: { text: 'What-if finds the best setting from your history. You set it by hand.', link: 'replay', label: 'What-if' },
+    steps: [
+      { seconds: 4, caption: 'Instead of choosing a cache window, you pick Auto.', press: 'auto', props: { ...auto, mode: '5 min', status: status('waiting', '96K tokens') } },
+      { seconds: 4, caption: 'The agent looks at how long you usually step away.', props: { ...auto, mode: 'Auto', lines: [READS], status: status('working', '96K tokens') } },
+      { seconds: 4, caption: 'It plans a different choice for each part of your day.', props: { ...auto, mode: 'Auto', lines: [READS], rows: AUTO_ROWS, status: status('waiting', '96K tokens') } },
+      { seconds: 4, caption: 'You never touch the setting again.', props: { ...auto, mode: 'Auto', lines: [READS, note('12% less re-reading, with nothing to set.')], rows: AUTO_ROWS, status: status('waiting', '96K tokens') } },
+    ],
+  },
+  {
+    id: 'clean-history',
+    title: 'Ping-free history',
+    today: { text: 'A ping sent today would stay in the conversation for good.', link: 'replay', label: 'What-if' },
+    steps: [
+      { seconds: 4, caption: 'Pings kept the cache alive while you were away.', props: { ...clean, lines: [...TESTS, ...PINGS], status: status('waiting', '88K tokens') } },
+      { seconds: 3, caption: 'You come back and start typing.', props: { ...clean, lines: [...TESTS, ...PINGS], draft: 'Now update the docs.', status: status('waiting', '88K tokens') } },
+      { seconds: 4, caption: 'The pings fold away.', props: { ...clean, lines: [...TESTS, REMOVED], draft: 'Now update the docs.', status: status('waiting', '88K tokens') } },
+      { seconds: 5, caption: 'Your conversation reads as if they were never sent.', props: { ...clean, lines: [...TESTS, REMOVED, note('Pings kept the cache alive and never enter your history. The cached part still matches.'), you('Now update the docs.')], status: status('working', '88K tokens') } },
+    ],
+  },
+];
+
+export interface Step {
+  caption: string;
+  /** Milliseconds into its scene. */
+  start: number;
+  end: number;
+}
+
+export interface Scene {
+  id: SceneId;
+  title: string;
+  today: SceneData['today'];
+  steps: Step[];
+  /** Milliseconds into the run of all six, and the scene's own length. */
+  start: number;
+  length: number;
+}
+
+const msOf = (steps: readonly StepData[]): number => steps.reduce((sum, step) => sum + step.seconds * SECOND, 0);
+
+export const SCENES: readonly Scene[] = DATA.map(({ id, title, today, steps }, i) => ({
+  id,
+  title,
+  today,
+  start: DATA.slice(0, i).reduce((sum, scene) => sum + msOf(scene.steps), 0),
+  length: msOf(steps),
+  steps: steps.map((step, k) => {
+    const start = msOf(steps.slice(0, k));
+    return { caption: step.caption, start, end: start + step.seconds * SECOND };
+  }),
+}));
+
+export const SCENE_IDS: readonly SceneId[] = SCENES.map(({ id }) => id);
+export const TOTAL_MS = SCENES.reduce((sum, scene) => sum + scene.length, 0);
+
+/** Each step's last moment in the run of all six: the picture it stands on when nothing plays. */
+export const STILLS: readonly number[] = SCENES.flatMap((scene) => scene.steps.map((step) => scene.start + step.end - 1));
+
+export const sceneIndex = (id: SceneId): number => SCENE_IDS.indexOf(id);
+
+const sceneOf = (id: SceneId): Scene => {
+  const scene = SCENES[sceneIndex(id)];
+  if (!scene) throw new Error(`no scene ${id}`);
+  return scene;
+};
+
+/** The scene a moment of the run belongs to, and how far into it that moment is. */
+export function momentAt(ms: number): { scene: Scene; elapsed: number } {
+  const scene = SCENES.findLast((s) => s.start <= ms) ?? sceneOf('save');
+  return { scene, elapsed: Math.min(ms - scene.start, scene.length) };
+}
+
+/** The step a moment belongs to: from its first moment up to, and not including, the next one's. */
+export const stepIndexAt = (id: SceneId, elapsed: number): number => Math.max(0, sceneOf(id).steps.findLastIndex((step) => step.start <= elapsed));
+
+/** The whole stage at a moment of a scene. It depends on the two alone, so any route to a moment draws the same stage. */
+export function stageAt(id: SceneId, elapsed: number): Stage {
+  const index = stepIndexAt(id, elapsed);
+  const data = DATA[sceneIndex(id)]?.steps[index];
+  const step = sceneOf(id).steps[index];
+  if (!data || !step) throw new Error(`no step ${index} in scene ${id}`);
+  const share = Math.min(1, Math.max(0, (elapsed - step.start) / (step.end - step.start)));
+  const runs = ([from, to]: [number, number]): number => Math.round(from + (to - from) * share);
+  const left = data.countdown ? runs(data.countdown) : data.props.status.left;
+  return {
+    ...data.props,
+    quota: data.quota ? runs(data.quota) : data.props.quota,
+    status: { ...data.props.status, left, countdown: left === null ? null : formatCountdown(left) },
+    pointer: data.press ? { target: data.press, reach: Math.min(1, share / REACH_BY), isPressed: share >= PRESS_AT } : null,
+  };
 }

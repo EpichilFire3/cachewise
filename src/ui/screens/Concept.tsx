@@ -1,106 +1,113 @@
-import { useState, type KeyboardEvent } from 'react';
-import { BEAT_IDS, BEATS, beatIndexAt, beatOf, CONCEPT_TITLE, LAST_BEAT, MADE_UP_NOTE, pictureAt, SIMULATION_LABEL, STILLS, STORY_MS, stillOf, type BeatId } from '../../core/concept';
+import { useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { BANNER, CONCEPT_TITLE, momentAt, sceneIndex, SCENES, stageAt, stepIndexAt, STILLS, TOTAL_MS, type SceneId } from '../../core/concept';
 import { Column } from '../components/Column';
-import { StoryPicture } from '../components/StoryPicture';
+import { Icon, type IconName } from '../components/Icon';
+import { SceneStage } from '../components/SceneStage';
+import { routeFragment } from '../lib/route';
 import { usePlayback, useStillsOnly } from '../lib/usePlayback';
 
-/** The beat a key moves to from the beat the story stands in; Home and End go to the first and the last. */
-const KEY_BEAT: Record<string, (index: number) => number> = {
-  ArrowRight: (i) => i + 1,
-  ArrowUp: (i) => i + 1,
-  PageUp: (i) => i + 1,
-  ArrowLeft: (i) => i - 1,
-  ArrowDown: (i) => i - 1,
-  PageDown: (i) => i - 1,
-  Home: () => 0,
-  End: () => LAST_BEAT,
-};
-/** The Play button takes only the keys that go sideways, so the page keeps the others. */
-const BUTTON_KEYS = ['ArrowLeft', 'ArrowRight'];
+const SCENE_ICONS: Record<SceneId, IconName> = { save: 'save', 'keep-warm': 'flame', flush: 'archive', 'auto-flush': 'rotate-ccw', auto: 'gauge', 'clean-history': 'check' };
 
-function Label() {
-  return <p className="simulation">{SIMULATION_LABEL}</p>;
-}
+const startOf = (id: SceneId | undefined): number => SCENES[id ? sceneIndex(id) : 0]?.start ?? 0;
 
-/** The Concept walkthrough: a simulation of saves for local models, played from data in core. It asks the server for nothing. */
-export function Concept({ beat }: { beat?: BeatId }) {
-  const [moment, setMoment] = useState(beat ? stillOf(BEAT_IDS.indexOf(beat)) : 0);
+/** The step of the whole run a moment stands in, counted over all six scenes. */
+const stillIndex = (ms: number): number => Math.max(0, STILLS.findIndex((still) => ms <= still));
+
+/** The concept: six scenes of a mock agent window, played from data in core. It asks the server for nothing. */
+export function Concept({ scene: named }: { scene?: SceneId }) {
   const isStills = useStillsOnly();
-  // Stills only: the moment held is the still of the beat the story stands in, so switching the mode off leaves the picture where it was.
-  const still = stillOf(beatIndexAt(moment));
-  if (isStills && moment !== still) setMoment(still);
-  const playback = usePlayback(moment, STORY_MS, setMoment, { length: STORY_MS, stills: STILLS });
-  const index = beatIndexAt(moment);
-  const current = beatOf(index);
-  const picture = pictureAt(moment);
-  const where = `Beat ${index + 1} of ${BEATS.length}: ${current.name}`;
-
-  function onKey(e: KeyboardEvent<HTMLElement>, keys?: string[]) {
-    const to = KEY_BEAT[e.key];
-    if (!to || (keys && !keys.includes(e.key)) || e.altKey || e.ctrlKey || e.metaKey) return;
-    e.preventDefault();
-    playback.pause();
-    setMoment(stillOf(to(index)));
+  const [position, setPosition] = useState(startOf(named));
+  const playback = usePlayback(position, TOTAL_MS, setPosition, { length: TOTAL_MS, stills: STILLS, isStarted: true });
+  if (isStills) {
+    // Nothing plays: the position is the still of the step it stands in.
+    if (playback.playing) playback.pause();
+    const still = STILLS[stillIndex(position)] ?? 0;
+    if (position !== still) setPosition(still);
   }
+
+  const { scene, elapsed } = momentAt(position);
+  const stepNow = stepIndexAt(scene.id, elapsed);
+
+  // The address names another scene than it did: a link, Back or Forward. With stills only, the lines above undo the play.
+  const [address, setAddress] = useState(named);
+  if (named !== address) {
+    setAddress(named);
+    if (startOf(named) !== scene.start) playback.playFrom(startOf(named));
+  }
+
+  /** The person's own choice of a scene, which the address then names. */
+  function pick(id: SceneId) {
+    playback.playFrom(startOf(id));
+    window.location.hash = routeFragment({ name: 'concept', scene: id });
+  }
+
+  function step(by: number) {
+    playback.pause();
+    setPosition(STILLS[Math.min(Math.max(stillIndex(position) + by, 0), STILLS.length - 1)] ?? 0);
+  }
+
+  function onKey(e: KeyboardEvent<HTMLElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      step(e.key === 'ArrowRight' ? 1 : -1);
+    } else if (e.key === ' ' && e.target === e.currentTarget) {
+      // On one of the player's buttons Space presses that button.
+      e.preventDefault();
+      if (!isStills) playback.toggle();
+    }
+  }
+
+  const isOver = !playback.playing && position >= TOTAL_MS;
+  const playLabel = playback.playing ? 'Pause' : isOver ? 'Replay' : 'Play';
 
   return (
     <Column title={CONCEPT_TITLE}>
-      <section className="panel stage">
-        <Label />
-        <h2>The story</h2>
-        <div className="slider">
-          <label htmlFor="story">Story</label>
-          <input
-            id="story"
-            type="range"
-            min={0}
-            max={STORY_MS}
-            step={50}
-            value={moment}
-            aria-valuetext={where}
-            onChange={(e) => {
-              playback.pause();
-              setMoment(Number(e.target.value));
-            }}
-            onKeyDown={(e) => onKey(e)}
-          />
-          <output htmlFor="story" aria-live="off">
-            {where}
-          </output>
-          <button type="button" onClick={playback.toggle} onKeyDown={(e) => onKey(e, BUTTON_KEYS)}>
-            {playback.playing ? 'Pause' : 'Play'}
+      <p className="banner">
+        <Icon name="info" /> {BANNER}
+      </p>
+      <section className="panel player" aria-label="Scene player" tabIndex={0} onKeyDown={onKey}>
+        <SceneStage stage={stageAt(scene.id, elapsed)} />
+        <h2>{scene.title}</h2>
+        <p className="caption" aria-live={playback.playing ? 'off' : 'polite'}>
+          {scene.steps[stepNow]?.caption}
+        </p>
+        <div className="transport">
+          <button type="button" className="primary with-icon" disabled={isStills} onClick={playback.toggle}>
+            <Icon name={playback.playing ? 'pause' : 'play'} /> {playLabel}
           </button>
+          <button type="button" className="with-icon" onClick={() => step(-1)}>
+            <Icon name="chevron-left" /> Back
+          </button>
+          <button type="button" className="with-icon" onClick={() => step(1)}>
+            <Icon name="chevron-right" /> Next
+          </button>
+          <div className="track">
+            {SCENES.map((s, i) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-label={`Scene ${i + 1}: ${s.title}`}
+                aria-current={s.id === scene.id ? 'step' : undefined}
+                style={{ '--fill': Math.min(1, Math.max(0, (position - s.start) / s.length)) } as CSSProperties}
+                onClick={() => pick(s.id)}
+              />
+            ))}
+          </div>
         </div>
-        <p role="status" className="caption">
-          {current.caption}
-        </p>
         <p>
-          Clock <strong className="clock">{picture.clock}</strong>
-        </p>
-        <StoryPicture picture={picture} />
-        <p className="simulation">
-          {SIMULATION_LABEL}. {MADE_UP_NOTE}
+          Today: {scene.today.text} <a href={routeFragment({ name: scene.today.link })}>{scene.today.label}</a>
         </p>
       </section>
-      <section className="panel">
-        <Label />
-        <h2>What exists today, for hosted sessions</h2>
-        <ul>
-          <li>The clock that says when a session&apos;s cache goes cold.</li>
-          <li>The wake cost: what the next message costs after that.</li>
-          <li>A notification before a cache goes cold.</li>
-        </ul>
-        <p>A hosted session is one whose model runs on a provider&apos;s servers, such as Claude.</p>
-      </section>
-      <section className="panel">
-        <Label />
-        <h2>What this needs</h2>
-        <ul>
-          <li>A local model server that can save a session to disk and restore it.</li>
-          <li>A measurement on your machine showing that restoring is faster than reading again.</li>
-        </ul>
-        <Label />
-      </section>
+      <ol className="scenes" aria-label="Scenes">
+        {SCENES.map((s, i) => (
+          <li key={s.id}>
+            <button type="button" className="with-icon" aria-current={s.id === scene.id ? 'step' : undefined} onClick={() => pick(s.id)}>
+              <span>{i + 1}</span> <Icon name={SCENE_ICONS[s.id]} /> {s.title}
+            </button>
+          </li>
+        ))}
+      </ol>
     </Column>
   );
 }
