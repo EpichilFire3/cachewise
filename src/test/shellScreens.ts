@@ -11,6 +11,7 @@ import { getJson, loadFixture, T0 } from './jsonl';
 import { fakeNotification, SESSION_ID } from './liveFixtures';
 import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
 import { renderSeeded } from './screens';
+import { served } from './servedReplay';
 import { liveResponse, NOW, THREE } from './shellFixtures';
 import { attrOf, elementOf } from './theme';
 import { sessionsResponse, view } from './themeScreens';
@@ -63,7 +64,7 @@ export async function screenData(): Promise<[QueryKey, unknown][]> {
   const replay: ReplayResponse = {
     logDir: '/logs',
     found: true,
-    replay: replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 12 * MIN, { read: PREFIX })])], PRICES),
+    replay: served(replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 12 * MIN, { read: PREFIX })])], PRICES)),
   };
   const detail: SessionDetailResponse = { ...view, notifies: [] };
   return [

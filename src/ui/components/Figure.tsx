@@ -48,3 +48,12 @@ export function CostCell({ tokens, cost }: { tokens: number; cost: Cost | null }
     </Tip>
   );
 }
+
+/** A table's token cell where the row has no cost, so the count is the row's one trigger. The column header names the unit. */
+export function CountCell({ n }: { n: number }) {
+  return (
+    <Tip tip={figureTip(n, null)} full={exactCount(n)}>
+      {formatCount(n)}
+    </Tip>
+  );
+}

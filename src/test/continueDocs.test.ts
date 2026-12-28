@@ -6,6 +6,7 @@ import { Guide } from '../ui/screens/Guide';
 import { T0 } from './jsonl';
 import { PREFIX, PRICES, req, session } from './replayFixtures';
 import { renderSeeded, textIn } from './screens';
+import { served } from './servedReplay';
 import { NOW } from './shellFixtures';
 import { readRepoFile } from './theme';
 
@@ -97,7 +98,7 @@ describe('the Guide', () => {
     const replay: ReplayResponse = {
       logDir: '/logs',
       found: true,
-      replay: replayHistory([session([req('msg_1', T0, { write1h: PREFIX })])], PRICES),
+      replay: served(replayHistory([session([req('msg_1', T0, { write1h: PREFIX })])], PRICES)),
     };
     return textIn(renderSeeded([[['replay'], replay]], createElement(Guide, {}), NOW));
   }

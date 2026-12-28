@@ -12,6 +12,7 @@ import { detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, onlyId, SEC
 import { ctxAt, liveReq } from './liveFixtures';
 import { pricedRewrite } from './pricedMixFixtures';
 import { MIN, PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
+import { served } from './servedReplay';
 import { liveResponse, NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
 import { brk } from './timeAxisRig';
@@ -70,7 +71,7 @@ export async function figureScreens(): Promise<FigureScreens> {
   const replay: ReplayResponse = {
     logDir: '/logs',
     found: true,
-    replay: { ...replayHistory([view], prices), breaks: [brk(3), brk(90, { isColdReturn: true })], counts: { breaks: 2, sessions: 1 } },
+    replay: served({ ...replayHistory([view], prices), breaks: [brk(3), brk(90, { isColdReturn: true })], counts: { breaks: 2, sessions: 1 } }),
   };
   const wake = COLD.wake === null ? null : { ...COLD.wake, cold: { point: 30, low: 24, high: 36 } };
   const away = { ...COLD, startTs: NOW - 70 * HOUR, lastTs: NOW - 26 * HOUR, expiresAt: NOW - 25 * HOUR, wake };

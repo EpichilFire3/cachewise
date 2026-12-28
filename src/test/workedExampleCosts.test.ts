@@ -18,6 +18,7 @@ import { jsonl, T0 } from './jsonl';
 import { tipsOn } from './moneyScan';
 import { PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
 import { renderSeeded } from './screens';
+import { served } from './servedReplay';
 import { NOW } from './shellFixtures';
 import { said, tableHeaded, tips } from './statementText';
 
@@ -41,7 +42,7 @@ function replayOf(sessions: SessionView[]): [QueryKey, unknown][] {
   const response: ReplayResponse = {
     logDir: '/logs',
     found: sessions.length > 0,
-    replay: replayHistory(sessions, UNVERIFIED),
+    replay: served(replayHistory(sessions, UNVERIFIED)),
   };
   return [[['replay'], response]];
 }

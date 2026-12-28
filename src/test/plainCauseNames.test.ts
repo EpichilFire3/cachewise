@@ -17,6 +17,7 @@ import { MIN, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 import { recordedLines } from './requestRecords';
 import { NO_REWRITES, SWITCHED_MODEL } from './rewriteTotalsFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
+import { served } from './servedReplay';
 import { liveResponse, NOW } from './shellFixtures';
 import { said } from './statementText';
 import { readRepoFile } from './theme';
@@ -51,7 +52,7 @@ const MODES: { mode: Mode }[] = [{ mode: 'regular' }, { mode: 'accessible' }];
 const guideReplay = (): ReplayResponse => ({
   logDir: '/logs/checked-here',
   found: true,
-  replay: replayHistory([session([req('msg_1', T0, { write1h: 100_000 })])], PRICES),
+  replay: served(replayHistory([session([req('msg_1', T0, { write1h: 100_000 })])], PRICES)),
 });
 
 const occurrences = (text: string, part: string): number => text.split(part.toLowerCase()).length - 1;

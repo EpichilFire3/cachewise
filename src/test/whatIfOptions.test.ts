@@ -1,9 +1,9 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReplayResult } from '../core/replay';
+import type { LeftBehind } from '../core/leftBehind';
 import { compareOptions } from '../core/verdict';
 import { Replay } from '../ui/screens/Replay';
-import { OPTION_NAMES } from './replayFixtures';
+import { MIN, OPTION_NAMES } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { said, tableHeaded } from './statementText';
@@ -27,10 +27,8 @@ type Choices = Partial<Record<ChoiceId, Figure>>;
 
 const at = (cost: number, pings = 0): Figure => ({ cost, written: 4_000_000, pings });
 
-const screenOf = (choices: Choices): string => {
-  const result: ReplayResult = withBreaks(costing(choices));
-  return renderSeeded([[['replay'], responseOf(result)]], createElement(Replay), NOW);
-};
+const screenOf = (choices: Choices, leftBehind?: LeftBehind): string =>
+  renderSeeded([[['replay'], responseOf(withBreaks(costing(choices)), leftBehind)]], createElement(Replay), NOW);
 
 describe('the opening sentence at a 12% saving', () => {
   it('names the main chat option with the estimate, the share, the breaks and the sessions', () => {
@@ -85,11 +83,19 @@ describe('the line on keep-warm pings', () => {
   });
 
   // Behaviour 58 links the line to the concept's keep-warm scene; each scene has its own address (Behaviour 75), and
-  // this one is named keep-warm (Behaviour 77).
+  // this one is named keep-warm (Behaviour 77). The panel "Cache left behind" links to the flush scene with or without the
+  // line (Behaviour 63), so the line's own link is the one that comes and goes with it. The panel's figures travel with
+  // the served answer: here, one session that has ended.
   it('links to the concept', () => {
-    const targets = [...screenOf(PINGS_BEAT).matchAll(/<a\b[^>]*>/g)].map((m) => attrOf(m[0], 'href') ?? '').filter((href) => href.startsWith('#/concept'));
+    const ended = { count: 1, tokens: 240_000, heldMs: 60 * MIN };
+    const leftBehind = { ended, summaries: { count: 0, tokens: 0, heldMs: 0 }, total: ended };
+    const conceptLinks = (choices: Choices): string[] =>
+      [...screenOf(choices, leftBehind).matchAll(/<a\b[^>]*>/g)].map((m) => attrOf(m[0], 'href') ?? '').filter((href) => href.startsWith('#/concept')).sort();
 
-    expect(targets).toEqual(['#/concept/keep-warm']);
+    expect({ withLine: conceptLinks(PINGS_BEAT), withoutLine: conceptLinks({ mainOn1h: at(88) }) }).toEqual({
+      withLine: ['#/concept/flush', '#/concept/keep-warm'],
+      withoutLine: ['#/concept/flush'],
+    });
   });
 
   it('is absent when pings beat the best option by less than the tie', () => {

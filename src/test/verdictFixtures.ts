@@ -1,3 +1,4 @@
+import type { LeftBehind } from '../core/leftBehind';
 import type { Money } from '../core/pricing';
 import { POLICY_LABELS, replayHistory, type PolicyId, type ReplayResult, type SettingId } from '../core/replay';
 import { NO_INPUTS, type CostInputs, type SessionView } from '../core/sessions';
@@ -7,6 +8,7 @@ import { textOf } from './liveFixtures';
 import { MIN, PRICES, replay, req, session } from './replayFixtures';
 import { requestLine } from './rewriteTotalsFixtures';
 import { withoutPopovers } from './screens';
+import { served } from './servedReplay';
 
 // Histories for the Replay verdict, the ranked bars and the sentences of the two secondary charts (ticket
 // #71). Either a real history is replayed, or the totals of a replayed one are set by hand, so that a cost
@@ -24,7 +26,8 @@ export const NAMES: Record<ChoiceId, string> = {
   mainOn1h: 'main conversation on the 1-hour window',
 };
 
-export const responseOf = (result: ReplayResult): ReplayResponse => ({ logDir: '/logs', found: true, replay: result });
+/** The served answer; with no left-behind figures given, its rows are empty. */
+export const responseOf = (result: ReplayResult, leftBehind?: LeftBehind): ReplayResponse => ({ logDir: '/logs', found: true, replay: served(result, leftBehind) });
 
 export interface Figure {
   /** The point cost; the range is that of an unverified price, 0.8 to 1.25 of it. */

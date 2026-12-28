@@ -14,6 +14,7 @@ import { humanPrompt, SEC, T0 } from './jsonl';
 import { liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
+import { served } from './servedReplay';
 import { cardAt, live, liveResponse, NOW, THREE, WAITING } from './shellFixtures';
 
 // Spec Behaviour 20 (the rail: the name "cachewise", the screens as links, each addressed to its
@@ -137,7 +138,7 @@ describe('Shell screen', () => {
   it('draws the Replay screen from the Replay route', () => {
     const client = new QueryClient();
     const replay = replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 12 * MIN, { read: PREFIX })])], PRICES);
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay };
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay: served(replay) };
     client.setQueryData(['replay'], response);
 
     expect(textOf(shell(client, { name: 'replay' }))).toContain('how long are your breaks?');
