@@ -6,8 +6,8 @@ import { heatColour } from '../ui/lib/heat';
 import { assistant, T0 } from './jsonl';
 import { MIN, PRICE, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 
-// Spec Behaviour 22 (the screen's numbers come from the request at the median prefix, the one the
-// Replay curves use), 23 (the slider's range), 24 (the heat ramp from warm to cold), 25 (read price up
+// Spec Behaviour 22 (the screen's numbers come from the request at the median prefix, the one
+// What-if prices a return at), 23 (the slider's range), 24 (the heat ramp from warm to cold), 25 (read price up
 // to and including the window, write price after it), 26 (the requests of that request's timeline) and
 // Failure 40 (the example numbers). At $5 per million input tokens a 100,000-token prefix reads for
 // 0.1 x $0.50 = $0.05 and is written for 2 x $0.50 = $1.00 on the 1-hour window, 1.25 x 0.50 = 0.625 on
@@ -93,13 +93,13 @@ function fiveRequests(): ReplayResult {
 }
 
 describe('the median request', () => {
-  it('is the request the Replay curves use', () => {
+  it('is the request What-if prices one return at', () => {
     const result = fiveRequests();
 
     expect({
       screen: { tokens: result.howItWorks?.tokens, model: result.howItWorks?.model },
-      curves: { tokens: result.charts.median?.tokens, model: result.charts.median?.model },
-    }).toEqual({ screen: { tokens: 100_000, model: REPLAY_MODEL }, curves: { tokens: 100_000, model: REPLAY_MODEL } });
+      whatIf: { tokens: result.median?.tokens, model: result.median?.model },
+    }).toEqual({ screen: { tokens: 100_000, model: REPLAY_MODEL }, whatIf: { tokens: 100_000, model: REPLAY_MODEL } });
   });
 
   it('carries its own timeline up to itself, in time order', () => {

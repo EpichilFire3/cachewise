@@ -2,28 +2,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { replayHistory } from '../core/replay';
-import type { ReplayResponse, SessionsResponse } from '../server/app';
+import type { LengthBin } from '../core/breaks';
+import type { SessionsResponse } from '../server/app';
 import { useSession } from '../ui/api/history';
-import { BreakDots } from '../ui/components/BreakDots';
+import { BreakBars } from '../ui/components/BreakBars';
 import { LineChart } from '../ui/components/LineChart';
-import type { AxisDot } from '../ui/components/TimeAxis';
-import { Replay } from '../ui/screens/Replay';
-import { CumulativeChart } from '../ui/screens/ReplayCharts';
 import { Shell } from '../ui/Shell';
 import { assistant, getJson, humanPrompt, loadFixture, oneSession, removeTempDirs, SEC, T0 } from './jsonl';
-import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { SCREENS, shellScreen } from './shellScreens';
-import { drawingStart } from './timeAxisRig';
+import { axisStart } from './timeAxisRig';
 import {
   bothSheets,
   chartElement,
   classesIn,
   compoundCovers,
   declared,
-  elementAt,
   elementOf,
   elementWithValues,
   type El,
@@ -44,8 +39,7 @@ import { detailMarkup, liveMarkup, sessionsMarkup } from './themeScreens';
 // that styles a panel, whatever the screen or the media. Spacing comes from one scale defined once: each
 // --space custom property is declared once across both stylesheets. A table wider than its panel scrolls
 // sideways inside it (the wrapper class scroll, bundle seam). Charts span the content column (width
-// 100%, Ruling R3-4). The Replay chart's y-axis fits the policies, and the full No caching figure stays in
-// the table (Behaviour 8). The suite has no browser, so the stylesheets are read as rules and matched
+// 100%, Ruling R3-4). The suite has no browser, so the stylesheets are read as rules and matched
 // against rendered markup, as themeControls.test.ts does.
 
 afterEach(async () => {
@@ -317,16 +311,13 @@ describe('charts', () => {
       ],
     },
   ];
-  const dots: AxisDot[] = [
-    { key: 'd1', minutes: 10, kind: 'cold', name: 'cold return', facts: 'COLD-FACTS' },
-    { key: 'd2', minutes: 20, kind: 'busy', name: 'busy break', facts: 'BUSY-FACTS' },
-  ];
+  const bins: LengthBin[] = [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }];
 
-  /** The outermost svg that holds a mark (the rig's drawingStart), its attribute values read. */
-  const drawingOf = (markup: string): El => elementWithValues(firstOpenTag(markup.slice(drawingStart(markup))));
+  /** The svg that holds the time axis (the rig's axisStart), its attribute values read. */
+  const drawingOf = (markup: string): El => elementWithValues(firstOpenTag(markup.slice(axisStart(markup))));
 
   const charts: { name: string; el: () => El }[] = [
-    { name: 'break dots', el: () => drawingOf(renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold: 0 }))) },
+    { name: 'break bars', el: () => drawingOf(renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins }))) },
     {
       name: 'line chart',
       el: () =>
@@ -344,60 +335,5 @@ describe('charts', () => {
     const widths = [...ruled, ...(chart.values?.width === undefined ? [] : [chart.values.width])];
 
     expect({ spans: widths.includes('100%'), widths }).toMatchObject({ spans: true });
-  });
-});
-
-/** The texts the SVG writes: each text element's content, hover titles and nested tags removed. */
-function svgTexts(markup: string): string[] {
-  return [...markup.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map((m) =>
-    (m[1] ?? '')
-      .replace(/<title\b[\s\S]*?<\/title>/g, '')
-      .replace(/<[^>]*>/g, '')
-      .trim(),
-  );
-}
-
-/** Half a cent and a little: a figure shown to the cent, or to more places, reads as the same figure. */
-const CENT_HALF = 0.0051;
-
-/** Dollar figures in text, commas dropped. */
-function dollarsIn(text: string): number[] {
-  return [...text.matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)/g)].map((m) => Number((m[1] ?? '').replaceAll(',', '')));
-}
-
-// Behaviour 8: "The Replay chart's y-axis fits the policies being compared" and the No caching figure "stays
-// in the table". Ticket #71 Behaviour 8 and 22: no chart draws no caching, and the cumulative chart draws each
-// policy's cumulative cost less actual's, with actual as the zero line.
-describe('Replay cumulative chart', () => {
-  /** One 1-hour write of PREFIX tokens, then thirty reads of them a minute apart: every policy stays warm, so No caching pays the full price thirty-one times. */
-  function warmReplay(): ReturnType<typeof replayHistory> {
-    const lines = [req('msg_0', T0, { write1h: PREFIX }), ...Array.from({ length: 30 }, (_, k) => req(`msg_${k + 1}`, T0 + (k + 1) * MIN, { read: PREFIX }))];
-    return replayHistory([session(lines)], PRICES);
-  }
-
-  // The first write costs 0.2 for actual and 0.125 for all 5-minute; the thirty reads cost both the same. So the
-  // line furthest from actual is 0.075 from it, and the running totals (0.5) and No caching (3.10) are far outside.
-  it("fits the y axis to the policies' differences from actual", () => {
-    const furthest = 0.075;
-    const ticks = svgTexts(renderToStaticMarkup(createElement(CumulativeChart, { replay: warmReplay() })))
-      .filter((t) => /^-?\$\s?\d[\d,]*(?:\.\d+)?$/.test(t))
-      .flatMap(dollarsIn);
-    const top = Math.max(...ticks);
-
-    expect({ ticks: ticks.length > 0, fitsPolicies: top >= furthest / 2 && top <= furthest * 2, top }).toMatchObject({ ticks: true, fitsPolicies: true });
-  });
-
-  it('keeps the full No caching figure in a table of the Replay screen', () => {
-    const result = warmReplay();
-    const noCaching = result.noCaching.total.point;
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay: result, hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
-    const markup = renderSeeded([[['replay'], response]], createElement(Replay), NOW);
-    const tables = [...markup.matchAll(/<table\b/g)].map((m) => elementAt(markup, m.index ?? 0).replace(/<[^>]*>/g, ''));
-
-    expect({
-      tables: tables.length > 0,
-      full: tables.some((t) => dollarsIn(t).some((v) => Math.abs(v - noCaching) <= CENT_HALF)),
-      noCaching,
-    }).toMatchObject({ tables: true, full: true });
   });
 });

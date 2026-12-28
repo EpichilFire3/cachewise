@@ -66,7 +66,7 @@ const SPECS: Spec[] = [
     prefix: 22_000,
     readsTurn: 1,
     reads: 7,
-    gaps: [8, 2, 1, 3, 2, 840, 1, 3, 2, 150, 4, 1],
+    gaps: [8, 6, 1, 3, 8, 840, 1, 3, 2, 150, 4, 1],
     toolsTurn: 5,
     prompts: [
       'Try a Redis cache for the session store instead of the database.',
@@ -93,7 +93,7 @@ const SPECS: Spec[] = [
     prefix: 22_000,
     readsTurn: 1,
     reads: 7,
-    gaps: [12, 3, 1, 2, 4, 780, 1, 2, 180, 3, 1],
+    gaps: [12, 8, 1, 2, 4, 780, 1, 2, 180, 3, 1],
     prompts: [
       'Rename the init command to setup and keep init as an alias.',
       'List every place the old name is mentioned.',
@@ -118,7 +118,7 @@ const SPECS: Spec[] = [
     prefix: 22_000,
     readsTurn: 1,
     reads: 7,
-    gaps: [15, 1, 2, 3, 1, 900, 2, 4, 1, 240, 2],
+    gaps: [15, 1, 2, 7, 1, 900, 9, 9, 1, 240, 2],
     dropTurn: 4,
     prompts: [
       'Upgrade the date library to the latest major version.',
@@ -216,7 +216,7 @@ const SPECS: Spec[] = [
     prefix: 22_000,
     readsTurn: 0,
     reads: 8,
-    gaps: [1, 6, 2, 14, 3],
+    gaps: [1, 6, 6, 14, 8],
     prompts: [
       'Add a dark mode switch to the settings page.',
       'Keep the choice after a reload.',

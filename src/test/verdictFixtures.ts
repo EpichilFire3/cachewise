@@ -1,4 +1,3 @@
-import type { HookReplay } from '../core/hook';
 import type { Money } from '../core/pricing';
 import { POLICY_LABELS, replayHistory, type PolicyId, type ReplayResult, type SettingId } from '../core/replay';
 import { NO_INPUTS, type CostInputs, type SessionView } from '../core/sessions';
@@ -25,9 +24,7 @@ export const NAMES: Record<ChoiceId, string> = {
   mainOn1h: 'main conversation on the 1-hour window',
 };
 
-export const NO_HOOK: HookReplay = { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } };
-
-export const responseOf = (result: ReplayResult): ReplayResponse => ({ logDir: '/logs', found: true, replay: result, hook: NO_HOOK });
+export const responseOf = (result: ReplayResult): ReplayResponse => ({ logDir: '/logs', found: true, replay: result });
 
 export interface Figure {
   /** The point cost; the range is that of an unverified price, 0.8 to 1.25 of it. */
