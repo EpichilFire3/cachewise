@@ -114,7 +114,7 @@ export function Replay() {
                 <td className="num" data-label="Tokens">
                   <TokenCell n={tokenTotal(replay.noCaching.inputs.tokens)} />
                 </td>
-                <td className="num">
+                <td className="num" data-label="Cost">
                   <RowCost total={replay.noCaching.total} inputs={replay.noCaching.inputs} />
                 </td>
                 <td />
