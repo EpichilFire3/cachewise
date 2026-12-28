@@ -2,10 +2,12 @@ import type { QueryKey } from '@tanstack/react-query';
 import type { Hono } from 'hono';
 import { createElement, type ReactElement, useState } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SCENE_IDS } from '../core/concept';
 import type { ContinueResponse, ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse, WeekResponse } from '../server/app';
 import type { WindowsStatus } from '../server/windowsNotify';
 import type { Route } from '../ui/lib/route';
 import type { Mode } from './chartTipsRig';
+import { holdFrames } from './conceptRig';
 import { closeDemos, demoApp } from './demoRig';
 import { norm, settle } from './detailsRig';
 import { type ModePage, openMode, restoreStorage } from './displayModeRig';
@@ -73,7 +75,7 @@ async function demoPages(app: Hono): Promise<{ screens: Screen[]; data: [QueryKe
       { name: 'Settings', route: { name: 'settings' } },
       { name: 'Guide', route: { name: 'guide' } },
       { name: 'Concept', route: { name: 'concept' } },
-      { name: 'Concept, the Continue screen', route: { name: 'concept', beat: 'continue' } },
+      ...SCENE_IDS.map((scene): Screen => ({ name: `Concept, ${scene}`, route: { name: 'concept', scene } })),
     ],
     data: [
       [['live'], await liveOf(app)],
@@ -120,6 +122,8 @@ async function scan(mode: Mode, data: [QueryKey, unknown][], now: number): Promi
   });
   const address: { set: (route: Route) => void } = { set: () => undefined };
   fakeNotification('granted');
+  // The concept plays on open (ticket #102, Behaviour 73), so it asks for a frame as it mounts.
+  holdFrames();
   try {
     const page = await openMode(
       { kind: 'working', mode },

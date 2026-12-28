@@ -94,8 +94,8 @@ function Screen({ route }: { route: Route }) {
     case 'guide':
       return <Guide section={route.section} />;
     case 'concept':
-      // Keyed by the address, so a new address stands on its own beat, paused, and leaving the screen ends a play.
-      return <Concept key={routeFragment(route)} beat={route.beat} />;
+      // Not keyed by the address: picking a scene writes it, and a fresh mount would drop the focus from the button pressed.
+      return <Concept scene={route.scene} />;
     case 'notFound':
       return (
         <Column title="Not found">

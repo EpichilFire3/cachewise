@@ -1,16 +1,18 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SCENES } from '../core/concept';
 import { parseRoute, routeFragment, routeTitle, type Route } from '../ui/lib/route';
 import { Shell } from '../ui/Shell';
-import { STORY_BEATS, storyMs, TITLE } from './conceptRig';
+import { captionsIn, firstStepOf, stepOf, TITLE } from './conceptRig';
 import { renderSeeded, textIn } from './screens';
 import { NOW } from './shellFixtures';
-import { attrOf, buttonsIn } from './theme';
+import { attrOf } from './theme';
 
 // Spec e7-concept-walkthrough Behaviour 1 (#/concept opens the screen, its title and the browser's title),
-// 2 (#/concept/<beat> opens it paused on that beat's still), 4 (the Guide's sentence), ticket #94's Behaviour 21
-// and 24 (its place in the rail and its title) and Failure 28 (any other address is "No such page"). The Shell renders from a route value alone, so the
-// screen is read as it first stands.
+// 4 (the Guide's sentence), ticket #94's Behaviour 21 and 24 (its place in the rail and its title) and Failure 28
+// (any other address is "No such page"). Ticket #102's Behaviour 73 (an address names a scene, else the first) and
+// Failure 13: "Every address of the former concept story lands on the save scene." The Shell renders from a route
+// value alone, so the screen is read as it first stands.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -29,19 +31,10 @@ function heading(markup: string): string {
   return textIn(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(markup)?.[1] ?? '');
 }
 
-/** The story as it stands: where the slider is, its spoken value, the captions shown and the Play button. */
-function standing(markup: string): { at: number; spoken: string | undefined; captions: string[]; buttons: string[] } {
-  const slider = [...markup.matchAll(/<input\b[^>]*>/g)].map((m) => m[0]).find((tag) => attrOf(tag, 'type') === 'range') ?? '';
-  const text = textIn(markup);
-  return {
-    at: storyMs(attrOf(slider, 'value') ?? '', attrOf(slider, 'min'), attrOf(slider, 'max')),
-    spoken: attrOf(slider, 'aria-valuetext'),
-    captions: STORY_BEATS.map((beat) => beat.caption).filter((caption) => text.includes(caption)),
-    buttons: buttonsIn(markup)
-      .map((button) => /\b(Play|Pause)\b/.exec(textIn(button.inner))?.[0] ?? '')
-      .filter((name) => name !== ''),
-  };
-}
+const SCENE_LIST = SCENES.map(({ id }) => ({ id }));
+
+/** The last part of each address the former story had, one for each of its eight beats. */
+const FORMER = ['working', 'walk-away', 'quicksave', 'hibernate', 'hours-pass', 'continue', 'restore', 'fork'].map((beat) => ({ beat }));
 
 const links = (markup: string): string[] => [...markup.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]);
 
@@ -54,17 +47,13 @@ describe('the walkthrough address', () => {
     expect(routeFragment({ name: 'concept' })).toBe('#/concept');
   });
 
-  it.each(STORY_BEATS)('reads #/concept/$id as the concept route at that beat', ({ id }) => {
-    expect(parseRoute(`#/concept/${id}`)).toEqual({ name: 'concept', beat: id });
-  });
-
-  it.each(STORY_BEATS)('writes the concept page at $id as its address', ({ id }) => {
-    expect(routeFragment({ name: 'concept', beat: id })).toBe(`#/concept/${id}`);
+  it.each(SCENE_LIST)('reads the address it writes for the scene $id as that scene', ({ id }) => {
+    expect(parseRoute(routeFragment({ name: 'concept', scene: id }))).toEqual({ name: 'concept', scene: id });
   });
 
   const titled: { what: string; route: Route }[] = [
     { what: 'the walkthrough', route: { name: 'concept' } },
-    { what: 'a beat of it', route: { name: 'concept', beat: 'restore' } },
+    { what: 'a scene of it', route: { name: 'concept', scene: 'flush' } },
   ];
 
   it.each(titled)('titles the browser page of $what', ({ route }) => {
@@ -72,8 +61,8 @@ describe('the walkthrough address', () => {
   });
 
   const wrong: { what: string; fragment: string }[] = [
-    { what: 'an unknown beat', fragment: '#/concept/nope' },
-    { what: 'an empty beat', fragment: '#/concept/' },
+    { what: 'an unknown scene', fragment: '#/concept/nope' },
+    { what: 'an empty scene', fragment: '#/concept/' },
     { what: 'a further segment', fragment: '#/concept/quicksave/extra' },
     { what: 'an empty further segment', fragment: '#/concept/quicksave/' },
     { what: 'a beat in the wrong case', fragment: '#/concept/Quicksave' },
@@ -94,21 +83,16 @@ describe('the walkthrough as it opens', () => {
     expect(heading(at('#/concept'))).toBe('If your agent managed its cache');
   });
 
-  it('stands paused on beat 1 from #/concept', () => {
-    expect(standing(at('#/concept'))).toEqual({
-      at: 0,
-      spoken: 'Beat 1 of 8: Working',
-      captions: ['You and the agent are working. The model holds the session in memory, so each turn is quick.'],
-      buttons: ['Play'],
-    });
+  it('stands on the first scene from #/concept', () => {
+    expect(captionsIn(textIn(at('#/concept')))).toEqual([stepOf(0).caption]);
   });
 
-  it.each(STORY_BEATS)('stands paused on the still of $id, with its caption alone, from its address', ({ id, still, value, caption }) => {
-    expect(standing(at(`#/concept/${id}`))).toEqual({ at: still, spoken: value, captions: [caption], buttons: ['Play'] });
+  it.each(SCENE_LIST)('stands on the first step of $id from its address', ({ id }) => {
+    expect(captionsIn(textIn(at(routeFragment({ name: 'concept', scene: id }))))).toEqual([stepOf(firstStepOf(id)).caption]);
   });
 
-  it.each(STORY_BEATS)('prints "$value" as the visible value', ({ id, value }) => {
-    expect(textIn(at(`#/concept/${id}`))).toContain(value);
+  it.each(FORMER)('stands on the save scene from the former address #/concept/$beat', ({ beat }) => {
+    expect(captionsIn(textIn(at(`#/concept/${beat}`)))).toEqual([stepOf(firstStepOf('save')).caption]);
   });
 });
 
