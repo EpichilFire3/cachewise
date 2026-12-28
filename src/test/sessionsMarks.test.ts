@@ -9,8 +9,8 @@ import { besideButton, buttonNamed, buttonsNamed, focused, openTable, pressButto
 import { hovers, popovers, textIn, withoutPopovers } from './screens';
 
 // Ticket #76 on All sessions: spec e5-continue-screen Behaviour 26 (the person's own name,
-// the sort by the name shown), 27 (the dropped mark and its Undo) and Failure 39 (a failure in the row). The rows
-// are cappedFixtures.ts's "Session kk", started k hours after T0.
+// the sort by the name shown), 27 (the mark of an archived session and its Restore, in the words of spec L1 Behaviour
+// 48) and Failure 39 (a failure in the row). The rows are cappedFixtures.ts's "Session kk", started k hours after T0.
 
 const pages: TablePage[] = [];
 
@@ -53,13 +53,13 @@ function nameHeading(page: TablePage, name: string): FakeElement {
   return buttonNamed(head, /./);
 }
 
-const DROPPED = { droppedAt: T0 + 50 * HOUR };
-const UNDO = /^undo\b/;
+const ARCHIVED = { droppedAt: T0 + 50 * HOUR };
+const RESTORE = /^restore\b/;
 
-/** Whether the row carries the "dropped" mark, and how many Undo buttons it has. */
-const markOn = (page: TablePage, name: string): { dropped: boolean; undo: number } => {
+/** Whether the row carries the "Archived" mark, and how many Restore buttons it has (spec L1 Behaviour 48). */
+const markOn = (page: TablePage, name: string): { archived: boolean; restore: number } => {
   const row = rowOf(page, name);
-  return { dropped: elementsIn(row).some((e) => norm(e.textContent) === 'dropped'), undo: buttonsNamed(row, UNDO).length };
+  return { archived: elementsIn(row).some((e) => norm(e.textContent) === 'archived'), restore: buttonsNamed(row, RESTORE).length };
 };
 
 describe('the name in All sessions', () => {
@@ -83,37 +83,37 @@ describe('the name in All sessions', () => {
   });
 });
 
-describe('a dropped session in All sessions', () => {
-  it('marks a dropped row and offers Undo on it alone', async () => {
-    const page = await open(session(1, DROPPED), session(2));
+describe('an archived session in All sessions', () => {
+  it('marks an archived row and offers Restore on it alone', async () => {
+    const page = await open(session(1, ARCHIVED), session(2));
 
-    expect({ dropped: markOn(page, 'session 01'), other: markOn(page, 'session 02') }).toEqual({ dropped: { dropped: true, undo: 1 }, other: { dropped: false, undo: 0 } });
+    expect({ archived: markOn(page, 'session 01'), other: markOn(page, 'session 02') }).toEqual({ archived: { archived: true, restore: 1 }, other: { archived: false, restore: 0 } });
   });
 
-  it('takes the mark off and focuses the name on Undo', async () => {
-    const page = await open(session(1, { ...DROPPED, pinned: true }), session(2));
+  it('takes the mark off and focuses the name on Restore', async () => {
+    const page = await open(session(1, { ...ARCHIVED, pinned: true }), session(2));
 
-    await pressNamed(page, rowOf(page, 'session 01'), UNDO);
+    await pressNamed(page, rowOf(page, 'session 01'), RESTORE);
 
     const at = focused(page.root);
     expect({ row: markOn(page, 'session 01'), kept: page.server.kept('sess-01'), focus: { tag: at.nodeName, text: norm(at.textContent) } }).toEqual({
-      row: { dropped: false, undo: 0 },
+      row: { archived: false, restore: 0 },
       kept: { pinned: true },
       focus: { tag: expect.stringMatching(/^(?:A|BUTTON)$/) as unknown, text: expect.stringContaining('session 01') as unknown },
     });
   });
 
-  it('says so in the row when Undo could not be saved', async () => {
-    const page = await open(session(1, DROPPED), session(2));
+  it('says so in the row when Restore could not be saved', async () => {
+    const page = await open(session(1, ARCHIVED), session(2));
     page.server.taking = 'unreachable';
 
-    await pressNamed(page, rowOf(page, 'session 01'), UNDO);
+    await pressNamed(page, rowOf(page, 'session 01'), RESTORE);
 
-    const said = besideButton(buttonNamed(rowOf(page, 'session 01'), UNDO), /could not save/);
+    const said = besideButton(buttonNamed(rowOf(page, 'session 01'), RESTORE), /could not save/);
     expect({ says: said.includes('could not save') && said.includes(REASON), other: said.includes('session 02'), row: markOn(page, 'session 01') }).toEqual({
       says: true,
       other: false,
-      row: { dropped: true, undo: 1 },
+      row: { archived: true, restore: 1 },
     });
   });
 });

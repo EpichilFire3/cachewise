@@ -1,16 +1,15 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Break } from '../core/breaks';
+import type { LengthBin } from '../core/breaks';
 import type { TimelineRequest } from '../core/howItWorks';
 import type { Money } from '../core/pricing';
 import { replayHistory } from '../core/replay';
 import type { ReplayResponse } from '../server/app';
-import type { AxisDot } from '../ui/components/TimeAxis';
 import { around, countOf, inMode, tableText, unread, unshown, workingsIn } from './chartTipsRig';
 import { type ModePage, restoreStorage } from './displayModeRig';
 import { removeTempDirs, T0 } from './jsonl';
-import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, req, session } from './replayFixtures';
+import { MIN, PRICES, req, session } from './replayFixtures';
 import { screenData } from './shellScreens';
 import { hides } from './theme';
 
@@ -79,34 +78,16 @@ async function line(values: string[] = []): Promise<ReactElement> {
   });
 }
 
-const DOT_FACTS = ['warm facts qd1', 'cold facts qd2', 'busy facts qd3', 'busy facts qd4'];
-
-/** A dot shows no figure, rounded or not, so it has no tip. */
-const DOTS: AxisDot[] = [
-  { key: 'd1', minutes: 3, kind: 'warm', name: 'Warm return', facts: 'warm facts qd1' },
-  { key: 'd2', minutes: 10, kind: 'cold', name: 'Cold return', facts: 'cold facts qd2' },
-  { key: 'd3', minutes: 10, kind: 'busy', name: 'Busy break', facts: 'busy facts qd3' },
-  { key: 'd4', minutes: 600, kind: 'busy', name: 'Busy break', facts: 'busy facts qd4' },
+/** Bars of counts no axis label holds; a count under 1,000 is exact, so no bar has a tip. */
+const BINS: LengthBin[] = [
+  { fromMin: 1, toMin: 5, warm: 431, cold: 0 },
+  { fromMin: 5, toMin: 15, warm: 217, cold: 329 },
+  { fromMin: 60, toMin: 240, warm: 0, cold: 878 },
 ];
 
-async function breakDots(): Promise<ReactElement> {
-  const { BreakDots } = await import('../ui/components/BreakDots');
-  return createElement(BreakDots, { title: 'Breaks qx', dots: DOTS, busyCold: 1 });
-}
-
-const ZONE_CELLS = ['zone text qh1', 'zone cost qh1', 'zone text qh2', 'zone cost qh2'];
-
-async function zoneStrip(): Promise<ReactElement> {
-  const { ZoneStrip } = await import('../ui/components/ZoneStrip');
-  return createElement(ZoneStrip, {
-    title: 'Zones qx',
-    zones: [
-      { key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 5, cost: 'zone cost qh1', text: 'zone text qh1' },
-      { key: 'z2', action: 'cold', number: 2, name: 'Cold', fromMin: 5, toMin: 480, cost: 'zone cost qh2', text: 'zone text qh2' },
-    ],
-    dots: DOTS,
-    busyCold: 1,
-  });
+async function breakBars(): Promise<ReactElement> {
+  const { BreakBars } = await import('../ui/components/BreakBars');
+  return createElement(BreakBars, { title: 'Breaks qx', bins: BINS });
 }
 
 const money = (n: number): Money => ({ point: n, low: n, high: n });
@@ -126,36 +107,6 @@ function timelineRequests(count: number): TimelineRequest[] {
 async function timeline(count: number): Promise<ReactElement> {
   const { RequestTimeline } = await import('../ui/components/RequestTimeline');
   return createElement(RequestTimeline, { requests: timelineRequests(count), awayMinutes: 10 });
-}
-
-// The Replay charts, over the fixtures replayScreen.test.ts uses (replay, nonBusyGaps and chartsOf in replayFixtures.ts).
-
-async function cumulativeChart(): Promise<ReactElement> {
-  const { CumulativeChart } = await import('../ui/screens/ReplayCharts');
-  return createElement(CumulativeChart, { replay: replay() });
-}
-
-const BREAKS: Break[] = [
-  { end: T0 + 10 * MIN, durationMs: 10 * MIN, busy: false, isColdReturn: true, tokens: PREFIX, session: 'sess-1' },
-  { end: T0 + 60 * MIN, durationMs: 20 * MIN, busy: true, isColdReturn: false, tokens: 0, session: 'sess-1' },
-  { end: T0 + 300 * MIN, durationMs: 200 * MIN, busy: false, isColdReturn: false, tokens: 0, session: 'sess-1' },
-];
-
-async function outlastChart(): Promise<ReactElement> {
-  const { OutlastChart } = await import('../ui/screens/ReplayCharts');
-  return createElement(OutlastChart, { breaks: BREAKS });
-}
-
-async function zonesChart(): Promise<ReactElement> {
-  const { ZonesChart } = await import('../ui/screens/ReplayCharts');
-  const { charts, median } = chartsOf(nonBusyGaps());
-  return createElement(ZonesChart, { charts, breaks: BREAKS, median });
-}
-
-async function nextPingChart(): Promise<ReactElement> {
-  const { NextPingChart } = await import('../ui/screens/ReplayCharts');
-  const { charts } = chartsOf(nonBusyGaps());
-  return createElement(NextPingChart, { charts });
 }
 
 /** In Regular: no SVG hover, whether any hover opened a tooltip, and how many opened an empty one. */
@@ -198,16 +149,10 @@ describe('line chart', () => {
   });
 });
 
-// Spec e4 Behaviour 17: "The chart draws one dot per break, busy ones included".
-describe('break dots', () => {
-  it('reads every dot in words, busy ones included, in a table', async () => {
-    expect(await accessibleTables(breakDots, DOT_FACTS)).toEqual([]);
-  });
-});
-
-describe('zone strip', () => {
-  it('reads every zone with its cost and every dot under them in a table', async () => {
-    expect(await accessibleTables(zoneStrip, [...ZONE_CELLS, ...DOT_FACTS])).toEqual([]);
+// Spec Behaviour 59: "each bar split Warm and Cold".
+describe('break bars', () => {
+  it('reads the warm and the cold count of every bar in a table', async () => {
+    expect(await accessibleTables(breakBars, ['warm', 'cold', '431', '217', '329', '878'])).toEqual([]);
   });
 });
 
@@ -224,20 +169,15 @@ describe('cost graph', () => {
 });
 
 describe('every chart', () => {
-  // Whether a hover opens a tooltip: "A tooltip exists only on a rounded figure" (ticket #93 Behaviour 6). A dot and a
-  // zone mark show no figure, and a length or a single dollar estimate has none either.
+  // Whether a hover opens a tooltip: "A tooltip exists only on a rounded figure" (ticket #93 Behaviour 6). A bar of
+  // breaks shows an exact count, and a length or a single dollar estimate has none either.
   const charts: { name: string; chart: Build; opens: boolean }[] = [
     { name: 'line chart', chart: () => line(), opens: true },
-    { name: 'break dots', chart: breakDots, opens: false },
-    { name: 'zone strip', chart: zoneStrip, opens: false },
+    { name: 'break bars', chart: breakBars, opens: false },
     { name: 'cost graph', chart: () => costGraph(), opens: false },
     { name: 'request timeline of 1 request', chart: () => timeline(1), opens: false },
     { name: 'request timeline of 3 requests', chart: () => timeline(3), opens: false },
     { name: 'request timeline of 100 requests', chart: () => timeline(100), opens: false },
-    { name: 'cumulative cost chart', chart: cumulativeChart, opens: false },
-    { name: 'outlast chart', chart: outlastChart, opens: false },
-    { name: 'zones chart', chart: zonesChart, opens: false },
-    { name: 'next-ping chart', chart: nextPingChart, opens: false },
   ];
 
   // In Regular: no values table and no disclosure, and no hover opens an empty tooltip; in Accessible: the values
@@ -278,7 +218,6 @@ describe('on a screen', () => {
       logDir: '/logs/checked-here',
       found: true,
       replay: replayHistory([session([req('msg_1', T0, { write5m: 84_321 })])], PRICES),
-      hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } },
     };
     const data: [QueryKey, unknown][] = [[['replay'], response]];
     const howItWorks = async (): Promise<ReactElement> => createElement((await import('../ui/screens/HowItWorks')).HowItWorks);

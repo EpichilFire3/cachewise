@@ -61,8 +61,6 @@ export interface ReplayResponse {
   logDir: string;
   found: boolean;
   replay: ReplayResult;
-  /** The hook replay, which ends the Replay screen. */
-  hook: HookReplay;
 }
 
 export interface WeekResponse {
@@ -116,7 +114,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
   // The replay walks every timeline five times: kept until the history it was taken from is replaced.
   let replay: { of: History; result: ReplayResult } | undefined;
   if (live) app.route('/api', liveRoutes(live));
-  // Not kept with the replay: whether an open gap's due time has come depends on the clock.
+  // Not cached: whether an open gap's due time has come depends on the clock.
   const hookReplay = (history: History): HookReplay =>
     replayHook(history.sessions, live?.settings().notifyBeforeMinutes ?? DEFAULT_MINUTES, Date.now());
 
@@ -165,7 +163,7 @@ export function createApp(initial: History, homeDir: string, live?: Live): Hono 
   app.get('/api/replay', (c) => {
     const history = current();
     if (replay?.of !== history) replay = { of: history, result: replayHistory(history.sessions, history.prices) };
-    const body: ReplayResponse = { logDir: history.logDir, found: history.found, replay: replay.result, hook: hookReplay(history) };
+    const body: ReplayResponse = { logDir: history.logDir, found: history.found, replay: replay.result };
     return c.json(body);
   });
 

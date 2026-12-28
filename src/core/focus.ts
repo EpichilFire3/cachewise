@@ -7,9 +7,21 @@ interface Origin {
   isVsCode: boolean;
 }
 
-const VSCODE_ENTRYPOINT = 'claude-vscode';
+export const VSCODE_ENTRYPOINT = 'claude-vscode';
 
-/** The first entries that name a folder and an entrypoint; a log with neither reads as no folder, not from VS Code. */
+/** The session an entry was copied from when a session was forked; null for the session's own entry. */
+export function copiedFrom(entry: object): string | null {
+  const id = (entry as { forkedFrom?: { sessionId?: unknown } | null }).forkedFrom?.sessionId;
+  return typeof id === 'string' && id ? id : null;
+}
+
+/** The client an entry says the session ran in; a copied entry speaks for its source, so it names none here. */
+export function ownEntrypoint(entry: object): string | null {
+  const { entrypoint } = entry as { entrypoint?: unknown };
+  return copiedFrom(entry) === null && typeof entrypoint === 'string' && entrypoint ? entrypoint : null;
+}
+
+/** The first folder any entry names and the first entrypoint of the session's own; a log with neither reads as no folder, not from VS Code. */
 export function sessionOrigin(text: string): Origin {
   let folder: string | null = null;
   let entrypoint: string | null = null;
@@ -22,9 +34,9 @@ export function sessionOrigin(text: string): Origin {
       continue;
     }
     if (typeof entry !== 'object' || entry === null) continue;
-    const { cwd, entrypoint: from } = entry as Record<string, unknown>;
+    const { cwd } = entry as Record<string, unknown>;
     if (folder === null && typeof cwd === 'string' && cwd) folder = cwd;
-    if (entrypoint === null && typeof from === 'string') entrypoint = from;
+    entrypoint ??= ownEntrypoint(entry);
   }
   return { folder, isVsCode: entrypoint === VSCODE_ENTRYPOINT };
 }

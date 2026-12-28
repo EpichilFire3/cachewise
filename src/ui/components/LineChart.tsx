@@ -39,13 +39,11 @@ interface LineChartProps {
   series: ChartSeries[];
   formatX: (x: number) => string;
   formatY: (y: number) => string;
-  /** Draw the line y = 0. */
-  zeroLine?: boolean;
   /** A vertical line with a dot on the curve at one x, for a value the reader moves. */
   marker?: ChartMarker;
 }
 
-export function LineChart({ title, series, formatX, formatY, zeroLine = false, marker }: LineChartProps) {
+export function LineChart({ title, series, formatX, formatY, marker }: LineChartProps) {
   const points = series.flatMap((s) => s.points);
   if (points.length === 0) return <ChartEmpty />;
   const xs = points.map((p) => p.x);
@@ -86,7 +84,6 @@ export function LineChart({ title, series, formatX, formatY, zeroLine = false, m
                     </text>
                   </g>
                 ))}
-                {zeroLine && <line className="zero" x1={PAD.left} x2={W - PAD.right} y1={sy(0)} y2={sy(0)} />}
                 {series.map((s, i) => (
                   <g key={s.id} className={`series-${i}`}>
                     <polyline className="line" points={s.points.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} />

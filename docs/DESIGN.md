@@ -70,16 +70,13 @@ A button, a text or number input and a select are `--control` (2rem, 32px) tall 
 
 The rail shows at 60rem (960px) and above; below that it is a strip across the top whose seven items are one row that scrolls sideways. At 40rem (640px) and below every table is one block of labelled values per row. At 40rem (640px) and below the
 Guide's glossary is one column instead of two. The content column is at most 70rem wide. A line chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
-the panel is narrower; a table scrolls the same way. The ranked bars of Replay ("Which policy is cheapest?") are one drawing per row, as wide as
+the panel is narrower; a table scrolls the same way. The ranked bars of What-if ("Which setting is cheapest?") are one drawing per row, as wide as
 the panel with positions as shares of its width, so they fit at any width with text at its normal size and never scroll sideways. A
-bar's direction carries cheaper or dearer (left of the centre line, an arrow cue), the series colour is only the mark's fill, and a ping
-policy's bar is an outline. The zones ("What should I do for a gap this long?") and the breaks ("How often do I outlast the cache?")
-share one time axis, logarithmic from 1 minute to 8 hours with a labelled slot at each end for breaks beyond it, and are drawn the same way: heights in
-pixels, positions as shares of the width, so they fit at any width with text at its normal size and never scroll sideways. A zone's fill is
-the warm end of the heat ramp where the cache is warm, its cold end for "Let it go cold", and an outline for pings; its name is written
-only from 40rem up and only where it fits. A break is a dot at its length, stacked upward so none covers another (past 12 rows the dots
-and rows shrink together): a filled circle for a warm return, a filled diamond for a cold return, an outlined square for a busy break.
-The notify table of Replay has seven columns and fits at 1440 wide; at 40rem and below each row is a block of labelled values.
+bar's direction carries cheaper or dearer (left of the centre line, an arrow cue) and the series colour is only the mark's fill. The
+histogram ("How long are your breaks?") is on a time axis, logarithmic from 1 minute to 8 hours with a labelled slot at each end for
+breaks beyond it: heights in pixels, positions as shares of the width, so it fits at any width and never scrolls sideways. Each bar is
+one stretch of break lengths with its count above it, split into a warm part, solid, and a cold part, pale and outlined; rules mark 5
+minutes and 1 hour.
 The session's turn strip is the same kind of drawing: its positions are shares of its panel's width, its labels sit in lanes so none covers another, and it never scrolls sideways, at 390px included.
 
 ## Screens
@@ -92,10 +89,10 @@ ticking sessions.
 | `/#/` | orient, then operate: what cachewise is, the time-away slider, the last 7 days of returns, three links | default, replay-loading, week-loading, live-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading; live-loading: intercept /api/live loading |
 | `/#/setup` | operate (Connect Claude Code): two numbered steps, each with its instruction, version badge, connection chip and snippet | default, loading, error | loading: intercept /api/live loading |
 | `/#/live` | operate: one card per running session that opens with a sentence saying what to do (nothing while Claude works, reply by a time while warm, what the next message reads from scratch once cold), then the meter and countdown, a fuse with Cancel while a notify is pending, and a Details fold, waiting cards first, then a Just went cold group for the cards whose window ended 30 minutes ago or less (drained meter and faded chip once as the window ends, no motion in Accessible or under reduced motion); the last panel, Across your sessions, holds what a cache rewrite would cost now and Check plan usage | default, loading, error | loading: intercept /api/live loading |
-| `/#/continue` | operate: one card for each session that made a request of its own, with how long ago you left it, its context size, whether its cache is warm and what waking it costs, and a button that copies the command that reopens it, buttons to name, pin or drop it, and below the list a Stale shelf of sessions idle for two days or more that asks "Keep or drop?" | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
-| `/#/sessions` | All sessions: every past session with its cost, sortable, showing the names you gave and a dropped mark with Undo, with a link back to Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
+| `/#/continue` | operate: the tabs Pick up and All sessions; Pick up has the client choice (Terminal, VS Code, Claude app), the filter chips Warm, Cold, Idle and Archived and the sort, then one card for each session that made a request of its own, with its state, what it costs to re-read, one Reopen control and a menu to rename, pin or archive it | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
+| `/#/sessions` | All sessions: every past session with its cost, sortable, showing the names you gave and an Archived mark with Restore, as the second tab of Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
 | `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: when it went cold, the turn strip, rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
-| `/#/replay` | operate (What-if): a verdict sentence, ranked bars of each policy's difference from what was paid, the Totals table, then one panel per question: zones on a time axis, breaks as dots, notify before cold, the build-up and the value of a ping | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+| `/#/replay` | operate (What-if): one sentence naming a cheaper setting with the setting to copy, or a card saying nothing needs changing; ranked bars and a table of the settings (folded away with nothing to change); a histogram of break lengths with what to do for each | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | operate: five sections of label, control and help line: Notifications, Connection, Prices, Display, Diagnostics (closed) | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
 | `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/concept` | persuade: a simulation of saves for local models, in eight captioned beats, with what exists today and what the idea needs | default, walk-away, quicksave, hibernate, hours-pass, continue, restore, fork | walk-away: url /#/concept/walk-away; quicksave: url /#/concept/quicksave; hibernate: url /#/concept/hibernate; hours-pass: url /#/concept/hours-pass; continue: url /#/concept/continue; restore: url /#/concept/restore; fork: url /#/concept/fork |
@@ -120,11 +117,12 @@ silence:
   rail's Live now list fails on it, so the page goes blank.
 - Live with logs but no running session: a "No live session" panel that links to Continue and Home; the Just went cold group follows when it has a card. The demo's ticking sessions go cold between requests, so the audit's picture shows the group only while one is.
 - Continue with logs but no session that made a request of its own: "No session has made a request yet", and a link to All sessions.
-- Continue with nothing recent (the list says there is nothing recent to pick up and the Stale shelf follows) and with every session dropped (it says so and links to All sessions), each with its undo lines; these and a failed save ("Could not save" beside the button pressed) are reached by pressing a button, which the audit cannot do.
+- Continue with no session under the chips that are on (it says so), the undo line after Archive and a failed save ("Could not save" beside the button pressed) are reached by pressing a button, which the audit cannot do.
 - Sessions with a log folder that holds no session.
 - Session detail when there are no logs at all.
 - Settings with no logs: the usual panels under a "No logs were found" panel.
-- Replay and Guide charts with nothing to draw: each chart is replaced by one sentence.
+- What-if and Guide charts with nothing to draw: each chart is replaced by one sentence.
+- What-if with nothing to change, the comparison folded away: the demo has a winner.
 - The Accessible display mode, which prints every figure in full and enlarges the controls.
 
 ## Audit exceptions

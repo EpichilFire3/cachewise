@@ -25,7 +25,7 @@ function NotInLogs({ post, receipt }: { post: string; receipt: Receipt<string> |
 /** A step's version badge and the status that follows the live state, so it changes with no reload when the first report arrives. */
 function StepStatus({ version, demo, at }: { version: string; demo?: true; at: number | null }) {
   return (
-    <p className="chips" role="status">
+    <p className="setting-control" role="status">
       <span className="badge">Requires Claude Code {version}+</span>
       <ConnectionChip demo={demo} at={at} />
     </p>

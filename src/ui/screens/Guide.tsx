@@ -76,7 +76,7 @@ export function Guide({ section }: { section?: GuideSection }) {
       <Section id="first-visit">
         <p>
           Start on <a href={routeFragment({ name: 'home' })}>Home</a>: what cachewise is, a slider that shows what a break costs, and what the breaks of the last 7 days cost you. Next, <a href={routeFragment({ name: 'live' })}>Live</a>: one card for each session running now, with how warm its cache is. Then open{' '}
-          <a href={routeFragment({ name: 'continue' })}>Continue</a>, a card for each past session you can pick up again, with what waking it costs and a button that copies the command that reopens it, or{' '}
+          <a href={routeFragment({ name: 'continue' })}>Continue</a>, a card for each past session you can pick up again, with what it costs to re-read and one way to reopen it, or{' '}
           <a href={routeFragment({ name: 'sessions' })}>All sessions</a>, every past session with its cost, and open one to see its requests, away gaps and rewrites. Finish on{' '}
           <a href={routeFragment({ name: 'replay' })}>What-if</a>: it prices your past sessions again as if another policy had been in force, such as always using the 1-hour cache window or
           sending keep-warm pings.
@@ -109,7 +109,7 @@ export function Guide({ section }: { section?: GuideSection }) {
         </p>
         <p>
           A session whose cache window ended 30 minutes ago or less, with no subagent run still warm, moves to a group called Just went cold, with its card as it was, and stays on screen until the 30 minutes are over, also after a reload. With nothing running, Live says so and
-          points to Continue, which has the command that reopens a session, and to Home.
+          points to Continue, which reopens a past session, and to Home.
         </p>
       </Section>
       <Section id="ranges">

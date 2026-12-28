@@ -92,6 +92,8 @@ export interface SessionView {
   startTs: number | null;
   /** null: the session is no fork. The history fills in `session` once every session is built. */
   forkedFrom: ForkSource | null;
+  /** The session ran in the VS Code extension; absent otherwise. */
+  isVsCode?: true;
   requestCount: number;
   timelines: TimelineView[];
   /** The estimated call of each compaction in the session's own conversation whose numbers the log records. */
@@ -343,6 +345,7 @@ export function buildSession(
     project,
     projectPath: null,
     title: parsed.customTitle ?? parsed.generatedTitle ?? null,
+    ...(parsed.isVsCode && { isVsCode: true as const }),
     startTs: Number.isFinite(first) ? first : parsed.firstTs,
     forkedFrom: parsed.forkedFrom === null ? null : { id: parsed.forkedFrom, session: null },
     requestCount: own.count,

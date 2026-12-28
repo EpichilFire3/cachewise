@@ -6,8 +6,7 @@ import type { LiveCard } from '../core/live';
 import { replayHistory } from '../core/replay';
 import { NO_INPUTS } from '../core/sessions';
 import type { ReplayResponse, SessionsResponse } from '../server/app';
-import { BreakDots } from '../ui/components/BreakDots';
-import type { AxisDot } from '../ui/components/TimeAxis';
+import { BreakBars } from '../ui/components/BreakBars';
 import type { Route } from '../ui/lib/route';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { Shell } from '../ui/Shell';
@@ -134,14 +133,14 @@ describe('Shell links', () => {
 });
 
 describe('Shell screen', () => {
-  // The Replay screen over a twelve-minute gap shows the fixed pings total 400,020 (tokenCounts.test.ts, Ruling 5 there).
+  // Behaviour 59 quotes the heading of What-if's break panel.
   it('draws the Replay screen from the Replay route', () => {
     const client = new QueryClient();
     const replay = replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 12 * MIN, { read: PREFIX })])], PRICES);
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay, hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay };
     client.setQueryData(['replay'], response);
 
-    expect(textOf(shell(client, { name: 'replay' }))).toContain('400,020');
+    expect(textOf(shell(client, { name: 'replay' }))).toContain('how long are your breaks?');
   });
 
   // Failure 29 quotes "No such page.".
@@ -205,14 +204,9 @@ describe('Shell screen', () => {
     expect({ drawn: own.length > 0, own: text.includes(own), noSuchPage: text.includes('no such page.') }).toEqual({ drawn: true, own: true, noSuchPage: false });
   });
 
-  // Behaviour 24: a chart's class names stay with the chart. The example is the break dots, one of each kind.
-  it("carries no class name the break dots' elements carry", () => {
-    const dots: AxisDot[] = [
-      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', facts: 'd' },
-      { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', facts: 'e' },
-      { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', facts: 'f' },
-    ];
-    const chart = new Set(classNames(renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold: 1 }))));
+  // Behaviour 24: a chart's class names stay with the chart. The example is the break bars, warm and cold.
+  it("carries no class name the break bars' elements carry", () => {
+    const chart = new Set(classNames(renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }))));
 
     const own = classNames(shell(new QueryClient(), { name: 'notFound' }));
 

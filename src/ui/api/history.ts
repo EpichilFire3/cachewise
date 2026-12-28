@@ -73,10 +73,10 @@ export function useRefreshSessions(): () => Promise<void> {
   return useCallback(() => queryClient.invalidateQueries({ queryKey: keys.sessions }), [queryClient]);
 }
 
-/** Refetches what the hook's timing changes: the replay's hook table and the line on Settings. */
+/** Refetches what the hook's timing changes: the line on Settings. */
 export function useRefreshHookReplay(): () => Promise<void> {
   const queryClient = useQueryClient();
   return useCallback(async () => {
-    await Promise.all([queryClient.invalidateQueries({ queryKey: keys.replay }), queryClient.invalidateQueries({ queryKey: keys.settings })]);
+    await queryClient.invalidateQueries({ queryKey: keys.settings });
   }, [queryClient]);
 }

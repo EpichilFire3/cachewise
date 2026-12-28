@@ -4,13 +4,12 @@ import { Column } from './components/Column';
 import { Cue, CUE_OF_STATE } from './components/Cue';
 import { Icon } from './components/Icon';
 import { Concept } from './screens/Concept';
-import { Continue } from './screens/Continue';
+import { ContinueScreen } from './screens/ContinueScreen';
 import { Guide } from './screens/Guide';
 import { Home } from './screens/Home';
 import { Live } from './screens/Live';
 import { Replay } from './screens/Replay';
 import { SessionDetail } from './screens/SessionDetail';
-import { Sessions } from './screens/Sessions';
 import { Settings } from './screens/Settings';
 import { Setup } from './screens/Setup';
 import { isColdAt, type LiveCard } from '../core/live';
@@ -85,9 +84,8 @@ function Screen({ route }: { route: Route }) {
     case 'live':
       return <Live />;
     case 'continue':
-      return <Continue />;
     case 'sessions':
-      return <Sessions />;
+      return <ContinueScreen tab={route.name} />;
     case 'session':
       return <SessionDetail key={route.id} id={route.id} />;
     case 'replay':

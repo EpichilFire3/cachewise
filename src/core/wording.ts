@@ -109,24 +109,20 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(minutes / 60)} h${minutes % 60 > 0 ? ` ${minutes % 60} min` : ''}`;
 }
 
-/** The tokens a request or ping wrote to the cache, among the ones its dollars price (Behaviour 18). */
-export const writtenTokens = ({ pricedTokens: t }: CostInputs): number => t.write5m + t.write1h + t.writeUnsplit;
-
-/** A total with the requests and pings it sums, which the difference between two of them is read from. */
+/** A total with the requests and pings it sums. */
 export interface Priced {
   total: Money;
   inputs: CostInputs;
 }
 
-/** What a choice wrote and cost against what was paid: the tokens written less actual's, and each end of the dollar range less the same end of actual's. */
+/** What a choice cost against what was paid: each end of the dollar range less the same end of actual's. */
 export interface Difference {
-  tokens: number;
   cost: Money;
 }
 
-export function difference(row: Priced, actual: Priced | undefined): Difference {
+export function difference(row: Pick<Priced, 'total'>, actual: Pick<Priced, 'total'> | undefined): Difference {
   const [a, b] = [row.total, actual?.total ?? NO_MONEY];
-  return { tokens: writtenTokens(row.inputs) - (actual ? writtenTokens(actual.inputs) : 0), cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
+  return { cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
 }
 
 /** The difference as a cell or a bar reads it: the point dollars, signed. */
@@ -155,19 +151,6 @@ export function differenceRange(diff: Difference): string | null {
 /** The difference's dollars as prose reads them: "~$2.64 less", or in full the range. */
 export const differenceAmount = (diff: Difference, exact = false): string =>
   (exact && differenceRange(diff)) || `${estimate(Math.abs(diff.cost.point))} ${diff.cost.point < 0 ? 'less' : 'more'}`;
-
-/** The words round a difference's token count, which a screen draws as its own figure; no count when nothing differs. */
-export function differenceWords({ tokens }: Difference): { lead: string; count: number | null; tail: string } {
-  if (tokens === 0) return { lead: 'wrote no more and no fewer tokens to the cache', count: null, tail: '' };
-  return { lead: 'wrote ', count: Math.abs(tokens), tail: ` ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache` };
-}
-
-/** The difference worded to follow a name and precede "than what you did": "wrote 1.0M fewer tokens to the cache (~$2.64 less)". */
-export function differenceSentence(diff: Difference, exact = false): string {
-  const { lead, count, tail } = differenceWords(diff);
-  const figure = count === null ? '' : (exact ? exactCount : formatCount)(count);
-  return `${lead}${figure}${tail} (${differenceAmount(diff, exact)})`;
-}
 
 /** A countdown: m:ss under an hour, h:mm:ss from there on. */
 export function formatCountdown(ms: number): string {

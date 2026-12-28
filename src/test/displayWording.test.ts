@@ -2,23 +2,17 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HookReplay as Hook, HookRow } from '../core/hook';
 import type { Money } from '../core/pricing';
-import { replayHistory, type ReplayResult } from '../core/replay';
-import type { ReplayResponse } from '../server/app';
 import type { LiveResponse } from '../server/liveRoutes';
-import { HookLine, HookReplay } from '../ui/screens/HookReplay';
+import { HookLine } from '../ui/screens/HookReplay';
 import { LiveSettings } from '../ui/screens/LiveSettings';
-import { Replay } from '../ui/screens/Replay';
-import { ZonesSentence } from '../ui/screens/ReplaySentences';
-import { humanPrompt, SEC, T0 } from './jsonl';
 import { fakeNotification, textOf } from './liveFixtures';
-import { MIN, PRICES, req, session } from './replayFixtures';
-import { popovers, renderSeeded, withoutPopovers } from './screens';
+import { renderSeeded } from './screens';
 import { selectLabelled } from './settingRows';
 import { liveResponse, NOW } from './shellFixtures';
 import { said } from './statementText';
 
-// Ticket #31 (a browser pass; no spec, the ticket body is the authority): the hook line over a range, the lead time
-// at one minute, the hook table's tooltips at one minute, and the token count in the text of the zones, which took the break-even curve's place (spec e4 Behaviour 10).
+// Ticket #31 (a browser pass; no spec, the ticket body is the authority): the hook line over a range and the lead time
+// at one minute.
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -79,55 +73,5 @@ describe('minutes before cold', () => {
     const text = selectLabelled(renderSeeded([[['live'], live]], createElement(LiveSettings), NOW), 'Lead time').selected.join(' ');
 
     expect({ said: words.test(text), wrong: wrong.test(text) }).toEqual({ said: true, wrong: false });
-  });
-
-  // Behaviour 6: a row's one tooltip holds its exact count and names no minutes; Failure 4: with a confirmed price, the count only.
-  it.each(minuteRows)("are not named by the hook table's one tooltip a row, nor in the wrong number in its cells, at $minutes", ({ minutes, wrong }) => {
-    const markup = render(createElement(HookReplay, { hook: hookOf({ minutes }) }));
-    const table = /<table\b[\s\S]*?<\/table>/.exec(markup)?.[0] ?? '';
-
-    expect({ tips: popovers(table), wrong: wrong.test(textOf(table)) }).toEqual({ tips: [expect.stringMatching(/^(?:2,300,000|5,100,000) tokens\.$/)], wrong: false });
-  });
-});
-
-/** The replay of two requests of 109,207 tokens each, so the median prefix is 109,207, with a 10-minute away gap between them. */
-function replayOfTwo(): ReplayResult {
-  const view = session([
-    humanPrompt(T0 - SEC),
-    req('msg_1', T0, { write1h: 109_207 }, 'end_turn'),
-    humanPrompt(T0 + 10 * MIN),
-    req('msg_2', T0 + 10 * MIN + SEC, { read: 109_207 }, 'end_turn'),
-  ]);
-  return replayHistory([view], PRICES);
-}
-
-function replayMarkup(replay: ReplayResult): string {
-  const hook: Hook = { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } };
-  const response: ReplayResponse = { logDir: '/logs', found: true, replay, hook };
-  return renderSeeded([[['replay'], response]], createElement(Replay), NOW);
-}
-
-/**
- * What a reader sees of the zones panel of the Replay screen, popovers, SVG titles and the folded chart values
- * left out: from its heading to the next one. Behaviour 10 has the panel open with the sentence that reads the
- * zones out, so the panel is the one holding that sentence.
- */
-function zonesText(replay: ReplayResult): string {
-  const { charts } = replay;
-  if (charts.median === null) throw new Error('the charts carry no median prefix');
-  const sentence = said(render(createElement(ZonesSentence, { charts })));
-  const shown = withoutPopovers(replayMarkup(replay))
-    .replace(/<title[^>]*>[\s\S]*?<\/title>/g, '')
-    .replace(/<details\b[\s\S]*?<\/details>/g, '');
-  const section = shown.split(/(?=<h[1-6]\b)/).find((part) => sentence !== '' && said(part).includes(sentence));
-  if (section === undefined) throw new Error('the Replay screen has no panel with the sentence of the zones');
-  return said(section);
-}
-
-describe('zones text', () => {
-  it('writes its token count rounded to whole K', () => {
-    const text = zonesText(replayOfTwo());
-
-    expect({ rounded: text.includes('109k tokens'), exact: /109,?207/.test(text) }).toEqual({ rounded: true, exact: false });
   });
 });

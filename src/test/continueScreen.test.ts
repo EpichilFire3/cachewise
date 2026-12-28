@@ -12,10 +12,9 @@ import { hovers, popovers, renderSeeded, textIn } from './screens';
 import { said } from './statementText';
 import { attrOf } from './theme';
 
-// Ticket #75, the Continue screen as it is drawn: spec e5-continue-screen Behaviour 4 (the panel), 5 and 8 to 15
-// (a card), Failure 32, 33 and 36, and the constraint that a session id is in no visible text, popover or title.
-// The screen is rendered over a seeded GET /api/continue, the clock pinned. Texts are read in lower case, as
-// statementText.ts gives them; continueModel.test.ts reads the wake sentence letter for letter.
+// The Continue screen as it is drawn: spec L1 Behaviour 46 (the toolbar and its chips) and 47 (a card), and spec
+// e5-continue-screen Failure 32, 33 and 36. The screen is rendered over a seeded GET /api/continue, the clock pinned.
+// Texts are read in lower case, as statementText.ts gives them.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -38,52 +37,42 @@ const places = (text: string, markers: RegExp[]): number[] => markers.map((marke
 
 const ascending = (numbers: number[]): number[] => [...numbers].sort((a, b) => a - b);
 
-describe('the first panel', () => {
-  /** 17 warm sessions and 6 cold ones. */
-  const MIXED = [...copies(WARM, 17, 'warm'), ...copies(COLD, 6, 'cold')];
+describe('above the cards', () => {
+  /** 17 warm sessions, 6 cold ones, 3 idle ones and 2 archived ones. */
+  const MIXED = [
+    ...copies(WARM, 17, 'warm'),
+    ...copies(COLD, 6, 'cold'),
+    ...copies({ ...COLD, lastTs: NOW - 72 * HOUR, expiresAt: NOW - 71 * HOUR }, 3, 'idle'),
+    ...copies({ ...COLD, marks: { droppedAt: NOW - HOUR } }, 2, 'archived'),
+  ];
 
-  function firstPanel(): string {
+  function aboveCards(): string {
     const markup = screenOf(responseOf(MIXED));
-    const [panel] = withClass(markup.slice(0, markup.indexOf('<article')), 'panel');
-    if (panel === undefined) throw new Error('no panel stands before the first card');
-    return panel;
+    return markup.slice(0, markup.indexOf(cardIn(markup)));
   }
 
-  it('explains warm, cold and wake, then counts, then sorts, then links to All sessions', () => {
-    const text = said(firstPanel());
+  // Spec L1 Behaviour 46: "one toolbar row with the client choice, the filter chips "Warm <n>", "Cold <n>", "Idle <n>" and "Archived <n>"".
+  it('shows the client choice, then the chips with their counts', () => {
+    const at = places(said(aboveCards()), [/\bterminal\b/, /\bwarm\s*17\b/, /\bcold\s*6\b/, /\bidle\s*3\b/, /\barchived\s*2\b/]);
 
-    const explained = places(text, [/\bwarm\b/, /\bcold\b/, /\bwak(?:e|es|ing)\b/]);
-    const rest = [text.search(/\b23\b/), text.indexOf('sort by'), text.lastIndexOf('all sessions')];
-    const order = [Math.max(...explained), ...rest];
-    expect({ missing: [...explained, ...rest].filter((at) => at < 0), order }).toEqual({ missing: [], order: ascending(order) });
+    expect({ missing: at.filter((place) => place < 0), at }).toEqual({ missing: [], at: ascending(at) });
   });
 
-  it('links to All sessions', () => {
-    const links = [...firstPanel().matchAll(/<a\b[^>]*>/g)].map((m) => attrOf(m[0], 'href'));
+  // Spec L1 Behaviour 1: the cost of a Cold return is worded "re-read".
+  it('offers Most recent, Re-read cost and Context size in the sort control', () => {
+    const select = /<select\b[^>]*>([\s\S]*?)<\/select>/.exec(aboveCards())?.[1] ?? '';
 
-    expect(links).toContain('#/sessions');
-  });
-
-  it('counts the sessions in the list and the warm ones', () => {
-    const numbers: string[] = said(firstPanel()).match(/\b\d+\b/g) ?? [];
-
-    expect({ all: numbers.includes('23'), warm: numbers.includes('17') }).toEqual({ all: true, warm: true });
-  });
-
-  it('offers Most recent, Wake cost and Context size under Sort by', () => {
-    const label = [...firstPanel().matchAll(/<label\b[^>]*>([\s\S]*?)<\/label>/g)].map((m) => m[1] ?? '').find((inner) => inner.includes('<select')) ?? '';
-
-    const options = [...label.matchAll(/<option\b[^>]*>([\s\S]*?)<\/option>/g)].map((m) => textIn(m[1] ?? ''));
-    expect({ named: textIn(label).startsWith('Sort by'), options }).toEqual({ named: true, options: ['Most recent', 'Wake cost', 'Context size'] });
+    expect([...select.matchAll(/<option\b[^>]*>([\s\S]*?)<\/option>/g)].map((m) => textIn(m[1] ?? ''))).toEqual(['Most recent', 'Re-read cost', 'Context size']);
   });
 });
 
 describe('a card', () => {
-  // Behaviour 8: name and chip; project, age and model; context size; wake sentence; actions.
+  // Spec L1 Behaviour 47: the name; the state chip; the large figure; the meta line "<project> / <model> / last active
+  // <age>"; Reopen, whose Terminal form holds the resume command (Behaviour 42).
   it('shows its parts from top to bottom', () => {
     const text = said(drawn(COLD));
 
-    const at = places(text, [/lens study/, /\bcold\b/, /\borrery\b/, /\b26 h ago\b/, /model-quill/, /500,000|\b500(?:\.0)?k/, /not saved:/, /copy resume command/]);
+    const at = places(text, [/lens study/, /\bcold\b/, /\bre-reads 500k tokens\b/, /\borrery \/ model-quill \/ last active 26 h ago\b/, /claude --resume\b/]);
     expect({ missing: at.filter((place) => place < 0), at }).toEqual({ missing: [], at: ascending(at) });
   });
 
@@ -100,18 +89,26 @@ describe('a card', () => {
     expect({ href: attrOf(link, 'href'), text: said(link) }).toEqual({ href, text: name.toLowerCase() });
   });
 
-  it('is drawn for a session left 30 days ago', () => {
+  // Spec L1 Behaviour 46: a session idle for 2 days or more is under Idle, which is off, unless it is pinned.
+  it('is drawn for a pinned session left 30 days ago', () => {
     const lastTs = NOW - 30 * 24 * HOUR;
 
-    const cards = cardsIn(screenOf(responseOf([{ ...COLD, startTs: lastTs, lastTs, expiresAt: lastTs + HOUR }])));
+    const cards = cardsIn(screenOf(responseOf([{ ...COLD, startTs: lastTs, lastTs, expiresAt: lastTs + HOUR, marks: { pinned: true } }])));
 
-    expect(cards.map((card) => said(card).includes('30 days ago'))).toEqual([true]);
+    expect(cards.map((card) => said(card).includes('last active 30 days ago'))).toEqual([true]);
   });
 
-  it('shows its session id in no text, popover or title', () => {
+  // Spec L1 Behaviour 42: the code block holds the resume command, which is the one place for the id. Tags are taken out
+  // with no space left, so a command drawn in several elements reads whole.
+  it('shows its session id in its resume command and in no other text, popover or title', () => {
     const markup = screenOf(responseOf([COLD, { ...WARM, id: `${ID}-two` }]));
 
-    expect({ cards: cardsIn(markup).length, shown: [textIn(markup), ...hovers(markup)].filter((text) => text.includes(ID)) }).toEqual({ cards: 2, shown: [] });
+    const parts = markup.replace(/<[^>]*>/g, '').split(`claude --resume ${ID}`);
+    expect({ cards: cardsIn(markup).length, commands: parts.length - 1, elsewhere: [...parts, ...hovers(markup)].filter((text) => text.includes(ID)) }).toEqual({
+      cards: 2,
+      commands: 2,
+      elsewhere: [],
+    });
   });
 });
 
@@ -135,28 +132,20 @@ describe('the chip', () => {
   });
 });
 
-describe('the wake sentence', () => {
-  // The figures are in the format of spec ui-declutter-and-cache-actions Behaviour 2, 3 and 5 and Failure 4, "500k" being 500K here.
+describe('the large figure', () => {
+  // Spec L1 Behaviour 47: "Reuses <T> tokens (<estimate>)", and "Re-reads <T> tokens (<estimate>)" when Cold. The numbers
+  // are in the format of Behaviour 2, 3 and 5 and Failure 4, "500k" being 500K here. Behaviour 47 and 48 also say what a
+  // card no longer holds: a "Cost breakdown" and the words "not saved".
   const rows: { name: string; session: ContinueSession; text: RegExp }[] = [
-    {
-      name: 'cold',
-      session: COLD,
-      text: /not saved: a hosted session cannot be saved\. waking it re-reads 500k tokens \(~\$30\)\./,
-    },
-    {
-      name: 'warm',
-      session: WARM,
-      text: /still warm: waking it now re-reads 500k tokens \(~\$1\.50\) from the cache\. once cold, it costs ~\$30\. if it is still open in a terminal, go back to that one\./,
-    },
-    {
-      name: 'cold, unpriced',
-      session: UNPRICED,
-      text: /not saved: a hosted session cannot be saved\. waking it re-reads 500k tokens \(no price\b[^)$]*\)\./,
-    },
+    { name: 'cold', session: COLD, text: /\bre-reads 500k tokens \(~\$30\)/ },
+    { name: 'warm', session: WARM, text: /\breuses 500k tokens \(~\$1\.50\)/ },
+    { name: 'cold, unpriced', session: UNPRICED, text: /\bre-reads 500k tokens \(no price\b[^)$]*\)/ },
   ];
 
   it.each(rows)('reads whole on a $name card', ({ session, text }) => {
-    expect(said(drawn(session))).toMatch(text);
+    const card = drawn(session);
+
+    expect({ figure: said(card).match(text) !== null, gone: textIn(card).match(/not saved|cost breakdown/gi) ?? [] }).toEqual({ figure: true, gone: [] });
   });
 
   it('shows no dollar figure on the card of a model with no price', () => {
