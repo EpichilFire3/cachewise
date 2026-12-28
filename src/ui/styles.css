@@ -227,6 +227,8 @@ small.hold { display: grid; }
 .slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
 .slider input[type='range'] { flex: 1 1 16rem; margin: 0; font: inherit; background: none; accent-color: var(--accent); }
 .slider output { min-width: 6rem; font-variant-numeric: tabular-nums; }
+.card > .meter { box-sizing: border-box; block-size: var(--gap); border-width: var(--space-1) 0; border-color: transparent; background: linear-gradient(var(--head), var(--head)) center / calc(100% - 2px) calc(100% - 2px) no-repeat padding-box, var(--line); background-clip: padding-box; }
+.card > .meter::before { inset: 1px; }
 .fuse-row { display: grid; gap: var(--space-1); }
 .fuse { position: relative; height: var(--space-2); border-radius: var(--radius); background: var(--head); overflow: hidden; }
 .fuse::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: calc(var(--share, 0) * 100%); background: linear-gradient(to right, var(--muted), var(--heat-3), var(--heat-4)); transition: inline-size 1s linear; }
