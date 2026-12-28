@@ -174,7 +174,11 @@ export function Home({ section }: { section?: 'warm-or-cold' }) {
   const { data, isPending, error } = useReplay();
   useEffect(() => {
     if (section) document.getElementById(COMPARE_ID)?.focus();
-    // Again once the numbers are in, since what they add above the panel moves it.
+  }, [section]);
+  // What the numbers add above the panel moves it. Follow it only while the focus is still on its heading.
+  useEffect(() => {
+    const heading = section && document.getElementById(COMPARE_ID);
+    if (heading && heading === document.activeElement) heading.scrollIntoView({ block: 'nearest' });
   }, [section, isPending]);
 
   return (
