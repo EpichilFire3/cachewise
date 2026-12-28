@@ -31,8 +31,8 @@ interface RequestTimelineProps {
 export function RequestTimeline({ requests }: RequestTimelineProps) {
   const shown = requests.slice(-MOST);
   const skipped = requests.length - shown.length;
-  const last = shown.at(-1);
-  if (!last) return <ChartEmpty />;
+  // A span runs between two requests, so one request alone draws nothing.
+  if (shown.length < 2) return <ChartEmpty />;
   const x = (i: number) => PAD + i * PITCH + 8;
   const spans: Span[] = shown.slice(1).map((next, i) => {
     const r = shown[i]!;
