@@ -28,3 +28,6 @@
   .shell-nav nav a:active { background: var(--line); }
   .shell-live { display: block; }
 }
+
+/* The current item rests on a fill of its own, which the hover and pressed rules above do not change. */
+.shell-nav nav a[aria-current='page']:hover, .shell-nav nav a[aria-current='page']:active { background: var(--line); }

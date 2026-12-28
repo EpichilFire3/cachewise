@@ -107,17 +107,22 @@ export function LiveSettings() {
       <ReceiptLine kind="hook" receipt={receipts.hook} startedAt={receipts.startedAt} />
       <p>
         <label>
-          <input type="checkbox" role="switch" checked={settings.notifyOn} disabled={demo} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
-        </label>{' '}
-        <MinutesField saved={settings.notifyBeforeMinutes} save={(minutes) => update.mutateAsync({ notifyBeforeMinutes: minutes })} />{' '}
-        minutes before the cache goes cold, notify with the wake cost
+          <input type="checkbox" role="switch" checked={settings.notifyOn} disabled={demo} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook: notify with the wake cost before
+          the cache goes cold
+        </label>
         {demo && <OffInDemo />}
+      </p>
+      <p>
+        <label className="field">
+          Minutes before the cache goes cold
+          <MinutesField saved={settings.notifyBeforeMinutes} save={(minutes) => update.mutateAsync({ notifyBeforeMinutes: minutes })} />
+        </label>
       </p>
       {hook && <HookLine hook={hook} />}
       <p>
         {windows?.available ? (
-          <label>
-            Notify channel:{' '}
+          <label className="field">
+            Notify channel:
             <select
               value={settings.notifyChannel}
               onChange={(e) => {
@@ -131,9 +136,9 @@ export function LiveSettings() {
           </label>
         ) : (
           'Notify channel: Browser.'
-        )}{' '}
-        A fired notify goes to this channel, and to the other one when this one cannot deliver.
+        )}
       </p>
+      <p>A fired notify goes to this channel, and to the other one when this one cannot deliver.</p>
       <p>
         <label>
           <input type="checkbox" role="switch" checked={settings.rewriteAlerts} disabled={demo} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify

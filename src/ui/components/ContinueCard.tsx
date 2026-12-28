@@ -8,6 +8,7 @@ import { useNow } from '../lib/useNow';
 import { formatClock, formatCountdown, priceTip, projectTip } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { CopyByHand } from './CopyByHand';
+import { CopyLabel } from './CopyLabel';
 import { Icon } from './Icon';
 import { MarkButton } from './MarkButton';
 import { NameField } from './NameField';
@@ -41,20 +42,24 @@ function wakeTip(s: ContinueSession, isWarm: boolean): string {
 /** Copies the resume command, or for an id a terminal could act on the id alone; a browser that refuses the clipboard gets the text in a box to copy by hand (Failure 37, 38). */
 function CopyResume({ session, children }: { session: ContinueSession; children?: ReactNode }) {
   const [copy, press] = useCopy();
+  const button = useRef<HTMLButtonElement>(null);
   const isSafe = SAFE_SESSION_ID.test(session.id);
 
   const copied = isSafe ? `Copied. Paste it in a terminal${session.projectPath === null ? '' : ` in ${session.projectPath}`}.` : 'Copied the session id.';
   return (
     <>
       <div className="card-actions">
-        <button type="button" className="primary" onClick={() => press(copyTextOf(session.id))}>
-          {isSafe ? 'Copy resume command' : 'Copy session id'}
+        <button type="button" ref={button} className="primary with-icon" onClick={() => press(copyTextOf(session.id))}>
+          <CopyLabel idle={isSafe ? 'Copy resume command' : 'Copy session id'} isCopied={copy.kind === 'copied' && copy.isFresh} />
         </button>
         {children}
-        {copy.kind === 'copied' && <span role="status"> {copied}</span>}
       </div>
+      {/* Stays after the button has gone back: the folder to paste in is still wanted. Its room is held from the start. */}
+      <small className="hold" role="status" data-hold={copied}>
+        {copy.kind === 'copied' && <span>{copied}</span>}
+      </small>
       {!isSafe && <small>There is no resume command: this id holds characters a terminal could act on.</small>}
-      {copy.kind === 'refused' && <CopyByHand text={copy.text} rows={2} />}
+      {copy.kind === 'refused' && <CopyByHand text={copy.text} rows={2} anchor={button} />}
     </>
   );
 }

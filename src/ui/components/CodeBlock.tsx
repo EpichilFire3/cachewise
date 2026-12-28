@@ -31,7 +31,7 @@ export function CodeBlock({ label, file, text, windows, canCopy = true }: CodeBl
   const code = useRef<HTMLPreElement>(null);
   const id = useId();
   const shown = windows && tab === 'windows' ? windows : { file, text };
-  const isCopied = copy.kind === 'copied';
+  const isCopied = copy.kind === 'copied' && copy.isFresh;
 
   // Selecting is the DOM's, which only an effect can reach.
   useEffect(() => {
@@ -54,7 +54,7 @@ export function CodeBlock({ label, file, text, windows, canCopy = true }: CodeBl
         {shown.text}
       </pre>
       <p className="code-note" role="status">
-        {copy.kind === 'refused' && 'Copy it by hand: the text is selected.'}
+        {copy.kind === 'refused' && 'Copy it by hand: it is selected.'}
         {isCopied && <span className="sr-only">Copied</span>}
       </p>
     </div>
