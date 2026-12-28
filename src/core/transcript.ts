@@ -1,7 +1,7 @@
 // Pure: takes a transcript's text, returns numbers and labels only. The only text that
 // leaves this function is the session titles and the working folders (spec Addendum 2, 52; ui-revision 11), because ParsedFile is what the parse cache stores.
 // The request records' fingerprints are compared in requestRecords.ts and dropped: only which part differs is kept.
-import { VSCODE_ENTRYPOINT } from './focus';
+import { copiedFrom, ownEntrypoint, VSCODE_ENTRYPOINT } from './focus';
 import { addRecord, addShape, newRecords, readRequest, toMissReason, type MissReason, type PrefixPart, type Records, type RecordEntry } from './requestRecords';
 
 /** Bump when ParsedFile or the rules below change; every cache entry of another version is re-read. */
@@ -85,7 +85,7 @@ export interface ParsedFile {
   forkedFrom: string | null;
   /** The working folders (`cwd`) the entries record, each once, in the order first seen; they name the session's project. */
   cwds: string[];
-  /** The first entrypoint the entries record names the VS Code extension; absent otherwise. */
+  /** The first entrypoint the session's own entries record names the VS Code extension; absent otherwise. */
   isVsCode?: true;
   counts: ParseCounts;
 }
@@ -107,9 +107,7 @@ interface Entry extends RecordEntry {
   requestId?: unknown;
   version?: unknown;
   timestamp?: string;
-  forkedFrom?: { sessionId?: unknown };
   cwd?: unknown;
-  entrypoint?: unknown;
   compactMetadata?: { trigger?: unknown; preTokens?: unknown; postTokens?: unknown; durationMs?: unknown };
   isMeta?: boolean;
   origin?: { kind?: string };
@@ -199,7 +197,7 @@ export function parseTranscript(text: string): ParsedFile {
   const lines = text.split('\n');
   const lastIsPartial = !text.endsWith('\n');
   let segment = 0;
-  let entrypoint: string | undefined;
+  let entrypoint: string | null = null;
 
   lines.forEach((line, index) => {
     if (!line.trim()) return;
@@ -218,14 +216,14 @@ export function parseTranscript(text: string): ParsedFile {
     const entry = parsed as Entry;
     out.counts.linesRead++;
     // A copied entry belongs to its source session: it counts as nothing here, its timestamp included (Behaviour 11).
-    const source = entry.forkedFrom?.sessionId;
-    if (typeof source === 'string' && source) {
+    const source = copiedFrom(entry);
+    if (source !== null) {
       out.forkedFrom ??= source;
       return;
     }
     const cwd = labelOf(entry.cwd);
     if (cwd && !out.cwds.includes(cwd)) out.cwds.push(cwd);
-    entrypoint ??= labelOf(entry.entrypoint);
+    entrypoint ??= ownEntrypoint(entry);
     const ts = Date.parse(entry.timestamp ?? '');
     if (Number.isFinite(ts)) {
       out.lastTs = Math.max(out.lastTs, ts);
