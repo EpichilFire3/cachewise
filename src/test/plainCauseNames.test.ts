@@ -232,8 +232,9 @@ describe('the Sessions totals', () => {
   });
 });
 
-// Round 3 item 4: what Settings and the Guide say of rewrite alerts names the three causes that send one
-// (rewriteAlerts.test.ts) by their plain names. Text inside popovers is read too.
+// Round 3 item 4: what the Guide says of rewrite alerts names the three causes that send one (rewriteAlerts.test.ts)
+// by their plain names. Settings names no cause (spec ui-declutter-and-cache-actions Behaviour 65: the switch's one help
+// line is quoted whole). Text inside popovers is read too.
 describe('the rewrite alert lines', () => {
   const ALERTING = ['model changed', 'start of the prompt changed', 'cause not found'];
   const OLD_TERMS = ['model switch', 'early prefix change', 'unknown cause'];
@@ -244,7 +245,7 @@ describe('the rewrite alert lines', () => {
     old: OLD_TERMS.filter((term) => text.includes(term)),
   });
 
-  it.each(MODES)('name the causes by their plain names in Settings in $mode', async ({ mode }) => {
+  it.each(MODES)('say in Settings when an alert comes and use no old term in $mode', async ({ mode }) => {
     fakeNotification('granted');
     const status: WindowsStatus = { available: true, hasEntry: false, hasIcon: false, entry: 'HKCU:\\Software\\Example\\entry-qx7', iconPath: null, removeCommand: 'Remove-Both-qx7' };
 
@@ -258,7 +259,7 @@ describe('the rewrite alert lines', () => {
       ],
     );
 
-    expect(namesIn(text)).toEqual(PLAIN);
+    expect({ help: text.includes('when 20k tokens or more are re-read for a reason other than time.'), old: namesIn(text).old }).toEqual({ help: true, old: [] });
   });
 
   // The Guide keeps the terms elsewhere: beside the plain names in the glossary, and "model switch" in what it says

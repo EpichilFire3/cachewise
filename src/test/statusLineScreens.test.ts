@@ -6,14 +6,16 @@ import type { LiveResponse } from '../server/liveRoutes';
 import type { LiveSettings as Settings } from '../server/liveSettings';
 import { LiveCard } from '../ui/components/LiveCard';
 import { LiveSettings } from '../ui/screens/LiveSettings';
+import { Setup } from '../ui/screens/Setup';
 import { HOUR, SEC, T0 } from './jsonl';
 import { fakeNotification, textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { renderSeeded } from './screens';
+import { connectionRows } from './settingRows';
 import { cardAt, NOW } from './shellFixtures';
 
-// Spec cachewise-others Addendum 1: Behaviour 33 and 39 (Settings shows the hook receipt and the status line
-// receipt), Behaviour 34 (Settings shows the status line snippet with its caveats), Behaviour 38 (a live card
+// Spec ui-declutter-and-cache-actions Behaviour 66 (Settings shows whether each route is connected) and 33 (Setup
+// shows the status line snippet with its caveats); spec cachewise-others Addendum 1: Behaviour 38 (a live card
 // holding a report shows "Claude Code says ..." beside its own countdown, the miss line and the "differs" mark),
 // Failure 43 and 44 (the not-named texts). Settings and the card are rendered from a LiveResponse and a LiveCard
 // as liveScreens.test.ts and warmExposure.test.ts render them; the browser's Notification is faked for Settings,
@@ -74,66 +76,44 @@ const NO_RECEIPTS: Receipts = { startedAt: STARTED, hook: null, statusLine: null
 /** The name of the session the receipts' posts named. */
 const SESSION_NAME = 'Compaction study';
 
-/** What a receipt line must say: its time, the session by its name, the outcome, and no characters of the id. */
-function receiptParts(text: string, prefix: string, outcome: string) {
-  return { prefix: text.includes(prefix), name: text.includes('compaction study'), outcome: text.includes(`: ${outcome}`), id: text.includes('3f2b1c9e') };
-}
+const HOOK_RECEIPT: Partial<Receipts> = { firstHookAt: POSTED, hook: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'read early' } };
+const STATUS_LINE_RECEIPT: Partial<Receipts> = { firstStatusLineAt: POSTED, statusLine: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'kept' } };
 
-const SAID = { prefix: true, name: true, outcome: true, id: false };
+const NOT_CONNECTED = { chip: 'not connected', setUp: '#/setup' };
+const CONNECTED = { chip: 'connected 10:00', setUp: '#/setup' };
 
-describe('Settings receipts', () => {
-  // Behaviour 33 quotes "Last hook received at <HH:MM> from session <...>: <outcome>"; ticket #50 Behaviour 12:
-  // the session id appears in no visible text, so the session is named by its session name.
-  it('shows the hook receipt line in Settings', () => {
-    const text = said(settingsMarkup({ ...NO_RECEIPTS, hook: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'read early' } }));
+describe('Settings Connection', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 66: two rows, "Status line" and "Hook", each with a chip "Not
+  // connected" or "Connected <HH:MM>" and a "Set up" link to Setup.
+  const rows: { given: string; receipts: Partial<Receipts>; shown: ReturnType<typeof connectionRows> }[] = [
+    { given: 'no post', receipts: {}, shown: { statusLine: NOT_CONNECTED, hook: NOT_CONNECTED } },
+    { given: 'a hook post', receipts: HOOK_RECEIPT, shown: { statusLine: NOT_CONNECTED, hook: CONNECTED } },
+    { given: 'a status line report', receipts: STATUS_LINE_RECEIPT, shown: { statusLine: CONNECTED, hook: NOT_CONNECTED } },
+  ];
 
-    expect(receiptParts(text, 'last hook received at 10:00 from', 'read early')).toEqual(SAID);
+  it.each(rows)('shows each row with its own status and a link to Setup given $given', ({ receipts, shown }) => {
+    expect(connectionRows(settingsMarkup({ ...NO_RECEIPTS, ...receipts }))).toEqual(shown);
   });
 
-  // Behaviour 39 quotes "Last status line report at <HH:MM> from session <...>: <outcome>"; ticket #50 Behaviour 14:
-  // the line names the session by its session name, not by characters of its id.
-  it('shows the status line receipt line in Settings', () => {
-    const text = said(settingsMarkup({ ...NO_RECEIPTS, statusLine: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'kept' } }));
-
-    expect(receiptParts(text, 'last status line report at 10:00 from', 'kept')).toEqual(SAID);
-  });
-
-  // ui-revision Behaviour 23 ("Every empty state says what it means and what to do next, with a link to the Guide
-  // where one helps") replaces Behaviour 39's empty sentence, as it does for the hook line. The new sentence is not
-  // quoted and carries no marker (ledger Ruling 10), so only the link to the Guide's hooks section, which covers the
-  // status line, is read: one more such link with no status line report than with one, a hook receipt held in both
-  // so the hook line's own link is absent from both (as hookEmptyState.test.ts reads it).
-  it('links the empty status line line to #/guide/hooks given no status line report received', () => {
-    const hook = { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'read early' } as const;
-    const hooksLinks = (markup: string) => [...markup.matchAll(/<a\b[^>]*href="#\/guide\/hooks"/g)].length;
-
-    const received = hooksLinks(settingsMarkup({ ...NO_RECEIPTS, hook, statusLine: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'kept' } }));
-    const none = hooksLinks(settingsMarkup({ ...NO_RECEIPTS, hook, statusLine: null }));
-
-    expect(none).toBe(received + 1);
+  // Ticket #50 Behaviour 12: the session id appears in no visible text.
+  it('shows no characters of a session id', () => {
+    expect(said(settingsMarkup({ ...NO_RECEIPTS, ...HOOK_RECEIPT, ...STATUS_LINE_RECEIPT }))).not.toContain('3f2b1c9e');
   });
 });
 
-describe('Settings status line snippet', () => {
-  // Behaviour 34: "Settings shows a status line snippet".
-  it('shows the status line snippet in Settings', () => {
-    expect(settingsMarkup(NO_RECEIPTS)).toContain(STATUS_LINE_MARKER);
+describe('the status line snippet', () => {
+  const setupMarkup = (): string => renderSeeded([[['live'], liveResponse(NO_RECEIPTS)]], createElement(Setup), NOW);
+
+  // Spec ui-declutter-and-cache-actions Behaviour 33 (a code block in each step of Setup) and 66 ("Settings holds no snippet").
+  it('is on Setup and not in Settings', () => {
+    expect({ setup: setupMarkup().includes(STATUS_LINE_MARKER), settings: settingsMarkup(NO_RECEIPTS).includes(STATUS_LINE_MARKER) }).toEqual({ setup: true, settings: false });
   });
 
-  // Behaviour 34: "Claude Code 2.1.251 or later (miss causes 2.1.260 or later); main conversation only; checked in
-  // the terminal CLI, and the VS Code extension's panel has not been checked; ... pasting this replaces one already
-  // there." Markers the spec names, matched in lower case.
-  const caveats: { caveat: string }[] = [
-    { caveat: '2.1.251' },
-    { caveat: '2.1.260' },
-    { caveat: 'main conversation only' },
-    { caveat: 'terminal cli' },
-    { caveat: 'vs code' },
-    { caveat: 'replace' },
-  ];
+  // Behaviour 33: the badge "Requires Claude Code <version>+" and "Replaces an existing status line."
+  const caveats: { caveat: string }[] = [{ caveat: 'requires claude code 2.1.251+' }, { caveat: 'replaces an existing status line.' }];
 
-  it.each(caveats)('names the caveat $caveat beside the snippet', ({ caveat }) => {
-    expect(said(settingsMarkup(NO_RECEIPTS))).toContain(caveat);
+  it.each(caveats)('has the caveat "$caveat" beside it', ({ caveat }) => {
+    expect(said(setupMarkup())).toContain(caveat);
   });
 });
 

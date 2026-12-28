@@ -8,7 +8,6 @@ import { inheritedAt, mainChain, pixels, valueAt } from './controlRig';
 import { elOf, norm, settle } from './detailsRig';
 import { type ModePage, openMode, restoreStorage } from './displayModeRig';
 import { clickOn, elementsIn, FakeElement, type FakeNode } from './fakePage';
-import { fakeNotification } from './liveFixtures';
 import { HOOK_SNIPPET, liveState, openSetup, POWERSHELL_SNIPPET } from './setupRig';
 import { NOW } from './shellFixtures';
 import { elementWithValues, hides, openAncestors } from './theme';
@@ -209,7 +208,7 @@ describe('copying from a code block', () => {
   // The criterion: "the block's text is selected and a line says to copy it by hand". The rest of the wording is open.
   it('says to copy by hand when the clipboard refuses', async () => {
     clipboardRefuses();
-    const opened = await openSetup({ screen: 'settings' });
+    const opened = await openSetup();
     pages.push(opened.page);
     await opened.tab(POSIX);
     const says = (): boolean => /\bby hand\b/.test(`${norm(opened.page.root.textContent)} ${opened.copyLabel(HOOK_SNIPPET)}`);
@@ -249,22 +248,22 @@ describe('the chosen operating system', () => {
     return Array.from({ length: localStorage.length }, (_, k) => localStorage.key(k) ?? '').map((key) => [key, localStorage.getItem(key) ?? '']);
   }
 
-  it('shows the Windows tab on Settings after it was chosen on Home in an earlier visit', async () => {
-    const home = await openSetup({ screen: 'home' });
-    await home.tab(WINDOWS);
+  // Spec ui-declutter-and-cache-actions Behaviour 33 and 66: the snippets are on Setup alone; Settings holds none.
+  it('shows the Windows tab on Setup after it was chosen there in an earlier visit', async () => {
+    const earlier = await openSetup();
+    await earlier.tab(WINDOWS);
     const kept = stored();
-    await home.page.unmount();
+    await earlier.page.unmount();
 
     const build = async (): Promise<ReactElement> => {
-      fakeNotification('granted');
       for (const [key, value] of kept) globalThis.localStorage.setItem(key, value);
-      const { LiveSettings } = await import('../ui/screens/LiveSettings');
-      return createElement(LiveSettings);
+      const { Setup } = await import('../ui/screens/Setup');
+      return createElement(Setup);
     };
-    const settings = await openMode({ kind: 'working' }, build, NOW, [[['live'], liveState()]]);
-    pages.push(settings);
+    const later = await openMode({ kind: 'working' }, build, NOW, [[['live'], liveState()]]);
+    pages.push(later);
 
-    const text = settings.root.textContent;
+    const text = later.root.textContent;
     expect({ windows: text.includes(POWERSHELL_SNIPPET), posix: text.includes(HOOK_SNIPPET) }).toEqual({ windows: true, posix: false });
   });
 

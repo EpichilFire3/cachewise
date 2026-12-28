@@ -14,9 +14,10 @@ import { textOf } from './liveFixtures';
 import { chartsOf, MIN, nonBusyGaps, PRICES, workingSession } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 import { liveResponse, NOW } from './shellFixtures';
+import { said } from './statementText';
 
-// Spec Behaviour 9 and 10, Failure 38 and 39: the notify-before-cold table of the Replay screen and the one line
-// Settings shows under the hook's timing. The figures of M = 10 are those of the Behaviour 10 example.
+// Spec Behaviour 9 and 10, Failure 38 and 39: the notify-before-cold table of the Replay screen and the help line
+// Settings shows under the lead time. The figures of M = 10 are those of the Behaviour 10 example.
 
 afterEach(async () => {
   restoreStorage();
@@ -72,9 +73,6 @@ const noGaps = (): Hook => replayHook([workingSession([MIN])], 10, NOW);
 
 const render = (screen: ReactElement): string => renderSeeded([], screen, NOW);
 
-/** The text a reader sees before any popover opens, with no space left before a comma or colon by a tag. */
-const lineOf = (markup: string): string => textOf(withoutPopovers(markup)).replace(/\s+([,:])/g, '$1');
-
 function tableOf(markup: string): string {
   const table = /<table\b[\s\S]*?<\/table>/.exec(markup)?.[0];
   if (table === undefined) throw new Error('the section has no table');
@@ -86,9 +84,9 @@ function dataRows(markup: string): string[] {
   return [...tableOf(markup).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => m[0]).filter((row) => row.includes('<td'));
 }
 
-// Spec e2-tokens-first Behaviour 20 with ticket #93 Behaviour 2 to 4 and 8: near misses and the ceiling each as tokens
-// and one estimate with more; Settings does not say "at API prices".
-const EXAMPLE = '10 min before cold: 6.0 notifies a day, near misses at most 2.3m tokens (~$18 more), ceiling 5.1m tokens (~$46 more)';
+// Spec ui-declutter-and-cache-actions Behaviour 65: "About <n> alerts a day. Saves at most <T> tokens (<estimate>)." The
+// most the hook could have saved is its near misses. Whether <n> keeps a decimal is not said, so 6 and 6.0 both pass.
+const EXAMPLE = /about 6(?:\.0)? alerts a day\. saves at most 2\.3m tokens \(~\$18\)\./;
 
 describe('HookReplay', () => {
   it('draws one row per M', () => {
@@ -170,36 +168,28 @@ describe('a count of one', () => {
 });
 
 describe('HookLine', () => {
-  const rows: { current: number; line: string }[] = [
+  const rows: { current: number; line: RegExp }[] = [
     { current: 10, line: EXAMPLE },
-    {
-      current: 20,
-      line: '20 min before cold: 7.6 notifies a day, near misses at most 1.9m tokens (~$15 more), ceiling 4.7m tokens (~$43 more)',
-    },
+    { current: 20, line: /about (?:7\.6|8) alerts a day\. saves at most 1\.9m tokens \(~\$15\)\./ },
   ];
 
   it.each(rows)('reads the row of the current M, $current', ({ current, line }) => {
-    expect(lineOf(render(createElement(HookLine, { hook: hookAt(current) })))).toContain(line);
+    expect(said(render(createElement(HookLine, { hook: hookAt(current) })))).toMatch(line);
   });
 
   // Ticket #93 Failure 4: "A model with no price shows "no price" and no dollar figure"; Behaviour 8: Settings never says "at API prices".
-  it('says no price for near misses with none, and gives the ceiling the one dollar figure', () => {
-    const line = lineOf(render(createElement(HookLine, { hook: { ...hookAt(10, 41), rows: [UNPRICED_NEAR_MISSES] } })));
+  it('says no price and no dollar figure for near misses with none', () => {
+    const line = said(render(createElement(HookLine, { hook: { ...hookAt(10, 41), rows: [UNPRICED_NEAR_MISSES] } })));
 
-    expect(line).toMatch(/10 min before cold: 6\.0 notifies a day, near misses at most 2\.3m tokens \(no price\b[^)$]*\), ceiling 2\.8m tokens \(~\$28 more\)/);
-    expect({ dollars: line.split('$').length - 1, mentions: line.split('at api prices').length - 1 }).toEqual({ dollars: 1, mentions: 0 });
+    expect(line).toMatch(/about 6(?:\.0)? alerts a day\. saves at most 2\.3m tokens \(no price\b[^)$]*\)/);
+    expect({ dollars: line.split('$').length - 1, mentions: line.split('at api prices').length - 1 }).toEqual({ dollars: 0, mentions: 0 });
   });
 });
 
 // Failure 39: "there are no away gaps to replay", no table and no zeros.
 describe('no away gap', () => {
-  const rows: { what: string; screen: () => ReactElement }[] = [
-    { what: 'the hook replay section', screen: () => createElement(HookReplay, { hook: noGaps() }) },
-    { what: 'the Settings line', screen: () => createElement(HookLine, { hook: noGaps() }) },
-  ];
-
-  it.each(rows)('is said by $what with no table and no zeros', ({ screen }) => {
-    const markup = render(screen());
+  it('is said by the hook replay section with no table and no zeros', () => {
+    const markup = render(createElement(HookReplay, { hook: noGaps() }));
 
     const text = textOf(markup);
     expect({ said: text.includes('no away gaps to replay'), table: markup.includes('<table'), zero: /\b0\b/.test(text) }).toEqual({
@@ -207,6 +197,14 @@ describe('no away gap', () => {
       table: false,
       zero: false,
     });
+  });
+
+  // Spec ui-declutter-and-cache-actions Behaviour 1: Settings' text holds no "away gap". What the help line says instead is not stated.
+  it('is not named by the Settings line, which has no table and no zeros', () => {
+    const markup = render(createElement(HookLine, { hook: noGaps() }));
+
+    const text = textOf(markup);
+    expect({ awayGap: text.includes('away gap'), table: markup.includes('<table'), zero: /\b0\b/.test(text) }).toEqual({ awayGap: false, table: false, zero: false });
   });
 });
 
@@ -249,6 +247,6 @@ describe('Settings hook line', () => {
       NOW,
     );
 
-    expect(lineOf(markup)).toContain(EXAMPLE);
+    expect(said(markup)).toMatch(EXAMPLE);
   });
 });

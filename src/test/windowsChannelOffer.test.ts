@@ -6,7 +6,8 @@ import type { LiveResponse } from '../server/liveRoutes';
 import type { WindowsStatus } from '../server/windowsNotify';
 import { Shell } from '../ui/Shell';
 import { removeTempDirs } from './jsonl';
-import { renderSeeded } from './screens';
+import { renderSeeded, textIn } from './screens';
+import { selectLabelled } from './settingRows';
 import { liveResponse, NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
 
@@ -46,21 +47,20 @@ async function settingsMarkup(status: WindowsStatus, notifyChannel: Channel): Pr
   return renderSeeded(data, createElement(Shell, { route: { name: 'settings' } }), NOW);
 }
 
-const optionsOf = (markup: string): string[] => [...markup.matchAll(/<option\b[^>]*>([^<]*)<\/option>/g)].map((m) => m[1] ?? '');
-
-describe('Settings notify channel', () => {
+describe('Settings Channel', () => {
   const saved: { saved: Channel }[] = [{ saved: 'browser' }, { saved: 'windows' }];
 
-  it.each(saved)('offers no Windows channel when PowerShell is not reachable and $saved is saved', async ({ saved: channel }) => {
+  // Spec ui-declutter-and-cache-actions Behaviour 65: "Channel" is plain text when there is one channel, so no select offers one.
+  it.each(saved)('is plain text when PowerShell is not reachable and $saved is saved', async ({ saved: channel }) => {
     const markup = await settingsMarkup(UNREACHABLE, channel);
 
-    expect(optionsOf(markup)).not.toContain('Windows');
+    const offered = [...markup.matchAll(/<option\b[^>]*>[\s\S]*?<\/option>/g)].map((m) => textIn(m[0])).filter((option) => /^(?:browser|windows)$/i.test(option));
+    expect({ row: />\s*Channel\s*</.test(markup), offered }).toEqual({ row: true, offered: [] });
   });
 
-  it('offers the browser and Windows channels when PowerShell is reachable', async () => {
+  it('is a select of the browser and Windows when PowerShell is reachable', async () => {
     const markup = await settingsMarkup(STATUS, 'browser');
 
-    const control = /Notify channel:[\s\S]*?<\/select>/.exec(markup)?.[0] ?? '';
-    expect(optionsOf(control).sort()).toEqual(['Browser', 'Windows']);
+    expect(selectLabelled(markup, 'Channel').options.sort()).toEqual(['Browser', 'Windows']);
   });
 });

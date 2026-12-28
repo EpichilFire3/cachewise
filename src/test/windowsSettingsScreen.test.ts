@@ -6,12 +6,11 @@ import type { WindowsStatus } from '../server/windowsNotify';
 import { LiveSettings } from '../ui/screens/LiveSettings';
 import { fakeNotification, textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
+import { selectLabelled } from './settingRows';
 import { liveResponse, NOW } from './shellFixtures';
 
-// Ticket #28, Behaviour 14 and 18 and Failure 32: the channel Settings shows as chosen, and what it says
-// about Windows notifications. It names the
-// registry entry, the icon file and the command that removes them while either is there, and says nothing
-// has been written while neither is. It says when Windows notifications are not available, and that the
+// Ticket #28, Behaviour 14 and Failure 32, with spec ui-declutter-and-cache-actions Behaviour 65: the channel Settings
+// shows as chosen in the Channel select, and what it says about Windows notifications. It says when Windows notifications are not available, and that the
 // hook is unable to notify only when the browser cannot notify either.
 
 afterEach(() => {
@@ -57,38 +56,7 @@ describe('channel control', () => {
 
     const markup = settingsMarkup(STATUS, channel);
 
-    const control = /Notify channel:[\s\S]*?<\/select>/.exec(markup)?.[0] ?? '';
-    const selected = [...control.matchAll(/<option\b[^>]*\sselected=""[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
-    expect(selected).toEqual([label]);
-  });
-});
-
-describe('what has been written on Windows', () => {
-  const written: { name: string; hasEntry: boolean; hasIcon: boolean }[] = [
-    { name: 'both are there', hasEntry: true, hasIcon: true },
-    { name: 'only the entry is there', hasEntry: true, hasIcon: false },
-    { name: 'only the icon file is there', hasEntry: false, hasIcon: true },
-  ];
-
-  it.each(written)('names the registry entry, the icon file and the removal command when $name', ({ hasEntry, hasIcon }) => {
-    fakeNotification('granted');
-
-    const text = settingsText({ ...STATUS, hasEntry, hasIcon });
-
-    const named = ['hkcu:\\software\\example\\entry-qx7', 'c:\\users\\u\\appdata\\local\\example\\icon-qx7.png', 'remove-both-qx7'];
-    expect(named.filter((part) => !text.includes(part))).toEqual([]);
-  });
-
-  it('says nothing has been written while neither is there', () => {
-    fakeNotification('granted');
-
-    expect(settingsText({ ...STATUS, hasEntry: false, hasIcon: false })).toContain('nothing has been written');
-  });
-
-  it('does not say nothing has been written while the entry is there', () => {
-    fakeNotification('granted');
-
-    expect(settingsText(STATUS)).not.toContain('nothing has been written');
+    expect(selectLabelled(markup, 'Channel').selected).toEqual([label]);
   });
 });
 
