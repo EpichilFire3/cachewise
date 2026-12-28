@@ -10,8 +10,8 @@ import { fakeNotification, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H, WAK
 import { MIN } from './replayFixtures';
 import { renderSeeded } from './screens';
 
-// Spec Behaviour 53 (Addendum 2): "cold since" carries weekday, day, month, then 24-hour time, in the
-// browser's local time zone ("cold since Thu 11 Dec 14:05"), on the card, a subagent run's row inside a
+// Spec Behaviour 53 (Addendum 2): "cold since" carries day, month, then 24-hour time, in the browser's local
+// time zone, in the form of spec ui-declutter Behaviour 4 (ticket #93), "27 Dec 14:17", on the card, a subagent run's row inside a
 // card, and the notification. The local zone is set through TZ (Ruling 8); 24-hour time has two-digit
 // hours as in the example (Ruling 7). Which instant <time> names is not specified, so the card,
 // run and notification tests assert the date and a HH:MM time (Ruling 6). T0 is Sat 5 Dec 2026, 10:00 UTC.
@@ -24,10 +24,10 @@ afterEach(() => {
 
 describe('formatDayTime', () => {
   const rows: { iso: string; tz: string; text: string }[] = [
-    { iso: '2025-12-11T14:05:00.000Z', tz: 'UTC', text: 'Thu 11 Dec 14:05' },
-    { iso: '2025-12-11T00:05:00.000Z', tz: 'UTC', text: 'Thu 11 Dec 00:05' },
-    { iso: '2025-12-11T14:05:00.000Z', tz: 'Asia/Kolkata', text: 'Thu 11 Dec 19:35' },
-    { iso: '2025-12-11T02:00:00.000Z', tz: 'America/New_York', text: 'Wed 10 Dec 21:00' },
+    { iso: '2025-12-11T14:05:00.000Z', tz: 'UTC', text: '11 Dec 14:05' },
+    { iso: '2025-12-11T00:05:00.000Z', tz: 'UTC', text: '11 Dec 00:05' },
+    { iso: '2025-12-11T14:05:00.000Z', tz: 'Asia/Kolkata', text: '11 Dec 19:35' },
+    { iso: '2025-12-11T02:00:00.000Z', tz: 'America/New_York', text: '10 Dec 21:00' },
   ];
 
   it.each(rows)('reads $iso in $tz as $text', ({ iso, tz, text }) => {
@@ -37,7 +37,7 @@ describe('formatDayTime', () => {
   });
 });
 
-const COLD_SINCE_DATED = /cold since sat 5 dec \d{2}:\d{2}/;
+const COLD_SINCE_DATED = /cold since 5 dec \d{2}:\d{2}(?!:?\d)/;
 
 function cardOf(view: SessionView, now: number): Card {
   const [card] = buildLiveCards([view], { 'sess-1': now - MIN }, { now, gate: () => NO_ADVICE, notifyDue: {} });

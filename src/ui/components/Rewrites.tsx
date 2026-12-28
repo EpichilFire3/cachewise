@@ -2,14 +2,12 @@ import type { ReactNode } from 'react';
 import type { CompactionCall, CompactionCallEntry } from '../../core/compactionCalls';
 import type { Rewrite } from '../../core/rewrites';
 import type { RequestView, SessionView, TimelineView } from '../../core/sessions';
-import { causeAdvice, causeName, formatTime } from '../../core/wording';
-import { formatTokens } from '../lib/format';
+import { causeAdvice, causeName, formatDayTime } from '../../core/wording';
 import { CauseCell } from './CauseCell';
 import { CompactionCallCell } from './CompactionCallCell';
 import { CopyRewrite } from './CopyRewrite';
-import { ExtraCostCell } from './ExtraCostCell';
+import { CostCell, TokenCell } from './Figure';
 import { RunName } from './RunName';
-import { TipRow } from './TipRow';
 
 interface RewriteRow {
   ts: number;
@@ -72,29 +70,29 @@ export function Rewrites({ session }: { session: SessionView }) {
               <th>Conversation</th>
               <th>Rewrite cause</th>
               <th className="num">Rewritten tokens</th>
-              <th className="num">Extra cost at API prices</th>
+              <th className="num">Extra cost</th>
               <th>Copy</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row, i) => (
-              <TipRow cols={6} key={`${row.ts}-${i}`}>
-                <td>{formatTime(row.ts)}</td>
+              <tr key={`${row.ts}-${i}`}>
+                <td>{formatDayTime(row.ts)}</td>
                 <td>{row.conversation}</td>
                 <td>
                   {row.rewrite ? (
-                    <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} prices={session.prices} />} />
+                    <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} />} />
                   ) : (
                     <>
                       {causeName('compaction')}
-                      <CompactionCallCell call={row.call} prices={session.prices} />
+                      <CompactionCallCell call={row.call} />
                     </>
                   )}
                 </td>
-                <td className="num">{row.rewrite ? formatTokens(row.rewrite.tokens) : '-'}</td>
-                <td className="num">{row.rewrite ? <ExtraCostCell rewrite={row.rewrite} prices={session.prices} model={row.model} /> : '-'}</td>
+                <td className="num">{row.rewrite ? <TokenCell n={row.rewrite.tokens} /> : '-'}</td>
+                <td className="num">{row.rewrite ? <CostCell tokens={row.rewrite.tokens} cost={row.rewrite.extra} /> : '-'}</td>
                 <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
-              </TipRow>
+              </tr>
             ))}
           </tbody>
         </table>

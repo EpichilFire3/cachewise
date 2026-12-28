@@ -10,10 +10,10 @@ import type { ReplayResponse } from '../server/app';
 import { CostGraph } from '../ui/components/CostGraph';
 import { PrefixBlocks } from '../ui/components/PrefixBlocks';
 import { HowItWorks } from '../ui/screens/HowItWorks';
-import { inMode } from './chartTipsRig';
+import { beyondFigure, inMode } from './chartTipsRig';
 import { settle } from './detailsRig';
 import { type ModePage, restoreStorage } from './displayModeRig';
-import { elementsIn, FakeElement, type FakeNode, focusOnto } from './fakePage';
+import { elementsIn, focusOnto } from './fakePage';
 import { jsonl, T0 } from './jsonl';
 import { tipsOn } from './moneyScan';
 import { PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
@@ -21,12 +21,10 @@ import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { said, tableHeaded, tips } from './statementText';
 
-// Spec e2-tokens-first Behaviour 3, 7 and 23 on the Guide's How it works: the worked example's sentence in the
-// full form, the drawings' captions and the graph's marker in the short form, all at two decimals. The prefix is
-// 100,000 tokens at $1 per million on the 1-hour window, its price not verified: read 0.01 (0.008 to 0.0125),
-// written 0.20 (0.16 to 0.25). At two decimals the read price's ends print the same, so it shows once; at the
-// default decimals it would read $0.0080 to $0.0125. The example shown with no logs reads for $0.05 and writes
-// for $1.00. Text is lower case (statementText.ts).
+// Ticket #93 Behaviour 2, 3, 6 and 8 on the Guide's How it works: the worked example's sentence, the drawings'
+// captions and the graph's marker each give the rounded tokens and the one estimate. The prefix is 100,000 tokens at
+// $1 per million on the 1-hour window, its price not verified: read 0.01 (0.008 to 0.0125), written 0.20 (0.16 to
+// 0.25). The example shown with no logs reads for $0.05 and writes for $1.00. Text is lower case (statementText.ts).
 
 afterEach(() => {
   restoreStorage();
@@ -63,37 +61,22 @@ async function dragTo(page: ModePage, minutes: number): Promise<void> {
   await settle();
 }
 
-/** The text under a node with every popover left out, a tag read as a space. */
-function seenIn(node: FakeNode): string {
-  if (node.nodeType === 3) return node.nodeValue ?? '';
-  if (node instanceof FakeElement && node.hasAttribute('popover')) return '';
-  return ` ${node.childNodes.map(seenIn).join('')} `;
-}
+/** The sentence of the slider, up to the end of its first statement. */
+const sentenceIn = (text: string): string => /your next message finds .*?\)/.exec(text)?.[0] ?? 'no sentence';
 
-/** What a reader sees of the panel whose heading holds the words: the smallest element that holds the heading and every caption. */
-function panelOf(page: ModePage, heading: string, captions: string[]): string {
-  const start = elementsIn(page.root).findLast((e) => said(seenIn(e)).includes(heading));
-  if (start === undefined) throw new Error(`no heading holds "${heading}"`);
-  for (let node: FakeNode | null = start; node !== null; node = node.parentNode) {
-    const text = said(seenIn(node));
-    if (captions.every((caption) => text.includes(caption))) return text;
-  }
-  throw new Error(`no panel under "${heading}" holds the captions ${captions.join(' and ')}`);
-}
+const READ_SAID = '100k tokens (~$0.01)';
+const WRITTEN_SAID = '100k tokens (~$0.20)';
 
 describe('the worked example', () => {
-  const READ = '100,000 tokens (about $0.01 at api prices)';
-  const WRITTEN = '100,000 tokens (about $0.16 to $0.25 at api prices)';
-  const EXAMPLE_READ = '100,000 tokens (about $0.05 at api prices)';
-  const EXAMPLE_WRITTEN = '100,000 tokens (about $1.00 at api prices)';
-  const rows: { what: string; sessions: () => SessionView[]; away: number; stated: string; other: string }[] = [
-    { what: 'a history', sessions: () => [oneWrite()], away: 60, stated: READ, other: WRITTEN },
-    { what: 'a history', sessions: () => [oneWrite()], away: 61, stated: WRITTEN, other: READ },
-    { what: 'no logs', sessions: () => [], away: 60, stated: EXAMPLE_READ, other: EXAMPLE_WRITTEN },
-    { what: 'no logs', sessions: () => [], away: 61, stated: EXAMPLE_WRITTEN, other: EXAMPLE_READ },
+  const rows: { what: string; sessions: () => SessionView[]; away: number; stated: string }[] = [
+    { what: 'a history', sessions: () => [oneWrite()], away: 60, stated: READ_SAID },
+    { what: 'a history', sessions: () => [oneWrite()], away: 61, stated: WRITTEN_SAID },
+    { what: 'no logs', sessions: () => [], away: 60, stated: '100k tokens (~$0.05)' },
+    { what: 'no logs', sessions: () => [], away: 61, stated: '100k tokens (~$1.00)' },
   ];
 
-  it.each(rows)('states $stated when the time away is dragged to $away minutes over $what', async ({ sessions, away, stated, other }) => {
+  // The captions under the slider state both costs, so the sentence is read alone.
+  it.each(rows)('states $stated when the time away is dragged to $away minutes over $what', async ({ sessions, away, stated }) => {
     const text = await inMode(
       'regular',
       howItWorks,
@@ -104,55 +87,58 @@ describe('the worked example', () => {
       replayOf(sessions()),
     );
 
-    expect({ stated: text.includes(stated), other: text.includes(other) }).toEqual({ stated: true, other: false });
+    expect(sentenceIn(text)).toContain(stated);
   });
 
-  it("says the model's price at API prices in a popover", () => {
-    const texts = tips(renderSeeded(replayOf([oneWrite()]), createElement(HowItWorks), NOW));
+  // Behaviour 6: a tooltip names no price. A chart's one popover is empty until a hover fills it.
+  it("says the exact tokens and no model's price in a tooltip", () => {
+    const texts = tips(renderSeeded(replayOf([oneWrite()]), createElement(HowItWorks), NOW)).filter((tip) => tip !== '');
 
-    expect(texts).toContainEqual(expect.stringContaining('at api prices: input $1 per 1m tokens'));
+    expect({ exact: texts.some((tip) => tip.startsWith('100,000 tokens.')), beyond: beyondFigure(texts) }).toEqual({ exact: true, beyond: [] });
   });
 
-  // Behaviour 7 quotes the phrase of the graph's panel.
-  it('says "Cost of the next message at API prices"', () => {
-    expect(said(renderSeeded(replayOf([oneWrite()]), createElement(HowItWorks), NOW))).toContain('cost of the next message at api prices');
+  // Behaviour 8: the words "at API prices" are the one line's, so the graph's panel goes without them.
+  it('says "Cost of the next message" with no "at API prices" after it', () => {
+    const text = said(renderSeeded(replayOf([oneWrite()]), createElement(HowItWorks), NOW));
+
+    expect({ titled: text.includes('cost of the next message'), priced: text.includes('cost of the next message at api prices') }).toEqual({ titled: true, priced: false });
   });
 
-  // Behaviour 7 and 23: the panel's heading or a sentence above the drawings says it, so the captions, in the short form, do not.
-  it('says at API prices once in the panel of the warm and cold drawings, before their captions', async () => {
-    const panel = await inMode(
+  it('leaves at API prices out of the panel of the warm and cold drawings', async () => {
+    const markup = await inMode(
       'regular',
       howItWorks,
       async (page) => {
         await dragTo(page, 60);
-        return panelOf(page, 'warm and cold, at api prices', [READ_SHORT, WRITE_SHORT]);
+        return page.markup();
       },
       replayOf([oneWrite()]),
     );
-    const aboveCaptions = panel.slice(0, Math.min(panel.indexOf(READ_SHORT), panel.indexOf(WRITE_SHORT)));
+    const panel = markup
+      .split(/(?=<section\b)/)
+      .map(said)
+      .find((text) => text.includes(READ_SAID) && text.includes(WRITTEN_SAID));
 
-    expect({ inPanel: count(panel, 'at api prices'), aboveCaptions: count(aboveCaptions, 'at api prices') }).toEqual({ inPanel: 1, aboveCaptions: 1 });
+    expect({ found: panel !== undefined, mentions: count(panel ?? '', 'at api prices') }).toEqual({ found: true, mentions: 0 });
   });
 });
 
 const READ_COST: Money = { point: 0.01, low: 0.008, high: 0.0125 };
 const WRITE_COST: Money = { point: 0.2, low: 0.16, high: 0.25 };
-const READ_SHORT = '100.0k tokens, $0.01';
-const WRITE_SHORT = '100.0k tokens, $0.16 to $0.25';
 
 const count = (text: string, phrase: string): number => text.toLowerCase().split(phrase).length - 1;
 
 describe("the drawings' captions", () => {
-  it('state the read and the cold cost in the short form while the cache is warm', () => {
+  it('state the read and the cold cost while the cache is warm', () => {
     const text = said(renderToStaticMarkup(createElement(PrefixBlocks, { tokens: PREFIX, isRead: true, warmth: 0.5, cost: READ_COST, coldCost: WRITE_COST })));
 
-    expect([READ_SHORT, WRITE_SHORT].filter((caption) => !text.includes(caption))).toEqual([]);
+    expect([READ_SAID, WRITTEN_SAID].filter((caption) => !text.includes(caption))).toEqual([]);
   });
 
-  it('state the write cost in the short form on both drawings past the window', () => {
+  it('state the write cost on both drawings past the window', () => {
     const text = said(renderToStaticMarkup(createElement(PrefixBlocks, { tokens: PREFIX, isRead: false, warmth: 0, cost: WRITE_COST, coldCost: WRITE_COST })));
 
-    expect(count(text, WRITE_SHORT)).toBeGreaterThanOrEqual(2);
+    expect(count(text, WRITTEN_SAID)).toBeGreaterThanOrEqual(2);
   });
 });
 
@@ -161,17 +147,17 @@ describe("the cost graph's costs", () => {
   const graphAt = (awayMinutes: number): string => renderToStaticMarkup(createElement(CostGraph, { ...GRAPH, awayMinutes }));
   const graph = async (): Promise<ReactElement> => createElement((await import('../ui/components/CostGraph')).CostGraph, { ...GRAPH, awayMinutes: 20 });
 
-  // Either statement may stand elsewhere in the graph; the one the marker reads is there more often.
+  // Either estimate may stand elsewhere in the graph; the one the marker reads is there more often.
   const sides: { side: string; away: number; far: number; cost: string }[] = [
-    { side: 'read', away: 60, far: 61, cost: READ_SHORT },
-    { side: 'write', away: 61, far: 60, cost: WRITE_SHORT },
+    { side: 'read', away: 60, far: 61, cost: '~$0.01' },
+    { side: 'write', away: 61, far: 60, cost: '~$0.20' },
   ];
 
   it.each(sides)('read $cost on the marker at $away minutes', ({ away, far, cost }) => {
     expect(count(graphAt(away), cost)).toBeGreaterThan(count(graphAt(far), cost));
   });
 
-  // Behaviour 7: the panel says it, so the tips and the value cells do not.
+  // Behaviour 8: the screen's one line says it, so the tips and the value cells do not.
   it('leave at API prices out of the chart tips', async () => {
     const texts = (await inMode('regular', graph, (page) => tipsOn(page.root))).map((tip) => tip.text.toLowerCase());
 

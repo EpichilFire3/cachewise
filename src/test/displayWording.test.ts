@@ -15,7 +15,7 @@ import { NOW } from './shellFixtures';
 import { said } from './statementText';
 
 // Ticket #31 (a browser pass; no spec, the ticket body is the authority): the hook line over a range and
-// at one minute, the hook table's popovers at one minute (Behaviour 16: in Regular a figure's working opens in a popover), and the token count in the text of the zones, which took the break-even curve's place (spec e4 Behaviour 10).
+// at one minute, the hook table's tooltips at one minute, and the token count in the text of the zones, which took the break-even curve's place (spec e4 Behaviour 10).
 
 afterEach(() => {
   vi.useRealTimers();
@@ -51,17 +51,19 @@ describe('HookLine over a near-miss range', () => {
     expect(lineText(RANGE)).not.toMatch(/up to \$[\d.,]+ (to|-|and|or) \$/);
   });
 
-  // The wording is not stated: "up to" the top amount, or any sentence with "most" or "maximum", is accepted.
+  // The wording is not stated: "up to" the figure, or any sentence with "most" or "maximum", is accepted.
   it('still says the near-miss figure is the most the hook could have saved', () => {
     const text = lineText(RANGE);
 
-    expect({ top: text.includes('$22.19'), most: /up to \$22\.19|\bmost\b|\bmaximum\b/.test(text) }).toEqual({ top: true, most: true });
+    // Spec ui-declutter-and-cache-actions Behaviour 3: the point, in whole dollars from $10 on.
+    expect({ figure: text.includes('2.3m tokens (~$18'), most: /up to 2\.3m tokens \(~\$18|\bmost\b|\bmaximum\b/.test(text) }).toEqual({ figure: true, most: true });
   });
 });
 
+// Spec ui-declutter-and-cache-actions Behaviour 4: a length reads "3 min", so one and two take the same word.
 const minuteRows: { minutes: number; words: RegExp; wrong: RegExp }[] = [
-  { minutes: 1, words: /\b1 minute\b/, wrong: /\b1 minutes\b/ },
-  { minutes: 2, words: /\b2 minutes\b/, wrong: /\b2 minute\b/ },
+  { minutes: 1, words: /\b1 min\b/, wrong: /\b1 (?:mins|minutes)\b/ },
+  { minutes: 2, words: /\b2 min\b/, wrong: /\b2 (?:mins|minute)\b/ },
 ];
 
 describe('minutes before cold', () => {
@@ -71,10 +73,12 @@ describe('minutes before cold', () => {
     expect({ said: words.test(text), wrong: wrong.test(text) }).toEqual({ said: true, wrong: false });
   });
 
-  it.each(minuteRows)("are written in the right number in the hook table's hovers at $minutes", ({ minutes, words, wrong }) => {
-    const texts = popovers(render(createElement(HookReplay, { hook: hookOf({ minutes }) })));
+  // Behaviour 6: a row's one tooltip holds its exact count and names no minutes; Failure 4: with a confirmed price, the count only.
+  it.each(minuteRows)("are not named by the hook table's one tooltip a row, nor in the wrong number in its cells, at $minutes", ({ minutes, wrong }) => {
+    const markup = render(createElement(HookReplay, { hook: hookOf({ minutes }) }));
+    const table = /<table\b[\s\S]*?<\/table>/.exec(markup)?.[0] ?? '';
 
-    expect({ said: texts.some((text) => words.test(text)), wrong: texts.filter((text) => wrong.test(text)) }).toEqual({ said: true, wrong: [] });
+    expect({ tips: popovers(table), wrong: wrong.test(textOf(table)) }).toEqual({ tips: [expect.stringMatching(/^(?:2,300,000|5,100,000) tokens\.$/)], wrong: false });
   });
 });
 
@@ -103,7 +107,7 @@ function replayMarkup(replay: ReplayResult): string {
 function zonesText(replay: ReplayResult): string {
   const { charts } = replay;
   if (charts.median === null) throw new Error('the charts carry no median prefix');
-  const sentence = said(render(createElement(ZonesSentence, { charts, median: charts.median })));
+  const sentence = said(render(createElement(ZonesSentence, { charts })));
   const shown = withoutPopovers(replayMarkup(replay))
     .replace(/<title[^>]*>[\s\S]*?<\/title>/g, '')
     .replace(/<details\b[\s\S]*?<\/details>/g, '');
@@ -113,9 +117,9 @@ function zonesText(replay: ReplayResult): string {
 }
 
 describe('zones text', () => {
-  it('writes its token count with a thousands separator', () => {
+  it('writes its token count rounded to whole K', () => {
     const text = zonesText(replayOfTwo());
 
-    expect({ separated: text.includes('109,207 tokens'), bare: text.includes('109207') }).toEqual({ separated: true, bare: false });
+    expect({ rounded: text.includes('109k tokens'), exact: /109,?207/.test(text) }).toEqual({ rounded: true, exact: false });
   });
 });

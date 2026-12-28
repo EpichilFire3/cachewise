@@ -1,7 +1,8 @@
 import { createElement, Fragment, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Route } from '../ui/lib/route';
-import { listsIn, type ModePage, openMode, restoreStorage, type StorageSetup } from './displayModeRig';
+import { squash, triggersIn } from './chartTipsRig';
+import { type ModePage, openMode, restoreStorage, type StorageSetup } from './displayModeRig';
 import { removeTempDirs } from './jsonl';
 import { NOW } from './shellFixtures';
 import { keyboardStops, screenData, shellScreen } from './shellScreens';
@@ -42,11 +43,11 @@ function shellOn(route: Route): () => Promise<ReactElement> {
   };
 }
 
-/** The switch and a figure, on one page. */
+/** The switch and a rounded figure, on one page. */
 async function switchBesideFigure(): Promise<ReactElement> {
   const { DisplayModeSwitch } = await import('../ui/components/DisplayModeSwitch');
-  const { Tip } = await import('../ui/components/Tip');
-  return createElement(Fragment, null, createElement(DisplayModeSwitch), createElement(Tip, { tip: 'alpha inputs qx1', children: '12' }));
+  const { Statement } = await import('../ui/components/Figure');
+  return createElement(Fragment, null, createElement(DisplayModeSwitch), createElement(Statement, { tokens: 423_152, cost: { point: 1.058, low: 0.85, high: 1.32 } }));
 }
 
 /** Where the main content starts: the element the skip link, the first keyboard stop, moves to. */
@@ -98,12 +99,18 @@ describe('the Accessible mode switch', () => {
     expect(page.mode()).toBe('accessible');
   });
 
-  it("prints a figure's working on the same page once pressed", async () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 10: the figure "is printed in full instead ... and has no tooltip".
+  it('prints a figure in full on the same page once pressed', async () => {
     const page = await open({ kind: 'working' }, switchBesideFigure, false);
+    const read = (): { full: boolean; triggers: number } => ({
+      full: squash(page.text()).includes(squash('423,152 tokens ($0.85 to $1.32)')),
+      triggers: triggersIn(page.root).length,
+    });
+    const before = read();
 
     await page.press();
 
-    expect(listsIn(page.root)).toEqual([{ terms: ['12'], definitions: ['alpha inputs qx1'] }]);
+    expect({ before, after: read() }).toEqual({ before: { full: false, triggers: 1 }, after: { full: true, triggers: 0 } });
   });
 
   it('keeps accessible in browser storage under cachewise.displayMode once pressed', async () => {

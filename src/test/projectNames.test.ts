@@ -15,8 +15,8 @@ import { liveResponse } from './shellFixtures';
 // equals the log folder's name, else the first recorded `cwd` of its latest session; a session whose log
 // records no `cwd` takes its project's name from the other sessions of its log folder; the name is the last
 // folder, with the folder above it when two projects share it, and when three or more still share a name each
-// adds one more parent folder at a time until every name is distinct. The full path is in the popover (today's
-// hover until UIR-02). The encoded log folder name is shown nowhere. Failure 32: no session records a `cwd`:
+// adds one more parent folder at a time until every name is distinct. The full path is in no tooltip (spec
+// ui-declutter Behaviour 6, ticket #93). The encoded log folder name is shown nowhere. Failure 32: no session records a `cwd`:
 // "folder not recorded". Behaviour 12: no session id in visible text. Log folders here are named as Claude Code
 // names them, every "/" a "-" (ledger Ruling: the paths hold only letters and "/" where the encoding matters).
 
@@ -216,12 +216,12 @@ describe('project names on the screens', () => {
     { screen: 'the Live cards', markup: (loaded) => Promise.resolve(cardsMarkup(loaded)) },
   ];
 
-  it.each(popovers)('shows the full working folder /home/a/work/app in a hover on $screen', async ({ markup }) => {
+  // Spec ui-declutter Behaviour 6 (ticket #93): a tooltip exists only on a rounded figure, so a project name opens none.
+  it.each(popovers)('holds the full working folder /home/a/work/app in no tooltip on $screen', async ({ markup }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
 
-    // Behaviour 16 (ticket #49): in Regular the full path opens in a popover.
     const tips = popoverTexts(await markup(loaded));
 
-    expect(tips.some((tip) => tip.includes(WORK))).toBe(true);
+    expect({ any: tips.length > 0, folders: tips.filter((tip) => tip.includes(WORK)) }).toEqual({ any: true, folders: [] });
   });
 });

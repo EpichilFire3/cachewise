@@ -1,18 +1,43 @@
-import { describe, expect, it } from 'vitest';
-import { type Misplaced, misplacedLists, uiSources } from './tipPlacement';
+import { createElement, type ReactElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inMode, squash, triggersIn } from './chartTipsRig';
+import { listsIn, restoreStorage } from './displayModeRig';
+import { elementsIn } from './fakePage';
+import { type Misplaced, misplacedLists, PHRASING_ONLY } from './tipPlacement';
 
 // Bug #89: "Given Accessible mode, when a Tip is rendered inside a paragraph, heading, summary, small or span with no
 // collector above it, then a test fails, also on screens and branches the demo never draws (unpriced, empty states)."
-// The working stays a definition list printed after the element that holds it (ui-revision Behaviour 18; #68), so
-// the check reads where the source places each Tip (tipPlacement.ts), not a drawn page.
+// The planted cases below hold the reader of that bug (tipPlacement.ts), which finds where a source places a list.
 // Each planted case is one file alone, so a fault in the real tree does not show there; the Tip, WorkingList and
 // collectors it imports are known by path.
 
 const named = (found: Misplaced[]): string[] => found.map((m) => `${m.file}:${m.line}: <${m.what}> inside <${m.inside}>`);
 
-describe('every Tip in src/ui', () => {
-  it('stands under a Sentence, WithWorkings or TipRow wherever it is inside phrasing content', () => {
-    expect(named(misplacedLists(uiSources()))).toEqual([]);
+// Spec ui-declutter-and-cache-actions Behaviour 10 took the working list away: a figure "is printed in full instead",
+// so a Tip may stand in any phrasing element with nothing above it to move a list. Drawn from the figure itself, this
+// covers the branches no screen draws too.
+describe('a figure in Accessible', () => {
+  afterEach(() => {
+    restoreStorage();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('is printed in full with no list and no tooltip inside every phrasing element', async () => {
+    const tags = [...PHRASING_ONLY];
+    const build = async (): Promise<ReactElement> => {
+      const { Statement } = await import('../ui/components/Figure');
+      const cost = { point: 1.058, low: 0.85, high: 1.32 };
+      return createElement('div', null, ...tags.map((tag) => createElement(tag, { key: tag }, createElement(Statement, { tokens: 423_152, cost }))));
+    };
+
+    const read = await inMode('accessible', build, (page) => ({
+      texts: elementsIn(page.root).flatMap((e) => (e.parentNode?.nodeName === 'DIV' && PHRASING_ONLY.has(e.nodeName.toLowerCase()) ? [squash(e.textContent)] : [])),
+      lists: listsIn(page.root).length,
+      triggers: triggersIn(page.root).length,
+    }));
+
+    expect(read).toEqual({ texts: tags.map(() => squash('423,152 tokens ($0.85 to $1.32)')), lists: 0, triggers: 0 });
   });
 });
 

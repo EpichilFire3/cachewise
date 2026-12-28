@@ -1,46 +1,59 @@
 import { useId, type ReactNode } from 'react';
 import { useDisplayMode } from '../lib/displayMode';
-import { useWorkingRow } from '../lib/workingStore';
-import { TipOn } from './TipOn';
-import { WorkingList } from './WorkingList';
-
-function PopoverTip({ tip, children }: TipProps) {
-  return (
-    <TipOn
-      tip={tip}
-      trigger={({ id, onClick }) => (
-        <button type="button" className="tip" popoverTarget={id} popoverTargetAction="show" aria-describedby={id} onClick={onClick}>
-          {children}
-        </button>
-      )}
-    />
-  );
-}
+import { useTipPopover } from '../lib/useTipPopover';
 
 interface TipProps {
+  /** The exact count and the range behind a rounded figure; empty for a figure with neither, which is then plain text. */
   tip: string;
+  /** The figure printed in full, which Accessible shows in place of the rounded one. */
+  full?: ReactNode;
   children: ReactNode;
-  /** For an icon that stands beside the figure: what the working is of. Regular draws the icon as the trigger; Accessible draws nothing there and prints the working under this term, so the icon's label does not widen the cell. */
-  of?: ReactNode;
 }
 
-/** Every displayed number carries its inputs: in a popover in Regular, and as printed text in Accessible (under the figure, or under its table row). */
-export function Tip({ tip, children, of }: TipProps) {
+/** A rounded figure. In Regular it opens its tooltip on hover, focus and tap; in Accessible the figure is printed in full and there is no trigger. */
+export function Tip({ tip, full, children }: TipProps) {
+  if (useDisplayMode() === 'accessible') return <>{full ?? children}</>;
+  return tip ? <Trigger tip={tip}>{children}</Trigger> : <>{children}</>;
+}
+
+/** A span, not a button, so the figure flows and wraps with its sentence. A tap or a press holds the tooltip through a blur; Escape, a tap elsewhere or the pointer leaving closes it. */
+function Trigger({ tip, children }: { tip: string; children: ReactNode }) {
   const id = useId();
-  const rowWorking = useWorkingRow();
-  const isAccessible = useDisplayMode() === 'accessible';
-  if (!tip) return <>{children}</>;
-  if (!isAccessible) return <PopoverTip tip={tip}>{children}</PopoverTip>;
-  const shown = of === undefined ? children : null;
-  const working = { figure: of ?? children, tip };
-  if (rowWorking) {
-    rowWorking.set(id, working);
-    return <>{shown}</>;
+  const { wrap, pop, isPinned, setPinned, show, hide } = useTipPopover<HTMLSpanElement>();
+  const showAtTrigger = () => wrap.current && show(wrap.current.getBoundingClientRect());
+  function leave() {
+    setPinned(false);
+    hide();
   }
+  function press() {
+    if (isPinned) hide();
+    else showAtTrigger();
+    setPinned(!isPinned);
+  }
+
   return (
-    <>
-      {shown}
-      <WorkingList items={[working]} />
-    </>
+    <span className="tip-wrap" ref={wrap} onMouseEnter={showAtTrigger} onMouseLeave={leave} onFocus={showAtTrigger} onBlur={() => !isPinned && hide()}>
+      <span
+        role="button"
+        tabIndex={0}
+        className="tip"
+        aria-describedby={id}
+        onClick={(e) => {
+          // A figure may stand in a summary, which a press on it must not open.
+          e.preventDefault();
+          press();
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          press();
+        }}
+      >
+        {children}
+      </span>
+      <span id={id} className="popover" popover="manual" ref={pop}>
+        {tip}
+      </span>
+    </span>
   );
 }

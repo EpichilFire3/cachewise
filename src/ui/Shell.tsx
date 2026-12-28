@@ -3,7 +3,6 @@ import { useLive } from './api/live';
 import { Column } from './components/Column';
 import { Cue, CUE_OF_STATE } from './components/Cue';
 import { DisplayModeSwitch } from './components/DisplayModeSwitch';
-import { NameTip } from './components/SessionTips';
 import { Concept } from './screens/Concept';
 import { Continue } from './screens/Continue';
 import { Guide } from './screens/Guide';
@@ -47,7 +46,6 @@ function LiveNow() {
             <a href={routeFragment({ name: 'session', id: card.sessionId })}>
               <Cue kind={CUE_OF_STATE[card.state]} /> {sessionName(card)}
             </a>
-            <NameTip session={card} />
           </li>
         ))}
       </ul>
@@ -78,7 +76,7 @@ function Screen({ route }: { route: Route }) {
     case 'replay':
       return <Replay />;
     case 'settings':
-      return <Settings />;
+      return <Settings section={route.section} />;
     case 'guide':
       return <Guide section={route.section} />;
     case 'concept':

@@ -1,10 +1,9 @@
 import { WAKE_CAUSES } from '../../core/sessions';
-import { perMillion } from '../../core/wording';
+import { useEffect } from 'react';
 import { useSettings } from '../api/history';
 import { NoLogs } from '../components/NoLogs';
 import { Column } from '../components/Column';
 import { DisplayModeSwitch } from '../components/DisplayModeSwitch';
-import { Tip } from '../components/Tip';
 import { LiveSettings } from './LiveSettings';
 
 /** Drawn whatever the settings' load state, so a narrow screen always has the switch (Behaviour 15). */
@@ -14,14 +13,21 @@ function DisplayPanel() {
       <h2>Display</h2>
       <DisplayModeSwitch />
       <p>
-        <small>Accessible mode prints every working, icon label and colour word as text, shows every action all the time and turns animation off. It applies to every screen and is kept in this browser.</small>
+        <small>Accessible mode prints every figure in full, every icon label and colour word as text, shows every action all the time and turns animation off. It applies to every screen and is kept in this browser.</small>
       </p>
     </section>
   );
 }
 
-export function Settings() {
+/** The heading the "How costs are estimated" line on every screen points at. */
+const PRICES_HEADING = 'settings-prices';
+
+export function Settings({ section }: { section?: 'prices' }) {
   const { data, isPending, error } = useSettings();
+  const isLoaded = data !== undefined;
+  useEffect(() => {
+    if (section === 'prices' && isLoaded) document.getElementById(PRICES_HEADING)?.focus();
+  }, [section, isLoaded]);
 
   if (isPending) return <Column title="Settings"><DisplayPanel /><section className="panel"><p role="status">Loading settings...</p></section></Column>;
   if (error) return <Column title="Settings"><DisplayPanel /><section className="panel"><p role="alert">Could not load settings: {error.message}</p></section></Column>;
@@ -46,7 +52,9 @@ export function Settings() {
         </p>
       </section>
       <section className="panel">
-        <h2>Price file</h2>
+        <h2 id={PRICES_HEADING} tabIndex={-1}>
+          Price file
+        </h2>
         <p>
           API prices per million tokens. A user copy at <code>{data.homeDir}/prices.json</code> replaces the shipped file.
         </p>
@@ -55,8 +63,8 @@ export function Settings() {
             <thead>
               <tr>
                 <th>Model</th>
-                <th>Input</th>
-                <th>Output</th>
+                <th>Input ($ per 1M tokens)</th>
+                <th>Output ($ per 1M tokens)</th>
                 <th>5-min write</th>
                 <th>1-hour write</th>
                 <th>Read</th>
@@ -68,11 +76,11 @@ export function Settings() {
               {Object.entries(data.prices).map(([model, p]) => (
                 <tr key={model}>
                   <td>{model}</td>
-                  <td className="num">{perMillion(p.inputPerM)}</td>
-                  <td className="num">{perMillion(p.outputPerM)}</td>
-                  <td className="num">x{p.write5mMult}</td>
-                  <td className="num">x{p.write1hMult}</td>
-                  <td className="num">x{p.readMult}</td>
+                  <td className="num">${p.inputPerM}</td>
+                  <td className="num">${p.outputPerM}</td>
+                  <td className="num">{p.write5mMult}x</td>
+                  <td className="num">{p.write1hMult}x</td>
+                  <td className="num">{p.readMult}x</td>
                   <td>{p.checked}</td>
                   <td>{p.verified ? 'verified' : 'unverified'}</td>
                 </tr>
@@ -86,38 +94,38 @@ export function Settings() {
         <dl className="report">
           <dt>Files</dt>
           <dd>
-            <Tip tip="files found under the log folder; the rest of them came from the parse cache">{data.filesTotal}</Tip>, read from disk this start:{' '}
-            <Tip tip={`files read from disk this start; the other ${data.filesTotal - data.filesRead} of ${data.filesTotal} files found were reused from the parse cache`}>{data.filesRead}</Tip>
+            {data.filesTotal}, read from disk this start:{' '}
+            {data.filesRead}
           </dd>
           <dt>Lines read</dt>
           <dd>
-            <Tip tip="non-empty lines that parsed as JSON">{r.linesRead}</Tip>
+            {r.linesRead}
           </dd>
           <dt>Lines skipped as unparseable</dt>
           <dd>
-            <Tip tip="a half-written last line is not counted">{r.skipped}</Tip>
+            {r.skipped}
           </dd>
           <dt>User entries with cause "other"</dt>
           <dd>
-            <Tip tip="user entries no classification rule matched">{r.otherUser}</Tip>
+            {r.otherUser}
           </dd>
           <dt>Task notifications with no starting tool call</dt>
           <dd>
-            <Tip tip="task notifications with no tool-use id, or whose id names no earlier background tool call">{r.orphanNotifications}</Tip>
+            {r.orphanNotifications}
           </dd>
           <dt>Requests with cache writes but no TTL split</dt>
           <dd>
-            <Tip tip="requests with cache writes the log gave without a 5-minute and 1-hour split">{r.unsplitWrites}</Tip>
+            {r.unsplitWrites}
           </dd>
           <dt>Negative request gaps treated as zero</dt>
           <dd>
-            <Tip tip="requests whose timestamp is earlier than the request before them in the log">{r.negativeGaps}</Tip>
+            {r.negativeGaps}
           </dd>
           {WAKE_CAUSES.map((cause) => (
             <div key={cause} className="row">
               <dt>Wakeups: {cause}</dt>
               <dd>
-                <Tip tip={`wakeups in away gaps whose cause is ${cause}`}>{r.wakeCauses[cause]}</Tip>
+                {r.wakeCauses[cause]}
               </dd>
             </div>
           ))}

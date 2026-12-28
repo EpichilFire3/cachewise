@@ -1,13 +1,14 @@
 import type { Week } from '../../core/week';
-import { costStatement, formatDuration, formatTime, formatTokens, sessionName, totalStatement, unpricedTokens } from '../../core/wording';
+import { formatDayTime, formatDuration, priced, sessionName, unpricedTokens } from '../../core/wording';
 import { useReplay, useWeek } from '../api/history';
 import { useLive } from '../api/live';
 import { Column } from '../components/Column';
 import { NoLogs } from '../components/NoLogs';
-import { Sentence } from '../components/Sentence';
+import { CostsNote } from '../components/CostsNote';
+import { Statement } from '../components/Figure';
 import { Setup, setupTimes } from '../components/Setup';
 import { TimeAway, TIME_AWAY_HEADING } from '../components/TimeAway';
-import { Tip } from '../components/Tip';
+import { useDisplayMode } from '../lib/displayMode';
 import { routeFragment } from '../lib/route';
 
 const OPENING =
@@ -36,32 +37,26 @@ function Slider() {
   return <TimeAway replay={data} />;
 }
 
-/** What the week says when somebody came back, cold or not; each count carries the rule it was made by. */
+/** What the week says when somebody came back, cold or not. */
 function Returns({ week }: { week: Week }) {
+  const isExact = useDisplayMode() === 'accessible';
   const { returns, cold } = week;
-  const rule = `a return is a human prompt that ended an away gap between ${formatTime(week.from)} and ${formatTime(week.to)}; it is cold when the first request after it rewrote the cache because the window had run out`;
   if (cold === 0) {
-    return <Sentence><Tip tip={`${returns} returns, none cold: ${rule}`}>{returns === 1 ? 'The one time' : `All ${returns} times`}</Tip> you came back, the cache was still warm.</Sentence>;
+    return <p>{returns === 1 ? 'The one time' : `All ${returns} times`} you came back, the cache was still warm.</p>;
   }
   const total = { cost: week.extra, tokens: week.tokens, pricedTokens: week.pricedTokens };
   const { costliest } = week;
-  const tip = `${formatTokens(week.tokens)}: what the cold returns rewrote; the extra cost prices ${formatTokens(week.pricedTokens)} at the write price of each window less its read price${week.unpriced > 0 ? `, and ${week.unpriced} cold returns have no price` : ''}`;
-  const costliestTip = costliest
-    ? `${formatTokens(costliest.tokens)}: what this return rewrote; ${costliest.extra ? 'the extra cost is the write price of each window less its read price' : 'it has no price'}`
-    : '';
   return (
     <>
-      <Sentence>
-        <Tip tip={`${cold} cold returns of ${returns}: ${rule}`}>{returns === 1 ? 'The one time' : `${cold} of the ${returns} times`}</Tip> you came back, the cache had gone cold. In all,{' '}
-        <Tip tip={tip}>{totalStatement(total, { form: 'full', more: true, decimals: 2 })}</Tip>
-        {unpricedTokens(total)} had to be read from scratch. The other screens call this a rewrite.
-      </Sentence>
+      <p>
+        {returns === 1 ? 'The one time' : `${cold} of the ${returns} times`} you came back, the cache had gone cold. In all, <Statement {...priced(total)} more />
+        {unpricedTokens(total, isExact)} had to be read from scratch. The other screens call this a rewrite.
+      </p>
       {costliest && (
-        <Sentence>
-          The costliest was <a href={routeFragment({ name: 'session', id: costliest.sessionId })}>{sessionName(costliest)}</a>: you came back {formatTime(costliest.at)}, after{' '}
-          <Tip tip={`from the end-of-turn request at ${formatTime(costliest.at - costliest.awayMs)} to the human prompt at ${formatTime(costliest.at)}`}>{formatDuration(costliest.awayMs)}</Tip> away, and{' '}
-          <Tip tip={costliestTip}>{costStatement(costliest.tokens, costliest.extra, { form: 'full', more: true, decimals: 2 })}</Tip> had to be read from scratch.
-        </Sentence>
+        <p>
+          The costliest was <a href={routeFragment({ name: 'session', id: costliest.sessionId })}>{sessionName(costliest)}</a>: you came back {formatDayTime(costliest.at)}, after {formatDuration(costliest.awayMs)} away, and{' '}
+          <Statement tokens={costliest.tokens} cost={costliest.extra} more /> had to be read from scratch.
+        </p>
       )}
     </>
   );
@@ -106,6 +101,7 @@ const NEXT: { screen: 'live' | 'replay' | 'concept'; link: string; clause: strin
 export function Home({ isSetup = false }: { isSetup?: boolean }) {
   return (
     <Column title="cachewise">
+      <CostsNote />
       <Opening />
       <Slider />
       <LastWeek />

@@ -1,9 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { SIMULATION_LABEL, WAKE_SENTENCE, type Bar, type CardState, type Picture, type SaveCard, type SessionCard } from '../../core/concept';
+import { SIMULATION_LABEL, type Bar, type CardState, type Picture, type SaveCard, type SessionCard } from '../../core/concept';
 import { Cue, CUE_OF_STATE } from './Cue';
+import { Count } from './Figure';
 import { Fuse } from './Fuse';
-import { Tip } from './Tip';
-import { WithWorkings } from './WithWorkings';
 
 const TURN_NUMBERS = [1, 2, 3, 4, 5, 6];
 
@@ -70,18 +69,14 @@ function BarRow({ name, bar, kind }: { name: string; bar: Bar; kind: 'memory' | 
 function Save({ save }: { save: SaveCard }) {
   return (
     <article className="card save">
-      <WithWorkings>
-        <h3 className="wake">
-          {WAKE_SENTENCE.lead}<Tip tip={save.restoreWorking}>{save.restore}</Tip>{WAKE_SENTENCE.between}<Tip tip={save.rereadWorking}>{save.reread}</Tip>{WAKE_SENTENCE.tail}
-        </h3>
-        <p>
-          <strong>{save.kind}</strong>, {save.name}
-        </p>
-        <p>{save.what}</p>
-        <div>
-          Left {save.left}, <Tip tip={save.sizeWorking}>{save.size}</Tip>, {save.model}
-        </div>
-      </WithWorkings>
+      <h3 className="wake">{save.wake}</h3>
+      <p>
+        <strong>{save.kind}</strong>, {save.name}
+      </p>
+      <p>{save.what}</p>
+      <div>
+        Left {save.left}, <Count n={save.tokens} />, {save.model}
+      </div>
       <p className="simulation">{SIMULATION_LABEL}</p>
     </article>
   );
@@ -104,7 +99,7 @@ export function StoryPicture({ picture }: { picture: Picture }) {
     <div className="picture">
       <div className="session-stack">
         <Session card={session}>
-          {fuse && <Fuse share={fuse.share} text={fuse.text} working={fuse.working} />}
+          {fuse && <Fuse share={fuse.share} text={fuse.text} />}
           {save && <Saving save={save} />}
         </Session>
         {fork && fork.progress > 0 && (

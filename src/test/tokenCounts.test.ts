@@ -1,11 +1,13 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type LiveCard as Card } from '../core/live';
+import type { Money } from '../core/pricing';
 import { replayHistory, type PolicyId } from '../core/replay';
 import { tokenTotal, type RequestView } from '../core/sessions';
+import { figureTip } from '../core/wording';
 import type { ReplayResponse } from '../server/app';
 import { LiveCard } from '../ui/components/LiveCard';
-import { formatTokens, tokensTip } from '../ui/lib/format';
+import { formatTokens } from '../ui/lib/format';
 import { Replay } from '../ui/screens/Replay';
 import { assistant, HOUR, humanPrompt, jsonl, loadFixture, onlyId, removeTempDirs, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H } from './liveFixtures';
@@ -15,7 +17,7 @@ import { runPaths } from './titles';
 
 // Spec Behaviour 51 (Addendum 2): wherever a cost is shown for a session, a subagent run, a request or
 // a policy, its token count is shown beside it: uncached input + cache read + cache write + output,
-// the four kinds in its hover. Sessions rolls subagent runs in; Replay shows each policy's tokens as it
+// rounded, the exact count in its tooltip (spec ui-declutter Behaviour 2 and 6, ticket #93). Sessions rolls subagent runs in; Replay shows each policy's tokens as it
 // re-prices them, pings included; each live card shows its last request's count.
 
 afterEach(async () => {
@@ -42,9 +44,9 @@ describe('tokenTotal', () => {
 });
 
 describe('formatTokens', () => {
-  // Behaviour 51 quotes "100,503 tokens"; Failure 55 quotes "0 tokens".
+  // Spec ui-declutter Behaviour 2 (ticket #93): 10,000 to 999,999 as whole K; Failure 55 quotes "0 tokens".
   const rows: { n: number; text: string }[] = [
-    { n: 100_503, text: '100,503 tokens' },
+    { n: 100_503, text: '101K tokens' },
     { n: 0, text: '0 tokens' },
   ];
 
@@ -53,12 +55,16 @@ describe('formatTokens', () => {
   });
 });
 
-describe('tokensTip', () => {
-  // Ruling 4: the kinds by their stems, the counts with grouping commas removed.
-  it('lists uncached input, cache read, cache write and output with their counts', () => {
-    const tip = tokensTip({ input: 3, read: 90_000, write5m: 0, write1h: 10_000, writeUnsplit: 0, output: 500 }).toLowerCase().replaceAll(',', '');
+// Spec ui-declutter Behaviour 6 and Failure 4: a tooltip holds the exact count of a rounded figure and the dollar range
+// when low and high differ, and nothing else.
+describe('figureTip', () => {
+  const rows: { name: string; tokens: number; cost: Money; tip: string }[] = [
+    { name: 'the exact count and the range', tokens: 423_152, cost: { point: 1.058, low: 0.85, high: 1.32 }, tip: '423,152 tokens. $0.85 to $1.32.' },
+    { name: 'the exact count alone at a confirmed price', tokens: 423_152, cost: { point: 1.058, low: 1.058, high: 1.058 }, tip: '423,152 tokens.' },
+  ];
 
-    expect(['input', 'read', 'writ', 'output', '90000', '10000', '500'].filter((part) => !tip.includes(part))).toEqual([]);
+  it.each(rows)('holds $name', ({ tokens, cost, tip }) => {
+    expect(figureTip(tokens, cost)).toBe(tip);
   });
 });
 
@@ -168,10 +174,11 @@ describe('LiveCard tokens', () => {
     expect(textOf(markup)).toContain('105,000');
   });
 
-  it("lists the four kinds of the last request's tokens in a hover", () => {
+  // Spec ui-declutter Behaviour 6 (ticket #93): the exact count and nothing else, so no kind of token is named.
+  it("holds the exact count of the last request's tokens, and no kind of them, in a tooltip", () => {
     const markup = renderSeeded([], createElement(LiveCard, { card: waitingCard() }), WORKING_NOW);
 
-    const tips = popovers(markup).map((h) => h.toLowerCase().replaceAll(',', ''));
-    expect(tips.some((h) => ['input', 'read', 'writ', 'output', '90000', '5000'].every((part) => h.includes(part)))).toBe(true);
+    const tips = popovers(markup);
+    expect({ exact: tips.includes('105,000 tokens.'), kinds: tips.filter((tip) => /input|read|writ|output/i.test(tip)) }).toEqual({ exact: true, kinds: [] });
   });
 });

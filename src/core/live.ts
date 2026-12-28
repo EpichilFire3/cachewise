@@ -39,7 +39,7 @@ interface LiveRun {
 export interface LiveCard {
   sessionId: string;
   project: string;
-  /** The project's working folder, for the project name's popover; null: the log records none. */
+  /** The project's working folder; null: the log records none. */
   projectPath: string | null;
   /** The session's title and start, which name it on the card (Behaviour 52). */
   title: string | null;

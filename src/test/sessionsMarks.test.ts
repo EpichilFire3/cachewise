@@ -8,7 +8,7 @@ import { HOUR, T0 } from './jsonl';
 import { besideButton, buttonNamed, buttonsNamed, focused, openTable, pressButton, pressNamed, REASON, type TablePage } from './marksRig';
 import { hovers, popovers, textIn, withoutPopovers } from './screens';
 
-// Ticket #76 on All sessions: spec e5-continue-screen Behaviour 26 (the person's own name, the title in its hover,
+// Ticket #76 on All sessions: spec e5-continue-screen Behaviour 26 (the person's own name,
 // the sort by the name shown), 27 (the dropped mark and its Undo) and Failure 39 (a failure in the row). The rows
 // are cappedFixtures.ts's "Session kk", started k hours after T0.
 
@@ -63,12 +63,13 @@ const markOn = (page: TablePage, name: string): { dropped: boolean; undo: number
 };
 
 describe('the name in All sessions', () => {
-  it("shows the person's own name with the title in its hover", async () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 6: a tooltip exists only on a rounded figure, so a name has none.
+  it("shows the person's own name with no hover holding the title", async () => {
     const page = await open(session(1, { name: 'Dawn optics' }));
 
     const markup = page.markup();
     const hover = [...hovers(markup), ...popovers(markup)];
-    expect({ shown: textIn(withoutPopovers(markup)).includes('Dawn optics'), title: hover.some((text) => text.includes('Session 01')) }).toEqual({ shown: true, title: true });
+    expect({ shown: textIn(withoutPopovers(markup)).includes('Dawn optics'), title: hover.some((text) => text.includes('Session 01')) }).toEqual({ shown: true, title: false });
   });
 
   // By title and by start Session 02 is in the middle, in either direction; by the names shown Session 03 is.

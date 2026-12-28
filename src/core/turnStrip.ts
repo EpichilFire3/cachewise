@@ -1,7 +1,7 @@
 // Pure: the marks of a session's turn strip, where each sits on its row, and what each says. The screen draws what this returns and measures nothing.
 import { MINUTE } from './keepWarm';
 import type { AwayGapView, RequestView, SessionView } from './sessions';
-import { causeLabel, compactCount, formatDuration, formatTime, formatTokens } from './wording';
+import { causeLabel, exactTokens, formatCount, formatDayTime, formatDuration } from './wording';
 
 export interface StripMark {
   /** Names the request's row in the Requests table: its segment and its place in that segment's log order. */
@@ -58,14 +58,14 @@ export function stripMarks(session: Pick<SessionView, 'timelines' | 'awayGaps' |
   });
 }
 
-/** What a mark's hover and the chart's values table say about its request (Behaviour 30). */
-export function markTip(mark: StripMark): string {
+/** What the chart's values table says about a mark's request (Behaviour 30). */
+export function markFacts(mark: StripMark): string {
   const { request: r } = mark;
-  const lines = [`${formatTime(r.ts)}, ${r.model}, ${r.badge}`];
+  const lines = [`${formatDayTime(r.ts)}, ${r.model}, ${r.badge}`];
   lines.push(mark.gapMs === null ? 'the first request' : `${formatDuration(mark.gapMs)} since the request before it`);
   if (mark.breakGap?.end != null) lines.push(`the first request after a ${formatDuration(mark.breakGap.end - mark.breakGap.start)} break`);
   if (mark.isAfterCompaction) lines.push('the first request after a compaction');
-  if (r.rewrite) lines.push(`${causeLabel(r.rewrite)}, rewrote ${formatTokens(r.rewrite.tokens)}`);
+  if (r.rewrite) lines.push(`${causeLabel(r.rewrite)}, rewrote ${exactTokens(r.rewrite.tokens)}`);
   return lines.join('\n');
 }
 
@@ -128,7 +128,7 @@ function fit(mark: StripMark, taken: PlacedLabel[], from: number): Fit | null {
   if (x > END) return null;
   const wanted: { x: number; text: string }[] = [];
   if (long && mark.gapMs !== null) wanted.push({ x: from + space / 2, text: formatDuration(mark.gapMs) });
-  if (mark.request.rewrite) wanted.push({ x, text: compactCount(mark.request.rewrite.tokens) });
+  if (mark.request.rewrite) wanted.push({ x, text: formatCount(mark.request.rewrite.tokens) });
   const labels: PlacedLabel[] = [];
   for (const { x: at, text } of wanted) {
     const width = widthOf(text);

@@ -9,14 +9,16 @@ import type { Mode } from './chartTipsRig';
 import { closeDemos, demoApp } from './demoRig';
 import { settle } from './detailsRig';
 import { type ModePage, openMode, restoreStorage } from './displayModeRig';
-import { elementsIn } from './fakePage';
+import { elementsIn, FakeElement, type FakeNode } from './fakePage';
 import { detailPath, getJson } from './jsonl';
 import { fakeNotification, liveOf } from './liveFixtures';
-import { hasEqualEnds, holdsDollars, isBare, type Piece, piecesOn, tipsOn } from './moneyScan';
+import { hasEqualEnds, holdsDollars, type Piece, piecesOn, tipsOn } from './moneyScan';
 
-// Spec e2-tokens-first Behaviour 24 and Failure 30 on the whole demo: the demo is started, every screen is drawn
-// in the Shell from what the app's own API serves, in Regular and in Accessible, and each sentence, cell,
-// popover, printed working and chart tip (moneyScan.ts) is read. The scan runs once, before the tests, and
+// Spec e2-tokens-first Failure 30 and spec ui-declutter-and-cache-actions Behaviour 5 ("A token count never appears
+// twice in adjacent columns of a table or in both halves of one statement", so a Cost cell holds dollars alone, which
+// replaces e2's rule of a token figure beside every dollar figure) on the whole demo: the demo is started, every
+// screen is drawn in the Shell from what the app's own API serves, in Regular and in Accessible, and each sentence,
+// cell, popover and chart tip (moneyScan.ts) is read. The scan runs once, before the tests, and
 // nothing changes what it read. No figure of the sample is asserted.
 
 /** The scan hovers every drawn element of every chart, on every session's page. */
@@ -34,6 +36,35 @@ interface Found extends Piece {
 }
 
 const found: Record<Mode, Found[]> = { regular: [], accessible: [] };
+
+/** Per mode, each pair of neighbouring cells, one of them with a dollar figure, that hold the same token count. */
+const repeated: Record<Mode, string[]> = { regular: [], accessible: [] };
+
+/** A count as the formats write it, 423K or 1.8M or 423,152; never the digits of a dollar figure. */
+const COUNT = /(?<![$\d.,])(?:\d[\d.]*[KM]\b|\d{1,3}(?:,\d{3})+(?!\d))/g;
+
+/** "N tokens (... N tokens ...)": the same count before the bracket and inside it. */
+const TWO_HALVES = /(?<![$\d.,])(\d[\d.,]*[KM]?) tokens? \([^()]*(?<![$\d.,])\1 tokens?\b/;
+
+/** The text of a node, popovers left out. */
+function shownText(node: FakeNode): string {
+  if (node.nodeType === 3) return node.nodeValue ?? '';
+  return node instanceof FakeElement && node.hasAttribute('popover') ? '' : node.childNodes.map(shownText).join(' ');
+}
+
+/** The neighbouring cells of the page's tables that repeat a token count beside a dollar figure. */
+function repeatsOn(root: FakeElement, screen: string): string[] {
+  const rows = elementsIn(root).filter((e) => e.nodeName === 'TR');
+  return rows.flatMap((row) => {
+    const cells = row.childNodes.filter((node) => node.nodeName === 'TD' || node.nodeName === 'TH').map((cell) => shownText(cell).replace(/\s+/g, ' ').trim());
+    return cells.slice(1).flatMap((cell, i) => {
+      const before = cells[i] ?? '';
+      const counts: string[] = before.match(COUNT) ?? [];
+      const isRepeat = /\$\d/.test(before + cell) && (cell.match(COUNT) ?? []).some((count) => counts.includes(count));
+      return isRepeat ? [`${screen}: ${before} | ${cell}`] : [];
+    });
+  });
+}
 
 /** Every query the screens read, answered by the demo's API, and every screen: the session page once for each session. */
 async function demoPages(app: Hono): Promise<{ screens: Screen[]; data: [QueryKey, unknown][] }> {
@@ -95,6 +126,7 @@ async function scan(mode: Mode, screens: Screen[], data: [QueryKey, unknown][], 
       await showAll(page);
       const read = [...piecesOn(page.root), ...(await tipsOn(page.root))];
       pieces.push(...read.map((piece) => ({ ...piece, screen: name })));
+      repeated[mode].push(...repeatsOn(page.root, name));
     }
   } finally {
     await page.unmount();
@@ -130,7 +162,8 @@ describe('the demo scan', () => {
 
   const kinds: { mode: Mode; kinds: Piece['kind'][] }[] = [
     { mode: 'regular', kinds: ['sentence', 'cell', 'popover', 'tip'] },
-    { mode: 'accessible', kinds: ['sentence', 'cell', 'working'] },
+    // Accessible prints a figure in full in its place, so it has no working list (Behaviour 10).
+    { mode: 'accessible', kinds: ['sentence', 'cell'] },
   ];
 
   it.each(kinds)('reads dollar figures in every one of $kinds in $mode', ({ mode, kinds: expected }) => {
@@ -141,8 +174,8 @@ describe('the demo scan', () => {
 });
 
 describe('every screen of the demo', () => {
-  it.each(MODES)('shows no dollar figure without a token figure in $mode', ({ mode }) => {
-    expect(named(found[mode].filter(isBare))).toEqual([]);
+  it.each(MODES)('says no token count twice, in a cost and the cell beside it or in both halves of a statement, in $mode', ({ mode }) => {
+    expect({ cells: [...new Set(repeated[mode])], statements: named(found[mode].filter(({ text }) => TWO_HALVES.test(text))) }).toEqual({ cells: [], statements: [] });
   });
 
   it.each(MODES)('shows no dollar range with equal ends in $mode', ({ mode }) => {

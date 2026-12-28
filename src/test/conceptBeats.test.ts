@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CardState, type Picture, pictureAt, type SaveCard, STILLS } from '../core/concept';
+import { type CardState, type Picture, pictureAt, STILLS } from '../core/concept';
 
 // Spec e7-concept-walkthrough Behaviour 9 to 13: what each beat draws, read from the picture core gives for a
 // moment. The beats start at 0, 4, 10, 14, 19, 23, 31 and 35 seconds (Behaviour 7) and every change is
@@ -249,30 +249,5 @@ describe('Fork', () => {
     const progress = film(35_000, 39_500).map((picture) => there(picture.fork).progress);
 
     expect({ progress, gradual: new Set(progress).size > 2 }).toEqual({ progress: rising(progress), gradual: true });
-  });
-});
-
-describe('the workings', () => {
-  const ENDING = /illustrative, not measured on your machine\.?$/i;
-  const save = (index: number): SaveCard => there(there(pictureAt(30_900).saves)[index]);
-
-  // The markers are the inputs Behaviour 13 names. A restore's rate is 48,000 tokens in 4 seconds for every save.
-  const workings: { what: string; working: () => string; inputs: RegExp[] }[] = [
-    { what: "the fuse's time", working: () => there(pictureAt(WALK_AWAY_STILL).fuse).working, inputs: [/idea document/i, /\b5 min/i] },
-    { what: "the quicksave's size", working: () => save(0).sizeWorking, inputs: [/made up/i] },
-    { what: "the named save's size", working: () => save(1).sizeWorking, inputs: [/made up/i] },
-    { what: "the checkpoint's size", working: () => save(2).sizeWorking, inputs: [/made up/i] },
-    { what: "the quicksave's restore time", working: () => save(0).restoreWorking, inputs: [/48,000/, /\b4 s/i] },
-    { what: "the named save's restore time", working: () => save(1).restoreWorking, inputs: [/32,000/, /48,000/, /\b4 s/i] },
-    { what: "the checkpoint's restore time", working: () => save(2).restoreWorking, inputs: [/64,000/, /48,000/, /\b4 s/i] },
-    { what: "the quicksave's re-read time", working: () => save(0).rereadWorking, inputs: [/48,000/, /260 tokens a second/i, /paper/i, /laptop/i] },
-    { what: "the named save's re-read time", working: () => save(1).rereadWorking, inputs: [/32,000/, /260 tokens a second/i, /paper/i, /laptop/i] },
-    { what: "the checkpoint's re-read time", working: () => save(2).rereadWorking, inputs: [/64,000/, /260 tokens a second/i, /paper/i, /laptop/i] },
-  ];
-
-  it.each(workings)('give the inputs of $what and end "illustrative, not measured on your machine"', ({ working, inputs }) => {
-    const text = working().trim();
-
-    expect({ text, missing: [...inputs, ENDING].filter((marker) => !marker.test(text)).map(String) }).toEqual({ text, missing: [] });
   });
 });

@@ -16,7 +16,7 @@ export function brk(minutes: number, patch: Partial<Break> = {}, endsAfter = fal
   return { end: T0 + 600 * MIN + (endsAfter ? minutes * MIN : 0), durationMs: minutes * MIN, busy: false, isColdReturn: false, tokens: 0, session: 'sess-1', ...patch };
 }
 
-export const dot = (key: string, minutes: number, kind: DotKind = 'warm'): AxisDot => ({ key, minutes, kind, name: `${kind} qx`, tip: `tip ${key}` });
+export const dot = (key: string, minutes: number, kind: DotKind = 'warm'): AxisDot => ({ key, minutes, kind, name: `${kind} qx`, facts: `facts ${key}` });
 
 /** Charts at a read of half PRICE's: the pings are the cheapest from 1 hour to 108 minutes (replayChartCosts.test.ts). */
 export function cheapReads(): { charts: Charts; median: MedianPrefix } {

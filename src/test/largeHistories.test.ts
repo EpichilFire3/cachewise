@@ -9,7 +9,7 @@ import { PARSER_VERSION, type ParsedFile, type RawRequest } from '../core/transc
 import type { ReplayResponse } from '../server/app';
 import { LineChart } from '../ui/components/LineChart';
 import { CumulativeChart, OutlastChart } from '../ui/screens/ReplayCharts';
-import { hoverWorking, inMode, someWorkingHolds, triggersIn } from './chartTipsRig';
+import { countOf, hoverWorking, inMode, triggersIn, workingsIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 import { assistant, HOUR, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN, policy, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
@@ -169,26 +169,19 @@ describe('GET /api/replay on a large log folder', () => {
 });
 
 /**
- * Whether, in Regular, a hover of some element of the Replay chart opens a working holding the text
- * (Behaviour 16 and the ruling for charts: every chart point's working opens in a popover on the point,
- * on hover). Read on the fake page of displayModeRig.ts, stopping at the first working that holds it.
+ * Whether the chart is drawn, and the tooltips a hover of its first and its last ten triggers opens in Regular, read on
+ * the fake page of displayModeRig.ts: with 150,000 dots, a hover of every trigger would not finish. The zones, at most a
+ * handful, are drawn together before or after the dots.
  */
-function hoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
-  return inMode('regular', build, (page) => someWorkingHolds(page.root, text));
-}
-
-/**
- * As hoverHolds, but hovering only the first and the last ten triggers of the document, stopping at the first
- * working that holds the text: with 150,000 dots, a hover of every trigger would not finish. The zones, at most
- * a handful, are drawn together before or after the dots, and only they carry the checked date.
- */
-function zoneHoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
+function endHovers(build: () => Promise<ReactElement>): Promise<{ drawn: boolean; opened: string[] }> {
   return inMode('regular', build, async (page) => {
     const all = triggersIn(page.root);
+    const opened: string[] = [];
     for (const trigger of [...all.slice(0, 10), ...all.slice(-10)]) {
-      if ((await hoverWorking(trigger))?.includes(text) === true) return true;
+      const tip = await hoverWorking(trigger);
+      if (tip !== null) opened.push(tip);
     }
-    return false;
+    return { drawn: countOf(page.root, 'svg') > 0, opened };
   });
 }
 
@@ -251,27 +244,32 @@ describe('Replay charts on a large history', () => {
     SCALE_MS,
   );
 
+  // Ticket #93 Behaviour 6: "A tooltip exists only on a rounded figure", and a dot shows none. The first and the last
+  // break are cold returns, so that a dot with tokens is among the ends whichever way the dots are drawn.
   it(
-    'shows the checked date in a hover on the zones chart with 150,000 breaks',
+    'opens no tooltip on the zones chart with 150,000 breaks',
     async () => {
       const { charts, median } = largeCharts();
+      const count = AWAY_GAPS / 2;
+      const breaks = largeBreaks(count).map((b, k) => (k === 0 || k === count - 1 ? { ...b, busy: false, isColdReturn: true, tokens: PREFIX } : b));
 
-      const chart = async (): Promise<ReactElement> =>
-        createElement((await import('../ui/screens/ReplayCharts')).ZonesChart, { charts, breaks: largeBreaks(AWAY_GAPS / 2), median });
+      const found = await endHovers(async () => createElement((await import('../ui/screens/ReplayCharts')).ZonesChart, { charts, breaks, median }));
 
-      expect(await zoneHoverHolds(chart, '2026-11-30')).toBe(true);
+      expect(found).toEqual({ drawn: true, opened: [] });
     },
     SCALE_MS,
   );
 
+  // The value of a ping is one estimate with no tokens and no range, so no point has a tooltip.
   it(
-    'shows the checked date in a hover on the next-ping chart of 150,000 non-busy away gaps',
+    'opens no tooltip on the next-ping chart of 150,000 non-busy away gaps',
     async () => {
-      const { charts, median } = largeCharts();
+      const { charts } = largeCharts();
+      const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).NextPingChart, { charts });
 
-      const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).NextPingChart, { charts, median });
+      const found = await inMode('regular', chart, async (page) => ({ drawn: page.markup().includes('<svg'), opened: (await workingsIn(page.root)).filter((tip) => tip !== null) }));
 
-      expect(await hoverHolds(chart, '2026-11-30')).toBe(true);
+      expect(found).toEqual({ drawn: true, opened: [] });
     },
     SCALE_MS,
   );

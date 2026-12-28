@@ -8,7 +8,7 @@ interface ChartValuesProps {
   rows: { key: string; cells: string[] }[];
 }
 
-/** What a chart's elements hold, as a table under it, printed in Accessible; in Regular each element opens the same working in a popover (ChartTips). */
+/** What a chart's elements hold, as a table under it, printed in Accessible; in Regular a rounded figure among them opens its tooltip (ChartTips). */
 export function ChartValues({ title, columns, rows }: ChartValuesProps) {
   if (useDisplayMode() !== 'accessible') return null;
   return (

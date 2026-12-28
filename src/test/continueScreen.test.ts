@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContinueSession } from '../core/continue';
 import type { ContinueResponse } from '../server/app';
 import { Continue } from '../ui/screens/Continue';
-import { cardIn, cardsIn, COLD, ID, NOW, responseOf, UNPRICED, WARM, withClass } from './continueFixtures';
+import { cardIn, cardsIn, COLD, ID, NOW, responseOf, UNPRICED, wakeOf, WARM, withClass } from './continueFixtures';
 import { HOUR, SEC } from './jsonl';
 import { MIN } from './replayFixtures';
 import { hovers, popovers, renderSeeded, textIn } from './screens';
@@ -18,11 +18,10 @@ import { attrOf, firstOpenTag } from './theme';
 // statementText.ts gives them; continueModel.test.ts reads the wake sentence letter for letter.
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
-const COST = /\$\d|\d tokens/;
+const COST = /\$\d|\d[KM]? tokens/;
 
 function screenOf(response: ContinueResponse, now = NOW): string {
   return renderSeeded([[['continue'], response]], createElement(Continue), now);
@@ -132,26 +131,27 @@ describe('the chip', () => {
 });
 
 describe('the wake sentence', () => {
-  const rows: { name: string; session: ContinueSession; text: string }[] = [
+  // The figures are in the format of spec ui-declutter-and-cache-actions Behaviour 2, 3 and 5 and Failure 4, "500k" being 500K here.
+  const rows: { name: string; session: ContinueSession; text: RegExp }[] = [
     {
       name: 'cold',
       session: COLD,
-      text: 'not saved: a hosted session cannot be saved. waking it re-reads 500,000 tokens (about $30.00 at api prices).',
+      text: /not saved: a hosted session cannot be saved\. waking it re-reads 500k tokens \(~\$30\)\./,
     },
     {
       name: 'warm',
       session: WARM,
-      text: 'still warm: waking it now re-reads 500,000 tokens (about $1.50 at api prices) from the cache. once cold, it costs 500,000 tokens (about $30.00 at api prices). if it is still open in a terminal, go back to that one.',
+      text: /still warm: waking it now re-reads 500k tokens \(~\$1\.50\) from the cache\. once cold, it costs ~\$30\. if it is still open in a terminal, go back to that one\./,
     },
     {
       name: 'cold, unpriced',
       session: UNPRICED,
-      text: 'not saved: a hosted session cannot be saved. waking it re-reads 500,000 tokens (no price for this model).',
+      text: /not saved: a hosted session cannot be saved\. waking it re-reads 500k tokens \(no price\b[^)$]*\)\./,
     },
   ];
 
   it.each(rows)('reads whole on a $name card', ({ session, text }) => {
-    expect(said(drawn(session))).toContain(text);
+    expect(said(drawn(session))).toMatch(text);
   });
 
   it('shows no dollar figure on the card of a model with no price', () => {
@@ -159,36 +159,25 @@ describe('the wake sentence', () => {
   });
 });
 
-describe("a card's workings", () => {
-  // 11 Dec 2025 is a Thursday; the form is the app's full timestamp (fullTimestamps.test.ts, ledger Ruling R4).
-  it('give the exact time of the last request', () => {
-    vi.stubEnv('TZ', 'UTC');
-    const lastTs = Date.parse('2025-12-11T17:47:05.000Z');
-
-    const workings = popovers(drawn({ ...COLD, startTs: lastTs - HOUR, lastTs, expiresAt: lastTs + HOUR }, lastTs + 26 * HOUR));
-
-    expect(workings).toContainEqual(expect.stringContaining('Thu 11 Dec 17:47:05'));
-  });
-
-  it('list the parts of the context size and name the last reply', () => {
-    const markers = [/12,345/, /434,567/, /53,088/, /uncached/i, /\breads?\b/i, /\bwrit/i, /\brepl(?:y|ies)\b/i];
-
-    const missing = popovers(drawn(COLD)).map((text) => markers.filter((marker) => !marker.test(text)));
-
-    expect(missing).toContainEqual([]);
-  });
-
-  const windows: { name: string; session: ContinueSession; window: RegExp }[] = [
-    { name: '1-hour', session: COLD, window: /\b1[- ]?h/i },
-    { name: '5-minute', session: { ...COLD, window: '5m', expiresAt: COLD.lastTs + 5 * MIN }, window: /\b5[- ]?m/i },
+// Spec ui-declutter-and-cache-actions Behaviour 6 and Failure 4: a tooltip holds the exact count, and the dollar range
+// when low and high differ; no time, no parts of the context, no price. The fixtures' price is confirmed, so it has no range.
+describe("a card's tooltips", () => {
+  const cards: { name: string; session: ContinueSession }[] = [
+    { name: 'a cold card', session: COLD },
+    { name: 'a cold card of a 5-minute window', session: { ...COLD, window: '5m', expiresAt: COLD.lastTs + 5 * MIN } },
+    { name: 'a warm card', session: WARM },
+    { name: 'a card with no price', session: UNPRICED },
   ];
 
-  it.each(windows)('say the cold wake is charged at the cache write price of a $name window', ({ session, window }) => {
-    const markers = [/\bcache\b/i, /\bwrit/i, /\bpric/i, window];
+  it.each(cards)('hold the exact token count and nothing else on $name', ({ session }) => {
+    expect([...new Set(popovers(drawn(session)))]).toEqual(['500,000 tokens.']);
+  });
 
-    const missing = popovers(drawn(session)).map((text) => markers.filter((marker) => !marker.test(text)));
+  it('add the dollar range of a price that is not confirmed', () => {
+    const wake = wakeOf(500_000, 1.5, 30);
+    const cold = { point: 30, low: 24, high: 36 };
 
-    expect(missing).toContainEqual([]);
+    expect(popovers(drawn({ ...COLD, wake: { ...wake, cold } }))).toContain('500,000 tokens. $24 to $36.');
   });
 });
 

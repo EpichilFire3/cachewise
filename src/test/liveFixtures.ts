@@ -78,13 +78,15 @@ export function ctxAt(now: number, gate: Gate = NO_ADVICE, notifyDue: Record<str
   return { now, gate: () => gate, notifyDue };
 }
 
-/** The text a reader sees: React's text-node comments dropped, tags as spaces, whitespace collapsed, lower case. */
+/** The text a reader sees: React's text-node comments dropped, tags as spaces, "&lt;" and "&gt;" decoded ("<$0.01"), whitespace collapsed, lower case. */
 export function textOf(markup: string): string {
   return markup
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\(\s+/g, '(')
     .replace(/\s+\)/g, ')')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .replace(/&#x27;|&#39;/g, "'")
     .replace(/\s+/g, ' ')

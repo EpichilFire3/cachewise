@@ -1,9 +1,7 @@
 import type { Money } from '../../core/pricing';
-import { PREFIX_TIP, prefixCostTip } from '../lib/format';
-import { costStatement } from '../../core/wording';
 import { readHeatColour } from '../lib/heat';
 import { Blocks, BLOCKS } from './Blocks';
-import { Tip } from './Tip';
+import { Statement } from './Figure';
 
 interface RowProps {
   heading: string;
@@ -12,11 +10,9 @@ interface RowProps {
   /** The share of the window left, which sets the colour of a block read from cache. */
   warmth: number;
   cost: Money;
-  /** The model and prices behind the costs, for their hover. */
-  inputs: string;
 }
 
-function Row({ heading, tokens, isRead, warmth, cost, inputs }: RowProps) {
+function Row({ heading, tokens, isRead, warmth, cost }: RowProps) {
   const state = isRead ? 'read from cache' : 'written again';
   return (
     <figure className="prefix-row">
@@ -24,7 +20,7 @@ function Row({ heading, tokens, isRead, warmth, cost, inputs }: RowProps) {
       <figcaption>
         <strong>{heading}</strong>
         <br />
-        {state}: <Tip tip={`${PREFIX_TIP}\n${prefixCostTip(tokens, isRead, cost, inputs)}`}>{costStatement(tokens, cost, { form: 'short', decimals: 2 })}</Tip>
+        {state}: <Statement tokens={tokens} cost={cost} />
       </figcaption>
     </figure>
   );
@@ -37,15 +33,14 @@ interface PrefixBlocksProps {
   cost: Money;
   /** The cost of the same prefix written again. */
   coldCost: Money;
-  inputs?: string;
 }
 
 /** The prefix as a row of blocks, once as the next message finds it and once cold, side by side. */
-export function PrefixBlocks({ tokens, isRead, warmth, cost, coldCost, inputs = '' }: PrefixBlocksProps) {
+export function PrefixBlocks({ tokens, isRead, warmth, cost, coldCost }: PrefixBlocksProps) {
   return (
     <div className="prefix-pair">
-      <Row heading="At the time away" tokens={tokens} isRead={isRead} warmth={warmth} cost={cost} inputs={inputs} />
-      <Row heading="Cold, for comparison" tokens={tokens} isRead={false} warmth={0} cost={coldCost} inputs={inputs} />
+      <Row heading="At the time away" tokens={tokens} isRead={isRead} warmth={warmth} cost={cost} />
+      <Row heading="Cold, for comparison" tokens={tokens} isRead={false} warmth={0} cost={coldCost} />
     </div>
   );
 }

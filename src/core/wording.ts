@@ -5,57 +5,78 @@ import { NO_MONEY, type Money, type Window } from './pricing';
 import type { AlertRewrite, Rewrite, RewriteCause } from './rewrites';
 import { tokenTotal, type CostInputs, type RunTask, type TimelineView } from './sessions';
 
-/** Four decimals under a dollar, two above, unless the caller picks: a wake cost on the card is read at a glance, to the cent. */
-export const usd = (n: number, decimals = Math.abs(n) < 1 ? 4 : 2): string => `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(decimals)}`;
+/** The unit a count is rounded to from here on: under 1,000 it is printed exactly. */
+const ROUNDED_FROM = 1_000;
 
-/** Dollars for every tick of one axis, at the decimals `usd` gives the largest amount on it: $0.62 beside $3.10, not $0.6197. */
-export const usdScale = (extent: number) => (n: number): string => usd(n, Math.abs(extent) < 1 ? 4 : 2);
+/** A count with every digit: 423,152. */
+export const exactCount = (n: number): string => n.toLocaleString('en-US');
 
-/** Both ends of a range carry the decimals the larger end calls for, and a range whose ends print the same shows once (Behaviour 2, 3). */
-export function formatMoney(m: Money, decimals = Math.max(Math.abs(m.low), Math.abs(m.high)) < 1 ? 4 : 2): string {
-  const [low, high] = [usd(m.low, decimals), usd(m.high, decimals)];
-  return low === high ? low : `${low} to ${high}`;
+/** A count to read at a glance: 999, 3.2K, 423K, 1.8M. A count that rounds up into the next form takes that form: 9,999 reads 10K and 999,999 reads 1.0M. */
+export function formatCount(n: number): string {
+  if (n < ROUNDED_FROM) return String(n);
+  const tenths = (n / 1_000).toFixed(1);
+  if (Number(tenths) < 10) return `${tenths}K`;
+  const thousands = Math.round(n / 1_000);
+  return thousands < 1_000 ? `${thousands}K` : `${(n / 1_000_000).toFixed(1)}M`;
+}
+
+/** A token count with its unit, as prose reads it: 423K tokens. */
+export const formatTokens = (n: number): string => `${formatCount(n)} tokens`;
+
+export const exactTokens = (n: number): string => `${exactCount(n)} tokens`;
+
+/** Dollars with no tilde: under a cent `<$0.01`, two decimals under $10, whole dollars with thousands commas from there on. Nothing at all is $0.00. */
+export function usd(n: number): string {
+  const size = Math.abs(n);
+  if (size === 0) return '$0.00';
+  if (size < 0.01) return '<$0.01';
+  const cents = size.toFixed(2);
+  return `${n < 0 ? '-' : ''}$${Number(cents) < 10 ? cents : Math.round(size).toLocaleString('en-US')}`;
+}
+
+/** A dollar figure as shown: the cost at the listed price, marked as an estimate. */
+export function estimate(n: number): string {
+  return Math.abs(n) < 0.01 ? '<$0.01' : `~${usd(n)}`;
+}
+
+/** The dollar range of a cost, or null when both ends print the same, as they do for a confirmed price. */
+export function formatRange({ low, high }: Money): string | null {
+  const [from, to] = [usd(low), usd(high)];
+  return from === to ? null : `${from} to ${to}`;
+}
+
+/** A cost printed in full, as Accessible mode reads it: the range, or the one estimate. */
+export const fullDollars = (cost: Money): string => formatRange(cost) ?? estimate(cost.point);
+
+/** A tooltip's whole text: the exact count of a rounded figure and the cost's range; empty when there is neither. `isRow`: a table's cost cell holds its row's count whatever its size. */
+export function figureTip(tokens: number | null, cost: Money | null, isRow = false): string {
+  const count = tokens !== null && (isRow || tokens >= ROUNDED_FROM) ? `${exactTokens(tokens)}.` : '';
+  const range = cost && formatRange(cost);
+  return [count, range ? `${range}.` : ''].filter(Boolean).join(' ');
 }
 
 /** A count with its noun, in the singular at one: 1 break, 3 breaks. */
 export const countOf = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
-/** A token count to read at a glance, with the unit: 100,503 tokens. */
-export const formatTokens = (n: number): string => `${n.toLocaleString('en-US')} tokens`;
-
-/** A count in millions or thousands for a label with little room: 80.8k. A count that would round to 1000.0k reads 1.0M. */
-export function compactCount(n: number): string {
-  const thousands = (n / 1000).toFixed(1);
-  return n >= 1_000_000 || thousands === '1000.0' ? `${(n / 1_000_000).toFixed(1)}M` : `${thousands}k`;
-}
-
-/** A token count in millions or thousands, for a cell or a tip that has little room: 80.8k tokens. */
-export const formatCompactTokens = (n: number): string => (n < 1000 ? formatTokens(n) : `${compactCount(n)} tokens`);
-
-/** A price per million tokens, wherever a rate is shown: $3 per 1M tokens. */
-export const perMillion = (dollars: number): string => `$${dollars} per 1M tokens`;
-
 export interface StatementOptions {
-  /** `plain` unless given: `full` ends in "at API prices", `short` fits a cell or a chart tip. */
-  form?: 'full' | 'plain' | 'short';
   /** The figure is a difference between two prices. */
   more?: boolean;
-  /** Added inside the brackets of the full and plain forms; the short form, a null cost and `more` ignore it. */
+  /** Added inside the brackets; a null cost and `more` ignore it. */
   penalty?: Money;
-  /** Dollar decimals for both ends; left out, the larger end decides. */
-  decimals?: number;
+  /** Accessible mode's form: every digit of the count, and the range of the dollars. */
+  exact?: boolean;
 }
 
 /**
- * A cost worded as the tokens it prices and then the dollars: "80,812 tokens (about $0.15 to $0.24 at API prices)". The tokens are
- * exactly what the cost prices, and the statement holds no verb: the sentence around it supplies one. `cost` null: the model has no price.
+ * A cost worded as the tokens it prices and then the dollars: "423K tokens (~$1.06)". The tokens are exactly what the cost prices,
+ * and the statement holds no verb: the sentence around it supplies one. `cost` null: the model has no price.
  */
-export function costStatement(tokens: number, cost: Money | null, { form = 'plain', more = false, penalty, decimals }: StatementOptions = {}): string {
-  if (form === 'short') return cost ? `${formatCompactTokens(tokens)}, ${formatMoney(cost, decimals)}${more ? ' more' : ''}` : `${formatCompactTokens(tokens)}, no price`;
-  if (!cost) return `${formatTokens(tokens)} (no price for this model)`;
-  const extra = !more && penalty ? `, a penalty of ${formatMoney(penalty, decimals)}` : '';
-  const suffix = form === 'full' ? `${extra ? ',' : ''} at API prices` : '';
-  return `${formatTokens(tokens)} (about ${formatMoney(cost, decimals)}${more ? ' more' : ''}${extra}${suffix})`;
+export function costStatement(tokens: number, cost: Money | null, { more = false, penalty, exact = false }: StatementOptions = {}): string {
+  const count = exact ? exactTokens(tokens) : formatTokens(tokens);
+  if (!cost) return `${count} (no price for this model)`;
+  const dollars = (m: Money): string => (exact ? fullDollars(m) : estimate(m.point));
+  const extra = !more && penalty ? `, a penalty of ${dollars(penalty)}` : '';
+  return `${count} (${dollars(cost)}${more ? ' more' : ''}${extra})`;
 }
 
 /** A summed cost with all the tokens summed beside the priced ones, which are what the dollars price; they differ by the requests with no price (Behaviour 5). */
@@ -71,19 +92,21 @@ export const costTotal = (cost: Money, inputs: Pick<CostInputs, 'tokens' | 'pric
   pricedTokens: tokenTotal(inputs.pricedTokens),
 });
 
-/** The statement of a total: the priced tokens beside the dollars, or with nothing priced all the tokens and no cost, never "0 tokens" (Behaviour 5). */
-export function totalStatement({ cost, tokens, pricedTokens }: CostTotal, options?: StatementOptions): string {
-  return pricedTokens === 0 && tokens > 0 ? costStatement(tokens, null, options) : costStatement(pricedTokens, cost, options);
-}
+/** What a total's statement prices: the priced tokens beside the dollars, or with nothing priced all the tokens and no cost, never "0 tokens" (Behaviour 5). */
+export const priced = ({ cost, tokens, pricedTokens }: CostTotal): { tokens: number; cost: Money | null } =>
+  pricedTokens === 0 && tokens > 0 ? { tokens, cost: null } : { tokens: pricedTokens, cost };
 
 /** What a sentence adds after the statement of a total that has priced and unpriced tokens; nothing when it has only one kind (Failure 26). */
-export const unpricedTokens = ({ tokens, pricedTokens }: CostTotal): string =>
-  pricedTokens > 0 && tokens > pricedTokens ? `, and ${formatTokens(tokens - pricedTokens)} with no price` : '';
+export const unpricedTokens = ({ tokens, pricedTokens }: CostTotal, exact = false): string =>
+  pricedTokens > 0 && tokens > pricedTokens ? `, and ${(exact ? exactTokens : formatTokens)(tokens - pricedTokens)} with no price` : '';
 
-/** A length of time rounded to the minute: 7 min, 4 h 5 min. */
+/** A length of time: 45 s, 3 min, 4 h, 1 h 48 min, and from two days on 2 days. */
 export function formatDuration(ms: number): string {
+  if (ms < MINUTE && Math.round(ms / 1000) < 60) return `${Math.round(ms / 1000)} s`;
   const minutes = Math.round(ms / MINUTE);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes >= 48 * 60) return `${Math.round(minutes / (24 * 60))} days`;
+  return `${Math.floor(minutes / 60)} h${minutes % 60 > 0 ? ` ${minutes % 60} min` : ''}`;
 }
 
 /** The tokens a request or ping wrote to the cache, among the ones its dollars price (Behaviour 18). */
@@ -106,36 +129,54 @@ export function difference(row: Priced, actual: Priced | undefined): Difference 
   return { tokens: writtenTokens(row.inputs) - (actual ? writtenTokens(actual.inputs) : 0), cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
 }
 
-/** The difference as a cell or a bar reads it: the tokens written, then the point dollars, each signed (Behaviour 17, 18). */
-export const shortDifference = ({ tokens, cost }: Difference): string =>
-  `${tokens === 0 ? '' : tokens < 0 ? '-' : '+'}${formatCompactTokens(Math.abs(tokens))} written, ${cost.point < 0 ? '-' : '+'}${usd(Math.abs(cost.point))}`;
+/** The difference as a cell or a bar reads it: the point dollars, signed. */
+export const shortDifference = ({ cost }: Difference): string => signedUsd(cost.point);
+
+const signedUsd = (n: number): string => (n === 0 ? usd(0) : `${n < 0 ? '-' : '+'}${usd(Math.abs(n))}`);
 
 /** The two ends of a difference's dollars, the smaller first. */
 export const differenceEnds = ({ cost }: Difference): [number, number] => [Math.min(cost.low, cost.high), Math.max(cost.low, cost.high)];
 
-/**
- * The difference worded to follow a name and precede "than what you did": "wrote 1,015,085 fewer tokens to the cache (about $2.11 to
- * $3.30 less at API prices)". The ends are printed smaller amount first. The sentence's own "than what you did" follows it, so equal tokens
- * read "wrote no more and no fewer tokens", and ends on both sides of zero read "between $0.40 less and $1.10 more". Plain unless given:
- * only the full form ends in "at API prices", which a panel says once, with its first figure (e2-tokens-first Behaviour 7).
- */
-export function differenceSentence(diff: Difference, { form = 'plain' }: { form?: 'full' | 'plain' } = {}): string {
-  const { tokens, cost } = diff;
-  const [low, high] = differenceEnds(diff);
-  const [near, far] = [Math.min(Math.abs(low), Math.abs(high)), Math.max(Math.abs(low), Math.abs(high))];
-  const decimals = far < 1 ? 4 : 2;
-  const range = low < 0 && high > 0 ? `between ${usd(-low, decimals)} less and ${usd(high, decimals)} more` : `${formatMoney({ point: far, low: near, high: far }, decimals)} ${cost.point < 0 ? 'less' : 'more'}`;
-  const wrote = tokens === 0 ? 'wrote no more and no fewer tokens to the cache' : `wrote ${Math.abs(tokens).toLocaleString('en-US')} ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache`;
-  return `${wrote} (about ${range}${form === 'full' ? ' at API prices' : ''})`;
+/** The signed range of a difference for a cell or a bar in Accessible: both ends, or the one figure. */
+export function fullDifference(diff: Difference): string {
+  const [low, high] = differenceEnds(diff).map(signedUsd);
+  return low === high ? shortDifference(diff) : `${low} to ${high}`;
 }
 
-/** Minutes and seconds, as a countdown reads. */
+/** The range of a difference in words: the smaller amount first, and both directions named when the ends fall on both sides of zero; null when the ends print the same. */
+export function differenceRange(diff: Difference): string | null {
+  const [low, high] = differenceEnds(diff);
+  if (low < 0 && high > 0) return `between ${usd(-low)} less and ${usd(high)} more`;
+  const [near, far] = [Math.min(Math.abs(low), Math.abs(high)), Math.max(Math.abs(low), Math.abs(high))];
+  const range = formatRange({ point: far, low: near, high: far });
+  return range && `${range} ${diff.cost.point < 0 ? 'less' : 'more'}`;
+}
+
+/** The difference's dollars as prose reads them: "~$2.64 less", or in full the range. */
+export const differenceAmount = (diff: Difference, exact = false): string =>
+  (exact && differenceRange(diff)) || `${estimate(Math.abs(diff.cost.point))} ${diff.cost.point < 0 ? 'less' : 'more'}`;
+
+/** The words round a difference's token count, which a screen draws as its own figure; no count when nothing differs. */
+export function differenceWords({ tokens }: Difference): { lead: string; count: number | null; tail: string } {
+  if (tokens === 0) return { lead: 'wrote no more and no fewer tokens to the cache', count: null, tail: '' };
+  return { lead: 'wrote ', count: Math.abs(tokens), tail: ` ${tokens < 0 ? 'fewer' : 'more'} tokens to the cache` };
+}
+
+/** The difference worded to follow a name and precede "than what you did": "wrote 1.0M fewer tokens to the cache (~$2.64 less)". */
+export function differenceSentence(diff: Difference, exact = false): string {
+  const { lead, count, tail } = differenceWords(diff);
+  const figure = count === null ? '' : (exact ? exactCount : formatCount)(count);
+  return `${lead}${figure}${tail} (${differenceAmount(diff, exact)})`;
+}
+
+/** A countdown: m:ss under an hour, h:mm:ss from there on. */
 export function formatCountdown(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const [h, m] = [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60)];
+  return h > 0 ? `${h}:${pad(m)}:${pad(seconds % 60)}` : `${m}:${pad(seconds % 60)}`;
 }
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The 24-hour clock time in the local time zone: 14:05. */
@@ -145,20 +186,11 @@ export function formatHourMinute(ts: number): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** The 24-hour clock time with seconds in the local time zone: 14:05:09. */
-export const formatClockSeconds = (ts: number): string => `${formatHourMinute(ts)}:${String(new Date(ts).getSeconds()).padStart(2, '0')}`;
-
-/** Weekday, day and month in the local time zone: Thu 11 Dec. */
-function formatDate(ts: number): string {
+/** A clock time with its date: 27 Dec 14:17. */
+export function formatDayTime(ts: number): string {
   const d = new Date(ts);
-  return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${formatHourMinute(ts)}`;
 }
-
-/** Weekday, day, month and 24-hour time in the local time zone, as "cold since" reads: Thu 11 Dec 14:05. */
-export const formatDayTime = (ts: number): string => `${formatDate(ts)} ${formatHourMinute(ts)}`;
-
-/** Every full timestamp: weekday, day, month and 24-hour time with seconds, in the local time zone: Thu 11 Dec 14:05:09. */
-export const formatTime = (ts: number): string => `${formatDate(ts)} ${formatClockSeconds(ts)}`;
 
 export interface Named {
   title: string | null;
@@ -167,7 +199,7 @@ export interface Named {
 }
 
 /** A session by its title, else its project's name and start time, else its project's name alone (Behaviour 12); its id is shown nowhere. */
-export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatTime(s.startTs)}`);
+export const sessionName = (s: Named): string => s.title ?? (s.startTs === null ? s.project : `${s.project} ${formatDayTime(s.startTs)}`);
 
 /**
  * A subagent run as plain text: "<agent type>: <description>", the description alone with no agent type, "subagent" with no task.
@@ -247,7 +279,7 @@ export function noticeText(notice: Notice): { title: string; body: string } {
   const warmth = left > 0 ? `${Math.ceil(left / MINUTE)} min left before cold` : `cold since ${formatDayTime(notice.expiresAt)}`;
   const { wake } = notice;
   const costs = wake
-    ? `wake now re-reads ${costStatement(wake.tokens, wake.now, { form: 'full', decimals: 2 })}, after expiry rewrites ${costStatement(wake.tokens, wake.cold, { decimals: 2 })}`
+    ? `wake now re-reads ${costStatement(wake.tokens, wake.now)}, after expiry rewrites it for ${estimate(wake.cold.point)}`
     : 'no price for this model';
   return { title: sessionName(notice), body: `${warmth}\n${costs}` };
 }
@@ -255,6 +287,6 @@ export function noticeText(notice: Notice): { title: string; body: string } {
 /** The words of a rewrite alert, the same on both channels: the session, the conversation, the cause and what changed, then the rewritten tokens with the extra cost they price. */
 export function alertText({ session, run, rewrite }: AlertRewrite): { title: string; body: string } {
   const conversation = run ? runName(run.task, session) : 'the session';
-  const rewrote = costStatement(rewrite.tokens, rewrite.extra, { form: 'full', more: true, decimals: 2 });
+  const rewrote = costStatement(rewrite.tokens, rewrite.extra, { more: true });
   return { title: `Rewrite alert: ${sessionName(session)}`, body: `${conversation}: ${causeLabel(rewrite)}\nrewrote ${rewrote}` };
 }

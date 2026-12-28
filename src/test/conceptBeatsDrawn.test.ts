@@ -19,7 +19,6 @@ import { bothSheets, declared, elementAt, elementOf, rulesCovering } from './the
 
 const WALK_AWAY_STILL = STILLS[1] ?? Number.NaN;
 const CONTINUE_STILL = 30_900;
-const ENDING = 'illustrative, not measured on your machine';
 
 const open: Walkthrough[] = [];
 
@@ -139,19 +138,19 @@ describe('the save cards', () => {
       place: 0,
       kind: 'Quicksave',
       wake: '4 s, or 3 min 5 s to read it all again',
-      facts: ['refactor-auth', '14:07', '48,000 tokens', 'local-8B-q4', 'Overwrites the last quicksave.'],
+      facts: ['refactor-auth', '14:07', '48K tokens', 'local-8B-q4', 'Overwrites the last quicksave.'],
     },
     {
       place: 1,
       kind: 'Named save',
       wake: '3 s, or 2 min 3 s to read it all again',
-      facts: ['before the refactor', '11:30', '32,000 tokens', 'A moment you labelled to come back to.'],
+      facts: ['before the refactor', '11:30', '32K tokens', 'A moment you labelled to come back to.'],
     },
     {
       place: 2,
       kind: 'Checkpoint before risk',
       wake: '5 s, or 4 min 6 s to read it all again',
-      facts: ['before compacting', '13:20', '64,000 tokens', 'Made just before something hard to undo.'],
+      facts: ['before compacting', '13:20', '64K tokens', 'Made just before something hard to undo.'],
     },
   ];
 
@@ -189,35 +188,34 @@ describe('the panel "What this needs"', () => {
   });
 });
 
-describe('the workings', () => {
-  // Walk away has the fuse's time; each of the three save cards has its size and its two times.
-  const counts: { id: BeatId; count: number }[] = [
-    { id: 'walk-away', count: 1 },
-    { id: 'continue', count: 9 },
+// Spec ui-declutter-and-cache-actions Behaviour 6: a tooltip exists only on a rounded figure and holds its exact
+// count, no working. The fuse's time and a save's two times are no rounded figures; the sizes are.
+describe('the tooltips', () => {
+  const beats: { id: BeatId; ms: number; tips: string[] }[] = [
+    { id: 'walk-away', ms: WALK_AWAY_STILL, tips: [] },
+    { id: 'continue', ms: CONTINUE_STILL, tips: ['48,000 tokens.', '32,000 tokens.', '64,000 tokens.'] },
   ];
 
-  it.each(counts)('are $count on $id in Regular', ({ id, count }) => {
-    const workings = popovers(still(id)).filter((text) => text.toLowerCase().replace(/\.$/, '').endsWith(ENDING));
-
-    expect(workings).toHaveLength(count);
+  it.each(beats)('are $tips on $id in Regular', ({ ms, tips }) => {
+    expect(popovers(draw(pictureAt(ms)))).toEqual(tips);
   });
 
-  it.each(counts)('are all $count printed on $id in Accessible', async ({ id, count }) => {
+  // Behaviour 10: "every rounded figure is printed in full instead ... and has no tooltip".
+  const printed: { id: BeatId; counts: string[] }[] = [
+    { id: 'walk-away', counts: [] },
+    { id: 'continue', counts: ['48,000 tokens', '32,000 tokens', '64,000 tokens'] },
+  ];
+
+  it.each(printed)('are gone on $id in Accessible, which prints $counts in full', async ({ id, counts }) => {
     const story = await concept({ beat: id, storage: { kind: 'working', mode: 'accessible' } });
+    const text = story.page.text();
 
-    expect(story.page.text().split(ENDING)).toHaveLength(count + 1);
+    expect({ triggers: triggersIn(story.page.root).length, missing: counts.filter((count) => !text.includes(count)) }).toEqual({ triggers: 0, missing: [] });
   });
 
-  const figures: { what: string; beat: BeatId; working: () => string }[] = [
-    { what: "the fuse's time", beat: 'walk-away', working: () => there(pictureAt(WALK_AWAY_STILL).fuse).working },
-    { what: "a save's size", beat: 'continue', working: () => there(pictureAt(CONTINUE_STILL).saves?.[0]).sizeWorking },
-    { what: "a save's restore time", beat: 'continue', working: () => there(pictureAt(CONTINUE_STILL).saves?.[0]).restoreWorking },
-    { what: "a save's re-read time", beat: 'continue', working: () => there(pictureAt(CONTINUE_STILL).saves?.[0]).rereadWorking },
-  ];
-
-  it.each(figures)('open on focus of $what', async ({ beat, working }) => {
-    const story = await concept({ beat, storage: { kind: 'working', mode: 'regular' } });
-    const { element, popover } = there(triggersIn(story.page.root).find((trigger) => squash(trigger.popover.textContent).includes(squash(working()))));
+  it("open on focus of a save's size", async () => {
+    const story = await concept({ beat: 'continue', storage: { kind: 'working', mode: 'regular' } });
+    const { element, popover } = there(triggersIn(story.page.root).find((trigger) => squash(trigger.popover.textContent) === squash('48,000 tokens.')));
     const before = popover.matches(':popover-open');
 
     focusOnto(element);

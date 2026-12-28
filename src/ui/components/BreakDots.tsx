@@ -13,8 +13,8 @@ interface BreakDotsProps {
 const TOP = 24;
 const PAD = 4;
 const RULES = [
-  { minutes: 5, label: '5 minutes' },
-  { minutes: 60, label: '1 hour' },
+  { minutes: 5, label: '5 min' },
+  { minutes: 60, label: '1 h' },
 ];
 
 /** One dot per break on the shared time axis, stacked upward so none covers another, with a rule where each cache window ends. */
@@ -22,10 +22,9 @@ export function BreakDots({ title, dots, busyCold }: BreakDotsProps) {
   const layout = layoutDots(dots);
   const lane = layout.height + 2 * PAD;
   const bottom = TOP + lane;
-  const tipOf = (key: string) => dots.find((d) => d.key === key)?.tip;
   return (
     <>
-      <ChartTips tipOf={tipOf}>
+      <ChartTips>
         {({ role, trigger }) => (
           <figure>
             <svg className="time-axis" width="100%" height={bottom + AXIS_HEIGHT} role={role} aria-label={title}>
@@ -46,7 +45,7 @@ export function BreakDots({ title, dots, busyCold }: BreakDotsProps) {
           </figure>
         )}
       </ChartTips>
-      <ChartValues title={title} columns={['Break', 'Inputs']} rows={dots.map((d) => ({ key: d.key, cells: [d.name, d.tip] }))} />
+      <ChartValues title={title} columns={['Break', 'Detail']} rows={dots.map((d) => ({ key: d.key, cells: [d.name, d.facts] }))} />
     </>
   );
 }

@@ -1,15 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { coldTimes, EXAMPLE, maxAway, prefixCost, warmthAfter, type HowItWorks } from '../../core/howItWorks';
 import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
-import { costStatement, formatDuration, WINDOW_LENGTHS } from '../../core/wording';
+import { formatDuration } from '../../core/wording';
 import type { ReplayResponse } from '../../server/app';
-import { formatTokens, PREFIX_TIP, prefixCostTip, priceTip } from '../lib/format';
-import { WINDOWS } from '../lib/rewriteTable';
 import { usePlayback } from '../lib/usePlayback';
 import { CostGraph } from './CostGraph';
 import { PrefixBlocks } from './PrefixBlocks';
-import { Sentence } from './Sentence';
-import { Tip } from './Tip';
+import { Count, Statement } from './Figure';
 
 export const TIME_AWAY_HEADING = 'Drag to see what a break costs';
 
@@ -42,19 +39,16 @@ export function TimeAway({ replay, children }: TimeAwayProps) {
   const isRead = staysWarm(minutes * MINUTE, how.window);
   const cost = prefixCost(how, minutes);
   const away = formatDuration(minutes * MINUTE);
-  const prices = priceTip(how.model, how.price);
-  const { write, read, times } = coldTimes(how);
-  const timesTip = `${WINDOW_LENGTHS[how.window]} writes x${write} divided by reads x${read} = ${times}`;
+  const { times } = coldTimes(how);
 
   return (
     <>
       <section className="panel">
         <h2>{TIME_AWAY_HEADING}</h2>
-        <Sentence>
+        <p>
           {isExample ? 'Example numbers, not yours: ' : 'Your typical conversation: '}
-          <Tip tip={`${isExample ? 'made-up numbers: no request in the history has a price\n' : "the request at the median prefix of the loaded history, the one Replay's curves use\n"}${PREFIX_TIP}\n${prices}`}>{formatTokens(how.tokens)}</Tip> on {how.model}, kept for{' '}
-          {WINDOWS[how.window]}.
-        </Sentence>
+          <Count n={how.tokens} /> on {how.model}, kept for {formatDuration(WINDOW_MS[how.window])}.
+        </p>
         <div className="slider">
           <label htmlFor="time-away">Time away</label>
           <input
@@ -75,27 +69,20 @@ export function TimeAway({ replay, children }: TimeAwayProps) {
             {playback.playing ? 'Pause' : 'Play'}
           </button>
         </div>
-        {/* The live region holds the sentence and the list its workings print in after it, so a move of the slider announces both. */}
         <div role="status" className="announce">
-          <Sentence>
-            After {away} away your next message finds the cache {isRead ? 'warm and reuses the conversation' : 'cold and reads the conversation from scratch'}:{' '}
-            <Tip tip={prefixCostTip(how.tokens, isRead, cost, prices)}>{costStatement(how.tokens, cost, { form: 'full', decimals: 2 })}</Tip>
-            {!isRead && (
-              <>
-                , <Tip tip={timesTip}>{times} times the price of coming back in time</Tip>
-              </>
-            )}
-            .
-          </Sentence>
+          <p>
+            After {away} away your next message finds the cache {isRead ? 'warm and reuses the conversation' : 'cold and reads the conversation from scratch'}: <Statement tokens={how.tokens} cost={cost} />
+            {!isRead && <>, {times}x the price of coming back in time</>}.
+          </p>
         </div>
       </section>
       <section className="panel">
-        <h2>The conversation, warm and cold, at API prices</h2>
-        <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} inputs={prices} />
+        <h2>The conversation, warm and cold</h2>
+        <PrefixBlocks tokens={how.tokens} isRead={isRead} warmth={warmthAfter(how.window, minutes)} cost={cost} coldCost={prefixCost(how, Infinity)} />
       </section>
       <section className="panel">
-        <h2>Cost of the next message at API prices</h2>
-        <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} tokens={how.tokens} inputs={`${formatTokens(how.tokens)} of conversation\n${prices}`} />
+        <h2>Cost of the next message</h2>
+        <CostGraph windowMinutes={WINDOW_MS[how.window] / MINUTE} read={prefixCost(how, 0)} write={prefixCost(how, Infinity)} awayMinutes={minutes} tokens={how.tokens} />
       </section>
       {children?.({ how, minutes })}
     </>

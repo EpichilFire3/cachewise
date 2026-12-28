@@ -7,10 +7,10 @@ import { type AxisDot, type DotKind, DotLegend, layoutDots } from '../ui/compone
 import { ZoneStrip, type ZoneBar } from '../ui/components/ZoneStrip';
 import { AXIS_TICKS, axisShare, breakShare, LEVEL_PX, OVER_LABEL, SLOTS, stackDots, UNDER_LABEL } from '../ui/lib/timeAxis';
 import { OutlastChart } from '../ui/screens/ReplayCharts';
-import { inMode, triggersIn, unshown } from './chartTipsRig';
+import { inMode, triggersIn } from './chartTipsRig';
 import { settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
-import { focusOnto } from './fakePage';
+import { elementsIn, focusOnto, pressKey } from './fakePage';
 import { times } from './replayFixtures';
 import { said } from './statementText';
 import { brk, dot, drawingStart, fillsAt, shapesAt, standingAt } from './timeAxisRig';
@@ -26,8 +26,8 @@ afterEach(() => {
 });
 
 const ZONES: ZoneBar[] = [
-  { key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 60, tip: 'tip z1', text: 'zone one' },
-  { key: 'z2', action: 'cold', number: 2, name: 'Cold', fromMin: 60, toMin: 480, tip: 'tip z2', text: 'zone two' },
+  { key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 60, cost: 'cost z1', text: 'zone one' },
+  { key: 'z2', action: 'cold', number: 2, name: 'Cold', fromMin: 60, toMin: 480, cost: 'cost z2', text: 'zone two' },
 ];
 
 const breakDots = (dots: AxisDot[], busyCold = 0): string => renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold }));
@@ -199,27 +199,37 @@ describe('the legend', () => {
 
 describe('the marks by keyboard', () => {
   const dots = [dot('a', 3), dot('b', 10, 'cold'), dot('c', 10, 'busy'), dot('d', 600)];
-  const DOT_TIPS = ['tip a', 'tip b', 'tip c', 'tip d'];
-  const charts: { name: string; build: () => Promise<ReactElement>; tips: string[] }[] = [
-    { name: 'break dots', build: async () => createElement((await import('../ui/components/BreakDots')).BreakDots, { title: 'Breaks', dots, busyCold: 0 }), tips: DOT_TIPS },
-    {
-      name: 'zone strip',
-      build: async () => createElement((await import('../ui/components/ZoneStrip')).ZoneStrip, { title: 'Zones', zones: ZONES, dots, busyCold: 0 }),
-      tips: ['tip z1', 'tip z2', ...DOT_TIPS],
-    },
+  const charts: { name: string; build: () => Promise<ReactElement> }[] = [
+    { name: 'break dots', build: async () => createElement((await import('../ui/components/BreakDots')).BreakDots, { title: 'Breaks', dots, busyCold: 0 }) },
+    { name: 'zone strip', build: async () => createElement((await import('../ui/components/ZoneStrip')).ZoneStrip, { title: 'Zones', zones: ZONES, dots, busyCold: 0 }) },
   ];
 
-  it.each(charts)('opens every tip on focus on the $name', async ({ build, tips }) => {
-    const opened = await inMode('regular', build, async (page) => {
-      const texts: (string | null)[] = [];
-      for (const { element, popover } of triggersIn(page.root)) {
-        focusOnto(element);
+  // Ticket #93 Behaviour 6: "a figure with neither has no tooltip". A mark shows no rounded figure, so it has a name and
+  // the arrow keys and no popover. Each mark but the last is focused, last first, and the right arrow pressed on it.
+  it.each(charts)('names every mark, moves between them by arrow key and opens no tooltip on the $name', async ({ build }) => {
+    const found = await inMode('regular', build, async (page) => {
+      const marks = elementsIn(page.root).filter((element) => element.hasAttribute('data-tip'));
+      const labels = marks.map((mark) => mark.getAttribute('aria-label') ?? '');
+      const reached = new Set<unknown>();
+      for (const mark of marks.slice(0, -1).reverse()) {
+        const shownOn = mark.ownerDocument;
+        if (shownOn === null) throw new Error('the mark is not on a page');
+        focusOnto(mark);
         await settle();
-        texts.push(popover.matches(':popover-open') ? popover.textContent : null);
+        pressKey(shownOn, 'ArrowRight');
+        await settle();
+        const now = marks.find((other) => other === shownOn.activeElement);
+        if (now !== undefined && now !== mark) reached.add(now);
       }
-      return texts;
+      return {
+        dots: labels.filter((label) => label.includes('qx')).length,
+        unnamed: labels.filter((label) => label.trim() === '').length,
+        unreached: marks.length - 1 - reached.size,
+        described: marks.filter((mark) => mark.hasAttribute('aria-describedby')).length,
+        tooltips: triggersIn(page.root).length,
+      };
     });
 
-    expect(unshown(opened, tips)).toEqual([]);
+    expect(found).toEqual({ dots: dots.length, unnamed: 0, unreached: 0, described: 0, tooltips: 0 });
   });
 });

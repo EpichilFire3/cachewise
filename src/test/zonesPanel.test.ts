@@ -27,12 +27,13 @@ const HEADING = 'what should i do for a gap this long?';
 
 const screenOf = (result: ReplayResult): string => renderSeeded([[['replay'], responseOf(result)]], createElement(Replay), NOW);
 
-const FIRST_TWO = 'under 5 minutes, do nothing: it is still warm. up to 1 hour, be on the 1-hour window.';
+// The lengths as ticket #93 Behaviour 4 writes them; the window keeps its name.
+const FIRST_TWO = 'under 5 min, do nothing: it is still warm. up to 1 h, be on the 1-hour window.';
 
 describe('the sentence of the zones', () => {
   const sentenceOf = (charts: Charts): string => {
     if (charts.median === null) throw new Error('the charts carry no median prefix');
-    return said(renderToStaticMarkup(createElement(ZonesSentence, { charts, median: charts.median })));
+    return said(renderToStaticMarkup(createElement(ZonesSentence, { charts })));
   };
 
   it('opens the panel with the zones read out in order', () => {
@@ -82,7 +83,7 @@ const bar = (action: ZoneAction, fromMin: number, toMin: number, number = 1): Zo
   name: `Short ${action} qz`,
   fromMin,
   toMin,
-  tip: `tip of zone ${number}`,
+  cost: `cost of zone ${number}`,
   text: `text of zone ${number}`,
 });
 
@@ -140,10 +141,10 @@ describe('the numbered list of the zones', () => {
     const items = [...markup.matchAll(/<li\b[\s\S]*?<\/li>/g)].map((m) => said(m[0]));
     expect(markup).toContain('<ol');
     expect(items).toEqual([
-      expect.stringMatching(/^(?=.*\b5 min)(?=.*do nothing, it is still warm).*\$0\.0050(?!\d)/),
-      expect.stringMatching(/^(?=.*\b1 hour\b)(?=.*be on the 1-hour window).*\$0\.0050(?!\d)/),
-      expect.stringMatching(/^(?=.*\b1 h 48 min)(?=.*pings \(cachewise sends none\)).*\$0\.070[67](?!\d).*\$0\.121[12](?!\d)/),
-      expect.stringMatching(/^(?=.*\b1 h 48 min)(?=.*let it go cold).*\$0\.1250(?!\d)/),
+      expect.stringMatching(/^(?=.*\b5 min)(?=.*do nothing, it is still warm).*<\$0\.01(?!\d)/),
+      expect.stringMatching(/^(?=.*\b1 h\b)(?=.*be on the 1-hour window).*<\$0\.01(?!\d)/),
+      expect.stringMatching(/^(?=.*\b1 h 48 min)(?=.*pings \(cachewise sends none\)).*\$0\.07(?!\d).*\$0\.12(?!\d)/),
+      expect.stringMatching(/^(?=.*\b1 h 48 min)(?=.*let it go cold).*\$0\.13(?!\d)/),
     ]);
   });
 });
@@ -151,7 +152,7 @@ describe('the numbered list of the zones', () => {
 describe('the line under the strip', () => {
   const facts: { fact: string; marker: RegExp }[] = [
     { fact: 'that the costs are for one gap at the median prefix', marker: /\b(?:one|a single) gap\b[^.]*\bmedian prefix\b/ },
-    { fact: 'which prefix that is', marker: /\b100,000 tokens\b/ },
+    { fact: 'which prefix that is', marker: /(?<![\d.,])100k tokens\b/ },
     { fact: 'that 1-hour writes cost more each time', marker: /\b1-hour writes?\b[^.]*\bmore\b/ },
     { fact: 'that the ranked bars count what the strip leaves out', marker: /\bleaves? (?:that |this |it |them )?out\b[^.]*\bbars\b/ },
   ];

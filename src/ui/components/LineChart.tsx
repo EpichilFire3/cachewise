@@ -4,16 +4,16 @@ import { ChartValues } from './ChartValues';
 
 const [W, H] = [1000, 340];
 // Room for the widest axis label at body size: a y label on the left, half an x label on the right (Replay's day
-// and time, Thu 17 Dec 23:28, is the widest).
+// and time, 17 Dec 23:28, is the widest).
 const PAD = { left: 100, right: 68, top: 12, bottom: 44 };
 const TICKS = 5;
 
 interface ChartPoint {
   x: number;
   y: number;
-  /** The inputs of this number, shown on hover. */
+  /** The exact count and range behind this figure, shown on hover; empty for a figure with neither. */
   tip: string;
-  /** What the point's figure reads as in the values table; the y axis's formatY when absent. */
+  /** What the point's figure reads as in the values table, in full; the y axis's formatY when absent. */
   value?: string;
 }
 
@@ -28,7 +28,9 @@ interface ChartMarker {
   y: number;
   /** Written beside the marker. */
   label: string;
-  /** The inputs of the marked number, shown on hover. */
+  /** The marked figure in full, for the values table. */
+  value: string;
+  /** The exact count and range behind the marked figure, shown on hover. */
   tip: string;
 }
 
@@ -37,15 +39,13 @@ interface LineChartProps {
   series: ChartSeries[];
   formatX: (x: number) => string;
   formatY: (y: number) => string;
-  /** The y axis's tick labels, given the largest amount on the axis; formatY when absent. */
-  formatYAxis?: (extent: number) => (y: number) => string;
   /** Draw the line y = 0. */
   zeroLine?: boolean;
   /** A vertical line with a dot on the curve at one x, for a value the reader moves. */
   marker?: ChartMarker;
 }
 
-export function LineChart({ title, series, formatX, formatY, formatYAxis, zeroLine = false, marker }: LineChartProps) {
+export function LineChart({ title, series, formatX, formatY, zeroLine = false, marker }: LineChartProps) {
   const points = series.flatMap((s) => s.points);
   if (points.length === 0) return <ChartEmpty />;
   const xs = points.map((p) => p.x);
@@ -57,17 +57,16 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, zeroLi
   const sx = (x: number) => PAD.left + (x1 === x0 ? 0 : ((x - x0) / (x1 - x0)) * (W - PAD.left - PAD.right));
   const sy = (y: number) => H - PAD.bottom - (y1 === y0 ? 0 : ((y - y0) / (y1 - y0)) * (H - PAD.top - PAD.bottom));
   const ticks = Array.from({ length: TICKS + 1 }, (_, i) => i / TICKS);
-  const formatTick = formatYAxis ? formatYAxis(Math.max(Math.abs(y0), Math.abs(y1))) : formatY;
   // The label turns to the left of the marker near the right edge, where it would run off the chart.
   const isFarSide = marker !== undefined && marker.x - x0 > 0.75 * (x1 - x0);
 
   const rows = [
-    ...series.flatMap((s) => s.points.map((p, j) => ({ key: `${s.id}-${j}`, cells: [s.label, formatX(p.x), p.value ?? formatY(p.y), p.tip] }))),
-    ...(marker ? [{ key: 'marker', cells: ['Marker', formatX(marker.x), marker.label, marker.tip] }] : []),
+    ...series.flatMap((s) => s.points.map((p, j) => ({ key: `${s.id}-${j}`, cells: [s.label, formatX(p.x), p.value ?? formatY(p.y)], tip: p.tip }))),
+    ...(marker ? [{ key: 'marker', cells: ['Marker', formatX(marker.x), marker.value], tip: marker.tip }] : []),
   ];
 
   // Looked up when an element is hovered, so a chart of 150,000 points builds no map of them.
-  const tipOf = (key: string) => rows.find((r) => r.key === key)?.cells.at(-1);
+  const tipOf = (key: string) => rows.find((r) => r.key === key)?.tip;
 
   return (
     <>
@@ -80,7 +79,7 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, zeroLi
                   <g key={f}>
                     <line className="grid" x1={PAD.left} x2={W - PAD.right} y1={sy(y0 + f * (y1 - y0))} y2={sy(y0 + f * (y1 - y0))} />
                     <text className="axis" x={PAD.left - 6} y={sy(y0 + f * (y1 - y0))} textAnchor="end" dominantBaseline="middle">
-                      {formatTick(y0 + f * (y1 - y0))}
+                      {formatY(y0 + f * (y1 - y0))}
                     </text>
                     <text className="axis" x={sx(x0 + f * (x1 - x0))} y={H - PAD.bottom + 24} textAnchor="middle">
                       {formatX(x0 + f * (x1 - x0))}
@@ -119,7 +118,7 @@ export function LineChart({ title, series, formatX, formatY, formatYAxis, zeroLi
           </figure>
         )}
       </ChartTips>
-      <ChartValues title={title} columns={['Series', 'At', 'Value', 'Inputs']} rows={rows} />
+      <ChartValues title={title} columns={['Series', 'At', 'Value']} rows={rows} />
     </>
   );
 }

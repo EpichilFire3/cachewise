@@ -21,13 +21,16 @@ export interface FakeEvent {
   /** A popover's toggle events carry the state it leaves and the state it enters. */
   oldState?: 'open' | 'closed';
   newState?: 'open' | 'closed';
+  /** What made a pointer event or a click, set by tapOn alone. */
+  pointerType?: 'touch';
 }
 
-/** What an event carries besides its type and key: whether it bubbles (true unless said), and a toggle's states. */
+/** What an event carries besides its type and key: whether it bubbles (true unless said), a toggle's states, and a finger as its pointer. */
 export interface FireOptions {
   bubbles?: boolean;
   oldState?: 'open' | 'closed';
   newState?: 'open' | 'closed';
+  pointerType?: 'touch';
 }
 
 type Listener = (event: FakeEvent) => void;
@@ -85,7 +88,7 @@ export class FakeNode {
   }
   /** Sends the event down the path to this node and back up, capture listeners first; an event that does not bubble goes back up no further than this node. */
   fire(type: string, key?: string, options: FireOptions = {}): FakeEvent {
-    const { bubbles = true, oldState, newState } = options;
+    const { bubbles = true, oldState, newState, pointerType } = options;
     const event: FakeEvent = {
       type,
       target: this,
@@ -99,6 +102,7 @@ export class FakeNode {
       stopPropagation: () => undefined,
       ...(oldState === undefined ? {} : { oldState }),
       ...(newState === undefined ? {} : { newState }),
+      ...(pointerType === undefined ? {} : { pointerType }),
     };
     const path: FakeNode[] = [];
     for (let node: FakeNode | null = this; node; node = node.parentNode) path.push(node);
@@ -313,7 +317,7 @@ function dispatch(node: FakeNode, type: string, key?: string, options: FireOptio
   const win = globalThis as unknown as WindowEvents;
   if (event.bubbles && typeof win.dispatchEvent === 'function') {
     const outer = new Event(type, { cancelable: true });
-    Object.defineProperties(outer, { target: { value: node }, key: { value: key } });
+    Object.defineProperties(outer, { target: { value: node }, key: { value: key }, pointerType: { value: options.pointerType } });
     win.dispatchEvent(outer);
     if (outer.defaultPrevented) event.preventDefault();
   }
@@ -420,6 +424,35 @@ export function clickOn(element: FakeElement, focuses = true): void {
   lightDismiss(element);
   dispatch(element, 'mouseup');
   const click = dispatch(element, 'click');
+  if (!click.defaultPrevented) invoke(element);
+}
+
+/**
+ * A finger's tap on the element, in a browser's order: the touch pointer arrives, presses, lifts and is gone, then the
+ * mouse events a browser makes up for a tap, and the click. The made-up mouse stays on the element until the next tap.
+ */
+export function tapOn(element: FakeElement): void {
+  const page = element.ownerDocument;
+  const touch: FireOptions = { pointerType: 'touch' };
+  dispatch(element, 'pointerover', undefined, touch);
+  element.fire('pointerenter', undefined, { ...touch, bubbles: false });
+  dispatch(element, 'pointerdown', undefined, touch);
+  dispatch(element, 'pointerup', undefined, touch);
+  lightDismiss(element);
+  dispatch(element, 'pointerout', undefined, touch);
+  element.fire('pointerleave', undefined, { ...touch, bubbles: false });
+  const was = page?.hovered ?? null;
+  if (was !== null && was !== element) {
+    dispatch(was, 'mouseout');
+    was.fire('mouseleave', undefined, { bubbles: false });
+  }
+  if (page) page.hovered = element;
+  dispatch(element, 'mouseover');
+  element.fire('mouseenter', undefined, { bubbles: false });
+  dispatch(element, 'mousedown');
+  moveFocus(page, focusableAround(element), false);
+  dispatch(element, 'mouseup');
+  const click = dispatch(element, 'click', undefined, touch);
   if (!click.defaultPrevented) invoke(element);
 }
 

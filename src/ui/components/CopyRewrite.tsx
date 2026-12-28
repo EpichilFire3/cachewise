@@ -1,6 +1,6 @@
 import type { Rewrite } from '../../core/rewrites';
 import type { RequestView } from '../../core/sessions';
-import { formatTime } from '../../core/wording';
+import { formatDayTime } from '../../core/wording';
 import { rewriteTable } from '../lib/rewriteTable';
 import { useCopy } from '../lib/useCopy';
 import { CopyByHand } from './CopyByHand';
@@ -17,7 +17,7 @@ export function CopyRewrite({ before, request, rewrite }: CopyRewriteProps) {
 
   return (
     <>
-      <button type="button" className="reveal" aria-label={`Copy the rewrite at ${formatTime(request.ts)} as a table`} onClick={() => copy(rewriteTable(before, request, rewrite))}>
+      <button type="button" className="reveal" aria-label={`Copy the rewrite at ${formatDayTime(request.ts)} as a table`} onClick={() => copy(rewriteTable(before, request, rewrite))}>
         Copy
       </button>
       {state.kind === 'copied' && <span role="status"> Copied</span>}

@@ -5,7 +5,7 @@ import type { ReplayResult } from '../core/replay';
 import { PolicyBars, type RankedBar } from '../ui/components/PolicyBars';
 import { Replay } from '../ui/screens/Replay';
 import { PolicyBarsChart } from '../ui/screens/ReplayCharts';
-import { hoverWorking, inMode, someWorkingHolds, tableText, triggersIn, unread, unshown, workingsIn } from './chartTipsRig';
+import { beyondFigure, hoverWorking, inMode, tableText, triggersIn, unread, unshown, workingsIn } from './chartTipsRig';
 import { settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
 import { elementsIn, type FakeElement, focusOnto } from './fakePage';
@@ -36,14 +36,14 @@ const ranked = (): ReplayResult =>
     mainOn1h: { cost: 93, written: 4_200_000 },
   });
 
-/** Every choice's difference in the short form, by hand from ranked(). */
+/** Every choice's signed difference as its table cell shows it (ticket #93 Behaviour 3), by hand from ranked(). */
 const DIFFERENCES: { id: ChoiceId; difference: string }[] = [
-  { id: 'smartKeepWarm', difference: '-500.0k tokens written, -$14.00' },
-  { id: 'all1h', difference: '-1.0m tokens written, -$10.00' },
-  { id: 'mainOn1h', difference: '-800.0k tokens written, -$7.00' },
-  { id: 'subagentsOn1h', difference: '-200.0k tokens written, -$4.00' },
-  { id: 'all5m', difference: '+1.0m tokens written, +$10.00' },
-  { id: 'fixedPings', difference: '+2.0m tokens written, +$20.00' },
+  { id: 'smartKeepWarm', difference: '-$14' },
+  { id: 'all1h', difference: '-$10' },
+  { id: 'mainOn1h', difference: '-$7.00' },
+  { id: 'subagentsOn1h', difference: '-$4.00' },
+  { id: 'all5m', difference: '+$10' },
+  { id: 'fixedPings', difference: '+$20' },
 ];
 
 const NOTE = 'needs pings, which cachewise does not send';
@@ -73,11 +73,17 @@ describe('the bars of a history', () => {
     expect(said(chartMarkup())).not.toContain('no caching');
   });
 
-  it.each(DIFFERENCES)('give $id the difference $difference of its row in the Totals', ({ id, difference }) => {
+  // Ticket #93 Behaviour 3 allows the bare "+$1.02" only "in a table cell whose column header says the column is an
+  // estimate". A bar is no such cell, so its figure has the tilde; the line leaves open how the bar says the direction.
+  it.each(DIFFERENCES)('give $id, marked as an estimate, the difference $difference of its row in the Totals', ({ id, difference }) => {
     const screen = renderSeeded([[['replay'], responseOf(ranked())]], createElement(Replay), NOW);
     const rows = [...withoutPopovers(screen).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => said(m[0]));
+    const [sign, word] = difference.startsWith('-') ? ['-', 'less'] : ['\\+', 'more'];
+    const amount = difference.slice(1).replace(/[$.]/g, '\\$&');
+    const text = said(chartMarkup());
 
-    expect(said(chartMarkup())).toContain(difference);
+    expect(text).toMatch(new RegExp(`(?:~${sign}${amount}|${sign}~${amount}|~${amount} ${word})(?![\\d,])`));
+    expect(text).not.toMatch(new RegExp(`(?<!~)${sign}${amount}(?![\\d,])`));
     expect(rows.filter((row) => row.startsWith(NAMES[id]) && row.includes(difference))).toHaveLength(1);
   });
 
@@ -88,17 +94,24 @@ describe('the bars of a history', () => {
     expect(['smartKeepWarm', 'fixedPings'].filter((id) => !new RegExp(`${NAMES[id as ChoiceId].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^a-z$]*${NOTE}`).test(text))).toEqual([]);
   });
 
+  const chartOf = (replay: ReplayResult) => async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).PolicyBarsChart, { replay });
+
   // Smart keep-warm runs $68.80 to $107.50 against $80 to $125: $11.20 and $17.50 less.
   it('give both ends of the range in the values table', async () => {
-    const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).PolicyBarsChart, { replay: ranked() });
-
-    expect(await inMode('accessible', chart, (page) => unread(page.root, ['$11.20', '$17.50']))).toEqual([]);
+    expect(await inMode('accessible', chartOf(ranked()), (page) => unread(page.root, ['$11', '$18']))).toEqual([]);
   });
 
-  it("show the price file's checked date in a working", async () => {
-    const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).PolicyBarsChart, { replay: replayed(twoWrites()) });
+  it('show the range of the difference in a tooltip, and no price or checked date', async () => {
+    const opened = await inMode('regular', chartOf(ranked()), (page) => workingsIn(page.root));
 
-    expect(await inMode('regular', chart, (page) => someWorkingHolds(page.root, '2026-11-30'))).toBe(true);
+    expect({ range: opened.some((tip) => /\$11\b.*\$18\b/.test(tip ?? '')), beyond: beyondFigure(opened) }).toEqual({ range: true, beyond: [] });
+  });
+
+  // Ticket #93 Failure 4: a dollar estimate shown alone at a confirmed price has no tooltip.
+  it('open no tooltip at a confirmed price', async () => {
+    const opened = await inMode('regular', chartOf(replayed(twoWrites())), (page) => workingsIn(page.root));
+
+    expect(opened.filter((tip) => tip !== null)).toEqual([]);
   });
 });
 
@@ -112,8 +125,8 @@ const bar = (name: string, value: number, more: Partial<RankedBar> = {}): Ranked
   low: value,
   high: value,
   rangeText: `${name} range`,
+  full: `${name} in full`,
   tip: `${name} working`,
-  rangeTip: `${name} range working`,
   ...more,
 });
 
@@ -205,7 +218,8 @@ function widthOf(element: FakeElement): number {
 describe('the tips of the marks', () => {
   const bars = [bar('alpha qx', -14, { low: -17.5, high: -11.2 }), bar('beta qx', 5)];
   const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/PolicyBars')).PolicyBars, { title: 'Bars qx', bars });
-  const WORKINGS = ['alpha qx working', 'alpha qx range working', 'beta qx working'];
+  const WORKINGS = ['alpha qx working', 'beta qx working'];
+  const IN_FULL = ['alpha qx in full', 'beta qx in full'];
 
   it('open on hover in Regular', async () => {
     expect(await inMode('regular', chart, async (page) => unshown(await workingsIn(page.root), WORKINGS))).toEqual([]);
@@ -248,8 +262,10 @@ describe('the tips of the marks', () => {
     expect(outlined.map((el) => declared(ownRules(el, 'outline'), ['pointer-events']))).toEqual([['all']]);
   });
 
-  it('are in the values table in Accessible', async () => {
-    expect(await inMode('accessible', chart, (page) => ({ missing: unread(page.root, WORKINGS), table: tableText(page.root).length > 0 }))).toEqual({ missing: [], table: true });
+  it('give way to the differences in full in the values table in Accessible', async () => {
+    const found = await inMode('accessible', chart, (page) => ({ missing: unread(page.root, IN_FULL), table: tableText(page.root).length > 0, triggers: triggersIn(page.root).length }));
+
+    expect(found).toEqual({ missing: [], table: true, triggers: 0 });
   });
 });
 

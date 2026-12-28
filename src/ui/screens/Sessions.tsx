@@ -6,14 +6,13 @@ import { Capped } from '../components/Capped';
 import { NoLogs } from '../components/NoLogs';
 import { RewriteTotalsTable } from '../components/RewriteTotalsTable';
 import { Column } from '../components/Column';
-import { Tip } from '../components/Tip';
+import { CostCell, TokenCell } from '../components/Figure';
+import { CostsNote } from '../components/CostsNote';
 import { SessionNameCell } from '../components/SessionNameCell';
 import { SessionCost } from '../components/SessionTips';
-import { TipRow } from '../components/TipRow';
-import { costTip, formatTokens, projectTip, tokensTip } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { markedName } from '../../core/marks';
-import { costTotal, formatTime, totalStatement } from '../../core/wording';
+import { costTotal, formatDayTime, priced } from '../../core/wording';
 
 const ROW_LIMIT = 50;
 
@@ -25,7 +24,7 @@ const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
   { key: 'startTs', label: 'Started', numeric: true },
   { key: 'requestCount', label: 'Requests', numeric: true },
   { key: 'tokens', label: 'Tokens', numeric: true },
-  { key: 'cost', label: 'Cost at API prices', numeric: true },
+  { key: 'cost', label: 'Cost', numeric: true },
   { key: 'subagentCount', label: 'Subagent runs', numeric: true },
 ];
 
@@ -66,6 +65,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <Column title="All sessions">
+      <CostsNote />
       <section className="panel">
         <p>
           Every session in the log folder, whether or not it made a request of its own. <a href={routeFragment({ name: 'continue' })}>Continue</a> has the ones you can pick up again.
@@ -88,50 +88,33 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 </thead>
                 <tbody>
                   {shown.map((s) => (
-                    <TipRow cols={COLUMNS.length} key={s.id}>
+                    <tr key={s.id}>
                       <SessionNameCell session={s} onOpen={onOpen} />
-                      <td>
-                        <Tip tip={projectTip(s)}>{s.project}</Tip>
-                      </td>
+                      <td>{s.project}</td>
+                      <td className="num">{s.startTs === null ? 'no requests' : formatDayTime(s.startTs)}</td>
+                      <td className="num">{s.requestCount}</td>
                       <td className="num">
-                        {s.startTs === null ? (
-                          <Tip tip="no entry of this session's log carries a timestamp">no requests</Tip>
-                        ) : (
-                          <Tip tip={s.requestCount > 0 ? 'first request of the session' : 'first entry of the session: it has no request'}>{formatTime(s.startTs)}</Tip>
-                        )}
-                      </td>
-                      <td className="num">
-                        <Tip tip="distinct message ids in the session file, subagent runs not included">{s.requestCount}</Tip>
-                      </td>
-                      <td className="num">
-                        <Tip tip={tokensTip(s.inputs.tokens)}>{formatTokens(tokenTotal(s.inputs.tokens))}</Tip>
+                        <TokenCell n={tokenTotal(s.inputs.tokens)} />
                       </td>
                       <td className="num">
                         <SessionCost session={s} />
                       </td>
-                      <td className="num">
-                        <Tip tip="subagent run files stored under this session">{s.subagentCount}</Tip>
-                      </td>
-                    </TipRow>
+                      <td className="num">{s.subagentCount}</td>
+                    </tr>
                   ))}
                 </tbody>
                 <tfoot>
-                  <TipRow cols={COLUMNS.length}>
+                  <tr>
                     <td colSpan={4}>Total</td>
                     <td className="num">
-                      <Tip tip={tokensTip(data.totals.inputs.tokens)}>{formatTokens(tokenTotal(data.totals.inputs.tokens))}</Tip>
+                      <TokenCell n={tokenTotal(data.totals.inputs.tokens)} />
                     </td>
                     <td className="num">
-                      <Tip tip={costTip('sum of all the session costs', data.totals.inputs)}>{totalStatement(costTotal(data.totals.cost, data.totals.inputs), { form: 'short' })}</Tip>
-                      {data.totals.unpriced > 0 && (
-                        <span className="warn">
-                          {' '}
-                          - <Tip tip="requests whose model has no price-file entry, left out of the cost">{data.totals.unpriced}</Tip> requests have no price and are left out
-                        </span>
-                      )}
+                      <CostCell tokens={tokenTotal(data.totals.inputs.tokens)} cost={priced(costTotal(data.totals.cost, data.totals.inputs)).cost} />
+                      {data.totals.unpriced > 0 && <span className="warn"> - {data.totals.unpriced} requests have no price and are left out</span>}
                     </td>
                     <td />
-                  </TipRow>
+                  </tr>
                 </tfoot>
               </table>
             </div>

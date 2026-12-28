@@ -1,14 +1,18 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ModelPrice, Window } from '../core/pricing';
 import type { PrefixPart } from '../core/requestRecords';
 import { rewriteOf, type Rewrite, type RewriteCause } from '../core/rewrites';
 import type { RawRequest } from '../core/transcript';
-import { causeLabel, rewriteTip } from '../ui/lib/format';
+import { CauseCell } from '../ui/components/CauseCell';
+import { causeLabel } from '../ui/lib/format';
 import { SEC, T0 } from './jsonl';
 import { MIN, PRICE, REPLAY_MODEL } from './replayFixtures';
+import { hovers, popovers, textIn } from './screens';
 
-// Spec m4 Behaviour 1 to 10, Failure 21 and 24, over the pure function rewriteOf and the wording of
-// causeLabel and rewriteTip. Rewritten tokens = what the request before it cached (reads plus writes)
+// Spec m4 Behaviour 1 to 10, Failure 21 and 24, over the pure function rewriteOf, the wording of
+// causeLabel and the cell that shows it. Rewritten tokens = what the request before it cached (reads plus writes)
 // minus what this one read, never below 0 and never above what this one wrote; a rewrite is more than
 // 5% of that cache and at least 2,000 tokens. PRICE: 1 per million input, write 5m x1.25, 1h x2, read x0.1.
 
@@ -303,25 +307,9 @@ describe('causeLabel', () => {
   });
 });
 
-describe('rewriteTip', () => {
-  // Behaviour 9 quotes "the model also changed" on an expiry; who found the cause is matched by the
-  // names Claude Code and cachewise (Ruling 2 and 3 of the ledger for the rest).
-  it('says the model also changed on an expiry with a model switch', () => {
-    expect(rewriteTip(rw({ cause: 'expiry', also: ['model switch'] })).toLowerCase()).toContain('the model also changed');
-  });
-
-  it('says Claude Code recorded a recorded cause', () => {
-    const tip = rewriteTip(rw({ cause: 'model switch', isRecorded: true })).toLowerCase();
-
-    expect({ claudeCode: tip.includes('claude code'), recorded: tip.includes('recorded') }).toEqual({ claudeCode: true, recorded: true });
-  });
-
-  it('says cachewise worked out a worked-out cause', () => {
-    const tip = rewriteTip(rw({ cause: 'early prefix change', changed: ['tools'] })).toLowerCase();
-
-    expect({ cachewise: tip.includes('cachewise'), worked: tip.includes('worked') }).toEqual({ cachewise: true, worked: true });
-  });
-
+// Ticket #93 Behaviour 6: "A tooltip exists only on a rounded figure", and every cell of a table but its one figure is
+// plain text, so a cause has none.
+describe('CauseCell', () => {
   const causes: { cause: RewriteCause; rewrite: Rewrite }[] = [
     { cause: 'compaction', rewrite: rw({ cause: 'compaction' }) },
     { cause: 'expiry', rewrite: rw({ cause: 'expiry' }) },
@@ -330,11 +318,15 @@ describe('rewriteTip', () => {
     { cause: 'unknown', rewrite: rw({ cause: 'unknown' }) },
   ];
 
-  it.each(causes)('names cachewise in the hover of a worked-out $cause', ({ rewrite: r }) => {
-    expect(rewriteTip(r).toLowerCase()).toContain('cachewise');
+  const cellOf = (r: Rewrite): string => renderToStaticMarkup(createElement(CauseCell, { rewrite: r }));
+
+  it.each(causes)('gives $cause no tooltip', ({ rewrite: r }) => {
+    const markup = cellOf(r);
+
+    expect({ worded: textIn(markup) !== '', tooltips: popovers(markup), hovers: hovers(markup) }).toEqual({ worded: true, tooltips: [], hovers: [] });
   });
 
-  it('gives each of the five causes its own hover', () => {
-    expect(new Set(causes.map(({ rewrite: r }) => rewriteTip(r))).size).toBe(5);
+  it('gives each of the five causes its own words', () => {
+    expect(new Set(causes.map(({ rewrite: r }) => textIn(cellOf(r)))).size).toBe(5);
   });
 });

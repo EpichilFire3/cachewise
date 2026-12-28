@@ -6,9 +6,11 @@ import type { ReplayResponse } from '../server/app';
 import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { TimeAway } from '../ui/components/TimeAway';
 import { readHeatColour } from '../ui/lib/heat';
+import { beyondFigure } from './chartTipsRig';
+import { norm } from './detailsRig';
 import { listsIn, restoreStorage } from './displayModeRig';
 import { elementsIn } from './fakePage';
-import { type HomeOptions, type HomePage, openHome, replayOf, SLIDER, unpricedReplay } from './homeRig';
+import { type HomeOptions, type HomePage, openHome, replayOf, sectionMarkup, SLIDER, unpricedReplay } from './homeRig';
 import { T0 } from './jsonl';
 import { MIN, PREFIX } from './replayFixtures';
 import { renderSeeded } from './screens';
@@ -16,7 +18,8 @@ import { NOW } from './shellFixtures';
 import { said, tips } from './statementText';
 import { attrOf } from './theme';
 
-// Spec e3-landing-and-setup Behaviour 10 to 18: the time-away slider Home and the Guide share. The prefix is
+// Spec e3-landing-and-setup Behaviour 10 to 18, its figures as ticket #93 Behaviour 2 to 6 and 10 give them: the
+// time-away slider Home and the Guide share. The prefix is
 // 100,000 tokens at $8 per million (homeRig.ts): read for $0.08, written for $1.00 on the 5-minute window, 12.5
 // times as much. The example numbers, on the 1-hour window, read for $0.05 and write for $1.00, 20 times.
 // Text is lower case (statementText.ts).
@@ -42,6 +45,9 @@ const still = (replay: ReplayResponse): string => renderSeeded([], createElement
 
 const count = (text: string, phrase: string): number => text.toLowerCase().split(phrase).length - 1;
 
+/** The tooltips in the markup; a chart's one popover is empty until a hover fills it. */
+const tooltips = (markup: string): string[] => tips(markup).filter((tip) => tip !== '');
+
 describe('the slider as it opens', () => {
   it('holds its parts in order', () => {
     const markup = still(replayOf()).toLowerCase();
@@ -62,30 +68,32 @@ describe('the slider as it opens', () => {
   it('shows warm beside cold', () => {
     const text = said(still(replayOf()));
 
-    expect(['read from cache', 'written again', '100.0k tokens, $0.08', '100.0k tokens, $1.00'].filter((shown) => !text.includes(shown))).toEqual([]);
+    expect(['read from cache', 'written again', '100k tokens (~$0.08)', '100k tokens (~$1.00)'].filter((shown) => !text.includes(shown))).toEqual([]);
   });
 });
 
 describe('the conversation it prices', () => {
+  // Ticket #93 does not say whether a cache window is named in words or as a length, so both are read.
   const rows: { window: string; replay: () => ReplayResponse; line: RegExp }[] = [
-    { window: '5 minutes', replay: () => replayOf({ write5m: 84_321 }), line: /your typical conversation: 84,321(?: tokens)? on model-r, kept for 5 minutes\./ },
-    { window: '1 hour', replay: () => replayOf({ write1h: 84_321 }), line: /your typical conversation: 84,321(?: tokens)? on model-r, kept for 1 hour\./ },
+    { window: '5 minutes', replay: () => replayOf({ write5m: 84_321 }), line: /your typical conversation: 84k(?: tokens)? on model-r, kept for 5 min(?:utes)?\./ },
+    { window: '1 hour', replay: () => replayOf({ write1h: 84_321 }), line: /your typical conversation: 84k(?: tokens)? on model-r, kept for 1 h(?:our)?\./ },
   ];
 
   it.each(rows)('names its size, its model and $window', ({ replay, line }) => {
     expect(said(still(replay()))).toMatch(line);
   });
 
-  it('says in its working that it is the median prefix, the one of the Replay curves, with its prices', () => {
-    const working = tips(still(replayOf())).find((tip) => tip.includes('median')) ?? '';
+  // Ticket #93 Behaviour 6: the exact count and nothing else, so no price.
+  it('holds its exact size in its tooltip, and no price', () => {
+    const shown = tooltips(still(replayOf({ write5m: 84_321 })));
 
-    expect({ replay: working.includes('replay'), price: working.includes('$8') }).toEqual({ replay: true, price: true });
+    expect({ exact: shown.includes('84,321 tokens.'), beyond: beyondFigure(shown) }).toEqual({ exact: true, beyond: [] });
   });
 
   it('says the numbers are examples given no priced request', () => {
     const text = said(still(unpricedReplay()));
 
-    expect({ example: /example numbers, not yours: 100,000(?: tokens)? on .{1,60}, kept for 1 hour\./.test(text), yours: text.includes('your typical conversation') }).toEqual({ example: true, yours: false });
+    expect({ example: /example numbers, not yours: 100k(?: tokens)? on .{1,60}, kept for 1 h(?:our)?\./.test(text), yours: text.includes('your typical conversation') }).toEqual({ example: true, yours: false });
   });
 });
 
@@ -96,27 +104,27 @@ describe('the sentence', () => {
       what: 'a 5-minute window',
       replay: replayOf,
       minutes: 5,
-      sentence: /after [^.:]{1,40} away your next message finds the cache warm and reuses the conversation: 100,000 tokens \(about \$0\.08 at api prices\)\./,
+      sentence: /after [^.:]{1,40} away your next message finds the cache warm and reuses the conversation: 100k tokens \(~\$0\.08\)\./,
     },
     {
       what: 'a 5-minute window',
       replay: replayOf,
       minutes: 6,
       sentence:
-        /after [^.:]{1,40} away your next message finds the cache cold and reads the conversation from scratch: 100,000 tokens \(about \$1\.00 at api prices\), 12\.5 times the price of coming back in time\./,
+        /after [^.:]{1,40} away your next message finds the cache cold and reads the conversation from scratch: 100k tokens \(~\$1\.00\), 12\.5x the price of coming back in time\./,
     },
     {
       what: 'the example numbers',
       replay: unpricedReplay,
       minutes: 60,
-      sentence: /after [^.:]{1,40} away your next message finds the cache warm and reuses the conversation: 100,000 tokens \(about \$0\.05 at api prices\)\./,
+      sentence: /after [^.:]{1,40} away your next message finds the cache warm and reuses the conversation: 100k tokens \(~\$0\.05\)\./,
     },
     {
       what: 'the example numbers',
       replay: unpricedReplay,
       minutes: 61,
       sentence:
-        /after [^.:]{1,40} away your next message finds the cache cold and reads the conversation from scratch: 100,000 tokens \(about \$1\.00 at api prices\), 20 times the price of coming back in time\./,
+        /after [^.:]{1,40} away your next message finds the cache cold and reads the conversation from scratch: 100k tokens \(~\$1\.00\), 20x the price of coming back in time\./,
     },
   ];
 
@@ -128,18 +136,19 @@ describe('the sentence', () => {
     expect(said(home.page.markup())).toMatch(sentence);
   });
 
-  // The write price over the read price: x2 over x0.1, or $10 over $0.50 per million.
-  it('shows the division behind 20 times', async () => {
+  // Ticket #93 Behaviour 6: a tooltip holds no multiplier and no formula, so the slider's hold the exact count alone.
+  it('keeps the division behind 20x out of every tooltip', async () => {
     const home = await opened({ replay: unpricedReplay() });
 
     await home.dragTo(61);
 
-    expect(tips(home.page.markup())).toContainEqual(expect.stringMatching(/(?:(?<![\d.])2\D{1,60}0\.1(?!\d)|\$10(?:\.00)?\D{1,60}0\.50?(?!\d))/));
+    const shown = tooltips(sectionMarkup(home.page.markup(), SLIDER));
+    expect({ exact: shown.includes('100,000 tokens.'), beyond: beyondFigure(shown) }).toEqual({ exact: true, beyond: [] });
   });
 
-  // Bug #90: in Accessible the sentence's live region announces the working of each figure with the figure, and the
-  // working stays a definition list outside the paragraph (#68).
-  it('announces the cost and its working from one live region in Accessible, with no list in a paragraph', async () => {
+  // Bug #90, with ticket #93 Behaviour 10: in Accessible the sentence's live region announces each figure in full, and
+  // no working list is printed.
+  it('announces the cost in full from one live region in Accessible, with no list in a paragraph', async () => {
     const nesting: string[] = [];
     vi.spyOn(console, 'error').mockImplementation((format: unknown) => {
       if (/cannot be a descendant of|cannot contain a nested/.test(String(format))) nesting.push(String(format));
@@ -150,20 +159,17 @@ describe('the sentence', () => {
 
     const elements = elementsIn(home.page.root);
     const region = elements.find((e) => e.getAttribute('role') === 'status' && /next message finds/.test(e.textContent));
-    const announced = region ? listsIn(region) : [];
     const paragraphs = elements.filter((e) => e.nodeName === 'P');
     const inParagraph = elements.filter((e) => e.nodeName === 'DL' && paragraphs.some((p) => p.contains(e)));
 
     expect({
-      terms: announced.flatMap((list) => list.terms),
-      cost: announced.flatMap((list) => list.definitions).some((line) => line.startsWith('100,000 tokens written again: $1.00')),
-      times: announced.flatMap((list) => list.definitions).some((line) => line.includes('divided by reads')),
+      announced: norm(region?.textContent ?? ''),
+      lists: region ? listsIn(region).length : null,
       inParagraph: inParagraph.length,
       nesting,
     }).toEqual({
-      terms: ['100,000 tokens (about $1.00 at api prices)', '12.5 times the price of coming back in time'],
-      cost: true,
-      times: true,
+      announced: expect.stringMatching(/100,000 tokens \(~?\$1\.00\), 12\.5x the price of coming back in time/),
+      lists: 0,
       inParagraph: 0,
       nesting: [],
     });
@@ -185,12 +191,12 @@ describe('the drawings', () => {
     expect(warm).toBeGreaterThan(cold);
   });
 
-  // The first row's caption and the graph's marker each state the price of the next message.
+  // The sentence, the first row's caption and the graph's marker each state the price of the next message.
   it('put the marker at the read price at 5 minutes and not at 6', async () => {
-    const warm = await times(5, '100.0k tokens, $0.08');
-    const cold = await times(6, '100.0k tokens, $0.08');
+    const warm = await times(5, '~$0.08');
+    const cold = await times(6, '~$0.08');
 
-    expect(warm - cold).toBeGreaterThanOrEqual(2);
+    expect(warm - cold).toBeGreaterThanOrEqual(3);
   });
 });
 

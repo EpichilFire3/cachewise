@@ -1,16 +1,20 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sessionSentences, type Sentence } from '../core/sessionSentence';
 import type { SessionView } from '../core/sessions';
-import { inMode, type Mode, squash } from './chartTipsRig';
+import { SessionSentences } from '../ui/components/SessionSentences';
+import { inMode, type Mode } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 import { elementsIn } from './fakePage';
 import { assistant, compaction, HOUR, humanPrompt, SEC, T0, taskNotification, toolResult, type Usage } from './jsonl';
 import { MIN, req, session, workingSession } from './replayFixtures';
 import { SWITCHED_MODEL } from './rewriteTotalsFixtures';
-import { popovers, textIn } from './screens';
+import { popovers, textIn, withoutPopovers } from './screens';
 
 // Spec e4-replay-and-session-pages Behaviour 25, 26 and 34, Failure 40, 41 and 44, over the pure function
-// sessionSentences. PRICE (replayFixtures.ts) is $1 per million input, 5-minute write x1.25, read x0.1, verified:
+// sessionSentences, worded by the component that draws its figures in the format of spec
+// ui-declutter-and-cache-actions Behaviour 2, 3, 4, 6 and 10. PRICE (replayFixtures.ts) is $1 per million input, 5-minute write x1.25, read x0.1, verified:
 // a rewritten token costs 1.15e-6 more. A request rewrites what the request before it cached, at most what it
 // wrote; more than 5 minutes after a 5-minute write the cause is expiry. A break runs from the reply that ended a
 // turn to the next typed prompt.
@@ -21,17 +25,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const textOfSentence = (sentence: Sentence): string =>
-  sentence
-    .map((part) => (typeof part === 'string' ? part : part.figure))
-    .join('')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** The sentences as the page words them in Regular before any tooltip opens; the spaces that tags leave inside brackets and before a mark are dropped. */
+const wordsOf = (sentences: Sentence[]): string =>
+  sentences.length === 0
+    ? ''
+    : textIn(withoutPopovers(renderToStaticMarkup(createElement(SessionSentences, { sentences }))))
+        .replace(/\(\s+/g, '(')
+        .replace(/\s+([).,;:])/g, '$1');
 
-const first = (view: SessionView): string => textOfSentence(sessionSentences(view)[0] ?? []);
+const first = (view: SessionView): string => wordsOf(sessionSentences(view).slice(0, 1));
 
 /** Every sentence after the first, lower case. */
-const rest = (view: SessionView): string => sessionSentences(view).slice(1).map(textOfSentence).join(' ').toLowerCase();
+const rest = (view: SessionView): string => wordsOf(sessionSentences(view).slice(1)).toLowerCase();
 
 /** A request of another model, which has no price. */
 const unpriced = (id: string, at: number, usage: Usage): string => assistant({ id, at, usage, model: SWITCHED_MODEL });
@@ -60,13 +65,12 @@ function coldThreeTimes(): SessionView {
 
 describe('the session sentence', () => {
   it('says a session with one expiry rewrite went cold once, after its break, with the tokens and their cost', () => {
-    expect(first(coldOnce())).toBe('This session went cold once, after a 7-minute break, and re-read 38,355 tokens from scratch (about $0.0441 more at API prices).');
+    // 38,355 x 1.15e-6 = 0.0441. A length reads "7 min" (Behaviour 4).
+    expect(first(coldOnce())).toBe('This session went cold once, after a 7 min break, and re-read 38K tokens from scratch (~$0.04 more).');
   });
 
   it('gives the count and total tokens of several expiry rewrites and the break before the largest', () => {
-    expect(first(coldThreeTimes())).toBe(
-      'This session went cold 3 times, most expensively after a 4 h break, and re-read 120,000 tokens from scratch (about $0.1380 more at API prices).',
-    );
+    expect(first(coldThreeTimes())).toBe('This session went cold 3 times, most expensively after a 4 h break, and re-read 120K tokens from scratch (~$0.14 more).');
   });
 
   it('names the break before the earliest of two equal rewrites', () => {
@@ -78,7 +82,7 @@ describe('the session sentence', () => {
       req('msg_3', T0 + 27 * MIN, write(40_000), 'end_turn'),
     ]);
 
-    expect(first(view)).toContain('went cold 2 times, most expensively after a 7-minute break');
+    expect(first(view)).toContain('went cold 2 times, most expensively after a 7 min break');
   });
 
   const never: { what: string; view: () => SessionView }[] = [
@@ -105,7 +109,7 @@ describe('the gap the session sentence names', () => {
     {
       what: 'a reply at the very end of the break',
       lines: [req('msg_1', T0, write(40_000), 'end_turn'), humanPrompt(T0 + 7 * MIN), req('msg_2', T0 + 7 * MIN, write(40_000))],
-      named: 'after a 7-minute break, and',
+      named: 'after a 7 min break, and',
     },
     {
       what: 'a break a wakeup kept warm part of the way, by the length of the break',
@@ -116,12 +120,12 @@ describe('the gap the session sentence names', () => {
         humanPrompt(T0 + 20 * MIN),
         req('msg_3', T0 + 20 * MIN + SEC, write(40_000)),
       ],
-      named: 'after a 20-minute break, and',
+      named: 'after a 20 min break, and',
     },
     {
       what: 'a request inside a turn',
       lines: [req('msg_1', T0, write(40_000)), toolResult(T0 + 6 * MIN - SEC, 'toolu_1'), req('msg_2', T0 + 6 * MIN, write(40_000))],
-      named: 'after a 6-minute wait between requests, and',
+      named: 'after a 6 min wait between requests, and',
     },
     {
       what: 'the second request after a break',
@@ -132,12 +136,12 @@ describe('the gap the session sentence names', () => {
         toolResult(T0 + 9 * MIN - SEC, 'toolu_1'),
         req('msg_3', T0 + 9 * MIN, write(40_000)),
       ],
-      named: 'after a 6-minute wait between requests, and',
+      named: 'after a 6 min wait between requests, and',
     },
     {
       what: 'a wakeup in an away gap that never ended',
       lines: [req('msg_1', T0, write(40_000), 'end_turn'), taskNotification(T0 + 6 * MIN - SEC, 'toolu_x'), req('msg_2', T0 + 6 * MIN, write(40_000), 'end_turn')],
-      named: 'after a 6-minute wait between requests, and',
+      named: 'after a 6 min wait between requests, and',
     },
     {
       what: 'a wakeup in an away gap that ended later',
@@ -147,7 +151,7 @@ describe('the gap the session sentence names', () => {
         req('msg_2', T0 + 6 * MIN, write(40_000), 'end_turn'),
         humanPrompt(T0 + 30 * MIN),
       ],
-      named: 'after a 6-minute wait between requests, and',
+      named: 'after a 6 min wait between requests, and',
     },
   ];
 
@@ -160,7 +164,7 @@ describe('expiry rewrites with no price', () => {
   it('counts one with its tokens and says it has no price', () => {
     const text = first(session([unpriced('msg_1', T0, write(40_000)), unpriced('msg_2', T0 + 6 * MIN, write(40_000))]));
 
-    expect({ cold: text.includes('went cold once'), tokens: text.includes('40,000 tokens'), noPrice: text.includes('no price'), dollars: text.includes('$') }).toEqual({
+    expect({ cold: text.includes('went cold once'), tokens: text.includes('40K tokens'), noPrice: text.includes('no price'), dollars: text.includes('$') }).toEqual({
       cold: true,
       tokens: true,
       noPrice: true,
@@ -173,9 +177,9 @@ describe('expiry rewrites with no price', () => {
     const text = first(session([req('msg_1', T0, write(40_000)), req('msg_2', T0 + 6 * MIN, write(40_000)), unpriced('msg_3', T0 + 12 * MIN, write(30_000))]));
 
     // The 30,000 without a price is tied to "no price" in the sentence; no wording is quoted, so within 60 characters either way.
-    const unpricedTied = /30,000[\s\S]{0,60}no price|no price[\s\S]{0,60}30,000/.test(text);
+    const unpricedTied = /\b30K[\s\S]{0,60}no price|no price[\s\S]{0,60}\b30K/.test(text);
 
-    expect({ missing: ['went cold 2 times', '70,000 tokens', '$0.0460 more'].filter((part) => !text.includes(part)), unpricedTied }).toEqual({ missing: [], unpricedTied: true });
+    expect({ missing: ['went cold 2 times', '70K tokens', '~$0.05 more'].filter((part) => !text.includes(part)), unpricedTied }).toEqual({ missing: [], unpricedTied: true });
   });
 });
 
@@ -217,44 +221,46 @@ describe('the sentences after the first', () => {
   });
 });
 
-describe('the working of a sentence', () => {
-  it('comes with every figure', () => {
-    const figures = sessionSentences(coldThreeTimes()).flatMap((sentence) => sentence.flatMap((part) => (typeof part === 'string' ? [] : [part])));
+describe('the exact figures of a sentence', () => {
+  // Figures are rounded only when shown. 120,000 x 1.15e-6 = 0.138, at a confirmed price.
+  it('come with every figure', () => {
+    const figures = sessionSentences(coldThreeTimes()).flatMap((sentence) => sentence.filter((part) => typeof part !== 'string'));
 
-    expect({ tokens: figures.some((f) => f.figure.includes('120,000')), unworked: figures.filter((f) => f.working.trim() === '') }).toEqual({ tokens: true, unworked: [] });
+    const dollars = expect.closeTo(0.138, 6) as unknown;
+    expect(figures).toEqual([{ count: 120_000 }, { cost: { point: dollars, low: dollars, high: dollars } }]);
   });
 
-  const shown: { mode: Mode; where: string; read: (markup: string) => string }[] = [
-    { mode: 'regular', where: 'in popovers', read: (markup) => popovers(markup).join(' ') },
-    { mode: 'accessible', where: 'on the page', read: textIn },
+  // The price is confirmed, so the cost has no range and no tooltip (Failure 4 of ui-declutter-and-cache-actions).
+  const shown: { mode: Mode; where: string; tooltips: string[]; count: string }[] = [
+    { mode: 'regular', where: 'in popovers', tooltips: ['120,000 tokens.'], count: '120K tokens' },
+    { mode: 'accessible', where: 'on the page', tooltips: [], count: '120,000 tokens' },
   ];
 
-  it.each(shown)('is shown $where in $mode', async ({ mode, read }) => {
+  it.each(shown)('are shown $where in $mode', async ({ mode, tooltips, count }) => {
     const sentences = sessionSentences(coldThreeTimes());
-    const workings = sentences.flatMap((sentence) => sentence.flatMap((part) => (typeof part === 'string' ? [] : [part.working])));
 
-    const text = await inMode(
+    const markup = await inMode(
       mode,
       async () => {
-        const { createElement } = await import('react');
-        const { SessionSentences } = await import('../ui/components/SessionSentences');
-        return createElement(SessionSentences, { sentences });
+        const { createElement: create } = await import('react');
+        const { SessionSentences: Loaded } = await import('../ui/components/SessionSentences');
+        return create(Loaded, { sentences });
       },
-      (page) => squash(read(page.markup())),
+      (page) => page.markup(),
     );
 
-    expect({ some: workings.length > 0, missing: workings.filter((working) => !text.includes(squash(working))) }).toEqual({ some: true, missing: [] });
+    expect({ tooltips: popovers(markup), printed: textIn(withoutPopovers(markup)).includes(count) }).toEqual({ tooltips, printed: true });
   });
 
-  it('is never a list inside a paragraph in Accessible', async () => {
+  it('are never in a list inside a paragraph in Accessible', async () => {
     const sentences = sessionSentences(coldThreeTimes());
 
     const found = await inMode(
       'accessible',
       async () => {
-        const { createElement } = await import('react');
-        const { SessionSentences } = await import('../ui/components/SessionSentences');
-        return createElement(SessionSentences, { sentences });
+        const { createElement: create } = await import('react');
+        const { SessionSentences: Loaded } = await import('../ui/components/SessionSentences');
+        return create(Loaded, { sentences });
       },
       (page) => {
         const paragraphs = elementsIn(page.root).filter((e) => e.nodeName === 'P');

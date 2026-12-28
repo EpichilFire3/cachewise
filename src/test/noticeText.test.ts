@@ -49,7 +49,8 @@ describe('noticeText', () => {
   it('reads cold since with the date and time once the cache is cold', () => {
     const words = wordsOf(noticeText(titledNotice(T0 + 61 * MIN)));
 
-    expect(words.toLowerCase()).toMatch(/cold since sat 5 dec \d{2}:\d{2}/);
+    // Spec ui-declutter Behaviour 4 (ticket #93): a clock time with a date reads "27 Dec 14:17".
+    expect(words.toLowerCase()).toMatch(/cold since 5 dec \d{2}:\d{2}(?!:?\d)/);
   });
 });
 

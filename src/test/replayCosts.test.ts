@@ -8,19 +8,19 @@ import { buildSession, type SessionView } from '../core/sessions';
 import { parseTranscript } from '../core/transcript';
 import type { ReplayResponse } from '../server/app';
 import { Icon, type IconName } from '../ui/components/Icon';
+import { routeFragment } from '../ui/lib/route';
 import { HookLine, HookReplay } from '../ui/screens/HookReplay';
 import { Replay } from '../ui/screens/Replay';
 import { HOUR, jsonl, T0 } from './jsonl';
 import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICE, PRICES, replay, REPLAY_MODEL, req, session } from './replayFixtures';
 import { requestLine } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { apiPricesIn, COST_HEADING, costOfRow, said, tableHeaded, tips } from './statementText';
-import { costing, sectionUnder } from './verdictFixtures';
+import { said, tableHeaded, tips } from './statementText';
+import { costing } from './verdictFixtures';
 
-// Spec e2-tokens-first Behaviour 3, 7, 8, 18 and 20 and Failure 26 on the Replay screen and in the notify line.
-// PRICE: $1 per million input, write 5m x1.25, write 1h x2, read x0.1, so a token count over a million is its
-// dollar figure. Replay has the default decimals, the notify-before-cold table and the notify line two. Text is
-// lower case (statementText.ts).
+// Ticket #93 Behaviour 2, 3, 5, 6 and 8, with spec e2-tokens-first Failure 26, on the Replay screen and in the notify
+// line. PRICE: $1 per million input, write 5m x1.25, write 1h x2, read x0.1, so a token count over a million is its
+// dollar figure. Text is lower case (statementText.ts).
 
 afterEach(() => {
   vi.useRealTimers();
@@ -60,14 +60,19 @@ const totalsOf = (markup: string): ReturnType<typeof tableHeaded> => tableHeaded
 
 const labelOf = (id: PolicyId): string => POLICY_LABELS[id].toLowerCase();
 
-/** The Against actual cell of the policy's row. */
-function againstActual(markup: string, id: PolicyId): string {
+const TOKENS = /\btokens\b/;
+const COST = /\bcost\b/;
+
+/** The cell of the policy's row under the heading. */
+function totalsCell(markup: string, id: PolicyId, heading: RegExp): string {
   const table = totalsOf(markup);
-  const at = table.headings.findIndex((heading) => heading.includes('against actual'));
+  const at = table.headings.findIndex((text) => heading.test(text));
   const row = table.rows.find((cells) => (cells[0] ?? '').startsWith(labelOf(id)));
   if (row === undefined) throw new Error(`the totals have no row ${labelOf(id)}`);
   return row[at] ?? '';
 }
+
+const againstActual = (markup: string, id: PolicyId): string => totalsCell(markup, id, /against actual/);
 
 /** The markup of the policy's row. */
 function rowMarkup(markup: string, id: PolicyId): string {
@@ -82,47 +87,51 @@ function shapeOf(name: IconName): string {
 }
 
 describe('Replay totals', () => {
-  it('puts Tokens, Cost at API prices and Against actual side by side', () => {
+  it('puts Tokens, Cost and Against actual side by side', () => {
     const { headings } = totalsOf(replayOf(twelveMinutes()));
-    const at = headings.findIndex((heading) => COST_HEADING.test(heading));
+    const at = headings.findIndex((heading) => COST.test(heading));
 
-    expect(headings.slice(at - 1, at + 2)).toEqual([
-      expect.stringContaining('tokens'),
-      expect.stringContaining('cost at api prices'),
-      expect.stringContaining('against actual'),
-    ]);
+    expect(headings.slice(at - 1, at + 2)).toEqual([expect.stringMatching(TOKENS), expect.stringMatching(COST), expect.stringContaining('against actual')]);
+    expect(headings.filter((heading) => heading.includes('at api prices'))).toEqual([]);
   });
 
-  const rows: { what: string; sessions: () => SessionView[]; id: PolicyId; tokens: string; cost: string }[] = [
-    { what: 'the actual row', sessions: () => [twelveMinutes()], id: 'actual', tokens: '200,000', cost: '200.0k tokens, $0.2100' },
-    { what: 'a policy with pings', sessions: () => [twelveMinutes()], id: 'fixedPings', tokens: '400,020', cost: '400.0k tokens, $0.1551' },
-    // Failure 26: the tokens column counts all tokens, the cost cell the priced ones.
-    { what: 'a history with unpriced requests', sessions: () => [oneWrite(), unpriced()], id: 'actual', tokens: '200,000', cost: '100.0k tokens, $0.1250' },
+  const rows: { what: string; sessions: () => SessionView[]; id: PolicyId; tokens: RegExp; cost: RegExp }[] = [
+    { what: 'the actual row', sessions: () => [twelveMinutes()], id: 'actual', tokens: /(?<![\d.,])200k\b/, cost: /~\$0\.21(?!\d)/ },
+    { what: 'a policy with pings', sessions: () => [twelveMinutes()], id: 'fixedPings', tokens: /(?<![\d.,])400k\b/, cost: /~\$0\.16(?!\d)/ },
+    // The tokens column counts all tokens, the cost cell prices the priced ones: 0.125.
+    { what: 'a history with unpriced requests', sessions: () => [oneWrite(), unpriced()], id: 'actual', tokens: /(?<![\d.,])200k\b/, cost: /~\$0\.13(?!\d)/ },
   ];
 
-  it.each(rows)('states both figures in the cost cell of $what', ({ sessions, id, tokens, cost }) => {
-    const cells = costOfRow(totalsOf(replayOf(...sessions())), labelOf(id));
+  it.each(rows)('states the tokens and then an estimate with no token count for $what', ({ sessions, id, tokens, cost }) => {
+    const markup = replayOf(...sessions());
+    const costCell = totalsCell(markup, id, COST);
 
-    expect(cells).toEqual({ before: expect.stringContaining(tokens), cost: expect.stringContaining(cost) });
+    expect({ tokens: totalsCell(markup, id, TOKENS), cost: costCell, counted: /\d[\d.,]*[km]? tokens/.test(costCell) }).toEqual({
+      tokens: expect.stringMatching(tokens),
+      cost: expect.stringMatching(cost),
+      counted: false,
+    });
   });
 });
 
 describe('Against actual', () => {
   const rows: { what: string; view: () => SessionView; id: PolicyId; cell: RegExp }[] = [
-    // Behaviour 18's own example: as many tokens written at a higher price. 0.2 - 0.125 = 0.075.
-    { what: 'as many tokens at a higher price', view: oneWrite, id: 'all1h', cell: /(?<![\d.,])0 tokens written, \+\$0\.0750(?!\d)/ },
-    { what: 'as many tokens at a lower price', view: twelveMinutes, id: 'fixedPings', cell: /(?<![\d.,])0 tokens written, -\$0\.0549(?!\d)/ },
-    { what: 'more tokens at a higher price', view: twelveMinutes, id: 'all5m', cell: /\+100\.0k tokens written, \+\$0\.0400(?!\d)/ },
-    { what: 'fewer tokens at a lower price', view: twoWrites, id: 'all1h', cell: /-1\.2m tokens written, -\$0\.4800(?!\d)/ },
+    // As many tokens written at a higher price. 0.2 - 0.125 = 0.075.
+    { what: 'as many tokens at a higher price', view: oneWrite, id: 'all1h', cell: /\+\$0\.08(?!\d)/ },
+    { what: 'as many tokens at a lower price', view: twelveMinutes, id: 'fixedPings', cell: /-\$0\.05(?!\d)/ },
+    { what: 'more tokens at a higher price', view: twelveMinutes, id: 'all5m', cell: /\+\$0\.04(?!\d)/ },
+    { what: 'fewer tokens at a lower price', view: twoWrites, id: 'all1h', cell: /-\$0\.48(?!\d)/ },
   ];
 
   it.each(rows)('reads $cell for $what', ({ view, id, cell }) => {
     expect(againstActual(replayOf(view()), id)).toMatch(cell);
   });
 
-  // Counted in, the unpriced session would make it 50,000 fewer.
-  it('leaves the unpriced requests out of the tokens written', () => {
-    expect(againstActual(replayOf(oneWrite(), unpriced()), 'all1h')).toMatch(/(?<![\d.,])0 tokens written, \+\$0\.0750(?!\d)/);
+  // The unpriced session has no dollars to add to either side, and the cell counts no tokens.
+  it('is the same beside unpriced requests', () => {
+    const cell = againstActual(replayOf(oneWrite(), unpriced()), 'all1h');
+
+    expect({ cell, counted: cell.includes('tokens') }).toEqual({ cell: expect.stringMatching(/\+\$0\.08(?!\d)/), counted: false });
   });
 
   it('gives one dollar figure for an unverified price', () => {
@@ -131,7 +140,7 @@ describe('Against actual', () => {
 
     const cell = againstActual(screenOf(replayHistory([view], prices)), 'all1h');
 
-    expect({ point: cell.includes('+$0.0750'), figures: cell.split('$').length - 1 }).toEqual({ point: true, figures: 1 });
+    expect({ point: cell.includes('+$0.08'), figures: cell.split('$').length - 1 }).toEqual({ point: true, figures: 1 });
   });
 
   // Both rows write 0 tokens more than actual, so only the dollars can set the icon.
@@ -150,19 +159,24 @@ describe('Against actual', () => {
     });
   });
 
-  it("gives each side's tokens written and dollars in a popover", () => {
-    const figures = [/2,400,000|2\.4m/, /\$3\.00/, /1,200,000|1\.2m/, /\$2\.52/];
+  // Behaviour 6: the row's one tooltip is its Cost cell's. All 1-hour writes 1,200,000 and reads them once.
+  it('gives a row one tooltip, its exact tokens, at a confirmed price', () => {
+    expect(tips(rowMarkup(replayOf(twoWrites()), 'all1h'))).toEqual(['2,400,000 tokens.']);
+  });
 
-    const missing = tips(replayOf(twoWrites())).map((tip) => figures.filter((figure) => !figure.test(tip)).length);
+  // 100,000 written for an hour is 0.2, 0.16 to 0.25 at an unverified price.
+  it("gives a row one tooltip, its exact tokens and its cost's range, at an unverified price", () => {
+    const prices: PriceFile = { [REPLAY_MODEL]: { ...PRICE, verified: false } };
+    const view = buildSession('sess-1', 'proj-a', parseTranscript(jsonl(req('msg_1', T0, { write5m: PREFIX }))), [], prices).view;
 
-    expect(missing).toContain(0);
+    expect(tips(rowMarkup(screenOf(replayHistory([view], prices)), 'all1h'))).toEqual(['100,000 tokens. $0.16 to $0.25.']);
   });
 });
 
 describe('chart panels', () => {
-  // Behaviour 7 quotes the first phrase; ticket #71 Behaviour 22 and 23 quote the headings of the last chart;
-  // the middle phrase is the heading of the panel that replaced the break-even panel (ticket #72, whose
-  // Behaviour 15 line sits under its strip). Forty away gaps, so the next-ping chart is drawn.
+  // Ticket #71 Behaviour 22 and 23 quote the headings of the first and last chart; the middle phrase is the heading
+  // of the panel that replaced the break-even panel (ticket #72, whose Behaviour 15 line sits under its strip).
+  // Forty away gaps, so the next-ping chart is drawn.
   const phrases = [{ phrase: 'When did the difference build up?' }, { phrase: 'What should I do for a gap this long?' }, { phrase: 'How long were pings worth sending?' }];
 
   it.each(phrases)('says "$phrase"', ({ phrase }) => {
@@ -171,18 +185,19 @@ describe('chart panels', () => {
     expect(text).toContain(phrase.toLowerCase());
   });
 
-  // Behaviour 7: a chart panel says "at API prices" once, in its heading or the sentence above the chart, before or
-  // with its first dollar figure. The three question headings do not say it, so their text must (ticket #84). A
-  // section ends at the next heading, so the bars' panel is read without its Totals table, whose cost heading says
-  // it for the table (Behaviour 8). Smart keep-warm cheapest and forty away gaps, so every chart is drawn.
-  it.each(['Which policy is cheapest?', 'What should I do for a gap this long?', 'How long were pings worth sending?'])(
-    'says "at API prices" once under "%s", before or with its first dollar figure',
-    (heading) => {
-      const result = { ...costing({ smartKeepWarm: { cost: 86, written: 4_000_000, pings: 5 } }), charts: chartsOf(nonBusyGaps()).charts };
+  // Behaviour 8: the screen says "at API prices" once, in the line that links to the price table, so no panel does.
+  // Smart keep-warm cheapest and forty away gaps, so every chart is drawn.
+  it('leave "at API prices" to one line of the screen, which links to the price table', () => {
+    const markup = screenOf({ ...costing({ smartKeepWarm: { cost: 86, written: 4_000_000, pings: 5 } }), charts: chartsOf(nonBusyGaps()).charts });
+    const text = said(markup);
+    const link = /<a\b[^>]*\shref="([^"]*)"[^>]*>(?:(?!<\/a>)[\s\S])*how costs are estimated/i.exec(markup)?.[1];
 
-      expect(apiPricesIn(said(sectionUnder(screenOf(result), heading.toLowerCase())))).toEqual({ mentions: 1, isWithFirstFigure: true });
-    },
-  );
+    expect({ mentions: text.split('at api prices').length - 1, line: text.includes('costs are estimates at api prices. how costs are estimated'), link }).toEqual({
+      mentions: 1,
+      line: true,
+      link: expect.stringContaining(routeFragment({ name: 'settings', section: 'prices' })),
+    });
+  });
 });
 
 describe('notify before cold', () => {
@@ -218,16 +233,15 @@ describe('notify before cold', () => {
     const row = rows.find((cells) => /^10\b/.test(cells[0] ?? '')) ?? [];
     const under = (heading: RegExp): string => row[headings.findIndex((h) => heading.test(h))] ?? '';
 
-    expect(under(/near miss/)).toMatch(/^41\b.*(?<![\d.,])(?:120,000|120\.0k)(?![\d.,]*\d).*(?<![\d.,])80\.8k tokens, \$0\.24 to \$0\.38 more/);
-    expect(under(/ceiling/)).toMatch(/^72\b.*(?<![\d.,])5\.1m tokens, \$45\.93 more/);
+    expect(under(/near miss/)).toMatch(/^41\b(?=.*(?<![\d.,])120k\b).*(?:~\$0\.30 more|\+\$0\.30(?!\d))/);
+    expect(under(/ceiling/)).toMatch(/^72\b.*(?<![\d.,])5\.1m\b.*(?:~\$46 more|\+\$46(?![\d.]))/);
+    expect(`${under(/near miss/)} ${under(/ceiling/)}`).not.toMatch(/\$0\.24|\$0\.38/);
   });
 
-  // Behaviour 20 with Failure 26: 120,000 - 80,812 = 39,188 tokens have no price.
-  it('says at most before a range and adds the tokens with no price on the Settings line', () => {
+  // 120,000 - 80,812 = 39,188 tokens have no price.
+  it('says at most before the estimate and adds the tokens with no price on the Settings line', () => {
     const line = said(renderSeeded([], createElement(HookLine, { hook: HOOK }), NOW));
 
-    expect(line).toContain(
-      'near misses at most 80,812 tokens (about $0.24 to $0.38 more at api prices), and 39,188 tokens with no price, ceiling 5,100,000 tokens (about $45.93 more)',
-    );
+    expect(line).toContain('near misses at most 81k tokens (~$0.30 more), and 39k tokens with no price, ceiling 5.1m tokens (~$46 more)');
   });
 });

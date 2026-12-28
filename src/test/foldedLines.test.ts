@@ -87,7 +87,8 @@ describe('Live card subagent runs', () => {
   it('carries the latest cold-since on the folded line', async () => {
     const text = (await cardPage([...WARM, ...COLD])).text();
 
-    expect({ latest: text.includes('sun 6 dec'), earlier: text.includes('fri 4 dec') }).toEqual({ latest: true, earlier: false });
+    // Spec ui-declutter Behaviour 4 (ticket #93): a time with a date reads "27 Dec 14:17"; the latest is Sunday 6 December 15:30.
+    expect({ latest: /(?<!\d)6 dec 15:30(?!:?\d)/.test(text), earlier: /(?<!\d)4 dec\b/.test(text) }).toEqual({ latest: true, earlier: false });
   });
 
   it('shows all 41 cold runs after Show all 41 is pressed', async () => {

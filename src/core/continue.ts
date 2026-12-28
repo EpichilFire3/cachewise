@@ -1,10 +1,10 @@
 // Pure: the Continue screen's card model, sort and wording from sessions and a time, never the clock or the disk (spec Behaviour 5 to 14).
+import type { Money } from './pricing';
 import { MINUTE } from './keepWarm';
 import { lastOf, wakeCostsOfRequest, windowEnd, type WakeCosts } from './live';
 import type { Mark } from './marks';
 import type { Window } from './pricing';
 import type { ForkSource, SessionView } from './sessions';
-import { costStatement } from './wording';
 
 /** What one session's card is drawn from: the session's names, and the facts of its own last request. */
 export interface ContinueSession {
@@ -106,13 +106,15 @@ export function groupSessions(sessions: ContinueSession[], sort: ContinueSort, n
   return { list: sorted.filter((s) => !isStaleAt(s, now)), shelf: sorted.filter((s) => isStaleAt(s, now)) };
 }
 
-/** The sentence that says what waking the session costs, warm or cold, each cost as a cost statement in its full form. */
-export function wakeSentence(s: ContinueSession, now: number): string {
+/** A piece of the wake sentence: words, the cost statement it opens with, or a later cost of the same tokens, which names no count again. */
+export type WakePart = string | { tokens: number; cost: Money | null } | { cost: Money | null };
+
+/** The sentence that says what waking the session costs, warm or cold. */
+export function wakeParts(s: ContinueSession, now: number): WakePart[] {
   const tokens = contextOf(s);
-  const cold = costStatement(tokens, s.wake?.cold ?? null, { form: 'full' });
-  if (!isWarmAt(s, now)) return `Not saved: a hosted session cannot be saved. Waking it re-reads ${cold}.`;
-  const warm = costStatement(tokens, s.wake?.now ?? null, { form: 'full' });
-  return `Still warm: waking it now re-reads ${warm} from the cache. Once cold, it costs ${cold}. If it is still open in a terminal, go back to that one.`;
+  const cold = s.wake?.cold ?? null;
+  if (!isWarmAt(s, now)) return ['Not saved: a hosted session cannot be saved. Waking it re-reads ', { tokens, cost: cold }, '.'];
+  return ['Still warm: waking it now re-reads ', { tokens, cost: s.wake?.now ?? null }, ' from the cache. Once cold, it costs ', { cost: cold }, '. If it is still open in a terminal, go back to that one.'];
 }
 
 /** The characters a session id may hold for `claude --resume <id>` to be safe to paste into a terminal: a transcript's file name is foreign text. */

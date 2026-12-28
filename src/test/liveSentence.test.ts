@@ -4,6 +4,7 @@ import { historyLine, leadSentence } from '../core/liveSentence';
 import type { ModelPrice } from '../core/pricing';
 import { buildSession, type SessionView } from '../core/sessions';
 import { parseTranscript } from '../core/transcript';
+import { costStatement } from '../core/wording';
 import { HOUR, humanPrompt, jsonl, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, NO_ADVICE, WAKE_1H } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
@@ -38,16 +39,16 @@ function sessionOf(stop: string, after: string[] = [], model?: string): SessionV
   return liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, stop, model), ...after]);
 }
 
-/** The sentence as a reader sees it: its three pieces joined as they are. */
+/** The sentence as a reader sees it in Regular: its pieces joined as they are, its figure worded by the shared cost statement (spec ui-declutter Behaviour 2 and 3, ticket #93). */
 function lead(card: Card, now: number): string {
   const { before, figure, after } = leadSentence(card, now);
-  return `${before}${figure}${after}`;
+  return `${before}${figure === null ? '' : costStatement(figure.tokens, figure.cost)}${after}`;
 }
 
 const WORKING = 'Claude is working. Nothing to do: each request it sends keeps the cache warm.';
-const REPLY = 'Reply by 11:00 to stay warm. After that the next message reads 100,000 tokens (about $0.60 at API prices) from scratch.';
-const COLD_YOURS = 'Went cold at 11:00. The next message reads 100,000 tokens (about $0.60 at API prices) from scratch.';
-const COLD_CLAUDES = "Went cold at 11:00. Claude's next request reads 100,000 tokens (about $0.60 at API prices) from scratch.";
+const REPLY = 'Reply by 11:00 to stay warm. After that the next message reads 100K tokens (~$0.60) from scratch.';
+const COLD_YOURS = 'Went cold at 11:00. The next message reads 100K tokens (~$0.60) from scratch.';
+const COLD_CLAUDES = "Went cold at 11:00. Claude's next request reads 100K tokens (~$0.60) from scratch.";
 
 describe('leadSentence', () => {
   const COLD_NOW = T0 + 61 * MIN;
@@ -65,24 +66,24 @@ describe('leadSentence', () => {
     expect(lead(cardOf(view(), now), now)).toBe(text);
   });
 
-  // Behaviour 2's cost is a range where the price is one: $0.80, from 0.8x to 1.25x.
-  it('states the cost as a range when the price is unverified', () => {
-    expect(lead(cardOf(wideSession('end_turn'), NOW), NOW)).toBe(
-      'Reply by 11:00 to stay warm. After that the next message reads 100,000 tokens (about $0.64 to $1.00 at API prices) from scratch.',
-    );
+  // The cost is $0.80, from $0.64 to $1.00: spec ui-declutter Behaviour 3 shows the point and no range.
+  it('states the point of the cost when the price is unverified', () => {
+    expect(lead(cardOf(wideSession('end_turn'), NOW), NOW)).toBe('Reply by 11:00 to stay warm. After that the next message reads 100K tokens (~$0.80) from scratch.');
   });
 
   // The write price of the window: 2,000 + 180,000 + 18,000 = 200,000 tokens at $3 per million x1.25 = $0.75.
   it('prices a 5-minute window at the 5-minute write price', () => {
     const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, { input: 2_000, read: 180_000, write5m: 18_000, output: 5_000 }, 'end_turn')]);
 
-    expect(lead(cardOf(view, NOW), NOW)).toBe(
-      'Reply by 10:05 to stay warm. After that the next message reads 200,000 tokens (about $0.75 at API prices) from scratch.',
-    );
+    expect(lead(cardOf(view, NOW), NOW)).toBe('Reply by 10:05 to stay warm. After that the next message reads 200K tokens (~$0.75) from scratch.');
   });
 
-  it('gives the cost statement as the figure', () => {
-    expect(leadSentence(cardOf(sessionOf('end_turn'), NOW), NOW).figure).toBe('100,000 tokens (about $0.60 at API prices)');
+  // Ticket #93: "Calculations keep the point, low and high of every cost; rounding happens only at display."
+  it('gives the unrounded tokens and the point, low and high of their cost as the figure', () => {
+    expect(leadSentence(cardOf(wideSession('end_turn'), NOW), NOW).figure).toEqual({
+      tokens: 100_000,
+      cost: { point: expect.closeTo(0.8, 9), low: expect.closeTo(0.64, 9), high: expect.closeTo(1, 9) },
+    });
   });
 
   // Behaviour 5: "a window ending at 20:13:45 reads 20:13".
@@ -96,13 +97,13 @@ describe('leadSentence', () => {
   // Behaviour 5: "ended 12 hours ago or more" gives the day-and-time form of "cold since".
   const ages: { name: string; since: number; opening: string }[] = [
     { name: 'a second under 12 hours ago', since: 12 * HOUR - SEC, opening: 'Went cold at 11:00.' },
-    { name: 'exactly 12 hours ago', since: 12 * HOUR, opening: 'Went cold at Sat 5 Dec 11:00.' },
+    { name: 'exactly 12 hours ago', since: 12 * HOUR, opening: 'Went cold at 5 Dec 11:00.' },
   ];
 
   it.each(ages)('opens with $opening for a window that ended $name', ({ since, opening }) => {
     const card = cardOf(sessionOf('end_turn'), T0 + 61 * MIN);
 
-    expect(lead(card, EXPIRY + since)).toBe(`${opening} The next message reads 100,000 tokens (about $0.60 at API prices) from scratch.`);
+    expect(lead(card, EXPIRY + since)).toBe(`${opening} The next message reads 100K tokens (~$0.60) from scratch.`);
   });
 
   // Failure 36, on a card built while warm and read at a later clock.
@@ -115,14 +116,14 @@ describe('leadSentence', () => {
     expect(lead(cardOf(sessionOf('end_turn'), NOW), now)).toBe(text);
   });
 
-  // Failure 32.
-  const unpriced: { state: string; now: number; text: string }[] = [
-    { state: 'waiting', now: NOW, text: 'Reply by 11:00 to stay warm. After that the next message reads 100,000 tokens (no price for this model) from scratch.' },
-    { state: 'cold', now: T0 + 61 * MIN, text: 'Went cold at 11:00. The next message reads 100,000 tokens (no price for this model) from scratch.' },
+  // Failure 32, and spec ui-declutter Failure 4, which quotes "no price"; what follows it in the brackets is not quoted.
+  const unpriced: { state: string; now: number; text: RegExp }[] = [
+    { state: 'waiting', now: NOW, text: /^Reply by 11:00 to stay warm\. After that the next message reads 100K tokens \(no price[^()$]*\) from scratch\.$/ },
+    { state: 'cold', now: T0 + 61 * MIN, text: /^Went cold at 11:00\. The next message reads 100K tokens \(no price[^()$]*\) from scratch\.$/ },
   ];
 
   it.each(unpriced)('says there is no price on a $state session of a model with none', ({ now, text }) => {
-    expect(lead(cardOf(sessionOf('end_turn', [], UNPRICED_MODEL), now), now)).toBe(text);
+    expect(lead(cardOf(sessionOf('end_turn', [], UNPRICED_MODEL), now), now)).toMatch(text);
   });
 });
 
@@ -179,22 +180,6 @@ describe('historyLine', () => {
     expect(historyText(card, NOW)).toBe(
       'Going by your history, it is worth returning: 33% of your breaks that lasted this long ended before the cache would go cold.',
     );
-  });
-
-  // Behaviour 8: the working gives the breaks counted, those that lasted this long, and how the threshold is made.
-  it('gives the counts and the threshold in the working of a history sentence', () => {
-    const tip = historyLine(waitingWith(WORTH), NOW)?.tip ?? '';
-    const markers = [/\b50\b/, /\b45\b/, /\b5(?:\.\d+)?\s?%|\b0\.05\d*/, /\bread/i, /\bwrit/i];
-
-    expect(markers.filter((marker) => !marker.test(tip))).toEqual([]);
-  });
-
-  // Behaviour 9: what a break is, and that those with a background task running are not counted.
-  it('says what a break is in the working of the caption', () => {
-    const tip = historyLine(waitingWith([]), NOW)?.tip ?? '';
-    const markers = [/\breply\b/i, /\bprompt\b/i, /\bbackground task/i, /\bnot\b/i];
-
-    expect(markers.filter((marker) => !marker.test(tip))).toEqual([]);
   });
 
   // Behaviour 8, 9 and 11 and Failure 32: only a card that is waiting, warm and priced has the line.

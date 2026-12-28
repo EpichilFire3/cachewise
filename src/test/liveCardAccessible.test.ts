@@ -5,7 +5,8 @@ import { type ModePage, openMode, restoreStorage } from './displayModeRig';
 import { HOUR, humanPrompt, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { textIn, withoutPopovers } from './screens';
+import { popovers } from './screens';
+import { said } from './statementText';
 
 // Spec e6-live-card Behaviour 7 and 15 (ticket #81): a Live card in Accessible, mounted on the fake page of
 // displayModeRig.ts as accessibleMode.test.ts mounts one. The session waits since 10:50 UTC on a 1-hour window, its
@@ -91,13 +92,12 @@ describe('a Live card in Accessible', () => {
     expect(page.text().split('reply by 11:50 to stay warm').length - 1).toBe(1);
   });
 
-  // Read between the end of the sentence and the meter, so the wake cost's working further down is not taken for it.
-  it('prints the working of the cost after the sentence', async () => {
+  // Spec ui-declutter Behaviour 10 and Failure 4 (ticket #93): the figure is printed in full in place of a tooltip, and
+  // the fixture's price is confirmed, so one dollar figure is printed.
+  it('prints the cost of the sentence in full, with no tooltip on the card', async () => {
     const page = await openCard();
-    const shown = withoutPopovers(page.markup()).toLowerCase();
-    const end = shown.indexOf('from scratch');
-    const between = textIn(shown.slice(end < 0 ? shown.length : end, shown.indexOf('role="meter"')));
+    const cost = /after that the next message reads (.+?) from scratch/.exec(said(page.markup()))?.[1];
 
-    expect([/100,000/, /\boutput\b/, /\bwrit/].filter((fact) => !fact.test(between))).toEqual([]);
+    expect({ cost, tooltips: popovers(page.markup()) }).toEqual({ cost: '100,000 tokens (~$0.60)', tooltips: [] });
   });
 });

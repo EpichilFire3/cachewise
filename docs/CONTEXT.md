@@ -62,54 +62,68 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Plan usage.** How much of the subscription's session and weekly limits is used, and when each resets, as Claude Code's `/usage` command prints it. Read only when the person asks, never stored.
 
-**Policy.** A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
+**Policy.** The interface calls it an **option**. A rule for what happens to a cache timeline across gaps (for example: always the 5-minute window, always the 1-hour window, keep-warm pings). Replays compare policies.
 
 **Replay.** Re-pricing a set of past cache timelines as if a given policy had been in force.
 
 **Verdict.** One sentence that answers a screen's question from the loaded history and names how much history it rests on. It says what happened or what would have happened, never what will.
 
-**Tie.** Two policies whose costs over the loaded history differ by no more than 2% of what was actually paid. A verdict never names a winner inside a tie.
+**Tie.** The interface says "about the same". Two policies whose costs over the loaded history differ by no more than 2% of what was actually paid. A verdict never names a winner inside a tie.
 
 **Price file.** The dated, editable table of per-model prices and cache multipliers that every cost figure is computed from.
 
-**Cost statement.** How a cost is worded wherever it is shown: the tokens it prices first, then the dollars, as in "80,812 tokens (about $0.15 to $0.24 at API prices)". The token count covers exactly what the dollars price. A difference between two prices is worded the same way, with "more".
+**Cost statement.** How a cost is worded wherever it is shown: the tokens it prices first, rounded, then the estimate in dollars, as in "81K tokens (~$0.19)". The token count covers exactly what the dollars price. A difference is worded the same way, with "more" or "less". The exact count and the range are in the figure's tooltip, never in the statement.
 
-**At API prices.** What the same tokens would cost on Anthropic's pay-per-token API, from the price file. On a subscription it is not a bill; it is a yardstick for comparing one choice with another.
+**At API prices.** What the same tokens would cost on Anthropic's pay-per-token API, from the price file. On a subscription it is not a bill; it is a yardstick for comparing one choice with another. A screen says it once, in the line that links to the price table.
 
-**Working.** The inputs and arithmetic behind a figure: the token counts, prices and multipliers it was computed from. Every figure carries its working; where it shows depends on the display mode.
+**Cost breakdown.** The small table behind a card's cost: one row per case (reply now, reply late, switch model), with tokens and cost. It replaces the working, the per-figure arithmetic that used to sit in a popover.
 
-**Display mode.** How the interface presents the same information, chosen by one switch and kept per browser. **Regular** may carry information by icon, hover-revealed action, colour paired with a shape, and a popover holding a figure's working. **Accessible** carries the same information as visible text: icons with labels, actions always shown, colour cues with their word, working printed under its figure. Neither mode hides information the other shows.
+**Display mode.** How the interface presents the same information, chosen by one switch in Settings and kept per browser. **Regular** rounds figures and keeps the exact value and range in a tooltip, folds detail into disclosures, and may carry information by icon and motion. **Accessible** prints every figure in full, opens every disclosure, labels every icon, shows every action and has no motion. Neither mode hides information the other shows.
 
 **Demo data.** The made-up sample log folder committed with cachewise and opened by `--demo`. Its timestamps are moved to the present at startup and a ticker adds made-up requests while it runs, all in a temporary copy; it contains no real project, title or prompt, and it never reads the person's own logs.
 
 **Wake cost.** What the next request of a session has to carry: every input token of its last request, priced as a cache read while the cache is warm and as a cache write once it is cold. Worded as a cost statement.
 
-**Resume command.** The line that reopens a session in a terminal: `claude --resume <session id>`.
+**Reopen.** The control that takes a person back into a session, shaped by their **client**: the resume command for the terminal (`claude --resume <session id>`), a link for VS Code, the session's name to look up in the Claude app.
 
-**Mark.** What the person has set on a session in cachewise: a **name** of their own, a **pin**, a **drop**. Kept in cachewise's home folder, never in Claude Code's files.
+**Client.** Where a person uses Claude Code: Terminal, VS Code or the Claude app (desktop or phone). A session's log records the client it ran in.
 
-**Pin.** A mark that keeps a session off the Stale shelf and ahead of the others on Continue.
+**Mark.** What the person has set on a session in cachewise: a **name** of their own, a **pin**, an **archive**. Kept in cachewise's home folder, never in Claude Code's files.
 
-**Drop.** A mark that hides a session from Continue until it is undone. The session, its log and its row in All sessions stay.
+**Pin.** A mark that keeps a session out of the Idle group and ahead of the others on Continue.
 
-**Stale.** Said of a session whose own last request was 48 hours ago or more and which is not pinned. Not the same as cold, which happens when the cache window ends, minutes or an hour after the last request.
+**Archive.** A mark that hides a session from Continue until it is restored. The session, its log and its row in All sessions stay. Called drop before; stored data keeps that name.
 
-**Save.** What a session's model has already read, kept as a file on disk so a local model server can load it again instead of reading the conversation from the start. An idea only: cachewise makes no saves, and the one place it shows them is the concept walkthrough. A **quicksave** overwrites the last one, a **named save** is labelled by the person, and a **checkpoint before risk** is made just before something hard to undo.
+**Stale.** Said of a session whose own last request was 48 hours ago or more and which is not pinned. The interface calls it **Idle**. Not the same as cold, which happens when the cache window ends, minutes or an hour after the last request.
 
-**Hibernate.** Save a session, then free the memory it held. An idea only, shown in the concept walkthrough.
+**Save.** In the concept only: what a session's model has already read, kept as a snapshot so it can be loaded again instead of re-read. An idea only: cachewise makes no saves.
 
-**Fork from a save.** A second session started from a save, so both share what was read up to it. An idea only, shown in the concept walkthrough. Not a fork, which is a copy Claude Code makes.
+**Flush.** In the concept only: delete a cache before its window ends, to free the memory it holds. An idea only: no such control exists.
 
-**Concept walkthrough.** The screen that plays a simulation of saves for local models. Nothing in it is measured or running.
+**Keep warm.** In the concept only: send small requests (pings) while the person is away so the cache does not run out. What-if prices what pings would have cost; cachewise sends none.
 
-**Beat.** One step of the concept walkthrough, with its own caption and its own address.
+**Concept.** The screen that plays six scenes of a mock agent window, as if cache management were built into the agent. Nothing in it is measured or running.
+
+**Scene.** One of the concept's six flows, with its own title and address. A **step** is one captioned moment of a scene.
 
 **Return.** The human prompt that ends an away gap: the moment the person comes back to a waiting session.
 
-**Read from scratch.** How Home, the time-away slider and the first sentence of a Live card say, in plain words, what the next message after the cache went cold does to the conversation. The technical term is rewrite. Not "re-read", which is the cheap read of a warm cache.
+**Re-read.** On a session's page, also the noun for a request that did it, whatever its cause; a session's first request is not one. The interface's one word for what the next message after the cache went cold does to the conversation: the whole of it is read again at the cache write price. The stored term is rewrite. A warm cache is **reused**.
 
 **Just went cold.** Said of a session whose cache window ended 30 minutes ago or less and which has no subagent run still warm. Live keeps its card, in a group of that name, until the 30 minutes are over.
 
 **Fuse.** The thin line on a Live card that burns down to the moment a pending notification is sent: full at the session's last request, empty when it fires.
 
 **Connected.** What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Held in memory, so a restart waits for the next post.
+
+**Cache.** The model's short-term memory of a conversation, kept by the provider after each request so the next one does not read everything again. It lasts for its cache window.
+
+**Working, Warm, Cold.** The three states the interface gives a session's cache. **Working**: Claude is sending requests, so the cache is in use. **Warm**: Claude waits for the person and the window has not ended. **Cold**: the window has ended, so the next message re-reads the conversation.
+
+**Estimate.** A dollar figure as shown: the cost at the listed price, written with a tilde. Its range (when a price is unconfirmed) is in its tooltip.
+
+**Left behind.** Said of a cache at the last request of a finished conversation: a session that has ended, or the part of a conversation a compaction ended. Nobody reads it again, and it stays held for its whole window. Its size is the cached conversation at that request.
+
+**Stat tile.** A labelled figure drawn large: one label, one value, at most one line under it.
+
+**Late return.** The interface's words for a cold return: the person came back after the cache had timed out.

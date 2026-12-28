@@ -1,16 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RewriteCause } from '../core/rewrites';
-import { formatTime } from '../core/wording';
 import { HOUR, jsonl, loadFixture, removeTempDirs, T0, type Files } from './jsonl';
 import { textOf } from './liveFixtures';
 import { withOrigin } from './origins';
-import { MIN } from './replayFixtures';
 import { fiveCauses, noRewrites, oneRewrite, threeUnpriced } from './rewriteTotalsFixtures';
-import { popovers, sessionsMarkup } from './screens';
+import { hovers, popovers, sessionsMarkup } from './screens';
 
 // Spec m4 Behaviour 15 to 17, Failure 19 and 20 (totals) on the Sessions screen, through the
 // static-markup harness. A totals row is a <tr> whose text begins with its cause (ledger Ruling T1);
-// counts are matched as standalone numbers and tokens as grouped numbers (Ruling T2). TZ is pinned so
+// counts are matched as standalone numbers and tokens as rounded ones, "30k" being 30K in lower case. TZ is pinned so
 // no date or time in the markup depends on the machine (Ruling T7).
 
 beforeEach(() => {
@@ -81,27 +79,28 @@ function causeRow(markup: string, cause: RewriteCause): Row {
 const afterName = (markup: string, cause: RewriteCause): string => causeRow(markup, cause).text.slice(PLAIN_NAMES[cause].length);
 
 describe('project names', () => {
-  // Behaviour 11: two last folders "app" each carry the folder above; the full path is in the popover (Behaviour 16, ticket #49).
-  it('names the session rows work/app and oss/app, with the full working folders in hovers', async () => {
+  // Behaviour 11: two last folders "app" each carry the folder above. A tooltip exists only on a rounded figure
+  // (spec ui-declutter-and-cache-actions Behaviour 6), so none holds the full path.
+  it('names the session rows work/app and oss/app, with no working folder in a hover', async () => {
     const markup = await screenOf(fiveCauses);
 
     const rows = rowsOf(markup);
-    const tips = popovers(markup);
+    const tips = [...popovers(markup), ...hovers(markup)];
     expect({
       names: PROJECT_NAMES.map((name) => rows.some((r) => r.text.includes(name))),
-      paths: ['/home/a/work/app', '/home/a/oss/app'].map((path) => tips.some((tip) => tip.includes(path))),
+      paths: tips.filter((tip) => tip.includes('/home/a/')),
       folders: ['proj-a', 'proj-b'].map((folder) => markup.includes(folder)),
-    }).toEqual({ names: [true, true], paths: [true, true], folders: [false, false] });
+    }).toEqual({ names: [true, true], paths: [], folders: [false, false] });
   });
 });
 
 describe('totals table', () => {
   const rows: { cause: RewriteCause; count: RegExp; tokens: string }[] = [
-    { cause: 'compaction', count: /\b1\b/, tokens: '30,000' },
-    { cause: 'expiry', count: /\b1\b/, tokens: '30,000' },
-    { cause: 'model switch', count: /\b1\b/, tokens: '50,000' },
-    { cause: 'early prefix change', count: /\b1\b/, tokens: '100,000' },
-    { cause: 'unknown', count: /\b2\b/, tokens: '179,000' },
+    { cause: 'compaction', count: /\b1\b/, tokens: '30k' },
+    { cause: 'expiry', count: /\b1\b/, tokens: '30k' },
+    { cause: 'model switch', count: /\b1\b/, tokens: '50k' },
+    { cause: 'early prefix change', count: /\b1\b/, tokens: '100k' },
+    { cause: 'unknown', count: /\b2\b/, tokens: '179k' },
   ];
 
   it.each(rows)('shows the $cause row with its number and rewritten tokens', async ({ cause, count, tokens }) => {
@@ -123,8 +122,10 @@ describe('totals table', () => {
   // oneRewrite has a single unknown rewrite, so these four causes have none.
   const zeroRows: { cause: RewriteCause }[] = [{ cause: 'compaction' }, { cause: 'expiry' }, { cause: 'model switch' }, { cause: 'early prefix change' }];
 
+  // Spec ui-declutter-and-cache-actions Behaviour 3 words a cost under a cent "<$0.01" and gives nothing at all no form of
+  // its own, so that wording of the zero cost is let through (Ruling, #93 findings C).
   it.each(zeroRows)('shows the $cause row as zeros when it has no rewrite', async ({ cause }) => {
-    const text = afterName(await screenOf(oneRewrite), cause);
+    const text = afterName(await screenOf(oneRewrite), cause).replace('<$0.01', '');
 
     expect({ zero: /\b0\b/.test(text), otherDigit: /[1-9]/.test(text) }).toEqual({ zero: true, otherDigit: false });
   });
@@ -162,8 +163,9 @@ describe('totals table', () => {
     const last =sessionRows[sessionRows.length - 1];
     if (last === undefined) throw new Error('the screen has no session row');
     const text = textOf(markup.slice(last.index + last.markup.length));
-    const from = text.indexOf(textOf(formatTime(T0)).trim());
-    const to = text.indexOf(textOf(formatTime(T0 + HOUR + MIN)).trim());
+    // A clock time with a date reads "27 Dec 14:17" (spec ui-declutter-and-cache-actions Behaviour 4); T0 is 5 Dec 10:00 in UTC.
+    const from = text.indexOf('5 dec 10:00');
+    const to = text.indexOf('5 dec 11:01');
     expect({ from: from >= 0, to: to >= 0, fromFirst: from < to }).toEqual({ from: true, to: true, fromFirst: true });
   });
 

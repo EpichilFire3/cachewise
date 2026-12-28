@@ -2,8 +2,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type LiveCard as Card } from '../core/live';
 import { LiveCard } from '../ui/components/LiveCard';
-import { formatClock } from '../ui/lib/format';
-import { HOUR, humanPrompt, SEC, T0, type Usage } from './jsonl';
+import { humanPrompt, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { popovers, renderSeeded, withoutPopovers } from './screens';
@@ -11,9 +10,8 @@ import { attrOf, classesIn, declared, elementAt, inMedia, rules, unconditional, 
 
 // Spec Behaviour 12 to 16, Failure 32 and the inline-style constraint: each live card shows one meter
 // between its lead and its time row (spec L1 Behaviour 12), role "meter", minimum 0, maximum 100, value warmth x 100
-// rounded, label "cache warmth", its length as one inline custom property, a hover "<n>% of the
-// <window> window left; expires at <clock time>" in the countdown hover's clock format (formatClock,
-// Ruling 10); an empty track with value 0 and no fill (Ruling 9) on a cold or expired card; subagent
+// rounded, label "cache warmth", its length as one inline custom property, a value text "<n>% of the
+// <window> window left; expires at <HH:MM>"; an empty track with value 0 and no fill (Ruling 9) on a cold or expired card; subagent
 // run lines carry no meter. The meter's rules in the theme's stylesheet glide its length over one
 // second, not under prefers-reduced-motion: reduce, and lay the heat ramp along the track (Ruling 11).
 // The card's last request is at T0; a 5-minute write expires at T0 + 5 min, a 1-hour write at T0 + 1 h.
@@ -114,17 +112,22 @@ describe('warmth meter markup', () => {
     expect(attrOf(meter, 'aria-valuenow')).toBe(value);
   });
 
-  const windows: { window: string; usage: Usage; now: number; expiry: number }[] = [
-    { window: '5-minute', usage: WAKE_5M, now: T0 + 150 * SEC, expiry: T0 + 5 * MIN },
-    { window: '1-hour', usage: WAKE_1H, now: T0 + 30 * MIN, expiry: T0 + HOUR },
+  // T0 is 10:00 UTC.
+  const windows: { window: string; usage: Usage; now: number; clock: string }[] = [
+    { window: '5-minute', usage: WAKE_5M, now: T0 + 150 * SEC, clock: '10:05' },
+    { window: '1-hour', usage: WAKE_1H, now: T0 + 30 * MIN, clock: '11:00' },
   ];
 
-  it.each(windows)('states the percent, the $window window and the expiry clock time in the meter hover', ({ window, usage, now, expiry }) => {
+  // Spec ui-declutter Behaviour 6 (ticket #93): a tooltip exists only on a rounded figure, so the meter has none; its
+  // reading, with the clock time as HH:MM (Behaviour 4), is its value text.
+  it.each(windows)('states the percent, the $window window and the expiry clock time in the meter value text and in no tooltip', ({ window, usage, now, clock }) => {
     const markup = render(cardOf('end_turn', usage, now), now);
 
-    // Behaviour 16 (ticket #49): in Regular the meter's hover is a popover.
-    const reading = `50% of the ${window} window left; expires at ${formatClock(expiry)}`;
-    expect(popovers(markup).filter((text) => text.includes(reading))).toHaveLength(1);
+    const reading = new RegExp(`50% of the ${window} window left; expires at ${clock}(?!:?\\d)`);
+    expect({
+      value: reading.test(attrOf(meterOf(markup), 'aria-valuetext') ?? ''),
+      tooltips: popovers(markup).filter((text) => text.includes('window left')),
+    }).toEqual({ value: true, tooltips: [] });
   });
 
   // Failure 32: a cold card, and a card whose expiry passed after it was built (the clock ticked on).

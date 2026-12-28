@@ -42,15 +42,15 @@ describe('layout on a narrow screen', () => {
   });
 
   const dots: AxisDot[] = [
-    { key: 'd1', minutes: 10, kind: 'cold', name: 'cold return', tip: 'a' },
-    { key: 'd2', minutes: 20, kind: 'busy', name: 'busy break', tip: 'b' },
+    { key: 'd1', minutes: 10, kind: 'cold', name: 'cold return', facts: 'e' },
+    { key: 'd2', minutes: 20, kind: 'busy', name: 'busy break', facts: 'f' },
   ];
 
   it.each([
     { name: 'break dots', chart: createElement(BreakDots, { title: 'Breaks', dots, busyCold: 0 }) },
     {
       name: 'zone strip',
-      chart: createElement(ZoneStrip, { title: 'Zones', zones: [{ key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 480, tip: 'c', text: 'd' }], dots, busyCold: 0 }),
+      chart: createElement(ZoneStrip, { title: 'Zones', zones: [{ key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 480, cost: 'c', text: 'd' }], dots, busyCold: 0 }),
     },
   ])('fits the $name to its panel, with no sideways scroll, no least width and no scaled text', ({ chart }) => {
     const markup = renderToStaticMarkup(chart);

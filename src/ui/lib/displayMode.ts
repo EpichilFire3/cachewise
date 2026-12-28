@@ -37,5 +37,5 @@ function subscribe(onChange: () => void): () => void {
 
 const getSnapshot = (): DisplayMode => (mode ??= readStored());
 
-/** The display mode: Regular, or Accessible, which prints every working, label and word that Regular leaves to a popover, an icon or a colour. */
+/** The display mode: Regular, or Accessible, which prints every figure in full and every label and word that Regular leaves to a popover, an icon or a colour. */
 export const useDisplayMode = (): DisplayMode => useSyncExternalStore(subscribe, getSnapshot, () => 'regular');
