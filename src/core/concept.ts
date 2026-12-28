@@ -246,10 +246,13 @@ export function stageAt(id: SceneId, elapsed: number): Stage {
   const share = Math.min(1, Math.max(0, (elapsed - step.start) / (step.end - step.start)));
   const runs = ([from, to]: [number, number]): number => Math.round(from + (to - from) * share);
   const left = data.countdown ? runs(data.countdown) : data.props.status.left;
+  const pointer = data.press ? { target: data.press, reach: Math.min(1, share / REACH_BY), isPressed: share >= PRESS_AT } : null;
   return {
     ...data.props,
+    // The mode selector answers the press itself; every other button's result is the next step.
+    mode: pointer?.target === 'auto' && pointer.isPressed ? 'Auto' : data.props.mode,
     quota: data.quota ? runs(data.quota) : data.props.quota,
     status: { ...data.props.status, left, countdown: left === null ? null : formatCountdown(left) },
-    pointer: data.press ? { target: data.press, reach: Math.min(1, share / REACH_BY), isPressed: share >= PRESS_AT } : null,
+    pointer,
   };
 }
