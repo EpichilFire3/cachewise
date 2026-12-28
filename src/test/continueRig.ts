@@ -10,8 +10,9 @@ import { liveResponse } from './shellFixtures';
 
 // The Continue screen mounted on the fake page of displayModeRig.ts beside the live stream hook, as the app
 // runs them, and worked as a person does. Faked at their boundaries: the clock, the clipboard, the server's
-// answer to GET /api/continue (every other request is refused) and the live event stream. The caller closes
-// its pages, then calls restoreStorage, unstubs the globals and restores real timers in its own afterEach.
+// answers to GET /api/continue and GET /api/live (every other request is refused) and the live event stream.
+// The live answer has landed when openContinue returns: a snapshot is merged only into one that has. The caller
+// closes its pages, then calls restoreStorage, unstubs the globals and restores real timers in its own afterEach.
 
 export interface ContinuePage {
   root: FakeElement;
@@ -81,8 +82,8 @@ function pathOf(input: unknown): string {
 
 /** The snapshot a 'live' event carries: a live response without its three snippets. */
 function snapshotOf(cards: LiveCard[]): string {
-  const { logDir, found, settings, receipts } = liveResponse(cards);
-  return JSON.stringify({ logDir, found, now: NOW, cards, settings, receipts });
+  const { logDir, found, justCold, settings, receipts } = liveResponse(cards);
+  return JSON.stringify({ logDir, found, now: NOW, cards, justCold, settings, receipts });
 }
 
 /** What the server answers until `serve` is called: the sessions, that no logs were found, or a server error. */
@@ -98,7 +99,8 @@ export async function openContinue(
   mode: 'regular' | 'accessible' = 'regular',
   first: FirstAnswer = 'sessions',
 ): Promise<ContinuePage> {
-  const server = { sessions, kind: first, asked: 0 };
+  // `live` holds the cards of the last snapshot pushed, so a refetch of the live state agrees with the stream.
+  const server: { sessions: ContinueSession[]; kind: FirstAnswer; asked: number; live: LiveCard[] } = { sessions, kind: first, asked: 0, live: [] };
   const streams: EventTarget[] = [];
   const screen: { show: (open: boolean) => void } = { show: () => undefined };
   const cache: { clear: () => void } = { clear: () => undefined };
@@ -111,6 +113,7 @@ export async function openContinue(
     vi.stubGlobal('EventSource', FakeStream);
     vi.stubGlobal('fetch', (input: unknown) => {
       const path = pathOf(input);
+      if (path === '/api/live') return Promise.resolve(Response.json({ ...liveResponse(server.live), now: Date.now() }));
       if (path !== '/api/continue') return Promise.reject(new Error(`unhandled request: ${path}`));
       server.asked += 1;
       return Promise.resolve(answerOf(server.kind, server.sessions));
@@ -149,6 +152,7 @@ export async function openContinue(
     push: async (cards) => {
       const stream = streams[0];
       if (stream === undefined) throw new Error('no live event stream is open');
+      server.live = cards;
       stream.dispatchEvent(new MessageEvent('live', { data: snapshotOf(cards) }));
       await drain();
     },

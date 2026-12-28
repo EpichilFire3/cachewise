@@ -35,10 +35,10 @@ export function NameField({ session, onClose }: { session: ContinueSession; onCl
           }}
         />
       </label>{' '}
-      <button type="button" disabled={isPending} onClick={save}>
+      <button type="button" className="primary" disabled={isPending} onClick={save}>
         Save
       </button>{' '}
-      <button type="button" onClick={onClose}>
+      <button type="button" className="quiet" onClick={onClose}>
         Cancel
       </button>
       {error && (

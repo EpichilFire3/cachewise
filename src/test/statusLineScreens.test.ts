@@ -120,14 +120,14 @@ describe('Settings status line snippet', () => {
     expect(settingsMarkup(NO_RECEIPTS)).toContain(STATUS_LINE_MARKER);
   });
 
-  // Behaviour 34: "Claude Code 2.1.251 or later (miss causes 2.1.260 or later); main conversation only; checked in
-  // the terminal CLI, and the VS Code extension's panel has not been checked; ... pasting this replaces one already
-  // there." Markers the spec names, matched in lower case.
+  // Behaviour 34: "Claude Code 2.1.251 or later (miss causes 2.1.260 or later); main conversation only; ... the VS Code
+  // extension's panel has not been checked; ... pasting this replaces one already there." Markers the spec names,
+  // matched in lower case. Behaviour 34's "checked in the terminal CLI" is not read: by Behaviour 44, apart from the
+  // client choice's "Terminal" label and the Terminal form of Reopen, no screen's text contains the word terminal.
   const caveats: { caveat: string }[] = [
     { caveat: '2.1.251' },
     { caveat: '2.1.260' },
     { caveat: 'main conversation only' },
-    { caveat: 'terminal cli' },
     { caveat: 'vs code' },
     { caveat: 'replace' },
   ];

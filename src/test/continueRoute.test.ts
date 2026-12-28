@@ -9,8 +9,8 @@ import { liveResponse } from './shellFixtures';
 import { attrOf, elementAt } from './theme';
 import { sessionsResponse } from './themeScreens';
 
-// Ticket #75, spec e5-continue-screen Behaviour 1 ("Continue opens `#/continue`") and 2 ("The table's screen is
-// titled All sessions, in its heading and in the browser tab, and links back to Continue"). The rail's own link
+// Ticket #75, spec e5-continue-screen Behaviour 1 ("Continue opens `#/continue`") and 2 (the table links back to
+// Continue), and spec L1 Behaviour 45 (All sessions is a tab of the Continue screen). The rail's own link
 // to Continue is on every screen, so the link back is looked for in the main column, <main>. The rail's order,
 // its current link and the tab titles are in shellMarkup.test.ts and routeCodec.test.ts.
 
@@ -45,11 +45,20 @@ describe('the Continue route', () => {
 });
 
 describe('the All sessions route', () => {
-  it('heads the table All sessions', () => {
+  // Spec L1 Behaviour 45: "Given the All sessions address, when it is opened, then the Continue screen is shown with the All sessions tab selected."
+  it('shows the Continue screen with the All sessions tab selected', () => {
     const main = mainOf({ name: 'sessions' });
 
     const headings = [...main.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => textOf(m[1] ?? '').trim());
-    expect({ headings, table: main.includes('<table') }).toEqual({ headings: ['all sessions'], table: true });
+    const tabs = [...main.matchAll(/<(\w+)\b[^>]*\srole="tab"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({ name: textOf(m[2] ?? '').trim(), selected: attrOf(m[0], 'aria-selected') }));
+    expect({ headings, tabs, table: main.includes('<table') }).toEqual({
+      headings: ['continue'],
+      tabs: [
+        { name: 'pick up', selected: 'false' },
+        { name: 'all sessions', selected: 'true' },
+      ],
+      table: true,
+    });
   });
 
   it('links back to Continue from the main column', () => {

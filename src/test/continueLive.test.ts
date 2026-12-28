@@ -7,6 +7,7 @@ import { restoreStorage } from './displayModeRig';
 import { HOUR } from './jsonl';
 import { MIN } from './replayFixtures';
 import { live } from './shellFixtures';
+import { said } from './statementText';
 
 // Ticket #75, spec e5-continue-screen Behaviour 30 and Data flow, A session moves while Continue is open: the live
 // state shows a last request the browser has not seen, and it fetches the cards again, once for that change. A live
@@ -33,7 +34,8 @@ const liveAt = (lastTs: number, id = ID, title = 'Lens study'): LiveCard => ({ .
 /** The session after a new request at NOW. */
 const MOVED: ContinueSession = { ...COLD, lastTs: NOW, expiresAt: NOW + HOUR };
 
-const isWarm = (page: ContinuePage): boolean => page.text().includes('still warm: waking it now re-reads');
+/** Spec L1 Behaviour 47: the large figure of a Warm card, "Reuses <T> tokens". */
+const isWarm = (page: ContinuePage): boolean => said(page.markup()).includes('reuses 500k tokens');
 
 describe('a live update', () => {
   it('brings a new last request to the card with one fetch', async () => {

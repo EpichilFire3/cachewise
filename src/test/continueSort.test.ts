@@ -44,7 +44,7 @@ describe('sorting', () => {
   });
 
   const choices: { label: string; expected: string[] }[] = [
-    { label: 'Wake cost', expected: ['bravo', 'alpha', 'charlie', 'delta'] },
+    { label: 'Re-read cost', expected: ['bravo', 'alpha', 'charlie', 'delta'] },
     { label: 'Context size', expected: ['delta', 'alpha', 'bravo', 'charlie'] },
   ];
 
