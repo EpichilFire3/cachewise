@@ -25,10 +25,14 @@ async function pageOf(files: Files): Promise<string> {
   return detailMarkup(loaded, onlyId(loaded), SCREEN_NOW);
 }
 
+const headingsOf = (markup: string): RegExpMatchArray[] => [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)];
+
+const isRewritesHeading = (heading: RegExpMatchArray): boolean => textOf(heading[2] ?? '').trim().startsWith('rewrites');
+
 /** The text of the Rewrites list: from its heading to the next heading. */
 function rewritesSection(markup: string): string {
-  const headings = [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)];
-  const at = headings.findIndex((m) => textOf(m[2] ?? '').trim().startsWith('rewrites'));
+  const headings = headingsOf(markup);
+  const at = headings.findIndex(isRewritesHeading);
   const start = headings[at]?.index;
   if (start === undefined) throw new Error('the page has no Rewrites heading');
   return textOf(markup.slice(start, headings[at + 1]?.index ?? markup.length));
@@ -122,10 +126,14 @@ describe('requests table', () => {
 });
 
 describe('no rewrites', () => {
-  it('says no rewrites in this session when it has none', async () => {
-    const markup = await pageOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { read: 100_000 })));
+  // Ticket #94, Behaviour 20: "A panel with nothing to show is not drawn." The page with a rewrite shows
+  // that the same reader does find the panel.
+  it('draws no Rewrites panel when the session has no rewrite', async () => {
+    const quiet = await pageOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }), requestLine('msg_2', T0 + MIN, { read: 100_000 })));
+    const rewriting = await pageOf(oneRewrite);
 
-    expect(textOf(markup)).toContain('no rewrites in this session.');
+    const drawn = (markup: string): boolean => headingsOf(markup).some(isRewritesHeading);
+    expect({ rewriting: drawn(rewriting), quiet: drawn(quiet) }).toEqual({ rewriting: true, quiet: false });
   });
 
   it('does not say no rewrites when the session has one', async () => {

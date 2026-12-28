@@ -1,16 +1,17 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../ui/Shell';
+import { routeFragment } from '../ui/lib/route';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW as SHELL_NOW } from './shellFixtures';
-import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
-import { buttonInCell, detailMarkup, sessionsMarkup } from './themeScreens';
+import { attrOf, declared, elementOf, firstOpenTag, openAncestors, rules, rulesCovering, words, type El, type Rule } from './theme';
+import { detailMarkup, sessionsMarkup, view } from './themeScreens';
 
 // Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
 // link that is not in the rail takes the accent colour, the not-found page's "Go to Home" link among
-// them; a session name drawn as a button is left-aligned. Ticket #48 (ui-revision Behaviour 7 and 10)
-// supersedes the rest: a figure cell does not wrap, and Back to Sessions is a link.
+// them; a session name is left-aligned, and since ticket #94 it is a link. Ticket #48 (ui-revision
+// Behaviour 7 and 10) supersedes the rest: a figure cell does not wrap, and Back to Sessions is a link.
 // The theme's stylesheet is read as text and matched against the markup the screens render.
 
 afterEach(() => {
@@ -59,11 +60,39 @@ describe('links', () => {
   });
 });
 
-describe('session names', () => {
-  it('left-aligns a session name button in the Sessions table', () => {
-    const aligns = declared(rulesCovering(buttonInCell(sessionsMarkup(), 'td')), ['text-align']);
+/**
+ * The text-align values in force on the last element of a chain of open tags: those of the nearest
+ * element a rule gives one, else the initial value, start. A selector counts only when every class it
+ * names is on one of those elements.
+ */
+function alignmentOf(chain: El[]): string[] {
+  const present = new Set(chain.flatMap((el) => el.classes));
+  const reachable = rules.map((rule) => ({
+    ...rule,
+    selectors: rule.selectors.filter((s) => [...s.replace(/:not\([^)]*\)/g, '').matchAll(/\.([\w-]+)/g)].every((m) => present.has(m[1] ?? ''))),
+  }));
+  for (const el of [...chain].reverse()) {
+    const own = declared(rulesCovering(el, undefined, undefined, reachable), ['text-align']).filter((v) => v !== 'inherit' && v !== 'unset');
+    if (own.length > 0) return own;
+  }
+  return ['start'];
+}
 
-    expect({ left: aligns.some((v) => v === 'left' || v === 'start'), aligns }).toMatchObject({ left: true });
+describe('session names', () => {
+  // Ticket #94, Behaviour 13: "Anything that navigates is a link with an address."
+  it('left-aligns the session name link in the Sessions table', () => {
+    const markup = sessionsMarkup();
+    const address = routeFragment({ name: 'session', id: view.id });
+    const link = [...markup.matchAll(/<a\b[^>]*>/g)].find((m) => attrOf(m[0], 'href') === address);
+    const open = openAncestors(markup, link?.index ?? 0);
+    const inCell = open.some((el) => el.tag === 'td');
+    const aligns = alignmentOf([...open, elementOf(link?.[0] ?? '')]);
+
+    expect({ link: link !== undefined, inCell, left: aligns.every((v) => v === 'left' || v === 'start'), aligns }).toMatchObject({
+      link: true,
+      inCell: true,
+      left: true,
+    });
   });
 });
 

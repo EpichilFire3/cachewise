@@ -144,7 +144,7 @@ function copyButton(page: ModePage, text: string): FakeElement {
 }
 
 /** The texts under the node that are seen or read aloud: text clipped for screen readers counts, undrawn text does not. */
-function textsIn(node: FakeNode): string[] {
+export function textsIn(node: FakeNode): string[] {
   if (node.nodeType === 3) return [node.nodeValue ?? ''];
   if (node instanceof FakeElement) {
     const covering = rulesCovering(elOf(node));

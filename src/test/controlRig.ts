@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../ui/components/Icon';
 import { Shell } from '../ui/Shell';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
-import { bothSheets, type El, elementAt, elementWithValues, openAncestors, resolve, splitTop } from './theme';
+import { bothSheets, type El, elementAt, elementWithValues, heavier, openAncestors, resolve, splitTop, weightOf } from './theme';
 import { selects } from './timeAxisRig';
 
 // What the two stylesheets give an element of rendered markup at a window width, and in a state: hovered, pressed,
@@ -75,17 +75,6 @@ function inState(selector: string, state: State | undefined, isBefore: boolean):
     .join(' ');
 }
 
-/** The weight a browser gives the selector: ids, then classes, attributes and states, then tags. */
-function weightOf(selector: string): number {
-  const counted = selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, '').replace(/:(?:is|not|has)\(((?:[^()]|\([^()]*\))*)\)/g, (_m, inner: string) => splitTop(inner, ',')[0] ?? '');
-  const attributes = counted.match(/\[[^\]]*\]/g) ?? [];
-  const rest = counted.replace(/\[[^\]]*\]/g, '');
-  const ids = rest.match(/#[\w-]+/g) ?? [];
-  const classes = rest.match(/[.:][\w-]+/g) ?? [];
-  const tags = rest.match(/(?:^|[\s>+~])[a-z][\w-]*/gi) ?? [];
-  return ids.length * 10_000 + (attributes.length + classes.length) * 100 + tags.length;
-}
-
 /**
  * The declarations that reach the last element of the chain, the winning ones last; an empty chain is the document's
  * root. With a state, only those the state brings; with `wanted`, only the properties it accepts; with `isBefore`,
@@ -94,17 +83,17 @@ function weightOf(selector: string): number {
 export function declarationsAt(chain: El[], width = WIDE, state?: State, wanted: (prop: string) => boolean = () => true, isBefore = false): [string, string][] {
   return bothSheets
     .map(({ selectors, media, decls }) => ({ selectors, media, decls: decls.filter(([prop]) => wanted(prop)) }))
-    .map((rule, order) => {
+    .flatMap((rule, order) => {
       const weights = rule.decls.length > 0 && holdsAt(rule.media, width)
         ? rule.selectors.flatMap((selector) => {
             const read = inState(selector, state, isBefore);
             return read !== null && selects(read, [ROOT, ...chain]) ? [weightOf(read)] : [];
           })
         : [];
-      return { weight: Math.max(-1, ...weights), order, decls: rule.decls };
+      const weight = weights.sort(heavier).at(-1);
+      return weight === undefined ? [] : [{ weight, order, decls: rule.decls }];
     })
-    .filter(({ weight }) => weight >= 0)
-    .sort((a, b) => a.weight - b.weight || a.order - b.order)
+    .sort((a, b) => heavier(a.weight, b.weight) || a.order - b.order)
     .flatMap(({ decls }) => decls);
 }
 

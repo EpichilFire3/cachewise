@@ -3,7 +3,7 @@ import { clipboardRefuses, clipboardTakes, noClipboard } from './continueRig';
 import { elOf, norm, settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
 import { elementsIn, FakeElement, type FakeNode } from './fakePage';
-import { type CodeTabName, HOOK_SNIPPET, openSetup, POWERSHELL_SNIPPET, type SetupPage, snippetElement, STATUS_LINE_SNIPPET } from './setupRig';
+import { type CodeTabName, HOOK_SNIPPET, openSetup, POWERSHELL_SNIPPET, type SetupPage, snippetElement, STATUS_LINE_SNIPPET, textsIn } from './setupRig';
 import { bothSheets, declared, type El, type Rule, rulesCovering } from './theme';
 
 // Ticket #94, spec L1 Behaviour 16 and 17 and Failure 3: a snippet on Home and on Settings is shown whole under its
@@ -70,16 +70,6 @@ function codeBlockOf({ page }: SetupPage, text: string): FakeElement {
   throw new Error('no code block holds the snippet and its copy button');
 }
 
-/** The text under the node, without what is not drawn. */
-function seenText(node: FakeNode): string {
-  if (node.nodeType === 3) return node.nodeValue ?? '';
-  if (node instanceof FakeElement) {
-    const covering = rulesCovering(elOf(node));
-    if (node.hasAttribute('hidden') || declared(covering, ['display']).includes('none') || declared(covering, ['visibility']).includes('hidden')) return '';
-  }
-  return node.childNodes.map(seenText).join(' ');
-}
-
 describe('a snippet', () => {
   // Behaviour 17: a text with both variants has a tab for each.
   it.each(SNIPPETS)('shows the $what snippet whole on $screen', async ({ screen, tab, text }) => {
@@ -138,7 +128,7 @@ describe('a browser that refuses the clipboard', () => {
     setUp();
     const page = await opened(screen);
     await page.tab('macos / linux');
-    const saysByHand = (): boolean => /\bby hand\b/.test(norm(seenText(codeBlockOf(page, HOOK_SNIPPET))));
+    const saysByHand = (): boolean => /\bby hand\b/.test(norm(textsIn(codeBlockOf(page, HOOK_SNIPPET)).join(' ')));
     const before = { selected: page.selected(), saysByHand: saysByHand() };
 
     await page.copy(HOOK_SNIPPET);

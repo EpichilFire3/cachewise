@@ -11,7 +11,7 @@ import { off, still } from './motionRig';
 import { MIN } from './replayFixtures';
 import { liveResponse, WAITING } from './shellFixtures';
 import { selects } from './timeAxisRig';
-import { type El, elementWithValues, openAncestors, readRepoFile, type Rule, rulesOf, splitTop, withoutComments, words } from './theme';
+import { type El, elementWithValues, heavier, openAncestors, readRepoFile, type Rule, rulesOf, type Weight, weightOf, withoutComments, words } from './theme';
 
 // Spec e6-live-card Behaviour 14, 21 to 23 (ticket #82): Live mounted on the fake page of displayModeRig.ts with the
 // clock and the timers faked, so the tab's one-second tick runs; the live state is seeded and no server answers.
@@ -88,40 +88,6 @@ function sheet(relative: string): Rule[] {
 }
 
 const SHEETS = [...sheet('../ui/styles.css'), ...sheet('../ui/shell.css')];
-
-type Weight = [number, number, number];
-
-const FUNCTIONAL = /:(where|is|not)\(((?:[^()]|\([^()]*\))*)\)/g;
-
-const heavier = (a: Weight, b: Weight): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-
-/** The specificity of a selector as ids, classes with attributes and pseudo-classes, and tags with pseudo-elements. */
-function weightOf(selector: string): Weight {
-  let ids = 0;
-  let classes = 0;
-  let tags = 0;
-  const rest = selector.replace(FUNCTIONAL, (_match, name: string, args: string) => {
-    if (name !== 'where') {
-      const widest: Weight = splitTop(args, ',').map(weightOf).sort(heavier).at(-1) ?? [0, 0, 0];
-      ids += widest[0];
-      classes += widest[1];
-      tags += widest[2];
-    }
-    return '';
-  });
-  const count = (text: string, pattern: RegExp): number => (text.match(pattern) ?? []).length;
-  const noAttrs = rest.replace(/\[[^\]]*\]/g, '');
-  const noElements = noAttrs.replace(/::[\w-]+(\([^)]*\))?/g, '');
-  const noPseudo = noElements.replace(/:[\w-]+(\([^)]*\))?/g, '');
-  ids += count(noPseudo, /#[\w-]+/g);
-  classes += count(rest, /\[[^\]]*\]/g) + count(noElements, /:[\w-]+(\([^)]*\))?/g) + count(noPseudo, /\.[\w-]+/g);
-  tags += count(noAttrs, /::[\w-]+/g);
-  tags += noPseudo
-    .replace(/[#.][\w-]+/g, '')
-    .split(/[\s>+~]+/)
-    .filter((part) => /^[a-zA-Z]/.test(part)).length;
-  return [ids, classes, tags];
-}
 
 function mediaApplies(media: string | null, reduced: boolean): boolean {
   if (media === null) return true;
