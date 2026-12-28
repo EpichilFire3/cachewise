@@ -7,12 +7,13 @@ import type { LiveResponse } from '../server/liveRoutes';
 import type { WindowsStatus } from '../server/windowsNotify';
 import { LiveSettings } from '../ui/screens/LiveSettings';
 import { compaction, fixtureDirs, getJson, jsonl, loadFixture, SEC, T0, type Files } from './jsonl';
-import { closeRigs, fakeNotification, liveOf, sendJson, startRig, stopRig, textOf, type LiveRig } from './liveFixtures';
+import { closeRigs, fakeNotification, liveOf, sendJson, startRig, stopRig, type LiveRig } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { noRewrites, requestLine, SWITCHED_MODEL } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { switchLabelled } from './settingRows';
 import { liveResponse, NOW } from './shellFixtures';
+import { said } from './statementText';
 import { runPaths } from './titles';
 
 // Ticket #39 AC8 and AC9: Settings gains a switch for rewrite alerts, on by default, kept in the settings file and
@@ -156,6 +157,6 @@ describe('Settings screen', () => {
   it('says under the switch when an alert comes', () => {
     fakeNotification('granted');
 
-    expect(textOf(settingsMarkup(true))).toContain('when 20k tokens or more are re-read for a reason other than time.');
+    expect(said(settingsMarkup(true))).toContain('when 20k tokens or more are re-read for a reason other than time.');
   });
 });

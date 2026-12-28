@@ -245,21 +245,28 @@ describe('the rewrite alert lines', () => {
     old: OLD_TERMS.filter((term) => text.includes(term)),
   });
 
-  it.each(MODES)('say in Settings when an alert comes and use no old term in $mode', async ({ mode }) => {
+  // The help line is read as printed, popovers left out: the count is rounded in Regular, with the exact count in
+  // its tooltip, and printed exact in Accessible (spec ui-declutter-and-cache-actions, Data flow "A cost" step 4).
+  const HELP: { mode: Mode; help: string }[] = [
+    { mode: 'regular', help: 'when 20k tokens or more are re-read for a reason other than time.' },
+    { mode: 'accessible', help: 'when 20,000 tokens or more are re-read for a reason other than time.' },
+  ];
+
+  it.each(HELP)('say in Settings when an alert comes and use no old term in $mode', async ({ mode, help }) => {
     fakeNotification('granted');
     const status: WindowsStatus = { available: true, hasEntry: false, hasIcon: false, entry: 'HKCU:\\Software\\Example\\entry-qx7', iconPath: null, removeCommand: 'Remove-Both-qx7' };
 
-    const text = await inMode(
+    const markup = await inMode(
       mode,
       async () => createElement((await import('../ui/screens/LiveSettings')).LiveSettings),
-      (page) => textOf(page.markup()),
+      (page) => page.markup(),
       [
         [['live'], liveResponse([])],
         [['live', 'windows'], status],
       ],
     );
 
-    expect({ help: text.includes('when 20k tokens or more are re-read for a reason other than time.'), old: namesIn(text).old }).toEqual({ help: true, old: [] });
+    expect({ help: said(markup).includes(help), old: namesIn(textOf(markup)).old }).toEqual({ help: true, old: [] });
   });
 
   // The Guide keeps the terms elsewhere: beside the plain names in the glossary, and "model switch" in what it says

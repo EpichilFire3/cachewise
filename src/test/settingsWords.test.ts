@@ -30,10 +30,8 @@ const countWords = (text: string): number => text.split(/\s+/).filter((part) => 
 const setupMarkup = (live: LiveResponse): string => renderSeeded([[['live'], live]], createElement(Setup), NOW);
 
 describe('the words of Settings in the demo', () => {
-  /** Settings over what the demo's own server answers; the clock stands still at its start, as in demoMode.test.ts. */
-  async function demoSettings(): Promise<string> {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const start = Date.now();
+  /** Settings over what the demo's own server answers, the demo starting and the screen drawn at `start`. */
+  async function demoSettings(start: number): Promise<string> {
     const { app } = await demoApp(start);
     const live = await liveOf(app);
     const settings = await getJson<SettingsResponse>(app, '/api/settings');
@@ -50,7 +48,9 @@ describe('the words of Settings in the demo', () => {
   }
 
   it('are at most 300', async () => {
-    const markup = visibleMarkup(await demoSettings());
+    // The clock stands still at the demo's start, as in demoMode.test.ts.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const markup = visibleMarkup(await demoSettings(Date.now()));
 
     expect({ sections: sectionHeadings(markup).length, atMost300: countWords(textIn(markup)) <= 300 }).toEqual({ sections: 5, atMost300: true });
   });
