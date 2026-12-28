@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Route } from '../ui/lib/route';
 import { beyondFigure, triggersIn, workingsIn } from './chartTipsRig';
+import { holdFrames } from './conceptRig';
 import { norm } from './detailsRig';
 import { type ModePage, openMode, restoreStorage } from './displayModeRig';
 import { elementsIn, FakeElement, type FakeNode } from './fakePage';
@@ -60,6 +61,8 @@ describe('every tooltip in Regular', () => {
   it(
     'holds at most 12 words, and only an exact count and a range, on the concept',
     async () => {
+      // The player plays on open (ticket #102, Behaviour 73), so it asks for a frame as it mounts.
+      holdFrames();
       const page = await openScreen(() => ({ name: 'concept' }));
 
       const tips = await workingsIn(page.root);

@@ -2,10 +2,12 @@ import type { QueryKey } from '@tanstack/react-query';
 import type { Hono } from 'hono';
 import { createElement, type ReactElement, useState } from 'react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SCENE_IDS } from '../core/concept';
 import type { ReplayResponse, SessionDetailResponse, SessionsResponse, SettingsResponse } from '../server/app';
 import type { WindowsStatus } from '../server/windowsNotify';
 import type { Route } from '../ui/lib/route';
 import type { Mode } from './chartTipsRig';
+import { holdFrames } from './conceptRig';
 import { closeDemos, demoApp } from './demoRig';
 import { settle } from './detailsRig';
 import { type ModePage, openMode, restoreStorage } from './displayModeRig';
@@ -80,7 +82,7 @@ async function demoPages(app: Hono): Promise<{ screens: Screen[]; data: [QueryKe
       { name: 'Settings', route: { name: 'settings' } },
       { name: 'Guide', route: { name: 'guide' } },
       { name: 'Concept', route: { name: 'concept' } },
-      { name: 'Concept, the Continue screen', route: { name: 'concept', beat: 'continue' } },
+      ...SCENE_IDS.map((scene): Screen => ({ name: `Concept, ${scene}`, route: { name: 'concept', scene } })),
       { name: 'Not found', route: { name: 'notFound' } },
     ],
     data: [
@@ -104,6 +106,8 @@ async function showAll(page: ModePage): Promise<void> {
 async function scan(mode: Mode, screens: Screen[], data: [QueryKey, unknown][], now: number): Promise<Found[]> {
   const address: { set: (route: Route) => void } = { set: () => undefined };
   fakeNotification('granted');
+  // The concept plays on open (ticket #102, Behaviour 73), so it asks for a frame as it mounts.
+  holdFrames();
   const page = await openMode(
     { kind: 'working', mode },
     async () => {

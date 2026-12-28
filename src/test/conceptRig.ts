@@ -1,73 +1,67 @@
 import { createElement, Fragment, type ReactElement, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { vi } from 'vitest';
-import { type BeatId, STILLS } from '../core/concept';
+import { momentAt, type SceneId, SCENES, type Stage, stageAt, STILLS } from '../core/concept';
+import { SceneStage } from '../ui/components/SceneStage';
 import type { Route } from '../ui/lib/route';
 import { settle } from './detailsRig';
 import { type ModePage, openMode, type StorageSetup } from './displayModeRig';
-import { clickOn, elementsIn, type FakeElement, focusOnto } from './fakePage';
-import { textIn } from './screens';
+import { clickOn, elementsIn, type FakeElement, type FakeEvent, focusOnto, pressKey } from './fakePage';
+import { textIn, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
 
-// The Concept walkthrough mounted on the fake page of displayModeRig.ts and worked as a person does: Play
-// and Pause clicked, the slider dragged, keys pressed where the focus is. Faked at their boundaries: the
-// clock, the frame callback and matchMedia, whose answer can change while the page is open. The caller
-// unmounts its pages, then calls restoreStorage, unstubs the globals and restores real timers, as
+// The Concept player mounted on the fake page of displayModeRig.ts and worked as a person does: its buttons
+// clicked, keys pressed where the focus is. Where the player stands is read from the caption it shows. Faked at
+// their boundaries: the clock, the frame callback and matchMedia, whose answer can change while the page is open.
+// The caller unmounts its pages, then calls restoreStorage, unstubs the globals and restores real timers, as
 // displayModeSwitch.test.ts does; a caller of openShell also removes the temporary folders.
 
-/** Spec Behaviour 7: the story's length. */
-const STORY = 40_000;
-
-/** One drawn frame. A play of the whole story is 800 of them. */
+/** One drawn frame. */
 export const FRAME = 50;
 
-export interface StoryBeat {
-  id: BeatId;
+export const TITLE = 'If your agent managed its cache';
+export const BANNER = 'Illustration only. None of this exists yet.';
+
+export interface PlayerStep {
+  scene: SceneId;
   caption: string;
-  /** Spec Behaviour 18: the slider's visible and spoken value. */
-  value: string;
-  /** The still, in milliseconds into the story. */
+  /** The step's still, in milliseconds into the run of all six scenes. */
   still: number;
 }
 
-/**
- * Spec Behaviour 7's table. "Its end" is a tenth of a second before the next beat starts. Walk away's still is given as
- * "fuse at 2:30" and not as a time, so it is read from core; conceptStory.test.ts holds it to 2:30.
- */
-export const STORY_BEATS: StoryBeat[] = [
-  {
-    id: 'working',
-    caption: 'You and the agent are working. The model holds the session in memory, so each turn is quick.',
-    value: 'Beat 1 of 8: Working',
-    still: 0,
-  },
-  {
-    id: 'walk-away',
-    caption: 'The agent stops and you walk away. A fuse lights: quicksave, then hibernate in 5:00.',
-    value: 'Beat 2 of 8: Walk away',
-    still: Math.round(STILLS[1] ?? Number.NaN),
-  },
-  { id: 'quicksave', caption: 'You did not come back, so a quicksave writes the session to disk.', value: 'Beat 3 of 8: Quicksave', still: 13_900 },
-  { id: 'hibernate', caption: 'Hibernate: the memory is freed, and the session now lives only on disk.', value: 'Beat 4 of 8: Hibernate', still: 18_900 },
-  { id: 'hours-pass', caption: 'Hours pass. Nothing runs, and nothing is lost.', value: 'Beat 5 of 8: Hours pass', still: 22_900 },
-  { id: 'continue', caption: 'You come back to a Continue screen. Each save says what it costs to wake.', value: 'Beat 6 of 8: Continue', still: 30_900 },
-  { id: 'restore', caption: 'Restore: the save loads in seconds, and the session is warm again.', value: 'Beat 7 of 8: Restore', still: 34_900 },
-  { id: 'fork', caption: 'Fork: a second session starts from the same save, to try another approach.', value: 'Beat 8 of 8: Fork', still: 40_000 },
-];
+/** Every step of the six scenes, in the order they play. */
+export const STEPS: PlayerStep[] = SCENES.flatMap((scene) => scene.steps.map(({ caption }) => ({ scene: scene.id, caption }))).map((step, k) => ({
+  ...step,
+  still: STILLS[k] ?? Number.NaN,
+}));
 
-export const LABEL = 'Simulation: nothing here is measured or running';
-export const NOTE = 'The names, times and sizes are made up to illustrate it.';
-export const TITLE = 'If your agent managed its cache';
-
-/** Where a slider stands as milliseconds into the story, whatever unit it counts in: it covers the whole story. */
-export function storyMs(value: string, min: string | null | undefined, max: string | null | undefined): number {
-  const from = Number(min ?? '0');
-  return Math.round(((Number(value) - from) / (Number(max ?? '100') - from)) * STORY);
+/** A step by its place in the run, 0 first. */
+export function stepOf(place: number): PlayerStep {
+  const step = STEPS[place];
+  if (step === undefined) throw new Error(`the scenes have no step ${place}`);
+  return step;
 }
 
-/** The story's clock in the markup: the first hh:mm a reader meets, since the picture starts with it. */
-export function clockIn(markup: string): string {
-  return /\b\d{2}:\d{2}\b/.exec(textIn(markup))?.[0] ?? 'no clock';
+/** The place in the run of a scene's first step. */
+export function firstStepOf(scene: SceneId): number {
+  return STEPS.findIndex((step) => step.scene === scene);
+}
+
+/** The step captions a text holds, each once, in the order they play. */
+export function captionsIn(text: string): string[] {
+  return [...new Set(STEPS.map((step) => step.caption))].filter((caption) => text.includes(caption));
+}
+
+/** The mock window drawn alone, as markup. */
+export function drawStage(stage: Stage): string {
+  return renderToStaticMarkup(createElement(SceneStage, { stage }));
+}
+
+/** The text of the mock window at a moment of the run of all six scenes. */
+export function stageTextAt(ms: number): string {
+  const { scene, elapsed } = momentAt(ms);
+  return textIn(withoutPopovers(drawStage(stageAt(scene.id, elapsed))));
 }
 
 /** The values with each run of equal ones told once. */
@@ -78,34 +72,25 @@ export function changesOf(values: string[]): string[] {
 /** What the screen shows after a frame; `ms` counts from the start of the run. */
 export interface Reading {
   ms: number;
-  /** Where the slider stands, in milliseconds into the story. */
-  at: number;
-  /** The slider's spoken value. */
-  spoken: string;
-  /** The text inside the page's live regions. */
-  announced: string;
+  caption: string;
 }
 
-export interface State {
-  at: number;
-  spoken: string;
-  button: string;
-}
-
-export interface Walkthrough {
+export interface Player {
   page: ModePage;
-  state: () => State;
-  /** "Play" or "Pause", as the button reads. */
+  /** The caption shown; more than one at once are joined by a slash. */
+  caption: () => string;
+  /** The word the play button reads: Play, Pause or Replay. */
   button: () => string;
-  clock: () => string;
+  /** The text on the page, popovers left out. */
+  text: () => string;
   /** Runs the clock on frame by frame. */
   run: (ms: number) => Promise<Reading[]>;
-  /** Clicks the Play or Pause button. */
+  /** Clicks the play button. */
   pressPlay: () => Promise<void>;
-  /** Drags the slider to a moment of the story. */
-  drag: (ms: number) => Promise<void>;
-  /** A key pressed with the focus on the slider or on the Play button. */
-  key: (on: 'slider' | 'play', key: string) => Promise<void>;
+  /** Clicks Back or Next. */
+  pressStep: (name: 'Back' | 'Next') => Promise<void>;
+  /** A key pressed with the focus in the player, on its play button, or outside it, on the display mode switch. */
+  key: (on: 'player' | 'switch', key: string) => Promise<void>;
   /** Switches the operating system's reduced motion setting. */
   setReduced: (reduced: boolean) => Promise<void>;
   /** The paths asked of the server since the mount. */
@@ -179,6 +164,12 @@ export function fakeClockAndFrames(): void {
   vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
 }
 
+/** The frame callback of a page that draws no further frame: a player that plays on open stands at its first moment. */
+export function holdFrames(): void {
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+}
+
 /** A key pressed with the focus on `target`; on a range input a key no handler cancels moves it as a browser does. */
 export async function pressKeyOn(target: FakeElement, key: string, range: boolean): Promise<void> {
   focusOnto(target);
@@ -223,9 +214,40 @@ export async function runFrames<T>(ms: number, read: (frame: number) => T): Prom
   return values;
 }
 
-const LIVE_REGION = new Set(['polite', 'assertive']);
+/** A button of the player by the word its name starts with, whether the name is its text or its label. */
+function controlIn(page: ModePage, name: RegExp): { element: FakeElement; word: string } {
+  for (const element of elementsIn(page.root)) {
+    if (element.nodeName !== 'BUTTON') continue;
+    for (const given of [element.textContent, element.getAttribute('aria-label') ?? '']) {
+      const word = name.exec(given.trim())?.[0];
+      if (word !== undefined) return { element, word };
+    }
+  }
+  throw new Error(`the screen shows no button named ${String(name)}`);
+}
 
-async function mountStory(storage: StorageSetup, reduced: boolean, build: () => Promise<ReactElement>, data: Parameters<typeof openMode>[3]): Promise<Walkthrough> {
+const PLAY = /^(?:play|pause|replay)\b/i;
+const STEP = { Back: /^back\b/i, Next: /^next\b/i };
+
+/** A key pressed and let go on a button, reaching the window too; Space clicks the button, as a browser does, unless a handler cancels it. */
+async function keyOnButton(target: FakeElement, key: string): Promise<void> {
+  const page = target.ownerDocument;
+  if (page === null) throw new Error('the button is not on a page');
+  focusOnto(target);
+  const events: FakeEvent[] = [];
+  const keep = (event: FakeEvent): void => {
+    events.push(event);
+  };
+  page.addEventListener('keydown', keep);
+  page.addEventListener('keyup', keep);
+  pressKey(page, key);
+  page.removeEventListener('keydown', keep);
+  page.removeEventListener('keyup', keep);
+  if (key === ' ' && !events.some((event) => event.defaultPrevented)) target.fire('click');
+  await settle();
+}
+
+async function mountPlayer(storage: StorageSetup, reduced: boolean, build: () => Promise<ReactElement>, data: Parameters<typeof openMode>[3]): Promise<Player> {
   const asked: string[] = [];
   const motion: { set: (reduced: boolean) => void } = { set: () => undefined };
   const page = await openMode(
@@ -243,34 +265,27 @@ async function mountStory(storage: StorageSetup, reduced: boolean, build: () => 
     data,
   );
 
-  const slider = (): FakeElement => sliderIn(page);
-  const playButton = (): FakeElement => playButtonIn(page);
-  const at = (): number => {
-    const input = slider();
-    return storyMs(input.value, input.getAttribute('min'), input.getAttribute('max'));
+  const caption = (): string => captionsIn(page.root.textContent).join(' / ');
+  const click = async (name: RegExp): Promise<void> => {
+    clickOn(controlIn(page, name).element);
+    await settle();
   };
-  const spoken = (): string => slider().getAttribute('aria-valuetext') ?? '';
-  const button = (): string => /\b(play|pause)\b/i.exec(playButton().textContent)?.[0] ?? '';
-  const announced = (): string =>
-    elementsIn(page.root)
-      .filter((e) => LIVE_REGION.has(e.getAttribute('aria-live') ?? '') || e.getAttribute('role') === 'status')
-      .map((e) => e.textContent)
-      .join(' ');
+  const switchControl = (): FakeElement => {
+    // openConcept puts the switch before the screen, so its control is the page's first.
+    const found = elementsIn(page.root).find((e) => e.nodeName === 'BUTTON' || e.nodeName === 'INPUT');
+    if (found === undefined || page.switches() === 0) throw new Error('the page has no display mode switch');
+    return found;
+  };
 
   return {
     page,
-    state: () => ({ at: at(), spoken: spoken(), button: button() }),
-    button,
-    clock: () => clockIn(page.markup()),
-    run: (ms) => runFrames(ms, (k) => ({ ms: (k + 1) * FRAME, at: at(), spoken: spoken(), announced: announced() })),
-    pressPlay: () => clickPlay(page),
-    drag: async (ms) => {
-      const input = slider();
-      const min = Number(input.getAttribute('min') ?? '0');
-      const max = Number(input.getAttribute('max') ?? '100');
-      await dragSliderTo(input, min + (ms * (max - min)) / STORY);
-    },
-    key: (on, key) => pressKeyOn(on === 'slider' ? slider() : playButton(), key, on === 'slider'),
+    caption,
+    button: () => controlIn(page, PLAY).word,
+    text: () => textIn(withoutPopovers(page.markup())),
+    run: (ms) => runFrames(ms, (k) => ({ ms: (k + 1) * FRAME, caption: caption() })),
+    pressPlay: () => click(PLAY),
+    pressStep: (name) => click(STEP[name]),
+    key: (on, key) => keyOnButton(on === 'player' ? controlIn(page, PLAY).element : switchControl(), key),
     setReduced: async (next) => {
       motion.set(next);
       await settle();
@@ -279,39 +294,39 @@ async function mountStory(storage: StorageSetup, reduced: boolean, build: () => 
   };
 }
 
-export interface StoryOptions {
-  beat?: BeatId;
+export interface PlayerOptions {
+  scene?: SceneId;
   storage?: StorageSetup;
   /** Whether the operating system asks for reduced motion when the page opens. */
   reduced?: boolean;
-  /** Puts the Accessible mode switch on the page beside the screen. */
+  /** Puts the Accessible mode switch on the page before the screen. */
   withSwitch?: boolean;
 }
 
 /** The Concept screen alone, no query seeded. */
-export function openConcept({ beat, storage = { kind: 'working' }, reduced = false, withSwitch = false }: StoryOptions = {}): Promise<Walkthrough> {
-  return mountStory(
+export function openConcept({ scene, storage = { kind: 'working' }, reduced = false, withSwitch = false }: PlayerOptions = {}): Promise<Player> {
+  return mountPlayer(
     storage,
     reduced,
     async () => {
       const { Concept } = await import('../ui/screens/Concept');
       const { DisplayModeSwitch } = await import('../ui/components/DisplayModeSwitch');
-      const screen = createElement(Concept, beat === undefined ? {} : { beat });
+      const screen = createElement(Concept, scene === undefined ? {} : { scene });
       return withSwitch ? createElement(Fragment, null, createElement(DisplayModeSwitch), screen) : screen;
     },
     [],
   );
 }
 
-export interface ShellWalkthrough extends Walkthrough {
+export interface ShellPlayer extends Player {
   /** Draws the Shell on another route, as a change of the fragment does. */
   go: (route: Route) => Promise<void>;
 }
 
 /** The Shell on a route, with every screen's data seeded. */
-export async function openShell(start: Route): Promise<ShellWalkthrough> {
+export async function openShell(start: Route): Promise<ShellPlayer> {
   const address: { set: (route: Route) => void } = { set: () => undefined };
-  const story = await mountStory(
+  const player = await mountPlayer(
     { kind: 'working' },
     false,
     async () => {
@@ -326,7 +341,7 @@ export async function openShell(start: Route): Promise<ShellWalkthrough> {
     await screenData(),
   );
   return {
-    ...story,
+    ...player,
     go: async (route) => {
       address.set(route);
       await settle();
