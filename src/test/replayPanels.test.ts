@@ -45,7 +45,8 @@ describe('a priced history', () => {
   it('opens the first panel with the verdict', () => {
     const [first] = panelsOf(screenOf(priced()));
 
-    expect(said(first ?? '').split(/[.$]/)[0]).toContain(`${NAMES.smartKeepWarm} would have been cheapest over your 40 breaks in 3 sessions: wrote 1,000,000 fewer tokens`);
+    // The count's own point, in 1.0M, ends no sentence.
+    expect(said(first ?? '').split(/\.(?!\d)|\$/)[0]).toContain(`${NAMES.smartKeepWarm} would have been cheapest over your 40 breaks in 3 sessions: wrote 1.0m fewer tokens`);
   });
 
   it('shows the verdict, the bars, the no-caching sentence, the Totals and the two secondary charts in that order, none behind a disclosure', () => {

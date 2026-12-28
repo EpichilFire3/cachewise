@@ -69,7 +69,7 @@ describe('the architecture document', () => {
 });
 
 describe('the glossary', () => {
-  const terms: { term: string }[] = [{ term: 'Save' }, { term: 'Hibernate' }, { term: 'Fork from a save' }, { term: 'Concept walkthrough' }, { term: 'Beat' }];
+  const terms: { term: string }[] = [{ term: 'Save' }, { term: 'Flush' }, { term: 'Keep warm' }, { term: 'Concept' }, { term: 'Scene' }];
 
   // An entry is a line that opens with the term, as a heading, in bold, in a list or in a table.
   it.each(terms)('has an entry for $term', ({ term }) => {

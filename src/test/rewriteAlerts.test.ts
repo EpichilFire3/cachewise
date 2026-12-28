@@ -136,8 +136,9 @@ describe('alertText', () => {
     expect(['start of the prompt changed', 'tools'].filter((part) => !text.includes(part))).toEqual([]);
   });
 
+  // Spec ui-declutter Behaviour 2 (ticket #93): 30,000 reads "30K", the word tokens after it.
   it('names the 30,000 rewritten tokens', () => {
-    expect(textOf(toolsChange())).toContain('30,000');
+    expect(textOf(toolsChange())).toContain('30k tokens');
   });
 
   // Ticket #73, Behaviour 32 and 33: the alert names each cause by its plain name.
@@ -163,7 +164,7 @@ describe('alertText', () => {
 
     const text = textOf(onlyAlert(findAlertRewrites([sessionOf(turns)])));
 
-    expect({ tokens: text.includes('30,000'), noPrice: text.includes('no price') }).toEqual({ tokens: true, noPrice: true });
+    expect({ tokens: text.includes('30k tokens'), noPrice: text.includes('no price') }).toEqual({ tokens: true, noPrice: true });
   });
 
   // Ticket #50, Behaviour 13: with no task metadata, "subagent (<parent session name>)" away from the parent.

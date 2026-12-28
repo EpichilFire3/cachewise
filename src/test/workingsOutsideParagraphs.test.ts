@@ -172,6 +172,16 @@ afterAll(async () => {
 /** Each misplaced list once, named by screen, the element it stands in and its figure. */
 const named = (found: Misplaced[]): string[] => [...new Set(found.map((m) => `${m.screen}: <dl> inside <${m.inside}>, of "${m.figure}"`))];
 
+/** The exact counts and the dollar amounts of a tooltip. */
+const FIGURES = /\d[\d,]*(?= tokens?\b)|\$\d[\d,]*(?:\.\d+)?/g;
+
+/** Whether the text shows every figure of the tooltip, each as a whole number; a popover with no figure is looked for whole. */
+function isPrinted(shown: string, tooltip: string): boolean {
+  const figures = tooltip.match(FIGURES);
+  if (figures === null) return shown.includes(tooltip);
+  return figures.every((figure) => new RegExp(`(?<![\\d,.])${figure.replace(/[$.]/g, '\\$&')}(?!\\d|[,.]\\d)`).test(shown));
+}
+
 describe('a working printed in Accessible on every screen of the demo', () => {
   it('stands inside no paragraph', () => {
     expect(named(read.accessible.misplaced.filter((m) => m.inside === 'p'))).toEqual([]);
@@ -185,11 +195,12 @@ describe('a working printed in Accessible on every screen of the demo', () => {
     expect(read.accessible.nesting).toEqual([]);
   });
 
-  // "Nothing hidden": each working Regular leaves in a popover is printed as text a reader sees in Accessible.
-  it('still prints the working of every figure Regular gives a popover', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 10: "every rounded figure is printed in full instead (exact tokens,
+  // and the dollar range when low and high differ)", so each count and dollar end of a Regular tooltip is text there.
+  it('still prints the exact count and range of every figure Regular gives a tooltip', () => {
     const missing = screens.flatMap(({ name }) => {
       const shown = read.accessible.text.get(name) ?? '';
-      return (read.regular.popovers.get(name) ?? []).filter((text) => !shown.includes(text)).map((text) => `${name}: ${text}`);
+      return (read.regular.popovers.get(name) ?? []).filter((text) => !isPrinted(shown, text)).map((text) => `${name}: ${text}`);
     });
     const withWorkings = screens.filter(({ name }) => (read.regular.popovers.get(name) ?? []).length > 0).map(({ name }) => name.replace(/ \d+$/, ''));
 

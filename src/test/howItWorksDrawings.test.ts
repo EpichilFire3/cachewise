@@ -134,11 +134,11 @@ function graph(awayMinutes: number): string {
 }
 
 describe('CostGraph', () => {
-  // The marker states its price as the short cost statement, tokens then dollars (TF-03 Behaviours 1, 4 and
-  // 23). Both statements may stand elsewhere in the graph; the one the marker reads is written more often
-  // than at the far side.
-  const READ_COST = '100.0k tokens, $0.05';
-  const WRITE_COST = '100.0k tokens, $1.00';
+  // The marker states its price as an estimate (spec ui-declutter-and-cache-actions Behaviour 3). Both prices
+  // may stand elsewhere in the graph; the one the marker reads is written more often than at the far side. A
+  // dollar estimate may stand alone (Failure 4), so no token count is asked of the graph.
+  const READ_COST = '~$0.05';
+  const WRITE_COST = '~$1.00';
   const readRows: { away: number }[] = [{ away: 0 }, { away: 59 }, { away: 60 }];
 
   it.each(readRows)('reads the read price at $away minutes on the 60-minute window', ({ away }) => {

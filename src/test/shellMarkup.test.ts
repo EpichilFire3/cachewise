@@ -208,9 +208,9 @@ describe('Shell screen', () => {
   // Behaviour 24: a chart's class names stay with the chart. The example is the break dots, one of each kind.
   it("carries no class name the break dots' elements carry", () => {
     const dots: AxisDot[] = [
-      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', tip: 'a' },
-      { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', tip: 'b' },
-      { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', tip: 'c' },
+      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', facts: 'd' },
+      { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', facts: 'e' },
+      { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', facts: 'f' },
     ];
     const chart = new Set(classNames(renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots, busyCold: 1 }))));
 

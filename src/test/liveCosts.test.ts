@@ -12,10 +12,11 @@ import { liveResponse, NOW } from './shellFixtures';
 import { said } from './statementText';
 import { wideSession } from './wideCostFixtures';
 
-// Spec e2-tokens-first Behaviour 3, 7, 9, 10, 11 and 12 and Failure 26 on Live. Every card's last request is at
+// Spec e2-tokens-first Behaviour 9 to 12 and Failure 26 on Live, its figures in the format of spec ui-declutter
+// Behaviour 2, 3 and 8 (ticket #93): rounded tokens and the point of the cost. Every card's last request is at
 // T0 with 100,000 input-side tokens and 5,000 output, written for 1 hour, read at NOW = T0 + 2 min, so it
 // expires at 11:00 UTC. model-w: $0.03 now, $0.60 after expiry, penalty $0.57. The wide price of
-// wideCostFixtures.ts: $0.03 to $0.05, $0.64 to $1.00, penalty $0.61 to $0.95. Text is lower case.
+// wideCostFixtures.ts has the points $0.04, $0.80 and a penalty of $0.76. Text is lower case.
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
@@ -49,26 +50,28 @@ const cardMarkup = (card: Card): string => renderSeeded([], createElement(LiveCa
 const liveText = (cards: Card[]): string => said(renderSeeded([[['live'], liveResponse(cards)]], createElement(Live), NOW));
 
 describe('LiveCard costs', () => {
-  // Behaviour 9, word for word: the first two counts leave the 5,000 output out, the last includes it.
+  // Behaviour 9's figures in its order: the wake count, which leaves the 5,000 output out and is said once (spec
+  // ui-declutter Behaviour 5), the cost now, the cost after expiry and its penalty, then the last request's count, which
+  // includes the output. No spec line quotes the words between them.
   it('reads the cost line of a priced card', () => {
-    expect(said(cardMarkup(cardOf(sessionOf('tool_use'))))).toContain(
-      'wake cost now: re-reads 100,000 tokens (about $0.03 at api prices); after expiry: rewrites 100,000 tokens (about $0.60, a penalty of $0.57); last request 105,000 tokens with its reply',
+    expect(said(cardMarkup(cardOf(sessionOf('tool_use'))))).toMatch(
+      /100k tokens \(~\$0\.03\)(?:(?!100k).)*?~\$0\.60(?:(?!100k).)*?~\$0\.57(?:(?!100k).)*?105k tokens/,
     );
   });
 
-  // Behaviour 3: two decimals on a Live card, where the default would be four under a dollar.
+  // Spec ui-declutter Behaviour 3: two decimals under $10, the point of the cost and no range.
   const twoDecimals: { what: string; gate: Gate; text: RegExp }[] = [
     {
       what: 'the cost line',
       gate: NO_ADVICE,
-      text: /re-reads 100,000 tokens \(about \$0\.03 to \$0\.05 at api prices\); after expiry: rewrites 100,000 tokens \(about \$0\.64 to \$1\.00, a penalty of \$0\.61 to \$0\.95\)/,
+      text: /100k tokens \(~\$0\.04\)(?:(?!100k).)*?~\$0\.80(?:(?!100k).)*?~\$0\.76/,
     },
-    { what: 'the model switch line', gate: NO_ADVICE, text: /switching model here now: rewrites 100,000 tokens \(about \$0\.61 to \$0\.95 more\)/ },
+    { what: 'the model switch line', gate: NO_ADVICE, text: /switching model here now: rewrites 100k tokens \(~\$0\.76 more\)/ },
     // Spec L1 Behaviour 2 and 7 (ticket #81): the cost inside the lead is the last request's tokens at the write price.
     {
       what: 'the cost inside the lead sentence',
       gate: COUNTED,
-      text: /reply by 11:00(?::00)?(?:\s?[ap]\.?m\.?)? to stay warm\. after that the next message reads (?:(?! from scratch).)*\$0\.64 to \$1\.00(?!\d)(?:(?! from scratch).)* from scratch\./,
+      text: /reply by 11:00 to stay warm\. after that the next message reads 100k tokens \(~\$0\.80\) from scratch\./,
     },
   ];
 
@@ -79,7 +82,7 @@ describe('LiveCard costs', () => {
   it('keeps the last request count with its reply on a card with no price', () => {
     const text = said(cardMarkup(cardOf(sessionOf('tool_use', UNPRICED_MODEL))));
 
-    expect({ count: text.includes('105,000 tokens with its reply'), dollars: text.includes('$') }).toEqual({ count: true, dollars: false });
+    expect({ count: text.includes('105k tokens with its reply'), dollars: text.includes('$') }).toEqual({ count: true, dollars: false });
   });
 
   // Spec L1 Behaviour 7 (ticket #81): the cost inside the lead is the sentence's one figure, 100,000 tokens written for 1 hour.
@@ -91,27 +94,29 @@ describe('LiveCard costs', () => {
     expect(cost.match(/\$\d+(?:\.\d+)?/g)).toEqual(['$0.60']);
   });
 
-  // Spec L1 Behaviour 14 (ticket #81): the words of the details are those of today, so the cost line says it and the
-  // switch line after it does not (spec e2-tokens-first Behaviour 7). The details are read from the cost line on.
-  it('says at API prices once in the details', () => {
-    const text = said(cardMarkup(cardOf(sessionOf('end_turn'), COUNTED)));
+  // Spec ui-declutter Behaviour 8 (ticket #93): Live says it once, in its own line, and nowhere else.
+  it('says at API prices nowhere on a card and once on Live', () => {
+    const card = cardOf(sessionOf('end_turn'), COUNTED);
+    const mentions = (text: string): number => text.split('at api prices').length - 1;
+    const screen = liveText([card, { ...card, sessionId: 'sess-2' }]);
 
-    const [, ...details] = text.split('wake cost now');
-
-    expect(details.map((part) => part.split('at api prices').length - 1)).toEqual([1]);
+    expect({ card: mentions(said(cardMarkup(card))), screen: mentions(screen), line: screen.includes('costs are estimates at api prices.') }).toEqual({
+      card: 0,
+      screen: 1,
+      line: true,
+    });
   });
 });
 
 describe('Live exposure line', () => {
-  it('writes a range to two decimals', () => {
-    expect(liveText([cardOf(wideSession('end_turn'))])).toContain(
-      'exposure: a tools or plugin change now would rewrite 100,000 tokens (about $0.61 to $0.95 more at api prices)',
-    );
+  it('writes the point of a cost with a range, to two decimals', () => {
+    expect(liveText([cardOf(wideSession('end_turn'))])).toContain('exposure: a tools or plugin change now would rewrite 100k tokens (~$0.76 more)');
   });
 
+  // Spec ui-declutter Failure 4 quotes "no price"; what follows it inside the brackets is not quoted.
   const oneKind: { what: string; view: SessionView; statement: string }[] = [
-    { what: 'every session is priced', view: sessionOf('end_turn'), statement: 'would rewrite 100,000 tokens (about $0.57 more at api prices)' },
-    { what: 'no session is priced', view: sessionOf('end_turn', UNPRICED_MODEL), statement: 'would rewrite 100,000 tokens (no price for this model)' },
+    { what: 'every session is priced', view: sessionOf('end_turn'), statement: 'would rewrite 100k tokens (~$0.57 more)' },
+    { what: 'no session is priced', view: sessionOf('end_turn', UNPRICED_MODEL), statement: 'would rewrite 100k tokens (no price' },
   ];
 
   // Failure 26: with none unpriced, or none priced, nothing is added.

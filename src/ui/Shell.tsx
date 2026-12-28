@@ -3,7 +3,6 @@ import { useLive } from './api/live';
 import { Column } from './components/Column';
 import { Cue, CUE_OF_STATE } from './components/Cue';
 import { Icon } from './components/Icon';
-import { NameTip } from './components/SessionTips';
 import { Concept } from './screens/Concept';
 import { Continue } from './screens/Continue';
 import { Guide } from './screens/Guide';
@@ -48,7 +47,6 @@ function LiveNow() {
         {cards.map((card) => (
           <li key={card.sessionId}>
             <RailEntry card={card} now={now} />
-            <NameTip session={card} />
           </li>
         ))}
       </ul>
@@ -94,7 +92,7 @@ function Screen({ route }: { route: Route }) {
     case 'replay':
       return <Replay />;
     case 'settings':
-      return <Settings />;
+      return <Settings section={route.section} />;
     case 'guide':
       return <Guide section={route.section} />;
     case 'concept':

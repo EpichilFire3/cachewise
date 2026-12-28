@@ -1,5 +1,5 @@
-import { layoutStrip, markTip, type StripMark, type StripRow } from '../../core/turnStrip';
-import { formatTime } from '../../core/wording';
+import { layoutStrip, markFacts, type StripMark, type StripRow } from '../../core/turnStrip';
+import { figureTip, formatDayTime } from '../../core/wording';
 import { Capped } from './Capped';
 import { ChartTips, type Trigger } from './ChartTips';
 import { ChartValues } from './ChartValues';
@@ -40,7 +40,7 @@ function Row({ row, index, total, trigger, role }: { row: StripRow; index: numbe
       {row.marks.map(({ mark, x }) => (
         <svg key={mark.key} x={`${x}%`} y={middle} overflow="visible">
           <path className={`mark ${mark.request.badge}`} d={SHAPES[mark.request.badge]} aria-hidden="true" />
-          <rect className="hit" x={-HIT_WIDTH / 2} y={-MARK_HEIGHT / 2} width={HIT_WIDTH} height={MARK_HEIGHT} {...trigger(mark.key, `${formatTime(mark.request.ts)}, ${mark.request.badge}`)} />
+          <rect className="hit" x={-HIT_WIDTH / 2} y={-MARK_HEIGHT / 2} width={HIT_WIDTH} height={MARK_HEIGHT} {...trigger(mark.key, `${formatDayTime(mark.request.ts)}, ${mark.request.badge}`)} />
         </svg>
       ))}
     </svg>
@@ -58,8 +58,7 @@ export function TurnStrip({ marks, onPress }: TurnStripProps) {
   const rows = layoutStrip(marks);
   const byKey = new Map(marks.map((m) => [m.key, m]));
   const tipOf = (key: string) => {
-    const mark = byKey.get(key);
-    return mark && markTip(mark);
+    return figureTip(byKey.get(key)?.request.rewrite?.tokens ?? null, null);
   };
   const press = (key: string) => {
     const mark = byKey.get(key);
@@ -83,8 +82,8 @@ export function TurnStrip({ marks, onPress }: TurnStripProps) {
             </ChartTips>
             <ChartValues
               title={TITLE}
-              columns={['Request at', 'Inputs']}
-              rows={shown.flatMap((row) => row.marks.map(({ mark }) => ({ key: mark.key, cells: [formatTime(mark.request.ts), markTip(mark)] })))}
+              columns={['Request at', 'Request']}
+              rows={shown.flatMap((row) => row.marks.map(({ mark }) => ({ key: mark.key, cells: [formatDayTime(mark.request.ts), markFacts(mark)] })))}
             />
           </>
         )}

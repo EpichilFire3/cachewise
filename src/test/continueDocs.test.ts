@@ -109,7 +109,7 @@ describe('the Guide', () => {
 });
 
 describe('the glossary', () => {
-  const terms: { term: string }[] = [{ term: 'Wake cost' }, { term: 'Resume command' }, { term: 'Mark' }, { term: 'Pin' }, { term: 'Drop' }, { term: 'Stale' }];
+  const terms: { term: string }[] = [{ term: 'Wake cost' }, { term: 'Reopen' }, { term: 'Mark' }, { term: 'Pin' }, { term: 'Archive' },{ term: 'Stale' }];
 
   // An entry is a line that opens with the term as a heading, in bold, in a list or in a table.
   it.each(terms)('has an entry for $term', ({ term }) => {

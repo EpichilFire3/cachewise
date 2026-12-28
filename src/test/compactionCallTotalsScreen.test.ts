@@ -6,8 +6,8 @@ import { sessionsMarkup } from './screens';
 
 // Ticket #38 criterion 8 on the Sessions screen, through the static-markup harness. The line is the text
 // from "compaction calls (estimated)" to the first close of a tr, p, li, div, dl or section element after it
-// (Ruling S9). fourCalls: 4 calls, 2 cold, 3 started by Claude Code, 420,000 summarised, 0.618 estimated on
-// unverified entries (0.4944 to 0.7725); counts are matched as standalone numbers, tokens as grouped numbers.
+// (Ruling S9). fourCalls: 4 calls, 2 cold, 3 started by Claude Code, 420,000 summarised, 0.618 estimated;
+// counts are matched as standalone numbers, tokens and dollars rounded, "420k" being 420K in lower case.
 // TZ is pinned as rewriteTotalsScreen.test.ts pins it.
 
 beforeEach(() => {
@@ -72,8 +72,8 @@ describe('compaction calls line', () => {
       count: /\b4\b/.test(text),
       cold: /\b2\b/.test(text),
       auto: /\b3\b/.test(text),
-      tokens: text.includes('420,000'),
-      cost: text.includes('$0.4944 to $0.7725'),
+      tokens: text.includes('420k'),
+      cost: text.includes('~$0.62'),
     }).toEqual({ count: true, cold: true, auto: true, tokens: true, cost: true });
   });
 });

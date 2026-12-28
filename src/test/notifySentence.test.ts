@@ -13,9 +13,10 @@ import { bothSheets, declared, elementWithValues, openAncestors, splitTop, type 
 import { selects } from './timeAxisRig';
 
 // Spec e4-replay-and-session-pages Behaviour 20 and 21, Failure 40: Notify before cold opens with "At your current
-// timing, <M> minutes before cold, cachewise would have sent <K> notifications over <D> days. The most they could have
-// saved is <cost statement of the ceiling>: no log says why you came back.", and its table becomes blocks of labelled
-// values at 40rem and below. Text is lower case.
+// timing, <M> before cold, cachewise would have sent <K> notifications over <D> days. The most they could have saved is
+// <cost statement of the ceiling>: no log says why you came back.", and its table becomes blocks of labelled values at
+// 40rem and below. Its figures and lengths are in the format of spec ui-declutter Behaviour 2 to 4 (ticket #93):
+// "10 min", "5.1M tokens (~$46)". Text is lower case.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -55,14 +56,15 @@ const textOf = (hook: Hook): string => said(markupOf(hook).replace(/<(h[1-6])\b[
 describe('the sentence of notify before cold', () => {
   it('opens with what the current timing would have sent and the most it could have saved', () => {
     expect(textOf(hookOf([OTHER, CURRENT], 21))).toMatch(
-      /^at your current timing, 10 minutes before cold, cachewise would have sent 123 notifications over 21 days\. the most they could have saved is 5,100,000 tokens \(about \$45\.93[^)]*\): no log says why you came back\./,
+      /^at your current timing, 10 min before cold, cachewise would have sent 123 notifications over 21 days\. the most they could have saved is 5\.1m tokens \(~\$46(?![\d,.])[^)]*\): no log says why you came back\./,
     );
   });
 
   it('counts one notification in the singular', () => {
     const text = textOf(hookOf([{ ...CURRENT, notifies: 1 }], 1));
 
-    expect(text).toMatch(/^at your current timing, 10 minutes before cold, cachewise would have sent 1 notification over 1 day\./);
+    // Spec ui-declutter Behaviour 4 gives no form for a length of one day, so the count alone is read after "over".
+    expect(text).toMatch(/^at your current timing, 10 min before cold, cachewise would have sent 1 notification over /);
   });
 
   // The turn ended at T0 on the 1-hour window and the person came back 90 minutes later, so one notification at 10

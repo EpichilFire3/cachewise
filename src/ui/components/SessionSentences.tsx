@@ -1,23 +1,14 @@
-import type { Sentence as SentenceParts } from '../../core/sessionSentence';
-import { Sentence } from './Sentence';
-import { Tip } from './Tip';
+import type { Sentence } from '../../core/sessionSentence';
+import { Count, Dollars } from './Figure';
 
-/** The sentences a session's page opens with, each figure with its working; in Accessible the workings print under their sentence, never inside it (Behaviour 34). */
-export function SessionSentences({ sentences }: { sentences: SentenceParts[] }) {
+/** The sentences a session's page opens with, each rounded figure with its tooltip. */
+export function SessionSentences({ sentences }: { sentences: Sentence[] }) {
   return (
     <>
       {sentences.map((sentence, i) => (
-        <Sentence key={i}>
-          {sentence.map((part, j) =>
-            typeof part === 'string' ? (
-              part
-            ) : (
-              <Tip key={j} tip={part.working}>
-                {part.figure}
-              </Tip>
-            ),
-          )}
-        </Sentence>
+        <p key={i}>
+          {sentence.map((part, j) => (typeof part === 'string' ? part : 'count' in part ? <Count key={j} n={part.count} /> : <Dollars key={j} cost={part.cost} />))}
+        </p>
       ))}
     </>
   );

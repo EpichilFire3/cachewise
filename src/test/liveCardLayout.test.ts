@@ -103,7 +103,7 @@ function inOrder(text: string, marks: string[]): { missing: string[]; ordered: b
 const IN_ORDER = { missing: [], ordered: true };
 
 describe('the lead on a card', () => {
-  const COST = '100,000 tokens (about $0.60 at api prices) from scratch.';
+  const COST = '100k tokens (~$0.60) from scratch.';
   const rows: { name: string; stop: string; now: number; text: string }[] = [
     { name: 'working', stop: 'tool_use', now: NOW, text: 'claude is working. nothing to do: each request it sends keeps the cache warm.' },
     { name: 'waiting and warm', stop: 'end_turn', now: NOW, text: `reply by 11:50 to stay warm. after that the next message reads ${COST}` },
@@ -115,21 +115,15 @@ describe('the lead on a card', () => {
     expect(said(render(cardOf(stop, now), now)).split(text).length - 1).toBe(1);
   });
 
-  // Behaviour 7: in Regular the working is in the popover of the figure, the sentence's only one.
-  it('carries the working of its cost in the popover of the figure', () => {
+  // Spec ui-declutter Behaviour 6 and 7 and Failure 4 (ticket #93): the figure is the sentence's only trigger, described by
+  // its tooltip, which at a confirmed price holds the exact token count and nothing else.
+  it('holds the exact count of its cost, and nothing else, in the tooltip of the figure', () => {
     const markup = render(cardOf('end_turn', NOW), NOW).toLowerCase();
     const sentence = /after that the next message reads([\s\S]*?)from scratch/.exec(withoutPopovers(markup))?.[1] ?? '';
-    const ids = [...sentence.matchAll(/\spopovertarget="([^"]*)"/g)].map((m) => m[1] ?? '');
-    const working = ids.map((id) => textOf(elementAt(markup, markup.lastIndexOf('<', markup.indexOf(` id="${id}"`))))).join(' ');
-    const facts: { fact: string; marker: RegExp }[] = [
-      { fact: 'the token count', marker: /100,?000/ },
-      { fact: 'the write price of the 1-hour window', marker: /(?=.*\bwrit)(?=.*\b1(?:-hour| hour|h)\b)/ },
-      { fact: 'output tokens left out', marker: /\boutput\b/ },
-      // $3 per million input, or $6 per million written for 1 hour; how a price is written is not specified.
-      { fact: "the model's prices", marker: /(?<![\d.,])\$?[36](?:\.00)?(?![\d.,]*\d)/ },
-    ];
+    const ids = [...sentence.matchAll(/\saria-describedby="([^"]*)"/g)].map((m) => m[1] ?? '');
+    const tooltips = ids.map((id) => textOf(elementAt(markup, markup.lastIndexOf('<', markup.indexOf(` id="${id}"`)))).trim());
 
-    expect({ popovers: ids.length, missing: facts.filter(({ marker }) => !marker.test(working)).map(({ fact }) => fact) }).toEqual({ popovers: 1, missing: [] });
+    expect(tooltips).toEqual(['100,000 tokens.']);
   });
 });
 

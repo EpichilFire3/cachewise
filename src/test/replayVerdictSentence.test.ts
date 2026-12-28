@@ -3,17 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayResult } from '../core/replay';
 import { ReplayVerdict } from '../ui/screens/ReplaySentences';
-import { hoverWorking, inMode, triggersIn } from './chartTipsRig';
+import { beyondFigure, hoverWorking, inMode, triggersIn, workingsIn } from './chartTipsRig';
 import { settle } from './detailsRig';
 import { listsIn, restoreStorage } from './displayModeRig';
-import { elementsIn, focusOnto } from './fakePage';
+import { focusOnto } from './fakePage';
 import { awaySession, chartsOf, MIN, nonBusyGaps } from './replayFixtures';
-import { said } from './statementText';
+import { said, tips } from './statementText';
 import { costing, NAMES, replayed, twoWrites, unpricedWrites } from './verdictFixtures';
 
-// Spec e4 Behaviour 1 to 5, 34 and 47, Failure 38 to 41: the words of the Replay verdict. In a costing() history
-// actual costs $100 ($80 to $125) and writes 5,000,000 tokens, over 40 breaks in 3 sessions. Each expected
-// sentence is the spec's, with the difference worded as its preface words one; text is lower case.
+// Spec e4 Behaviour 1 to 5, 34 and 47, Failure 38 to 41: the words of the Replay verdict, its figures as ticket #93
+// Behaviour 2, 3, 6 and 10 give them. In a costing() history actual costs $100 ($80 to $125) and writes 5,000,000
+// tokens, over 40 breaks in 3 sessions; text is lower case.
 
 afterEach(() => {
   restoreStorage();
@@ -33,7 +33,7 @@ describe('the verdict reads', () => {
     {
       what: 'a ping policy as the winner, then the pings sentence and the windows sentence',
       result: () => costing({ smartKeepWarm: { cost: 86, written: 4_000_000, pings: 5 }, all1h: { cost: 99, written: 4_900_000 } }),
-      reads: `${NAMES.smartKeepWarm} would have been cheapest over your 40 breaks in 3 sessions: wrote 1,000,000 fewer tokens to the cache (about $11.20 to $17.50 less at api prices) than what you did. ${PINGS_SENTENCE} ${NO_WINDOW}`,
+      reads: `${NAMES.smartKeepWarm} would have been cheapest over your 40 breaks in 3 sessions: wrote 1.0m fewer tokens to the cache (~$14 less) than what you did. ${PINGS_SENTENCE} ${NO_WINDOW}`,
     },
     {
       what: 'what was done as cheap as any other policy',
@@ -43,25 +43,23 @@ describe('the verdict reads', () => {
     {
       what: 'the one window of a tie with a cheaper ping policy',
       result: () => costing({ fixedPings: { cost: 90, written: 4_000_000, pings: 5 }, all1h: { cost: 91, written: 4_500_000 } }),
-      reads: `${NAMES.all1h} would have been as cheap as any policy over your 40 breaks in 3 sessions: wrote 500,000 fewer tokens to the cache (about $7.20 to $11.25 less at api prices) than what you did.`,
+      reads: `${NAMES.all1h} would have been as cheap as any policy over your 40 breaks in 3 sessions: wrote 500k fewer tokens to the cache (~$9.00 less) than what you did.`,
     },
     {
       what: 'both names of a tie, with the difference of the cheapest',
       result: () => costing({ all1h: { cost: 90, written: 4_000_000 }, mainOn1h: { cost: 91, written: 4_500_000 } }),
-      reads: `${NAMES.all1h} and ${NAMES.mainOn1h} tie as cheapest over your 40 breaks in 3 sessions: wrote 1,000,000 fewer tokens to the cache (about $8.00 to $12.50 less at api prices) than what you did.`,
+      reads: `${NAMES.all1h} and ${NAMES.mainOn1h} tie as cheapest over your 40 breaks in 3 sessions: wrote 1.0m fewer tokens to the cache (~$10 less) than what you did.`,
     },
     {
-      // Ticket #86: the window's difference is plain; the panel said "at API prices" with its first figure (e2-tokens-first Behaviour 7).
       what: 'the cheapest window after a ping policy',
       result: () => costing({ smartKeepWarm: { cost: 80, written: 3_000_000, pings: 5 }, all1h: { cost: 90, written: 4_000_000 } }),
-      reads: `${NAMES.smartKeepWarm} would have been cheapest over your 40 breaks in 3 sessions: wrote 2,000,000 fewer tokens to the cache (about $16.00 to $25.00 less at api prices) than what you did. ${PINGS_SENTENCE} of the cache windows you can set, ${NAMES.all1h} was cheapest: wrote 1,000,000 fewer tokens to the cache (about $8.00 to $12.50 less) than what you did.`,
+      reads: `${NAMES.smartKeepWarm} would have been cheapest over your 40 breaks in 3 sessions: wrote 2.0m fewer tokens to the cache (~$20 less) than what you did. ${PINGS_SENTENCE} of the cache windows you can set, ${NAMES.all1h} was cheapest: wrote 1.0m fewer tokens to the cache (~$10 less) than what you did.`,
     },
     {
       // Failure 41: counted in, the session with no price would change the tokens. 3.00 - 1.8601 = 1.1399; 3.00 - 2.52 = 0.48.
-      // Ticket #86: the windows' difference is plain, as in the case above.
       what: 'two tied windows after a ping policy, over a history with no break and a session with no price',
       result: () => replayed(twoWrites(), unpricedWrites()),
-      reads: `${NAMES.fixedPings} would have been cheapest with no breaks yet in 2 sessions: wrote 1,200,000 fewer tokens to the cache (about $1.14 less at api prices) than what you did. ${PINGS_SENTENCE} of the cache windows you can set, ${NAMES.all1h} and ${NAMES.mainOn1h} were cheapest: wrote 1,200,000 fewer tokens to the cache (about $0.4800 less) than what you did.`,
+      reads: `${NAMES.fixedPings} would have been cheapest with no breaks yet in 2 sessions: wrote 1.2m fewer tokens to the cache (~$1.14 less) than what you did. ${PINGS_SENTENCE} of the cache windows you can set, ${NAMES.all1h} and ${NAMES.mainOn1h} were cheapest: wrote 1.2m fewer tokens to the cache (~$0.48 less) than what you did.`,
     },
   ];
 
@@ -86,23 +84,24 @@ describe('the verdict reads', () => {
 
   const ALL_1H_WINS = `${NAMES.all1h} would have been cheapest over your 40 breaks in 3 sessions: `;
 
-  // All 1-hour 90 is $72 to $112.50.
   it('no more and no fewer tokens when the winner wrote as many as was written', () => {
     const text = verdictOf(costing({ all1h: { cost: 90, written: 5_000_000 } }));
 
     expect(text.slice(0, ALL_1H_WINS.length)).toBe(ALL_1H_WINS);
-    expect(text.slice(ALL_1H_WINS.length)).toMatch(/^wrote no more and no fewer tokens\b[^.]*\(about \$8\.00 to \$12\.50 less at api prices\) than what you did\./);
+    expect(text.slice(ALL_1H_WINS.length)).toMatch(/^wrote no more and no fewer tokens\b[^.]*\(~\$10 less\) than what you did\./);
   });
 
-  // $85 to $110 against $80 to $125: the low end is $5 more, the high end $15 less.
-  it('a range with one end below zero and one above as between the two, the lower first', () => {
+  // $85 to $110 against $80 to $125: the low end is $5 more, the high end $15 less, the point $10 less.
+  it('the point of a range with one end below zero and one above, whose tooltip holds both ends, the lower first', () => {
     const result = costing({ all1h: { cost: 90, written: 4_000_000 } });
     const policies = result.policies.map((p) => (p.id === 'all1h' ? { ...p, total: { point: 90, low: 85, high: 110 } } : p));
+    const markup = renderToStaticMarkup(createElement(ReplayVerdict, { replay: { ...result, policies } }));
 
-    const text = verdictOf({ ...result, policies });
+    const text = said(markup);
 
     expect(text.slice(0, ALL_1H_WINS.length)).toBe(ALL_1H_WINS);
-    expect(text.slice(ALL_1H_WINS.length)).toMatch(/^wrote 1,000,000 fewer tokens to the cache\b.*?\bbetween \$15\.00 less and \$5\.00 more\b.*? than what you did\./);
+    expect(text.slice(ALL_1H_WINS.length)).toMatch(/^wrote 1\.0m fewer tokens to the cache \(~\$10 less\) than what you did\./);
+    expect(tips(markup)).toContainEqual(expect.stringMatching(/\$15 less\b.*\$5\.00 more\b/));
   });
 
   // Failure 39 and 40.
@@ -133,7 +132,7 @@ describe('the verdict reads', () => {
   });
 });
 
-describe("the working of a sentence's figures", () => {
+describe("the tooltip of a sentence's figures", () => {
   type Build = () => Promise<ReactElement>;
   // Each is built after the mode is in storage, from modules loaded afresh.
   const verdict: Build = async () => createElement((await import('../ui/screens/ReplaySentences')).ReplayVerdict, { replay: replayed(twoWrites()) });
@@ -141,11 +140,11 @@ describe("the working of a sentence's figures", () => {
   const buildUp: Build = async () => createElement((await import('../ui/screens/ReplaySentences')).BuildUpSentence, { replay: replayed(twoWrites()) });
   const pingWorth: Build = async () => createElement((await import('../ui/screens/ReplaySentences')).PingWorthSentence, { charts: chartsOf(nonBusyGaps()).charts });
 
-  const each: { name: string; sentence: Build }[] = [
-    { name: 'verdict', sentence: verdict },
-    { name: 'no-caching sentence', sentence: noCaching },
-    { name: 'build-up sentence', sentence: buildUp },
-    { name: 'pings sentence', sentence: pingWorth },
+  // twoWrites() at a confirmed price: fixed pings save 1.1399 with 1,200,000 fewer written; no caching prices all 2,400,000 at 2.40.
+  const each: { name: string; sentence: Build; full: RegExp }[] = [
+    { name: 'verdict', sentence: verdict, full: /wrote 1,200,000 fewer tokens to the cache \(~?\$1\.14 less\)/ },
+    { name: 'no-caching sentence', sentence: noCaching, full: /(?<![\d.,])2,400,000 tokens \(~?\$2\.40\)/ },
+    { name: 'build-up sentence', sentence: buildUp, full: /wrote 1,200,000 fewer tokens to the cache \(~?\$1\.14 less\)/ },
   ];
 
   it.each(each)('opens on hover of every figure of the $name in Regular', async ({ sentence }) => {
@@ -156,6 +155,13 @@ describe("the working of a sentence's figures", () => {
     });
 
     expect({ figures: workings.length > 0, unopened: workings.filter((working) => working.trim() === '') }).toEqual({ figures: true, unopened: [] });
+  });
+
+  // Ticket #93 Behaviour 6: a figure with neither a rounded token count nor a range has no tooltip; this one is a length.
+  it('is not there for the length in the pings sentence', async () => {
+    const found = await inMode('regular', pingWorth, (page) => ({ said: page.text().includes('cachewise does not send pings'), triggers: triggersIn(page.root).length }));
+
+    expect(found).toEqual({ said: true, triggers: 0 });
   });
 
   it("opens on focus of the verdict's first figure in Regular", async () => {
@@ -170,22 +176,15 @@ describe("the working of a sentence's figures", () => {
     expect(open).toBe(true);
   });
 
-  it("holds the price file's checked date for the verdict's difference", async () => {
-    const dated = await inMode('regular', verdict, async (page) => {
-      const opened: string[] = [];
-      for (const trigger of triggersIn(page.root)) opened.push((await hoverWorking(trigger)) ?? '');
-      return opened.filter((working) => working.includes('2026-11-30')).length > 0;
-    });
+  it("holds the exact tokens of the verdict's difference, and no price or checked date", async () => {
+    const opened = await inMode('regular', verdict, (page) => workingsIn(page.root));
 
-    expect(dated).toBe(true);
+    expect({ exact: opened.some((working) => working?.includes('1,200,000') === true), beyond: beyondFigure(opened) }).toEqual({ exact: true, beyond: [] });
   });
 
-  it.each(each)('is printed outside the paragraph of the $name in Accessible', async ({ sentence }) => {
-    const found = await inMode('accessible', sentence, (page) => ({
-      printed: listsIn(page.root).length > 0,
-      inParagraph: elementsIn(page.root).filter((e) => e.nodeName === 'P' && elementsIn(e).some((inner) => ['DL', 'UL', 'OL'].includes(inner.nodeName))).length,
-    }));
+  it.each(each)('gives way to the figure in full in the $name in Accessible, with no working list', async ({ sentence, full }) => {
+    const found = await inMode('accessible', sentence, (page) => ({ text: said(page.markup()), triggers: triggersIn(page.root).length, lists: listsIn(page.root).length }));
 
-    expect(found).toEqual({ printed: true, inParagraph: 0 });
+    expect(found).toEqual({ text: expect.stringMatching(full), triggers: 0, lists: 0 });
   });
 });

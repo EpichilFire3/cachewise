@@ -41,8 +41,8 @@ export function headingPair(table: Table, heading: RegExp): { before: string; he
   return { before: table.headings[at - 1] ?? '', heading: table.headings[at] ?? '' };
 }
 
-/** A cell that starts with the short form of a cost statement. */
-const SHORT_FORM = /^[\d,.]+[km]? tokens, (?:\$\d|no price)/;
+/** A cell that starts with a dollar estimate, a signed difference or "no price", and holds no token count (spec ui-declutter Behaviour 3 and 5). */
+const COST_CELL = /^(?:~?\$\d|<\$0\.01|[+-]\$\d|no price)/;
 
 interface CostCells {
   /** The cell directly before the cost cell. */
@@ -53,7 +53,7 @@ interface CostCells {
 /** The cost cell of every row that has one, with the cell directly before it. */
 function costCells(table: Table): CostCells[] {
   return table.rows.flatMap((row) => {
-    const at = row.findIndex((cell) => SHORT_FORM.test(cell));
+    const at = row.findIndex((cell) => COST_CELL.test(cell));
     return at < 0 ? [] : [{ before: row[at - 1] ?? '', cost: row[at] ?? '' }];
   });
 }
@@ -72,9 +72,9 @@ export function costOfRow(table: Table, label: string): CostCells {
   return found;
 }
 
-/** The Sessions list's and the requests table's cost heading, not the "Extra cost" one. */
-export const COST_HEADING = /(?<!extra )cost at api prices/;
-export const EXTRA_HEADING = /extra cost at api prices/;
+/** The Sessions list's and the requests table's cost heading, not the "Extra cost" one; "at API prices" is in no heading (spec ui-declutter Behaviour 8). */
+export const COST_HEADING = /(?<!extra )\bcost\b/;
+export const EXTRA_HEADING = /\bextra cost\b/;
 
 /**
  * Whether a panel's text says "at API prices" as e2-tokens-first Behaviour 7 asks: how often, and whether it says it before its

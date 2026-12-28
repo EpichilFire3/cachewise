@@ -4,6 +4,7 @@ import { CHANNELS } from '../../core/live';
 import { receiptLine, type Receipt } from '../../core/statusLine';
 import { causeName, formatHourMinute } from '../../core/wording';
 import { useSettings } from '../api/history';
+import { Count } from '../components/Figure';
 import { useLive, useUpdateLiveSettings, useWindowsStatus } from '../api/live';
 import { CodeBlock, SETTINGS_PATH, SETTINGS_PATH_WINDOWS } from '../components/CodeBlock';
 import { askPermission, currentPermission } from '../lib/notify';
@@ -142,7 +143,7 @@ export function LiveSettings() {
       <p>
         <label>
           <input type="checkbox" role="switch" checked={settings.rewriteAlerts} disabled={demo} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify
-          when a new request rewrites 20,000 tokens or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}
+          when a new request rewrites <Count n={20_000} /> or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}
         </label>
         {demo && <OffInDemo />}
       </p>

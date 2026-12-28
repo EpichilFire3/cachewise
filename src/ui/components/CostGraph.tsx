@@ -2,7 +2,7 @@ import { awayRange } from '../../core/howItWorks';
 import { isWithin, MINUTE } from '../../core/keepWarm';
 import type { Money } from '../../core/pricing';
 import { formatMinutes } from '../lib/format';
-import { costStatement, usd, usdScale } from '../../core/wording';
+import { costStatement, estimate, figureTip, usd } from '../../core/wording';
 import { LineChart } from './LineChart';
 
 interface CostGraphProps {
@@ -15,34 +15,25 @@ interface CostGraphProps {
   tokens: number;
   /** The slider's time away in minutes, where the marker stands. */
   awayMinutes: number;
-  /** The prefix, model and prices behind the two costs, for their hover. */
-  inputs?: string;
 }
 
 /** The cost of the next message's prefix against time away: the read price up to the window, the write price after, one jump between. Output tokens are left out. */
-export function CostGraph({ windowMinutes, read, write, awayMinutes, tokens, inputs = '' }: CostGraphProps) {
+export function CostGraph({ windowMinutes, read, write, awayMinutes, tokens }: CostGraphProps) {
   const now = isWithin(awayMinutes * MINUTE, windowMinutes * MINUTE) ? read : write;
-  const stated = (cost: Money): string => costStatement(tokens, cost, { form: 'short' });
-  const [readCost, writeCost] = [stated(read), stated(write)];
-  const readTip = `up to and including ${formatMinutes(windowMinutes)}, a read: ${readCost}\n${inputs}`;
-  const writeTip = `after ${formatMinutes(windowMinutes)}, a write: ${writeCost}\n${inputs}`;
+  const point = (x: number, cost: Money) => ({ x, y: cost.point, value: costStatement(tokens, cost, { exact: true }), tip: '' });
   const series = [
     {
       id: 'cost',
       label: 'Cost of the conversation for the next message',
-      points: [
-        { x: 0, y: read.point, value: readCost, tip: readTip },
-        { x: windowMinutes, y: read.point, value: readCost, tip: readTip },
-        { x: windowMinutes, y: write.point, value: writeCost, tip: writeTip },
-        { x: awayRange(windowMinutes), y: write.point, value: writeCost, tip: writeTip },
-      ],
+      points: [point(0, read), point(windowMinutes, read), point(windowMinutes, write), point(awayRange(windowMinutes), write)],
     },
   ];
-  const marker = { x: awayMinutes, y: now.point, label: costStatement(tokens, now, { form: 'short', decimals: 2 }), tip: `${formatMinutes(awayMinutes)} away: ${stated(now)}\n${inputs}` };
+  const { value } = point(awayMinutes, now);
+  const marker = { x: awayMinutes, y: now.point, label: estimate(now.point), value, tip: figureTip(null, now) };
 
   return (
     <>
-      <LineChart title="Cost of the conversation for the next message against time away" series={series} formatX={formatMinutes} formatY={usd} formatYAxis={usdScale} marker={marker} />
+      <LineChart title="Cost of the conversation for the next message against time away" series={series} formatX={formatMinutes} formatY={usd} marker={marker} />
       <p>Output tokens are left out: this is the conversation alone, not the reply.</p>
     </>
   );

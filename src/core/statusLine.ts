@@ -1,7 +1,7 @@
 // Pure: what the server keeps of Claude Code's `prompt_cache`, and the words the live card and Settings use for it
 // and for the two receipts (spec Behaviour 32 to 39, 43 and 44).
 import type { Window } from './pricing';
-import { WINDOW_NAMES, formatClockSeconds, formatHourMinute } from './wording';
+import { WINDOW_NAMES, formatHourMinute } from './wording';
 
 interface MissCause {
   cause: string;
@@ -59,7 +59,7 @@ function isReportCold(report: StatusLineReport, now: number): boolean | null {
 
 /** The card's "Claude Code says" line (Behaviour 38 and 44). */
 export function saysLine(report: StatusLineReport, now: number): string {
-  const prefix = `Claude Code says (at ${formatClockSeconds(report.at)}): `;
+  const prefix = `Claude Code says (at ${formatHourMinute(report.at)}): `;
   const cold = isReportCold(report, now);
   if (cold) return `${prefix}cold since ${formatHourMinute(report.expiresAt !== null && report.expiresAt <= now ? report.expiresAt : report.at)}`;
   const window = report.ttl === null ? 'window not named' : WINDOW_NAMES[report.ttl];
@@ -121,7 +121,7 @@ const RECEIPT_WORDS = { hook: 'Last hook received', statusLine: 'Last status lin
 
 /** Settings' line for one receipt (Behaviour 33, 39 and Addendum 1, Behaviour 38): a session the log folder lacks gets no outcome text. The screen words the case of no receipt, which links to the Guide. */
 export function receiptLine(kind: keyof typeof RECEIPT_WORDS, receipt: Receipt<string>): string {
-  const at = `${RECEIPT_WORDS[kind]} at ${formatClockSeconds(receipt.at)}`;
+  const at = `${RECEIPT_WORDS[kind]} at ${formatHourMinute(receipt.at)}`;
   if (receipt.sessionName === null) return `${at} from a session not in the log folder`;
   return `${at} from session ${receipt.sessionName}: ${receipt.outcome}`;
 }

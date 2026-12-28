@@ -1,43 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ageOf, contextOf, copyTextOf, isPinned, isWarmAt, SAFE_SESSION_ID, wakeSentence, type ContinueSession } from '../../core/continue';
+import { ageOf, contextOf, copyTextOf, isPinned, isWarmAt, SAFE_SESSION_ID, wakeParts, type ContinueSession } from '../../core/continue';
 import { markedName } from '../../core/marks';
-import { formatDayTime, formatTime, formatTokens, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
 import { useDisplayMode } from '../lib/displayMode';
 import { useCopy } from '../lib/useCopy';
 import { useNow } from '../lib/useNow';
-import { formatClock, formatCountdown, priceTip, projectTip } from '../lib/format';
+import { formatCountdown } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { CopyByHand } from './CopyByHand';
 import { CopyLabel } from './CopyLabel';
-import { Icon } from './Icon';
+import { Count, Dollars, Statement } from './Figure';
 import { MarkButton } from './MarkButton';
 import { NameField } from './NameField';
-import { Sentence } from './Sentence';
 import { OverflowMenu } from './OverflowMenu';
-import { NameTip } from './SessionTips';
 import { StateChip } from './StateChip';
-import { Tip } from './Tip';
-
-/** The working of the context size: the three kinds of input token it adds up, and what is not in it. */
-function contextTip({ tokens }: ContinueSession): string {
-  const count = (n: number): string => n.toLocaleString('en-US');
-  return [
-    `uncached input ${count(tokens.input)} + cache reads ${count(tokens.read)} + cache writes ${count(tokens.write)} = ${formatTokens(contextOf({ tokens }))}`,
-    "every input token of the session's last request; the last reply is added on top when the session goes on",
-  ].join('\n');
-}
-
-/** The working of the wake sentence: which price each token count is charged at. */
-function wakeTip(s: ContinueSession, isWarm: boolean): string {
-  const { wake } = s;
-  if (!wake) return `${s.model} has no price-file entry, so there is no dollar figure to show`;
-  const cold = `${formatTokens(wake.tokens)} charged at the cache write price of the ${WINDOW_LENGTHS[s.window]} window`;
-  return [
-    isWarm ? `now: ${formatTokens(wake.tokens)} charged at the cache read price\nonce cold: ${cold}` : cold,
-    'output tokens are left out: they are unknown before the reply',
-    priceTip(wake.model, wake.price),
-  ].join('\n');
-}
 
 /** Copies the resume command, or for an id a terminal could act on the id alone; a browser that refuses the clipboard gets the text in a box to copy by hand (Failure 37, 38). */
 function CopyResume({ session, children }: { session: ContinueSession; children?: ReactNode }) {
@@ -99,9 +74,6 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
   const isNameClosed = useRef(false);
   const isWarm = isWarmAt(session, now);
   const isInline = isStale || isAccessible;
-  const countdownTip = isWarm
-    ? `from the last request at ${formatClock(session.lastTs)} to the end of its ${WINDOW_NAMES[session.window]} at ${formatClock(session.expiresAt)}`
-    : `the ${WINDOW_NAMES[session.window]} of the last request ended on ${formatDayTime(session.expiresAt)}`;
 
   const target = focus && (focus.pinned === null || focus.pinned === isPinned(session)) ? focus.button : null;
   useEffect(() => {
@@ -163,24 +135,22 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
         <h3>
           <a href={routeFragment({ name: 'session', id: session.id })}>{markedName(session)}</a>
         </h3>
-        <NameTip session={session} />
         <StateChip state={isWarm ? 'waiting' : 'cold'} />
         {isWarm && <small>{formatCountdown(session.expiresAt - now)} left</small>}
-        <Tip tip={countdownTip} of="cache window">
-          <Icon name="info" label="about the cache window" />
-        </Tip>
       </div>
-      <Sentence>
+      <p>
         <small>
-          <Tip tip={projectTip(session)}>{session.project}</Tip>, left <Tip tip={`the last request was at ${formatTime(session.lastTs)}`}>{ageOf(now - session.lastTs)}</Tip>, {session.model}
+          {session.project}, left {ageOf(now - session.lastTs)}, {session.model}
         </small>
-      </Sentence>
-      <Sentence className="context">
-        <Tip tip={contextTip(session)}>{formatTokens(contextOf(session))}</Tip> <small>of context</small>
-      </Sentence>
-      <Sentence>
-        <Tip tip={wakeTip(session, isWarm)}>{wakeSentence(session, now)}</Tip>
-      </Sentence>
+      </p>
+      <p className="context">
+        <Count n={contextOf(session)} /> <small>of context</small>
+      </p>
+      <p>
+        {wakeParts(session, now).map((part, i) =>
+          typeof part === 'string' ? part : 'tokens' in part ? <Statement key={i} {...part} /> : part.cost ? <Dollars key={i} cost={part.cost} /> : <span key={i}>no price</span>,
+        )}
+      </p>
       {isStale && <p>Keep or drop?</p>}
       <CopyResume session={session}>
         {!isInline && (

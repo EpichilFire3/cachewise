@@ -22,6 +22,7 @@ import {
   type MarkedPage,
 } from './marksRig';
 import { MIN } from './replayFixtures';
+import { hovers, popovers } from './screens';
 
 // Ticket #76 on the mounted Continue screen: spec e5-continue-screen Behaviour 6 and 19 (pins), 9 and 18 (the
 // person's own name), 16 (the actions), 20 and 21 (a drop and its undo line), and Failure 40 (80 characters).
@@ -64,17 +65,16 @@ const onMenu = (action: string, card: string): object => ({
 const openName = (page: MarkedPage, card: string): Promise<void> => pressNamed(page, cardNamed(page.root, card), /^name\b/);
 
 describe("the person's own name", () => {
-  it('shows the saved name with the title beside it', async () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 6: a tooltip exists only on a rounded figure, so the name has none for the title.
+  it('shows the saved name with no hover holding the title', async () => {
     const page = await open(LENS);
     await openName(page, 'lens study');
     await typeOver(page, 'Dawn optics');
 
     await pressNamed(page, page.root, /^save\b/);
 
-    expect({ shown: outline(page.root), text: norm(cardNamed(page.root, 'dawn optics').textContent) }).toEqual({
-      shown: ['dawn optics'],
-      text: expect.stringContaining('lens study') as unknown,
-    });
+    const hover = [...hovers(page.markup()), ...popovers(page.markup())].map(norm);
+    expect({ shown: outline(page.root), title: hover.filter((text) => text.includes('lens study')) }).toEqual({ shown: ['dawn optics'], title: [] });
   });
 
   it('saves the name on Enter', async () => {

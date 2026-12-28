@@ -7,8 +7,9 @@ import { getJson, HOUR, jsonl, loadFixture, removeTempDirs, T0, type Files } fro
 import { PRICED, requestLine } from './rewriteTotalsFixtures';
 import { customTitle } from './titles';
 
-// Spec e2-tokens-first Behaviour 8: the renamed cost column still sorts by cost. The direction of the first
-// press is not stated, so the test asserts the session that sits between the others in either direction.
+// Spec e2-tokens-first Behaviour 8: the cost column sorts by cost. Its heading no longer says "at API prices"
+// (spec ui-declutter-and-cache-actions Behaviour 8). The direction of the first press is not stated, so the test
+// asserts the session that sits between the others in either direction.
 
 const pages: Page[] = [];
 
@@ -30,12 +31,12 @@ const threeSessions: Files = {
 };
 
 describe('Sessions cost heading', () => {
-  it('sorts by cost when the Cost at API prices heading is pressed', async () => {
+  it('sorts by cost when the Cost heading is pressed', async () => {
     const sessions = await getJson<SessionsResponse>((await loadFixture(threeSessions)).app, '/api/sessions');
     const page = await mount(createElement(Sessions), T0 + 6 * HOUR, [[['sessions'], sessions]]);
     pages.push(page);
 
-    await page.press('cost at api prices');
+    await page.press('cost');
 
     const text = page.tables()[0]?.text ?? '';
     const order = ['alpha', 'mike', 'zulu'].sort((a, b) => text.indexOf(a) - text.indexOf(b));

@@ -1,12 +1,13 @@
 import { groupCards, sumExposure, type LiveCard as Card } from '../../core/live';
-import { formatTokens, totalStatement, unpricedTokens } from '../../core/wording';
+import { priced, unpricedTokens } from '../../core/wording';
 import { useLive } from '../api/live';
 import { CheckPlanUsage } from '../components/CheckPlanUsage';
 import { LiveCard } from '../components/LiveCard';
 import { NoLogs } from '../components/NoLogs';
 import { Column } from '../components/Column';
-import { Sentence } from '../components/Sentence';
-import { Tip } from '../components/Tip';
+import { CostsNote } from '../components/CostsNote';
+import { Statement } from '../components/Figure';
+import { useDisplayMode } from '../lib/displayMode';
 import { EXPOSURE_NOTE } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { useNow } from '../lib/useNow';
@@ -14,6 +15,7 @@ import { useNow } from '../lib/useNow';
 /** The open sessions' exposure to a change that rewrites every cache; the cards that are cold have nothing left to rewrite. */
 function ExposureLine({ cards }: { cards: Card[] }) {
   const { warm, tokens, pricedTokens, extra, unpriced } = sumExposure(cards, useNow());
+  const isExact = useDisplayMode() === 'accessible';
   if (warm === 0) {
     return (
       <p>
@@ -21,16 +23,13 @@ function ExposureLine({ cards }: { cards: Card[] }) {
       </p>
     );
   }
-  const priced = warm - unpriced;
   const total = { cost: extra, tokens, pricedTokens };
-  const tip = `${formatTokens(tokens)}: the last request's uncached input, reads and writes of each warm session; the extra cost is the ${formatTokens(pricedTokens)} of the ${priced} priced at the write price of each session's cache window less their read price`;
   return (
-    <Sentence>
-      Exposure: a tools or plugin change now would rewrite{' '}
-      <Tip tip={tip}>{totalStatement(total, { form: 'full', more: true, decimals: 2 })}</Tip>
-      {unpricedTokens(total)} across {warm} warm {warm === 1 ? 'session' : 'sessions'}
+    <p>
+      Exposure: a tools or plugin change now would rewrite <Statement {...priced(total)} more />
+      {unpricedTokens(total, isExact)} across {warm} warm {warm === 1 ? 'session' : 'sessions'}
       {unpriced > 0 && <span className="warn"> ({unpriced} could not be priced: no price for its model)</span>}. <small>This {EXPOSURE_NOTE}.</small>
-    </Sentence>
+    </p>
   );
 }
 
@@ -48,6 +47,7 @@ export function Live() {
 
   return (
     <Column title="Live">
+      {above.length + group.length > 0 && <CostsNote />}
       {above.length + group.length > 0 && (
         <small className="block">
           Claude keeps what it has read of your conversation in a cache for a few minutes or an hour after each request. While it is warm your next message is cheap; once it is cold, Claude reads the whole conversation from scratch.{' '}

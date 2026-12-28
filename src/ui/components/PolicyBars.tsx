@@ -18,9 +18,10 @@ export interface RankedBar {
   low: number;
   high: number;
   rangeText: string;
-  /** The inputs of the bar's difference, shown on hover and focus. */
+  /** The difference in full, for the values table. */
+  full: string;
+  /** The range of the difference, shown on hover and focus; empty when its ends print the same. */
   tip: string;
-  rangeTip: string;
 }
 
 interface PolicyBarsProps {
@@ -48,10 +49,10 @@ export function PolicyBars({ title, bars, caption }: PolicyBarsProps) {
   const anchor = centre < 20 ? 'start' : centre > 80 ? 'end' : 'middle';
 
   const rows = bars.flatMap((b) => [
-    { key: `bar-${b.key}`, cells: [b.name, 'Difference from what you did', b.text, b.tip] },
-    ...(b.low === b.high ? [] : [{ key: `whisker-${b.key}`, cells: [b.name, 'Price range of the difference', b.rangeText, b.rangeTip] }]),
+    { key: `bar-${b.key}`, cells: [b.name, 'Difference from what you did', b.full] },
+    ...(b.low === b.high ? [] : [{ key: `whisker-${b.key}`, cells: [b.name, 'Price range of the difference', b.rangeText] }]),
   ]);
-  const tipOf = (key: string) => rows.find((r) => r.key === key)?.cells.at(-1);
+  const tipOf = (key: string) => bars.find((b) => key === `bar-${b.key}` || key === `whisker-${b.key}`)?.tip;
 
   return (
     <>
@@ -110,7 +111,7 @@ export function PolicyBars({ title, bars, caption }: PolicyBarsProps) {
           </figure>
         )}
       </ChartTips>
-      <ChartValues title={title} columns={['Choice', 'Mark', 'Value', 'Inputs']} rows={rows} />
+      <ChartValues title={title} columns={['Choice', 'Mark', 'Value']} rows={rows} />
     </>
   );
 }

@@ -119,5 +119,5 @@ const isException = ({ kind, text }: Piece): boolean =>
 /** Whether the piece holds a dollar figure and no token figure, outside the two exceptions. */
 export const isBare = (piece: Piece): boolean => holdsDollars(piece) && !TOKEN_FIGURE.test(piece.text) && !isException(piece);
 
-/** Whether the piece holds a dollar range whose two ends read the same. */
-export const hasEqualEnds = ({ text }: Piece): boolean => [...text.matchAll(/\$(\d[\d,]*(?:\.\d+)?)\s+to\s+\$(\d[\d,]*(?:\.\d+)?)/g)].some((range) => range[1] === range[2]);
+/** Whether the piece holds a dollar range whose two ends read the same; "<$0.01" and "$0.01" do not. */
+export const hasEqualEnds = ({ text }: Piece): boolean => [...text.matchAll(/(<?\$\d[\d,]*(?:\.\d+)?)\s+to\s+(<?\$\d[\d,]*(?:\.\d+)?)/g)].some((range) => range[1] === range[2]);

@@ -92,12 +92,12 @@ describe('LiveCard markup', () => {
     expect(['$0.03', '$0.60', '$0.57'].filter((v) => !text.includes(v))).toEqual([]);
   });
 
-  // Behaviour 25: output tokens are left out because they are unknown before the reply; the hover says so
-  // (Behaviour 16 of ticket #49: in Regular the hover is a popover).
-  it('says in a hover that output tokens are left out of the wake costs', () => {
-    const card = cardAt('end_turn', WORKING_NOW);
+  // Spec ui-declutter Behaviour 6 and Failure 4 (ticket #93): a tooltip holds no price, formula or advice; at a confirmed
+  // price it holds the exact token count only. A history sentence and a caption are not triggers.
+  it.each([{ counted: 29 }, { counted: 30 }])('holds an exact token count and nothing else in every tooltip, at $counted counted breaks', ({ counted }) => {
+    const tooltips = popovers(render(cardAt('end_turn', WORKING_NOW, gateOf(counted)), WORKING_NOW));
 
-    expect(popovers(render(card, WORKING_NOW)).some((h) => h.toLowerCase().includes('output'))).toBe(true);
+    expect({ any: tooltips.length > 0, other: tooltips.filter((text) => !/^\d[\d,]* tokens\.$/.test(text)) }).toEqual({ any: true, other: [] });
   });
 
   // Spec L1 Behaviour 2 (ticket #81) quotes "Reply by <T> to stay warm. After that the next message reads <the cost>

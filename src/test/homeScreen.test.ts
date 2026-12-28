@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Costliest, Week } from '../core/week';
-import { triggersIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 import { headings, type HomeOptions, type HomePage, LAST_WEEK, LOG_DIR, NEXT, openHome, sectionMarkup, SLIDER, weekOfHome } from './homeRig';
 import { T0 } from './jsonl';
 import { MIN } from './replayFixtures';
-import { said } from './statementText';
+import { said, tips } from './statementText';
 
 // Spec e3-landing-and-setup Behaviour 5, 6 and 9 (Home's title, opening, order and links), 21 to 23 (the words
 // of the last 7 days) and Failure 37 to 40 (loading, failing, no logs, no price, no request). The setup section
@@ -106,7 +105,7 @@ const COSTLIEST: Costliest = {
   extra: { point: 1.1, low: 1, high: 1.25 },
 };
 
-/** Three cold returns of seven. The extra cost is over a dollar, so it has two decimals by every rule. */
+/** Three cold returns of seven. The extra cost is between a dollar and $10, so it has two decimals. */
 const SOME_COLD: Partial<Week> = { returns: 7, cold: 3, tokens: 250_000, pricedTokens: 250_000, extra: { point: 1.5, low: 1.2, high: 1.88 }, costliest: COSTLIEST };
 
 describe('Your last 7 days', () => {
@@ -130,13 +129,15 @@ describe('Your last 7 days', () => {
   });
 
   it('states the tokens read from scratch and their extra cost', async () => {
-    const text = lastWeek(await home({ week: weekOfHome(SOME_COLD) }));
+    const opened = await home({ week: weekOfHome(SOME_COLD) });
+    const text = lastWeek(opened);
 
-    expect({ statement: /250,000 tokens \(about \$1\.20 to \$1\.88 more\b/.test(text), scratch: text.includes('from scratch'), prices: text.includes('at api prices') }).toEqual({
-      statement: true,
-      scratch: true,
-      prices: true,
-    });
+    // Spec ui-declutter-and-cache-actions Behaviour 2, 3 and 8: the point, rounded, and the prices named once on the screen.
+    expect({
+      statement: text.includes('250k tokens (~$1.50 more)'),
+      scratch: text.includes('from scratch'),
+      prices: said(opened.page.markup()).split('at api prices').length - 1,
+    }).toEqual({ statement: true, scratch: true, prices: 1 });
   });
 
   it('says rewrite once', async () => {
@@ -145,15 +146,11 @@ describe('Your last 7 days', () => {
     expect(text.match(/\brewrites?\b/g)).toHaveLength(1);
   });
 
-  it('gives every figure a working', async () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 6: the counts 3 and 7 are not rounded, so they have none.
+  it('gives each rounded figure, and nothing else, a tooltip with its exact count and range', async () => {
     const { page } = await home({ week: weekOfHome(SOME_COLD) });
-    const worked = triggersIn(page.root)
-      .filter(({ popover }) => popover.textContent.trim() !== '')
-      .map(({ element }) => element.textContent);
 
-    const bare = ['3', '7', '250,000', '120,000'].filter((figure) => !worked.some((text) => new RegExp(`(?<![\\d,.:])${figure}(?![\\d,:])`).test(text)));
-
-    expect(bare).toEqual([]);
+    expect(tips(sectionMarkup(page.markup(), LAST_WEEK))).toEqual(['250,000 tokens. $1.20 to $1.88.', '120,000 tokens. $1.00 to $1.25.']);
   });
 
   it('links the costliest cold return to its session detail by its name', async () => {
@@ -173,7 +170,7 @@ describe('Your last 7 days', () => {
   it('says when the person came back, after how long and at what cost', async () => {
     const text = lastWeek(await home({ week: weekOfHome(SOME_COLD) }));
 
-    expect({ when: text.includes('09:41'), away: /\b45\s?m(?:in(?:ute)?s?)?\b/.test(text), cost: /120,000 tokens \(about \$1\.00 to \$1\.25/.test(text) }).toEqual({ when: true, away: true, cost: true });
+    expect({ when: text.includes('09:41'), away: /\b45\s?m(?:in(?:ute)?s?)?\b/.test(text), cost: /\b120k tokens \(~\$1\.10\b/.test(text) }).toEqual({ when: true, away: true, cost: true });
   });
 
   it('links no session when no return was cold', async () => {
@@ -185,7 +182,7 @@ describe('Your last 7 days', () => {
   it('prices only the priced tokens and names the rest as having no price', async () => {
     const text = lastWeek(await home({ week: weekOfHome({ ...SOME_COLD, tokens: 300_000, unpriced: 1 }) }));
 
-    expect({ priced: /250,000 tokens \(about \$1\.20 to \$1\.88 more\b/.test(text), rest: /\b50,000 tokens[^.]*\bno price\b/.test(text), mixed: /300,000 tokens \(about/.test(text) }).toEqual({
+    expect({ priced: /\b250k tokens \(~\$1\.50 more\b/.test(text), rest: /\b50k tokens[^.]*\bno price\b/.test(text), mixed: /\b300k tokens \(~?\$/.test(text) }).toEqual({
       priced: true,
       rest: true,
       mixed: false,
@@ -197,7 +194,7 @@ describe('Your last 7 days', () => {
 
     const text = lastWeek(await home({ week }));
 
-    expect({ total: /250,000 tokens[^.]*\bno price\b/.test(text), costliest: /120,000 tokens[^.]*\bno price\b/.test(text), dollars: text.includes('$') }).toEqual({ total: true, costliest: true, dollars: false });
+    expect({ total: /\b250k tokens[^.]*\bno price\b/.test(text), costliest: /\b120k tokens[^.]*\bno price\b/.test(text), dollars: text.includes('$') }).toEqual({ total: true, costliest: true, dollars: false });
   });
 });
 

@@ -46,7 +46,7 @@ const SETTINGS: Settings = { hookRoute: true, notifyOn: false, notifyBeforeMinut
 
 /** The server started at 09:58 (HH:MM). */
 const STARTED = T0 - 2 * MIN;
-/** A post arrived at 10:00:05 (HH:MM:SS). */
+/** A post arrived 5 s after 10:00; it reads 10:00 (spec ui-declutter Behaviour 4, ticket #93: a clock time is HH:MM). */
 const POSTED = T0 + 5 * SEC;
 
 function liveResponse(receipts: Receipts): LiveResponse {
@@ -82,20 +82,20 @@ function receiptParts(text: string, prefix: string, outcome: string) {
 const SAID = { prefix: true, name: true, outcome: true, id: false };
 
 describe('Settings receipts', () => {
-  // Behaviour 33 quotes "Last hook received at <HH:MM:SS> from session <...>: <outcome>"; ticket #50 Behaviour 12:
+  // Behaviour 33 quotes "Last hook received at <HH:MM> from session <...>: <outcome>"; ticket #50 Behaviour 12:
   // the session id appears in no visible text, so the session is named by its session name.
   it('shows the hook receipt line in Settings', () => {
     const text = said(settingsMarkup({ ...NO_RECEIPTS, hook: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'read early' } }));
 
-    expect(receiptParts(text, 'last hook received at 10:00:05', 'read early')).toEqual(SAID);
+    expect(receiptParts(text, 'last hook received at 10:00 from', 'read early')).toEqual(SAID);
   });
 
-  // Behaviour 39 quotes "Last status line report at <HH:MM:SS> from session <...>: <outcome>"; ticket #50 Behaviour 14:
+  // Behaviour 39 quotes "Last status line report at <HH:MM> from session <...>: <outcome>"; ticket #50 Behaviour 14:
   // the line names the session by its session name, not by characters of its id.
   it('shows the status line receipt line in Settings', () => {
     const text = said(settingsMarkup({ ...NO_RECEIPTS, statusLine: { at: POSTED, sessionId: FULL_ID, sessionName: SESSION_NAME, outcome: 'kept' } }));
 
-    expect(receiptParts(text, 'last status line report at 10:00:05', 'kept')).toEqual(SAID);
+    expect(receiptParts(text, 'last status line report at 10:00 from', 'kept')).toEqual(SAID);
   });
 
   // ui-revision Behaviour 23 ("Every empty state says what it means and what to do next, with a link to the Guide
@@ -165,9 +165,9 @@ function cardText(statusLine: StatusLineReport | null): string {
 const DIFFERS = "differs from cachewise's reading";
 
 describe('LiveCard status line report', () => {
-  // Behaviour 38 quotes "Claude Code says (at <HH:MM:SS>): <5-minute | 1-hour> window, expires <HH:MM>".
+  // Behaviour 38 quotes "Claude Code says (at <time>): <5-minute | 1-hour> window, expires <HH:MM>"; its first time is HH:MM too.
   it('shows the Claude Code says line on a card with a report', () => {
-    expect(cardText(report())).toContain('claude code says (at 10:01:05): 1-hour window, expires 11:00');
+    expect(cardText(report())).toContain('claude code says (at 10:01): 1-hour window, expires 11:00');
   });
 
   // Behaviour 38 quotes "<n> misses; last miss <HH:MM>: <cause>".

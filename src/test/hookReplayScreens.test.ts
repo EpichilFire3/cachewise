@@ -7,7 +7,7 @@ import type { ReplayResponse, SettingsResponse } from '../server/app';
 import { HookLine, HookReplay } from '../ui/screens/HookReplay';
 import { Replay } from '../ui/screens/Replay';
 import { Shell } from '../ui/Shell';
-import { inMode, workingsIn } from './chartTipsRig';
+import { beyondFigure, inMode, workingsIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 import { getJson, loadFixture, removeTempDirs } from './jsonl';
 import { textOf } from './liveFixtures';
@@ -72,8 +72,8 @@ const noGaps = (): Hook => replayHook([workingSession([MIN])], 10, NOW);
 
 const render = (screen: ReactElement): string => renderSeeded([], screen, NOW);
 
-/** The text a reader sees, with no space left before a comma or colon by a tag. */
-const lineOf = (markup: string): string => textOf(markup).replace(/\s+([,:])/g, '$1');
+/** The text a reader sees before any popover opens, with no space left before a comma or colon by a tag. */
+const lineOf = (markup: string): string => textOf(withoutPopovers(markup)).replace(/\s+([,:])/g, '$1');
 
 function tableOf(markup: string): string {
   const table = /<table\b[\s\S]*?<\/table>/.exec(markup)?.[0];
@@ -86,10 +86,9 @@ function dataRows(markup: string): string[] {
   return [...tableOf(markup).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => m[0]).filter((row) => row.includes('<td'));
 }
 
-// Spec e2-tokens-first Behaviour 20: near misses as a full statement with more, the ceiling as a plain one with
-// more. lineOf lower-cases "API".
-const EXAMPLE =
-  '10 minutes before cold: 6.0 notifies a day, near misses at most 2,300,000 tokens (about $17.75 more at api prices), ceiling 5,100,000 tokens (about $45.93 more)';
+// Spec e2-tokens-first Behaviour 20 with ticket #93 Behaviour 2 to 4 and 8: near misses and the ceiling each as tokens
+// and one estimate with more; Settings does not say "at API prices".
+const EXAMPLE = '10 min before cold: 6.0 notifies a day, near misses at most 2.3m tokens (~$18 more), ceiling 5.1m tokens (~$46 more)';
 
 describe('HookReplay', () => {
   it('draws one row per M', () => {
@@ -109,9 +108,9 @@ describe('HookReplay', () => {
   });
 
   it("shows an M's counts and its money beside its tokens", () => {
-    const row = textOf(dataRows(render(createElement(HookReplay, { hook: hookAt(10) })))[0] ?? '');
+    const row = textOf(withoutPopovers(dataRows(render(createElement(HookReplay, { hook: hookAt(10) })))[0] ?? ''));
 
-    const figures = [/\b10\b/, /\b123\b/, /\b6(\.0)?\b/, /\b41\b/, /\$17\.75/, /2\.3m|2,300,000/, /\b72\b/, /\$45\.93/, /5\.1m|5,100,000/, /\b38\b/, /\b13\b/];
+    const figures = [/\b10\b/, /\b123\b/, /\b6(\.0)?\b/, /\b41\b/, /\$18(?![\d.])/, /2\.3m\b/, /\b72\b/, /\$46(?![\d.])/, /5\.1m\b/, /\b38\b/, /\b13\b/];
     expect(figures.filter((figure) => !figure.test(row)).map(String)).toEqual([]);
   });
 
@@ -159,14 +158,14 @@ describe('a count of one', () => {
     expect({ line: LONE_ONE.test(line), plural: PLURAL_ONE.exec(text)?.[0] }).toEqual({ line: true, plural: undefined });
   });
 
-  it('reads the tip of a count of one in the singular in the cells of the table', async () => {
+  // Ticket #93 Behaviour 6: a tooltip holds the exact tokens and the range, so a count of one is read in its cell alone.
+  it('reads a count of one in the singular in the cells of the table, and in no tooltip', async () => {
     const hook: Hook = { ...hookAt(10), rows: [ONES] };
     const build = async (): Promise<ReactElement> => createElement((await import('../ui/screens/HookReplay')).HookReplay, { hook });
 
-    const workings = await inMode('regular', build, (page) => workingsIn(page.root));
+    const found = await inMode('regular', build, async (page) => ({ text: dataRows(withoutPopovers(page.markup())).map(textOf).join('\n'), beyond: beyondFigure(await workingsIn(page.root)) }));
 
-    const text = workings.join('\n').toLowerCase();
-    expect({ opened: workings.length > 0, one: LONE_ONE.test(text), plural: PLURAL_ONE.exec(text)?.[0] }).toEqual({ opened: true, one: true, plural: undefined });
+    expect({ one: LONE_ONE.test(found.text), plural: PLURAL_ONE.exec(found.text)?.[0], beyond: found.beyond }).toEqual({ one: true, plural: undefined, beyond: [] });
   });
 });
 
@@ -175,7 +174,7 @@ describe('HookLine', () => {
     { current: 10, line: EXAMPLE },
     {
       current: 20,
-      line: '20 minutes before cold: 7.6 notifies a day, near misses at most 1,900,000 tokens (about $15.25 more at api prices), ceiling 4,700,000 tokens (about $43.21 more)',
+      line: '20 min before cold: 7.6 notifies a day, near misses at most 1.9m tokens (~$15 more), ceiling 4.7m tokens (~$43 more)',
     },
   ];
 
@@ -183,17 +182,12 @@ describe('HookLine', () => {
     expect(lineOf(render(createElement(HookLine, { hook: hookAt(current) })))).toContain(line);
   });
 
-  // Spec e2-tokens-first Behaviour 7 and 20: "at API prices" comes once, with the first dollar figure, which is the ceiling's here.
-  it('says at API prices on the ceiling when no near miss has a price', () => {
-    const line = lineOf(withoutPopovers(render(createElement(HookLine, { hook: { ...hookAt(10, 41), rows: [UNPRICED_NEAR_MISSES] } }))));
+  // Ticket #93 Failure 4: "A model with no price shows "no price" and no dollar figure"; Behaviour 8: Settings never says "at API prices".
+  it('says no price for near misses with none, and gives the ceiling the one dollar figure', () => {
+    const line = lineOf(render(createElement(HookLine, { hook: { ...hookAt(10, 41), rows: [UNPRICED_NEAR_MISSES] } })));
 
-    expect(line).toContain(
-      '10 minutes before cold: 6.0 notifies a day, near misses at most 2,300,000 tokens (no price for this model), ceiling 2,800,000 tokens (about $28.18 more at api prices)',
-    );
-    expect({ times: line.split('at api prices').length - 1, firstDollar: line.indexOf('$') === line.indexOf('$28.18') }).toEqual({
-      times: 1,
-      firstDollar: true,
-    });
+    expect(line).toMatch(/10 min before cold: 6\.0 notifies a day, near misses at most 2\.3m tokens \(no price\b[^)$]*\), ceiling 2\.8m tokens \(~\$28 more\)/);
+    expect({ dollars: line.split('$').length - 1, mentions: line.split('at api prices').length - 1 }).toEqual({ dollars: 1, mentions: 0 });
   });
 });
 
@@ -227,7 +221,7 @@ describe('Replay screen', () => {
     const text = textOf(renderSeeded([[['replay'], response]], createElement(Replay), NOW)).trim();
 
     const at = [section, 'when did the difference build up?', 'how long were pings worth sending?'].map((part) => text.indexOf(part));
-    expect({ figures: section.includes('$17.75'), shown: at.every((index) => index >= 0), order: at }).toEqual({
+    expect({ figures: section.includes('+$18'), shown:at.every((index) => index >= 0), order: at }).toEqual({
       figures: true,
       shown: true,
       order: [...at].sort((a, b) => a - b),

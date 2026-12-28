@@ -40,9 +40,9 @@ function cardMarkup(): string {
 }
 
 const DOTS: AxisDot[] = [
-  { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', tip: 'WARM-TIP' },
-  { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', tip: 'COLD-TIP' },
-  { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP' },
+  { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', facts: 'WARM-FACTS' },
+  { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', facts: 'COLD-FACTS' },
+  { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', facts: 'BUSY-FACTS' },
 ];
 const SERIES = [
   {

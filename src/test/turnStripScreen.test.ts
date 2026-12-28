@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { layoutStrip, markTip, stripMarks, type StripMark } from '../core/turnStrip';
+import { layoutStrip, markFacts, stripMarks, type StripMark } from '../core/turnStrip';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import { TurnStrip } from '../ui/components/TurnStrip';
 import { inMode, type Mode, squash, tableText, triggersIn, unread, workingsIn } from './chartTipsRig';
@@ -91,7 +91,7 @@ describe('the drawn strip', () => {
   });
 
   it('writes the tokens of a rewrite in the compact form', () => {
-    expect(said(stripMarkup(threeMarks()))).toContain('40.0k');
+    expect(said(stripMarkup(threeMarks()))).toMatch(/\b40k/);
   });
 
   it('says in its caption that gaps are drawn from 1 to 10 minutes', () => {
@@ -199,31 +199,34 @@ describe('a strip of many rows', () => {
   });
 });
 
+// Spec ui-declutter-and-cache-actions Behaviour 6 and 7: a tooltip holds the exact count behind a rounded figure, and the
+// dollar range when there is one, and nothing else. The one figure this strip writes is its rewrite's 40K, at the
+// second mark; what the other two marks open, if anything, is held to the same form.
 describe('what a mark shows', () => {
-  it('opens on hover of every mark in Regular', async () => {
-    const marks = threeMarks();
+  const TOOLTIP = /^[\d,]+ tokens\.(?: \$[\d.,]+ to \$[\d.,]+\.)?$/;
 
-    const workings = await inMode('regular', strip(marks), (page) => workingsIn(page.root));
+  it("opens a rewrite's exact count, and nothing but a count and a range, on hover of a mark in Regular", async () => {
+    const opened = await inMode('regular', strip(threeMarks()), (page) => workingsIn(page.root));
 
-    expect(workings.map((working) => squash(working ?? ''))).toEqual(marks.map((mark) => expect.stringContaining(squash(markTip(mark)))));
+    const texts = opened.flatMap((text) => (text === null || text.trim() === '' ? [] : [text.trim()]));
+    expect({ rewrite: texts.some((text) => text.startsWith('40,000 tokens.')), other: texts.filter((text) => !TOOLTIP.test(text)) }).toEqual({ rewrite: true, other: [] });
   });
 
   it('opens on keyboard focus in Regular', async () => {
-    const marks = threeMarks();
-
-    const shown = await inMode('regular', strip(marks), async (page) => {
-      const trigger = triggersIn(page.root)[1];
-      if (trigger === undefined) throw new Error('the strip has no second mark tied to a popover');
+    const shown = await inMode('regular', strip(threeMarks()), async (page) => {
+      const rewrite = marksIn(page)[1];
+      const trigger = triggersIn(page.root).find(({ element }) => element === rewrite);
+      if (trigger === undefined) throw new Error("the strip's rewrite is not tied to a popover");
       focusOnto(trigger.element);
       await settle();
-      return { open: trigger.popover.matches(':popover-open'), text: squash(trigger.popover.textContent) };
+      return { open: trigger.popover.matches(':popover-open'), text: trigger.popover.textContent.trim() };
     });
 
-    expect(shown).toEqual({ open: true, text: expect.stringContaining(squash(marks.map(markTip)[1] ?? 'no second mark')) });
+    expect(shown).toEqual({ open: true, text: expect.stringMatching(/^40,000 tokens\./) });
   });
 
   it("prints in the chart's values table in Accessible", async () => {
-    const lines = threeMarks().flatMap((mark) => markTip(mark).split('\n'));
+    const lines = threeMarks().flatMap((mark) => markFacts(mark).split('\n'));
 
     expect(await inMode('accessible', strip(threeMarks()), (page) => unread(page.root, lines))).toEqual([]);
   });
@@ -245,11 +248,10 @@ describe('the session page', () => {
       requestLine('msg_2', T0 + 8 * MIN, { write5m: 38_355 }, PRICED),
     );
 
-  // The shipped price is not verified, so the cost is a range.
-  it('says when the session went cold, what it re-read and the range it cost', async () => {
-    expect(said(await markupOf(coldOnce()))).toMatch(
-      /this session went cold once, after a 7-minute break, and re-read 38,355 tokens from scratch \(about \$[\d.]+ to \$[\d.]+ more at api prices\)\./,
-    );
+  // 38,355 tokens at a 5-minute write price of 2.5 less a read price of 0.1 per million: 0.092. The shipped price is not
+  // confirmed, and Regular prints no range (spec ui-declutter-and-cache-actions Behaviour 3).
+  it('says when the session went cold, what it re-read and what it cost', async () => {
+    expect(said(await markupOf(coldOnce()))).toContain('this session went cold once, after a 7 min break, and re-read 38k tokens from scratch (~$0.09 more).');
   });
 
   it('opens under its title with the sentence, then the strip, then its tables', async () => {
@@ -266,13 +268,17 @@ describe('the session page', () => {
   });
 });
 
-// Every request after the first reads 100,000 and has k uncached tokens over 1,000, so request k (0 first) totals
-// 101,000 + k tokens, a count its row in the Requests table alone holds.
-const totalOf = (k: number): string => `101,${String(k).padStart(3, '0')}`;
+// Every request after the first reads 100,000 and request k (0 first) has 1,000 x (k + 1) uncached tokens, so it totals
+// 101,000 + 1,000 x k, a count that stays its own once rounded: 104K, in full 104,000. The two requests the tests
+// press, k = 3 of 5 and k = 204 of 210, total what no other row holds in any column.
+const totalOf = (k: number, mode: Mode = 'regular'): string => `${101 + k}${mode === 'regular' ? 'K' : ',000'}`;
 
 const working = (count: number): Files =>
   oneSession(
-    ...Array.from({ length: count }, (_, k) => requestLine(`msg_${k}`, T0 + k * 10 * MIN, k === 0 ? { write1h: 100_000, input: 1_000 } : { read: 100_000, input: 1_000 + k }, MODEL)),
+    ...Array.from({ length: count }, (_, k) => {
+      const input = 1_000 * (k + 1);
+      return requestLine(`msg_${k}`, T0 + k * 10 * MIN, k === 0 ? { write1h: 100_000, input } : { read: 100_000, input }, MODEL);
+    }),
   );
 
 const ADDRESS = 'http://127.0.0.1:4179/#/sessions/sess-1';
@@ -340,10 +346,10 @@ describe('a pressed mark', () => {
   it.each(presses)('opens the Requests list past the 200th and focuses the row on $how', async ({ press }) => {
     const seen = await onPage(working(210), 'regular', async (page) => {
       await page.pressSaying('show all');
-      const before = tableText(page.root).includes(totalOf(204));
+      const before = tableText(page.root).includes(squash(totalOf(204)));
       press(markAt(page, 204));
       await settle();
-      return { before, after: tableText(page.root).includes(totalOf(204)), focus: focused(totalOf(204)) };
+      return { before, after: tableText(page.root).includes(squash(totalOf(204))), focus: focused(totalOf(204)) };
     });
 
     expect(seen).toEqual({ before: false, after: true, focus: { tag: 'TR', holds: true } });
@@ -355,7 +361,7 @@ describe('a pressed mark', () => {
     const focus = await onPage(working(5), mode, async (page) => {
       clickOn(markAt(page, 3));
       await settle();
-      return focused(totalOf(3));
+      return focused(totalOf(3, mode));
     });
 
     expect(focus).toEqual({ tag: 'TR', holds: true });

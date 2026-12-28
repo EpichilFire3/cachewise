@@ -57,7 +57,7 @@ describe('the architecture document', () => {
 });
 
 describe('the glossary', () => {
-  const terms: { term: string }[] = [{ term: 'Return' }, { term: 'Cold return' }, { term: 'Read from scratch' }];
+  const terms: { term: string }[] = [{ term: 'Return' }, { term: 'Cold return' }, { term: 'Re-read' }];
 
   // An entry is a line that opens with the term, as conceptDocs.test.ts reads one.
   it.each(terms)('has an entry for $term', ({ term }) => {

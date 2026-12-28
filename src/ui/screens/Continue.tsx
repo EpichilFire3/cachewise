@@ -3,6 +3,7 @@ import { groupSessions, isDropped, isWarmAt, SORTS, type ContinueSession, type C
 import { markedName } from '../../core/marks';
 import { useContinue } from '../api/history';
 import { Column } from '../components/Column';
+import { CostsNote } from '../components/CostsNote';
 import { ContinueGroup, type DropLine, type GroupControl, type Landed } from '../components/ContinueGroup';
 import { NoLogs } from '../components/NoLogs';
 import { StaleShelf } from '../components/StaleShelf';
@@ -67,6 +68,7 @@ export function Continue() {
 
   return (
     <Column title="Continue">
+      <CostsNote />
       <section className="panel">
         <p>
           Pick a past session up where you left it. Warm means the cache of its last request is still open, so waking it re-reads its context at the cheap cache read price. Cold means that window has

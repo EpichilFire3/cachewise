@@ -12,7 +12,8 @@ export interface AxisDot {
   kind: DotKind;
   /** What a screen reader and the Chart values table call the mark. */
   name: string;
-  tip: string;
+  /** The break in words, for the values table. */
+  facts: string;
 }
 
 interface DotLayout {

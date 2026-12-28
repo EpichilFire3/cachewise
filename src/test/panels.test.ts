@@ -318,8 +318,8 @@ describe('charts', () => {
     },
   ];
   const dots: AxisDot[] = [
-    { key: 'd1', minutes: 10, kind: 'cold', name: 'cold return', tip: 'COLD-TIP' },
-    { key: 'd2', minutes: 20, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP' },
+    { key: 'd1', minutes: 10, kind: 'cold', name: 'cold return', facts: 'COLD-FACTS' },
+    { key: 'd2', minutes: 20, kind: 'busy', name: 'busy break', facts: 'BUSY-FACTS' },
   ];
 
   /** The outermost svg that holds a mark (the rig's drawingStart), its attribute values read. */

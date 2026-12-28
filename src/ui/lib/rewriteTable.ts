@@ -1,6 +1,14 @@
 import type { Rewrite } from '../../core/rewrites';
 import type { RequestView } from '../../core/sessions';
-import { formatDuration, formatTime, NOT_IN_LOG } from '../../core/wording';
+import { formatDayTime, formatDuration, NOT_IN_LOG } from '../../core/wording';
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The copied table keeps the weekday and the seconds: it is data to line up with a log, not a figure on a screen. */
+function logTime(ts: number): string {
+  const d = new Date(ts);
+  return `${DAYS[d.getDay()]} ${formatDayTime(ts)}:${String(d.getSeconds()).padStart(2, '0')}`;
+}
 
 /** A cache window's length as a sentence or a cell says it: 5 minutes, 1 hour. */
 export const WINDOWS = { '5m': '5 minutes', '1h': '1 hour' } as const;
@@ -27,7 +35,7 @@ const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s+/g
 function rowOf(r: RequestView, cause: Rewrite | null): string[] {
   const { tokens } = r;
   return [
-    formatTime(r.ts),
+    logTime(r.ts),
     r.gapMs === null ? '-' : formatDuration(r.gapMs),
     r.model,
     r.isWindowRecorded ? WINDOWS[r.window] : NOT_IN_LOG,

@@ -43,20 +43,11 @@ Instead:  time spawned commands only through measureFastest in src/test/liveFixt
 Seen:     #69 2026-12-23; #88 2026-12-23
 Status:   encoded: measureFastest in src/test/liveFixtures.ts, with every timing test in hookRoute and statusLineSnippet moved onto it
 
-## api-prices-once-per-panel: a reworded panel loses the one "at API prices" its dollar figures need
+## api-prices-once-per-panel: a screen shows a dollar figure without the one costs line
 
-Pattern:  a later epic rewrites a panel's heading or opening sentence that carried "at API prices" (the costs epic's once-per-panel rule, e2-tokens-first Behaviour 7) and puts nothing in its place, so the panel shows a dollar figure before anything says the prices are API prices; the rule lives in another epic's frozen spec and a test that only checks the phrase appears somewhere on the screen does not see it
-Where:    src/ui/screens/Replay.tsx; src/ui/screens/ReplaySentences.tsx; src/test/replayCosts.test.ts (chart panels); any panel, card or notification whose heading or first sentence changes
+Pattern:  the line "Costs are estimates at API prices." is drawn under a condition narrower than the one under which the screen prints dollars (only live cards, not the just-cold ones; only a priced history, while a table still reads <$0.01), or a panel adds "at API prices" again in its own heading or sentence
+Where:    src/ui/components/CostsNote.tsx; every screen in src/ui/screens/ that shows a dollar figure
 Origin:   spec gap
-Instead:  when a heading or sentence that says "at API prices" is reworded, move the phrase into the heading or the sentence above the chart in the same change, and keep a per-panel test that counts it once and finds it before or with the panel's first dollar figure (replayCosts.test.ts, chart panels)
-Seen:     #84 2026-12-23
-Status:   candidate
-
-## working-list-in-phrasing-content: an Accessible working prints as a list inside a paragraph
-
-Pattern:  a Tip placed in phrasing-only content (p, small, span, summary, h1-h3, figcaption text) with no Sentence, WithWorkings or TipRow above it prints its Accessible working as a <dl> right there, which HTML does not allow and React warns about
-Where:    src/ui/components/Tip.tsx (the no-collector Accessible branch); every screen and card that puts a Tip in a paragraph or heading: src/ui/screens/, src/ui/components/
-Origin:   spec gap
-Instead:  wrap the element in Sentence (a paragraph) or WithWorkings (a heading, a summary's whole details, figcaption content); src/test/tipPlacement.test.ts names any miss
-Seen:     #68 2026-12-23
-Status:   encoded: src/test/tipPlacement.test.ts reads every .tsx under src/ui and fails on a Tip in phrasing-only content with no Sentence, WithWorkings or TipRow above it, drawn or not; src/test/workingsOutsideParagraphs.test.ts checks the rendered demo. Not seen by the source check: a Tip returned from a local function (ReplaySentences ZonesSentence's edge), and a WorkingList, Sentence or WithWorkings in phrasing content under an outer collector, which prints its own list where it stands
+Instead:  draw CostsNote once per screen, on the same condition as the screen's dollar figures, in every state (empty, unpriced, cold only), and write the phrase nowhere else on the screen
+Seen:     #84 2026-12-23; #93 2026-12-28
+Status:   recurring

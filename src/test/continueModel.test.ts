@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ageOf, contextOf, copyTextOf, isWarmAt, sortSessions, wakeSentence, type ContinueSession } from '../core/continue';
+import { ageOf, contextOf, copyTextOf, isWarmAt, sortSessions, wakeParts, type ContinueSession } from '../core/continue';
+import { costStatement, estimate } from '../core/wording';
 import { COLD, NOW, UNPRICED, WARM, wakeOf } from './continueFixtures';
 import { HOUR, SEC } from './jsonl';
 import { MIN } from './replayFixtures';
@@ -48,32 +49,49 @@ describe('isWarmAt', () => {
   });
 });
 
-describe('wakeSentence', () => {
+describe('wakeParts', () => {
+  /** The sentence as Regular words its parts; a later cost of the same tokens names no count (Behaviour 5). */
+  const sentenceOf = (session: ContinueSession): string =>
+    wakeParts(session, NOW)
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if ('tokens' in part) return costStatement(part.tokens, part.cost);
+        return part.cost === null ? 'no price' : estimate(part.cost.point);
+      })
+      .join('');
+
+  // Spec ui-declutter-and-cache-actions Behaviour 2, 3 and 5. The words around the figures are those of e5-continue-screen.
   const rows: { name: string; session: ContinueSession; text: string }[] = [
     {
       name: 'cold session',
       session: COLD,
-      text: 'Not saved: a hosted session cannot be saved. Waking it re-reads 500,000 tokens (about $30.00 at API prices).',
+      text: 'Not saved: a hosted session cannot be saved. Waking it re-reads 500K tokens (~$30).',
     },
     {
       name: 'warm session',
       session: WARM,
-      text: 'Still warm: waking it now re-reads 500,000 tokens (about $1.50 at API prices) from the cache. Once cold, it costs 500,000 tokens (about $30.00 at API prices). If it is still open in a terminal, go back to that one.',
-    },
-    {
-      name: 'cold session with no price',
-      session: UNPRICED,
-      text: 'Not saved: a hosted session cannot be saved. Waking it re-reads 500,000 tokens (no price for this model).',
-    },
-    {
-      name: 'warm session with no price',
-      session: { ...WARM, wake: null },
-      text: 'Still warm: waking it now re-reads 500,000 tokens (no price for this model) from the cache. Once cold, it costs 500,000 tokens (no price for this model). If it is still open in a terminal, go back to that one.',
+      text: 'Still warm: waking it now re-reads 500K tokens (~$1.50) from the cache. Once cold, it costs ~$30. If it is still open in a terminal, go back to that one.',
     },
   ];
 
   it.each(rows)('words a $name', ({ session, text }) => {
-    expect(wakeSentence(session, NOW)).toBe(text);
+    expect(sentenceOf(session)).toBe(text);
+  });
+
+  // Failure 4: "no price" and no dollar figure. How the once-cold clause goes on with no price is not in the spec.
+  const unpriced: { name: string; session: ContinueSession; text: RegExp }[] = [
+    { name: 'cold session with no price', session: UNPRICED, text: /^Not saved: a hosted session cannot be saved\. Waking it re-reads 500K tokens \(no price\b[^)$]*\)\.$/ },
+    {
+      name: 'warm session with no price',
+      session: { ...WARM, wake: null },
+      text: /^Still warm: waking it now re-reads 500K tokens \(no price\b[^)$]*\) from the cache\.[^$]* If it is still open in a terminal, go back to that one\.$/,
+    },
+  ];
+
+  it.each(unpriced)('words a $name', ({ session, text }) => {
+    const sentence = sentenceOf(session);
+
+    expect({ sentence, counts: sentence.split('500K').length - 1 }).toEqual({ sentence: expect.stringMatching(text) as unknown, counts: 1 });
   });
 });
 

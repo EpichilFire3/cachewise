@@ -9,8 +9,8 @@ import { NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
 import { said } from './statementText';
 
-// Spec e2-tokens-first Behaviour 6 and 7: the Settings price table, over one model of its own at $3 input and
-// $15 output per million tokens.
+// Spec e2-tokens-first Behaviour 6 and 7 with ticket #93 Behaviour 2 ("in a table the unit is in the column header and
+// not in the cells"): the Settings price table, over one model of its own at $3 input and $15 output per million tokens.
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -30,15 +30,16 @@ async function settingsMarkup(): Promise<string> {
 }
 
 describe('Settings price table', () => {
-  const rates: { kind: string; text: string }[] = [
-    { kind: 'input', text: '$3 per 1M tokens' },
-    { kind: 'output', text: '$15 per 1M tokens' },
+  // A listed price is no estimate, so it has no tilde. Whether it has decimals the spec does not say.
+  const rates: { kind: string; price: string; cell: RegExp }[] = [
+    { kind: 'input', price: '$3', cell: /(?<![~\d.,])\$3(?:\.00)?(?![\d.,]*\d)/ },
+    { kind: 'output', price: '$15', cell: /(?<![~\d.,])\$15(?:\.00)?(?![\d.,]*\d)/ },
   ];
 
-  it.each(rates)('shows the $kind price as $text', async ({ text }) => {
-    const row = [...(await settingsMarkup()).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => said(m[0])).find((r) => r.includes('model-w'));
+  it.each(rates)('shows the $kind price as $price, its unit left to the header', async ({ cell }) => {
+    const row = [...(await settingsMarkup()).matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => said(m[0])).find((r) => r.includes('model-w')) ?? '';
 
-    expect(row).toContain(text.toLowerCase());
+    expect({ row, unit: row.includes('tokens') }).toEqual({ row: expect.stringMatching(cell), unit: false });
   });
 
   it('says the table holds API prices per million tokens', async () => {

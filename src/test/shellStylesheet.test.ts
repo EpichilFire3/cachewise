@@ -158,9 +158,9 @@ describe('shell stylesheet', () => {
   // Behaviour 24: no shell selector uses a class name a chart element carries.
   it('selects through no class name a chart element carries', () => {
     const dots: AxisDot[] = [
-      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', tip: 'a' },
-      { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', tip: 'b' },
-      { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', tip: 'c' },
+      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', facts: 'd' },
+      { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', facts: 'e' },
+      { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', facts: 'f' },
     ];
     const series = [
       {

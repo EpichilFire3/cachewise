@@ -10,13 +10,12 @@ import { NOW, WAITING } from './shellFixtures';
 import { keyboardStops, SCREENS, shellScreen } from './shellScreens';
 import { attrOf, buttonsIn } from './theme';
 
-// Ticket #25, criterion 5 (WCAG 4.1.2, 1.3.1, 2.1.1), and Behaviour 16: "In Regular, a
-// figure's working ... open in a popover built on the browser's own popover feature. A popover opens on
-// pointer hover and on keyboard focus of its trigger ... Every trigger is focusable and tied to its popover
-// for assistive technology. The browser's native `title` tooltip is not used for any of this. No "Show
-// details" button exists." Read from rendered markup in Regular (no stored mode): each figure's trigger,
-// which names its popover in `popovertarget`, is a keyboard stop and is described by that popover, and no
-// button says show details.
+// Ticket #25, criterion 5 (WCAG 4.1.2, 1.3.1, 2.1.1), Behaviour 16, and spec ui-declutter Behaviour 6 and 7 (ticket
+// #93): a rounded figure's tooltip "opens on hover and on keyboard focus" and "its text is also the figure's
+// accessible description". Read from rendered markup in Regular (no stored mode): a trigger is the element whose
+// `aria-describedby` names a popover, every popover that holds text has one, and Tab stops on it. A chart's marks
+// share one popover, and Tab stops on the first of them alone. The browser's native `title` tooltip is not used,
+// and no button says show details.
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -29,9 +28,14 @@ function attr(openTag: string, name: string): string | undefined {
   return new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(openTag)?.[1];
 }
 
-/** The opening tags of the popover triggers: elements naming their popover in `popovertarget` (any letter case). */
-function triggers(markup: string): string[] {
-  return [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*\spopovertarget="[^"]*"[^>]*>/gi)].map((m) => m[0]);
+/** Each popover trigger, an element whose `aria-describedby` names a popover on the page: its opening tag and that popover's id. */
+function triggers(markup: string): { tag: string; popover: string }[] {
+  const ids = popoverTags(markup).map((tag) => attrOf(tag, 'id'));
+  return [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*\saria-describedby="[^"]*"[^>]*>/g)].flatMap((m) => {
+    const tag = m[0];
+    const popover = (attrOf(tag, 'aria-describedby') ?? '').split(/\s+/).find((id) => ids.includes(id));
+    return popover === undefined ? [] : [{ tag, popover }];
+  });
 }
 
 /** Whether a keyboard's Tab lands on the element: a stop by the shared helper, or a non-negative tabindex in any letter case. */
@@ -46,17 +50,15 @@ function popoverTags(markup: string): string[] {
   return [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*\spopover(?=[\s=>/])[^>]*>/g)].map((m) => m[0]);
 }
 
-/** What is wrong with each trigger: not a keyboard stop, not described by its popover, or no popover with that id. */
+/** What is wrong with each popover: it holds text and describes no element, or no element it describes is a keyboard stop. */
 function untied(markup: string): string[] {
   const stops = keyboardStops(markup).map((stop) => stop.tag);
-  const ids = popoverTags(markup).map((tag) => attrOf(tag, 'id'));
-  return triggers(markup).flatMap((tag) => {
-    const target = attr(tag, 'popovertarget');
-    const problems: string[] = [];
-    if (!tabbable(tag, stops)) problems.push('not a keyboard stop');
-    if (attr(tag, 'aria-describedby') !== target) problems.push('not described by its popover');
-    if (target === undefined || target === '' || !ids.includes(target)) problems.push('no popover has its id');
-    return problems.map((problem) => `${tag}: ${problem}`);
+  const all = triggers(markup);
+  const texts = popovers(markup);
+  return popoverTags(markup).flatMap((popover, i) => {
+    const own = all.filter((trigger) => trigger.popover === attrOf(popover, 'id'));
+    if (own.length === 0) return (texts[i] ?? '') === '' ? [] : [`${popover}: describes no element`];
+    return own.some(({ tag }) => tabbable(tag, stops)) ? [] : [`${popover}: its trigger is not a keyboard stop`];
   });
 }
 
@@ -101,7 +103,7 @@ describe('a figure in Regular', () => {
 
   it('gives each of three figures its own trigger, each a keyboard stop tied to its own popover', () => {
     const markup = threeFigures();
-    const ids = triggers(markup).map((tag) => attr(tag, 'popovertarget'));
+    const ids = triggers(markup).map((trigger) => trigger.popover);
 
     expect({ triggers: ids.length, distinct: new Set(ids).size, untied: untied(markup) }).toEqual({ triggers: 3, distinct: 3, untied: [] });
   });

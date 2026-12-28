@@ -6,7 +6,8 @@ import { differs, missesLine, receiptLine, saysLine, type Receipt, type StatusLi
 // card's "Claude Code says" line, its miss line and the "differs" mark), Failure 43 (misses with no cause
 // or time) and Failure 44 (absent fields: "window not named", "expiry not named", "warmth not named"; the
 // mark compares only what both sides name). Every quoted text is the spec's. The local time zone is UTC
-// (pinned with vi.stubEnv, ledger Ruling S1), so each HH:MM and HH:MM:SS below is read off the ISO instant.
+// (pinned with vi.stubEnv, ledger Ruling S1), so each HH:MM below is read off the ISO instant; every clock time is
+// HH:MM, without seconds (spec ui-declutter Behaviour 4, ticket #93).
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
@@ -18,7 +19,7 @@ afterEach(() => {
 
 const MIN = 60_000;
 
-/** When the report reached the server: HH:MM:SS 12:00:05, HH:MM 12:00. */
+/** When the report reached the server: 5 s after 12:00, which reads 12:00. */
 const AT = Date.parse('2026-12-08T12:00:05.000Z');
 /** A minute after the report arrived. */
 const NOW = Date.parse('2026-12-08T12:01:05.000Z');
@@ -73,13 +74,13 @@ describe('receiptLine', () => {
     { outcome: 'no such session', sessionName: null },
   ];
 
-  // Behaviour 33 quotes "Last hook received at <HH:MM:SS> from session <...>: <outcome>"; Behaviour 12: no id in visible text;
+  // Behaviour 33 quotes "Last hook received at <HH:MM> from session <...>: <outcome>"; Behaviour 12: no id in visible text;
   // Behaviour 38: "from session <session name>: <outcome>", and for a session the log folder lacks "from a session not in
   // the log folder", with no outcome text after it.
-  it.each(hookRows)('says Last hook received at 12:00:05 from the session, with outcome $outcome as Behaviour 38 words it, and no id', ({ outcome, sessionName }) => {
+  it.each(hookRows)('says Last hook received at 12:00 from the session, with outcome $outcome as Behaviour 38 words it, and no id', ({ outcome, sessionName }) => {
     const receipt: Receipt<string> = { at: AT, sessionId: FULL_ID, sessionName, outcome };
 
-    expect(lineParts(receiptLine('hook', receipt), 'Last hook received at 12:00:05', sessionName, outcome)).toEqual(said(sessionName));
+    expect(lineParts(receiptLine('hook', receipt), 'Last hook received at 12:00 from ', sessionName, outcome)).toEqual(said(sessionName));
   });
 
   const statusLineRows: { outcome: string; sessionName: string | null }[] = [
@@ -87,24 +88,24 @@ describe('receiptLine', () => {
     { outcome: 'no such session', sessionName: null },
   ];
 
-  // Behaviour 39 quotes "Last status line report at <HH:MM:SS> from session <...>: <outcome>"; ticket #50 Behaviour 14:
+  // Behaviour 39 quotes "Last status line report at <HH:MM> from session <...>: <outcome>"; ticket #50 Behaviour 14:
   // the session is named by its session name, not by characters of its id; Behaviour 38: a session the log folder lacks
   // reads "from a session not in the log folder", with no outcome text after it.
-  it.each(statusLineRows)('says Last status line report at 12:00:05 from the session, with outcome $outcome as Behaviour 38 words it, and no id', ({ outcome, sessionName }) => {
+  it.each(statusLineRows)('says Last status line report at 12:00 from the session, with outcome $outcome as Behaviour 38 words it, and no id', ({ outcome, sessionName }) => {
     const receipt: Receipt<string> = { at: AT, sessionId: FULL_ID, sessionName, outcome };
 
-    expect(lineParts(receiptLine('statusLine', receipt), 'Last status line report at 12:00:05', sessionName, outcome)).toEqual(said(sessionName));
+    expect(lineParts(receiptLine('statusLine', receipt), 'Last status line report at 12:00 from ', sessionName, outcome)).toEqual(said(sessionName));
   });
 });
 
 describe('saysLine', () => {
-  // Behaviour 38 quotes "Claude Code says (at <HH:MM:SS>): <5-minute | 1-hour> window, expires <HH:MM>".
+  // Behaviour 38 quotes "Claude Code says (at <HH:MM>): <5-minute | 1-hour> window, expires <HH:MM>".
   const warmRows: { window: Window; patch: Partial<StatusLineReport>; text: string }[] = [
-    { window: '1h', patch: {}, text: 'Claude Code says (at 12:00:05): 1-hour window, expires 13:00' },
+    { window: '1h', patch: {}, text: 'Claude Code says (at 12:00): 1-hour window, expires 13:00' },
     {
       window: '5m',
       patch: { ttl: '5m', expiresAt: Date.parse('2026-12-08T12:05:00.000Z') },
-      text: 'Claude Code says (at 12:00:05): 5-minute window, expires 12:05',
+      text: 'Claude Code says (at 12:00): 5-minute window, expires 12:05',
     },
   ];
 
@@ -130,7 +131,7 @@ describe('saysLine', () => {
     const line = saysLine(report(patch), now);
 
     expect({
-      prefix: line.startsWith('Claude Code says (at 12:00:05): '),
+      prefix: line.startsWith('Claude Code says (at 12:00):'),
       coldSince: line.includes(`cold since ${since}`),
       expires: line.includes('expires '),
     }).toEqual({ prefix: true, coldSince: true, expires: false });

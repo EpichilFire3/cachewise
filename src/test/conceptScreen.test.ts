@@ -107,9 +107,18 @@ describe('the stage', () => {
 describe('the display modes', () => {
   const beats: { id: BeatId }[] = [{ id: 'walk-away' }, { id: 'continue' }];
 
+  // #93 Behaviour 10: "In Accessible mode every rounded figure is printed in full instead", so a save's rounded
+  // size in Regular is looked for in Accessible as its exact count.
+  const inFull = new Map([
+    ['48k', '48,000'],
+    ['32k', '32,000'],
+    ['64k', '64,000'],
+  ]);
+
   it.each(beats)('print in Accessible every word that Regular shows or holds in a popover on $id', async ({ id }) => {
-    const wordsIn = (markup: string): string[] => textIn(markup).toLowerCase().match(/[\w:,-]+/g) ?? [];
-    const regular = wordsIn(screen(id));
+    // A word ends in a letter or digit: "48,000" and "14:07" stay whole, a comma or colon after a word is left out.
+    const wordsIn = (markup: string): string[] => textIn(markup).toLowerCase().match(/[\w:,-]*\w/g) ?? [];
+    const regular = wordsIn(screen(id)).map((word) => inFull.get(word) ?? word);
     vi.useRealTimers();
     const story = await opened(id, { kind: 'working', mode: 'accessible' });
 

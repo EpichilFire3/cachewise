@@ -7,8 +7,9 @@ import { LineChart } from '../ui/components/LineChart';
 import type { AxisDot } from '../ui/components/TimeAxis';
 import { CumulativeChart, OutlastChart } from '../ui/screens/ReplayCharts';
 import { NoCachingSentence } from '../ui/screens/ReplaySentences';
-import { inMode, someWorkingHolds, unshown, workingsIn } from './chartTipsRig';
+import { beyondFigure, inMode, unshown, workingsIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
+import { elementsIn } from './fakePage';
 import { chartsOf, nonBusyGaps, PREFIX, replay } from './replayFixtures';
 import { said } from './statementText';
 import { brk } from './timeAxisRig';
@@ -16,13 +17,10 @@ import { brk } from './timeAxisRig';
 // Spec Behaviour 21 and 18: the Replay screen draws a cumulative line per policy ("No chart draws no
 // caching", ticket #71 Behaviour 8: a sentence states it) and the value of the next ping with its zero line.
 // Spec e4 Behaviour 12 and 17: it draws the zones, each "a stretch of gap lengths with one cheapest action",
-// from 0 to 8 hours, and "one dot per break, busy ones included, on the shared time axis". Spec 12: every displayed number has its inputs shown, among them the
-// price file's checked date. Behaviour 16: "In Regular, a figure's working ... open[s] in a popover ...
-// A popover opens on pointer hover and on keyboard focus of its trigger"; the ruling for charts: in
-// Regular every chart point's working opens in a popover on the point, and in Accessible the Chart
-// values table stays printed under each chart (ChartValues, one row per bar, point or marker). A hover is
-// read from the chart's popover in Regular on the fake page of displayModeRig.ts; a row count from the
-// table in Accessible.
+// from 0 to 8 hours, and "one dot per break, busy ones included, on the shared time axis". Ticket #93 Behaviour 6: a
+// hover holds a rounded figure's exact count and range, and nothing else; in Accessible the Chart values table stays
+// printed under each chart (ChartValues, one row per bar, point or marker). A hover is read from the chart's popover
+// in Regular on the fake page of displayModeRig.ts; a row count from the table in Accessible.
 
 afterEach(() => {
   restoreStorage();
@@ -55,9 +53,9 @@ function zones(charts: Charts, breaks: Break[], median: MedianPrefix): () => Pro
 /** The table rows of the tree in Accessible. */
 const accessibleRows = (build: () => Promise<ReactElement>): Promise<number> => inMode('accessible', build, (page) => rows(page.markup()));
 
-/** Whether a hover of some element of the tree opens a working holding the text, in Regular. */
-const regularHoverHolds = (build: () => Promise<ReactElement>, text: string): Promise<boolean> =>
-  inMode('regular', build, (page) => someWorkingHolds(page.root, text));
+/** What the hovers of the tree's elements show beyond an exact count and a range, in Regular. */
+const regularBeyond = (build: () => Promise<ReactElement>): Promise<string[]> =>
+  inMode('regular', build, async (page) => beyondFigure(await workingsIn(page.root)));
 
 /** The texts no hover of an element of the tree opens in a popover, in Regular. */
 const regularUnshown = (build: () => Promise<ReactElement>, texts: string[]): Promise<string[]> =>
@@ -83,7 +81,7 @@ describe('Replay charts markup', () => {
     const text = said(renderToStaticMarkup(createElement(NoCachingSentence, { replay: replay() })));
 
     expect(text).toContain('no caching');
-    expect(text).toMatch(/(?:200,000|200\.0k) tokens[^$]*\$0\.20(?:00)?(?!\d)/);
+    expect(text).toMatch(/(?<![\d.,])200k tokens \(~\$0\.20\)/);
   });
 
   it('draws one dot per break that was not busy on the outlast chart', () => {
@@ -120,24 +118,29 @@ describe('Replay charts markup', () => {
     expect(full - firstHour).toBeGreaterThanOrEqual(beyondFirstHour);
   });
 
-  it("shows the price file's checked date in a hover on the cumulative chart", async () => {
+  // Ticket #93 Behaviour 6: a hover holds "no price, multiplier, formula or advice", so no checked date either.
+  it('shows no price and no checked date in a hover on the cumulative chart', async () => {
     const cumulative = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).CumulativeChart, { replay: replay() });
 
-    expect(await regularHoverHolds(cumulative, '2026-11-30')).toBe(true);
+    expect(await regularBeyond(cumulative)).toEqual([]);
   });
 
-  it("shows the price file's checked date in a hover on the zones chart", async () => {
+  // Ticket #93 Behaviour 6: "A tooltip exists only on a rounded figure." The cold return's dot has 100,000 tokens
+  // behind it and shows no figure, and neither does a zone.
+  it('opens no tooltip on the zones chart', async () => {
     const { charts, median } = chartsOf(nonBusyGaps());
 
-    expect(await regularHoverHolds(zones(charts, [], median), '2026-11-30')).toBe(true);
+    const found = await inMode('regular', zones(charts, [COLD], median), async (page) => ({ marked: marks(page.markup()) > 0, opened: (await workingsIn(page.root)).filter((tip) => tip !== null) }));
+
+    expect(found).toEqual({ marked: true, opened: [] });
   });
 
-  it("shows the price file's checked date in a hover on the next-ping chart", async () => {
-    const { charts, median } = chartsOf(nonBusyGaps());
-    const nextPing = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).NextPingChart, { charts, median });
+  it('shows no price and no checked date in a hover on the next-ping chart', async () => {
+    const { charts } = chartsOf(nonBusyGaps());
+    const nextPing = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).NextPingChart, { charts });
 
     expect(charts.nextPing.length).toBeGreaterThan(0);
-    expect(await regularHoverHolds(nextPing, '2026-11-30')).toBe(true);
+    expect(await regularBeyond(nextPing)).toEqual([]);
   });
 });
 
@@ -168,16 +171,21 @@ describe('Chart primitives markup', () => {
     expect(withZero).not.toBe(without);
   });
 
-  // Two dots of one length and one past 8 hours: each still opens its own tip.
-  it("shows every dot's tip as its hover, busy or not", async () => {
+  // Two dots of one length and one past 8 hours. Ticket #93 Behaviour 6: a dot shows no rounded figure, so no tooltip.
+  it('names every dot, busy or not, and opens no tooltip on it', async () => {
     const dots: AxisDot[] = [
-      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', tip: 'WARM-TIP-1' },
-      { key: 'd2', minutes: 3, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP-1' },
-      { key: 'd3', minutes: 10, kind: 'cold', name: 'cold return', tip: 'COLD-TIP-1' },
-      { key: 'd4', minutes: 600, kind: 'busy', name: 'busy break', tip: 'BUSY-TIP-2' },
+      { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return 1', facts: 'warm facts 1' },
+      { key: 'd2', minutes: 3, kind: 'busy', name: 'busy break 1', facts: 'busy facts 1' },
+      { key: 'd3', minutes: 10, kind: 'cold', name: 'cold return 1', facts: 'cold facts 1' },
+      { key: 'd4', minutes: 600, kind: 'busy', name: 'busy break 2', facts: 'busy facts 2' },
     ];
     const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/BreakDots')).BreakDots, { title: 'Breaks', dots, busyCold: 1 });
 
-    expect(await regularUnshown(chart, ['WARM-TIP-1', 'BUSY-TIP-1', 'COLD-TIP-1', 'BUSY-TIP-2'])).toEqual([]);
+    const found = await inMode('regular', chart, async (page) => {
+      const labels = elementsIn(page.root).map((element) => element.getAttribute('aria-label') ?? '');
+      return { unnamed: dots.map(({ name }) => name).filter((name) => !labels.some((label) => label.includes(name))), opened: (await workingsIn(page.root)).filter((tip) => tip !== null) };
+    });
+
+    expect(found).toEqual({ unnamed: [], opened: [] });
   });
 });

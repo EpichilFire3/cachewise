@@ -12,7 +12,7 @@ the second is the dark scheme's.
 
 | Name | Axis | Value | Role |
 | --- | --- | --- | --- |
-| `--space-1` | space | 4px | tight stacks: lists in the rail, a figure's working, above and below a quiet button |
+| `--space-1` | space | 4px | tight stacks: lists in the rail, above and below a quiet button |
 | `--space-2` | space | 8px | table cells (top and bottom), controls (top and bottom), badge sides, a chart and its legend |
 | `--space` | space | 12px | the base step: gaps inside a panel, cell and control sides, the rail |
 | `--pad` | space | 20px | padding of a panel or card |
@@ -125,7 +125,7 @@ silence:
 - Session detail when there are no logs at all.
 - Settings with no logs: the usual panels under a "No logs were found" panel.
 - Replay and Guide charts with nothing to draw: each chart is replaced by one sentence.
-- The Accessible display mode, which prints every figure's working and enlarges the controls.
+- The Accessible display mode, which prints every figure in full and enlarges the controls.
 
 ## Audit exceptions
 
@@ -143,3 +143,5 @@ silence:
 | `/#/settings` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/guide` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `.sr-only` | clipping | text for screen readers, clipped to one pixel on purpose |
+| `p span.tip, li span.tip` | target-size | a figure inside a sentence, as tall as its line (the inline exception of WCAG 2.5.8) |
+| `p span.tip, li span.tip` | overlap | a figure that wraps with its sentence has one box round both of its lines, which meets its neighbours' |

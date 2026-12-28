@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionView } from '../core/sessions';
-import { layoutStrip, markTip, stripMarks, type StripMark, type StripRow } from '../core/turnStrip';
+import { layoutStrip, markFacts, stripMarks, type StripMark, type StripRow } from '../core/turnStrip';
 import { compaction, humanPrompt, SEC, T0, taskNotification } from './jsonl';
 import { MIN, req, session, times, workingSession } from './replayFixtures';
 import { openingRow } from './turnStripRig';
@@ -166,7 +166,7 @@ describe('the label of a rewrite', () => {
 
     const labels = layoutOf(view).flatMap((row) => row.labels.map((label) => label.text));
 
-    expect({ count: labels.length, first: labels.some((text) => text.includes('38.4k')), second: labels.some((text) => text.includes('12.0k')) }).toEqual({
+    expect({ count: labels.length, first: labels.some((text) => /\b38K/.test(text)), second: labels.some((text) => /\b12K/.test(text)) }).toEqual({
       count: 2,
       first: true,
       second: true,
@@ -227,17 +227,19 @@ describe('what a mark says', () => {
         req('msg_2', T0 + 9 * MIN, { write5m: CACHED }),
         req('msg_3', T0 + 10 * MIN, { read: CACHED }),
       ]),
-    ).map((mark) => markTip(mark).toLowerCase());
+    ).map((mark) => markFacts(mark).toLowerCase());
 
-  // In UTC the second request's clock time is 10:09:00.
+  // The facts are what the chart's values table prints in Accessible, so the count is in full (spec
+  // ui-declutter-and-cache-actions Behaviour 10). In UTC the second request's clock time is 10:09; Behaviour 4 of that
+  // spec allows seconds on a session page and does not ask for them here.
   const facts: { fact: string; marker: RegExp }[] = [
-    { fact: 'its time', marker: /\b10:09:00\b/ },
+    { fact: 'its time', marker: /\b10:09\b/ },
     { fact: 'its model', marker: /model-r/ },
     { fact: 'that it was cold', marker: /\bcold\b/ },
     { fact: 'the time since the request before it', marker: /\b9[ -]?min/ },
     { fact: 'the break it ended', marker: /\b7[ -]?min[a-z]*[^\n]*\bbreak\b|\bbreak\b[^\n]*\b7[ -]?min/ },
     { fact: 'its plain cause', marker: /cache timed out/ },
-    { fact: 'its rewritten tokens', marker: /\b40,000\b|\b40\.0k\b/ },
+    { fact: 'its rewritten tokens', marker: /\b40,000\b/ },
   ];
 
   it.each(facts)('gives $fact', ({ marker }) => {

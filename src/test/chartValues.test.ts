@@ -7,24 +7,20 @@ import type { Money } from '../core/pricing';
 import { replayHistory } from '../core/replay';
 import type { ReplayResponse } from '../server/app';
 import type { AxisDot } from '../ui/components/TimeAxis';
-import { around, countOf, inMode, tableText, triggersIn, unread, unshown, workingsIn } from './chartTipsRig';
+import { around, countOf, inMode, tableText, unread, unshown, workingsIn } from './chartTipsRig';
 import { type ModePage, restoreStorage } from './displayModeRig';
 import { removeTempDirs, T0 } from './jsonl';
 import { chartsOf, MIN, nonBusyGaps, PREFIX, PRICES, replay, req, session } from './replayFixtures';
 import { screenData } from './shellScreens';
 import { hides } from './theme';
 
-// Ticket #32 (origin discovered; the ticket body and the owner's ruling are the authority), Behaviour 16
-// and Behaviour 18. Ruling A: each chart gets a table of every value its hover showed, per bar, point or
-// marker with its inputs, under the chart. Behaviour 16: "In Regular, a figure's working ... open[s] in a
-// popover ... A popover opens on pointer hover and on keyboard focus of its trigger ... The browser's
-// native `title` tooltip is not used for any of this." Behaviour 18: "In Accessible, ... a popover's
-// working is printed under its figure". The ruling for charts: in Regular every chart point's working
-// opens in a popover on the point and there is no Chart values disclosure; in Accessible the Chart values
-// table stays printed under each chart. So in Accessible a chart's values are read in a table with no
-// press, in Regular they are read from the chart's popover after a hover, and in neither mode does a chart
-// carry an SVG hover (an SVG <title> text is a native tooltip). The tree is mounted on the fake page of
-// displayModeRig.ts in the stored mode; read in a table means held in the read text of the page's tables.
+// Ticket #32 (origin discovered; the ticket body and the owner's ruling are the authority) with ticket #93
+// Behaviour 6 and 10. Ruling A: each chart gets a table under it with a row per bar, point or marker. In Regular
+// the element of a rounded figure opens its exact count and range in a popover on hover and on focus, an element
+// with neither opens nothing, and there is no Chart values disclosure; in Accessible the Chart values table is
+// printed under each chart with every figure in full, and nothing opens. In neither mode does a chart carry an SVG
+// hover (an SVG <title> text is a native tooltip). The tree is mounted on the fake page of displayModeRig.ts in the
+// stored mode; read in a table means held in the read text of the page's tables.
 
 afterEach(async () => {
   restoreStorage();
@@ -57,11 +53,12 @@ const regularUnshown = (build: Build, texts: string[]): Promise<string[]> =>
 const formatX = (x: number): string => `${x} qxmin`;
 const formatY = (y: number): string => `${y} qyusd`;
 
-const POINT_TIPS = ['point inputs qa1', 'point inputs qa2', 'point inputs qa3'];
+const POINT_VALUES = ['point in full qa1', 'point in full qa2', 'point in full qa3'];
 const MARKER_TIP = 'marker inputs qc1';
+const MARKER_VALUE = 'marker in full qc1';
 
-/** Two series, the second of one point; one marker. */
-async function line(): Promise<ReactElement> {
+/** Two series, the second of one point; one marker. `values`: what each point reads as in full, in order; formatY's text without them. */
+async function line(values: string[] = []): Promise<ReactElement> {
   const { LineChart } = await import('../ui/components/LineChart');
   return createElement(LineChart, {
     title: 'Line qx',
@@ -70,25 +67,26 @@ async function line(): Promise<ReactElement> {
         id: 's1',
         label: 'Series one',
         points: [
-          { x: 0, y: -1, tip: 'point inputs qa1' },
-          { x: 10, y: 2, tip: 'point inputs qa2' },
+          { x: 0, y: -1, tip: 'point inputs qa1', value: values[0] },
+          { x: 10, y: 2, tip: 'point inputs qa2', value: values[1] },
         ],
       },
-      { id: 's2', label: 'Series two', points: [{ x: 20, y: 7, tip: 'point inputs qa3' }] },
+      { id: 's2', label: 'Series two', points: [{ x: 20, y: 7, tip: 'point inputs qa3', value: values[2] }] },
     ],
     formatX,
     formatY,
-    marker: { x: 10, y: 2, label: 'Marker qx', tip: MARKER_TIP },
+    marker: { x: 10, y: 2, label: 'Marker qx', tip: MARKER_TIP, value: MARKER_VALUE },
   });
 }
 
-const DOT_TIPS = ['warm inputs qd1', 'cold inputs qd2', 'busy inputs qd3', 'busy inputs qd4'];
+const DOT_FACTS = ['warm facts qd1', 'cold facts qd2', 'busy facts qd3', 'busy facts qd4'];
 
+/** A dot shows no figure, rounded or not, so it has no tip. */
 const DOTS: AxisDot[] = [
-  { key: 'd1', minutes: 3, kind: 'warm', name: 'Warm return', tip: 'warm inputs qd1' },
-  { key: 'd2', minutes: 10, kind: 'cold', name: 'Cold return', tip: 'cold inputs qd2' },
-  { key: 'd3', minutes: 10, kind: 'busy', name: 'Busy break', tip: 'busy inputs qd3' },
-  { key: 'd4', minutes: 600, kind: 'busy', name: 'Busy break', tip: 'busy inputs qd4' },
+  { key: 'd1', minutes: 3, kind: 'warm', name: 'Warm return', facts: 'warm facts qd1' },
+  { key: 'd2', minutes: 10, kind: 'cold', name: 'Cold return', facts: 'cold facts qd2' },
+  { key: 'd3', minutes: 10, kind: 'busy', name: 'Busy break', facts: 'busy facts qd3' },
+  { key: 'd4', minutes: 600, kind: 'busy', name: 'Busy break', facts: 'busy facts qd4' },
 ];
 
 async function breakDots(): Promise<ReactElement> {
@@ -96,15 +94,15 @@ async function breakDots(): Promise<ReactElement> {
   return createElement(BreakDots, { title: 'Breaks qx', dots: DOTS, busyCold: 1 });
 }
 
-const ZONE_TIPS = ['zone inputs qh1', 'zone inputs qh2'];
+const ZONE_CELLS = ['zone text qh1', 'zone cost qh1', 'zone text qh2', 'zone cost qh2'];
 
 async function zoneStrip(): Promise<ReactElement> {
   const { ZoneStrip } = await import('../ui/components/ZoneStrip');
   return createElement(ZoneStrip, {
     title: 'Zones qx',
     zones: [
-      { key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 5, tip: 'zone inputs qh1', text: 'zone text qh1' },
-      { key: 'z2', action: 'cold', number: 2, name: 'Cold', fromMin: 5, toMin: 480, tip: 'zone inputs qh2', text: 'zone text qh2' },
+      { key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 5, cost: 'zone cost qh1', text: 'zone text qh1' },
+      { key: 'z2', action: 'cold', number: 2, name: 'Cold', fromMin: 5, toMin: 480, cost: 'zone cost qh2', text: 'zone text qh2' },
     ],
     dots: DOTS,
     busyCold: 1,
@@ -112,11 +110,12 @@ async function zoneStrip(): Promise<ReactElement> {
 }
 
 const money = (n: number): Money => ({ point: n, low: n, high: n });
-const COST_INPUTS = 'cost inputs qe1';
+/** The range of an unverified price: 0.8 to 1.25 of the point. */
+const ranged = (n: number): Money => ({ point: n, low: n * 0.8, high: n * 1.25 });
 
-async function costGraph(): Promise<ReactElement> {
+async function costGraph(priced: (n: number) => Money = money): Promise<ReactElement> {
   const { CostGraph } = await import('../ui/components/CostGraph');
-  return createElement(CostGraph, { windowMinutes: 60, read: money(0.05), write: money(1), tokens: 100_000, awayMinutes: 20, inputs: COST_INPUTS });
+  return createElement(CostGraph, { windowMinutes: 60, read: priced(0.05), write: priced(1), tokens: 100_000, awayMinutes: 20 });
 }
 
 /** Requests on the 1-hour window, 30 minutes apart. */
@@ -155,15 +154,14 @@ async function zonesChart(): Promise<ReactElement> {
 
 async function nextPingChart(): Promise<ReactElement> {
   const { NextPingChart } = await import('../ui/screens/ReplayCharts');
-  const { charts, median } = chartsOf(nonBusyGaps());
-  return createElement(NextPingChart, { charts, median });
+  const { charts } = chartsOf(nonBusyGaps());
+  return createElement(NextPingChart, { charts });
 }
 
-/** In Regular: no SVG hover, and every trigger under the root opens a working that is not empty. */
-async function regularHovers(page: ModePage): Promise<{ hovers: string[]; triggered: boolean; unopened: number }> {
-  const triggered = triggersIn(page.root).length > 0;
-  const workings = await workingsIn(page.root);
-  return { hovers: svgHovers(page.markup()), triggered, unopened: workings.filter((working) => working === null || working.trim() === '').length };
+/** In Regular: no SVG hover, whether any hover opened a tooltip, and how many opened an empty one. */
+async function regularHovers(page: ModePage): Promise<{ hovers: string[]; opens: boolean; empty: number }> {
+  const opened = (await workingsIn(page.root)).filter((working): working is string => working !== null);
+  return { hovers: svgHovers(page.markup()), opens: opened.length > 0, empty: opened.filter((working) => working.trim() === '').length };
 }
 
 /** In Accessible: no SVG hover, and the tables read something out. */
@@ -172,25 +170,25 @@ function accessibleTabled(page: ModePage): { hovers: string[]; tabled: boolean }
 }
 
 describe('line chart', () => {
-  const rows: { what: string; tips: string[] }[] = [
-    { what: "every point's inputs, in each series", tips: POINT_TIPS },
-    { what: "the marker's inputs", tips: [MARKER_TIP] },
+  const rows: { what: string; values: string[] }[] = [
+    { what: "every point's figure in full, in each series", values: POINT_VALUES },
+    { what: "the marker's figure in full", values: [MARKER_VALUE] },
   ];
 
-  it.each(rows)('reads $what in a table with no button pressed', async ({ tips }) => {
-    expect(await accessibleTables(line, tips)).toEqual([]);
+  it.each(rows)('reads $what in a table with no button pressed', async ({ values }) => {
+    expect(await accessibleTables(() => line(POINT_VALUES), values)).toEqual([]);
   });
 
   // Demo: "hear each point's value and its inputs" (Ruling in the ledger: the value is formatY(y)).
   it("reads each point's value as the chart formats it in a table", async () => {
-    expect(await accessibleTables(line, ['-1 qyusd', '2 qyusd', '7 qyusd'])).toEqual([]);
+    expect(await accessibleTables(() => line(), ['-1 qyusd', '2 qyusd', '7 qyusd'])).toEqual([]);
   });
 
-  it('reads a point tip holding markup characters as text', async () => {
+  it('reads a point tip and a value holding markup characters as text', async () => {
     const tip = `a < b & "c" 'd' <i>qf1</i>`;
     const chart = async (): Promise<ReactElement> => {
       const { LineChart } = await import('../ui/components/LineChart');
-      return createElement(LineChart, { title: 'Line qx', series: [{ id: 's1', label: 'Series one', points: [{ x: 0, y: 1, tip }] }], formatX, formatY });
+      return createElement(LineChart, { title: 'Line qx', series: [{ id: 's1', label: 'Series one', points: [{ x: 0, y: 1, tip, value: tip }] }], formatX, formatY });
     };
 
     const tabled = await accessibleTables(chart, [tip]);
@@ -202,46 +200,49 @@ describe('line chart', () => {
 
 // Spec e4 Behaviour 17: "The chart draws one dot per break, busy ones included".
 describe('break dots', () => {
-  it('reads the inputs of every dot, busy ones included, in a table', async () => {
-    expect(await accessibleTables(breakDots, DOT_TIPS)).toEqual([]);
+  it('reads every dot in words, busy ones included, in a table', async () => {
+    expect(await accessibleTables(breakDots, DOT_FACTS)).toEqual([]);
   });
 });
 
 describe('zone strip', () => {
-  it('reads the inputs of every zone and of every dot under them in a table', async () => {
-    expect(await accessibleTables(zoneStrip, [...ZONE_TIPS, ...DOT_TIPS])).toEqual([]);
+  it('reads every zone with its cost and every dot under them in a table', async () => {
+    expect(await accessibleTables(zoneStrip, [...ZONE_CELLS, ...DOT_FACTS])).toEqual([]);
   });
 });
 
 describe('cost graph', () => {
-  it('reads its inputs in a table', async () => {
-    expect(await accessibleTables(costGraph, [COST_INPUTS])).toEqual([]);
+  // Ticket #93 Behaviour 10: in full, exact tokens and the range when low and high differ. 0.04 to 0.0625, 0.80 to 1.25.
+  it('reads the range of the read and the write cost in a table', async () => {
+    expect(await accessibleTables(() => costGraph(ranged), ['100,000 tokens ($0.04 to $0.06)', '100,000 tokens ($0.80 to $1.25)'])).toEqual([]);
   });
 
-  // TF-03 Behaviours 1, 2, 4, 23 and 24: each cost is the short cost statement, its tokens before its dollars.
+  // Failure 4: one dollar figure at a confirmed price.
   it('reads the read and the write cost in a table', async () => {
-    expect(await accessibleTables(costGraph, ['100.0k tokens, $0.05', '100.0k tokens, $1.00'])).toEqual([]);
+    expect(await accessibleTables(() => costGraph(), ['100,000 tokens (~$0.05)', '100,000 tokens (~$1.00)'])).toEqual([]);
   });
 });
 
 describe('every chart', () => {
-  const charts: { name: string; chart: Build }[] = [
-    { name: 'line chart', chart: line },
-    { name: 'break dots', chart: breakDots },
-    { name: 'zone strip', chart: zoneStrip },
-    { name: 'cost graph', chart: costGraph },
-    { name: 'request timeline of 1 request', chart: () => timeline(1) },
-    { name: 'request timeline of 3 requests', chart: () => timeline(3) },
-    { name: 'request timeline of 100 requests', chart: () => timeline(100) },
-    { name: 'cumulative cost chart', chart: cumulativeChart },
-    { name: 'outlast chart', chart: outlastChart },
-    { name: 'zones chart', chart: zonesChart },
-    { name: 'next-ping chart', chart: nextPingChart },
+  // Whether a hover opens a tooltip: "A tooltip exists only on a rounded figure" (ticket #93 Behaviour 6). A dot and a
+  // zone mark show no figure, and a length or a single dollar estimate has none either.
+  const charts: { name: string; chart: Build; opens: boolean }[] = [
+    { name: 'line chart', chart: () => line(), opens: true },
+    { name: 'break dots', chart: breakDots, opens: false },
+    { name: 'zone strip', chart: zoneStrip, opens: false },
+    { name: 'cost graph', chart: () => costGraph(), opens: false },
+    { name: 'request timeline of 1 request', chart: () => timeline(1), opens: false },
+    { name: 'request timeline of 3 requests', chart: () => timeline(3), opens: false },
+    { name: 'request timeline of 100 requests', chart: () => timeline(100), opens: false },
+    { name: 'cumulative cost chart', chart: cumulativeChart, opens: false },
+    { name: 'outlast chart', chart: outlastChart, opens: false },
+    { name: 'zones chart', chart: zonesChart, opens: false },
+    { name: 'next-ping chart', chart: nextPingChart, opens: false },
   ];
 
-  // In Regular: no values table and no disclosure, and every element's hover opens its working; in
-  // Accessible: the values table, read with no press.
-  it.each(charts)('gives the $name no SVG hover and a table of values', async ({ chart }) => {
+  // In Regular: no values table and no disclosure, and no hover opens an empty tooltip; in Accessible: the values
+  // table, read with no press.
+  it.each(charts)('gives the $name no SVG hover and a table of values', async ({ chart, opens }) => {
     const regular = await inMode('regular', chart, async (page) => ({
       ...(await regularHovers(page)),
       tables: countOf(page.root, 'TABLE'),
@@ -250,7 +251,7 @@ describe('every chart', () => {
     const accessible = await inMode('accessible', chart, accessibleTabled);
 
     expect({ regular, accessible }).toEqual({
-      regular: { hovers: [], triggered: true, unopened: 0, tables: 0, disclosures: 0 },
+      regular: { hovers: [], opens, empty: 0, tables: 0, disclosures: 0 },
       accessible: { hovers: [], tabled: true },
     });
   });
@@ -263,7 +264,7 @@ describe('on a screen', () => {
     return { regular, accessible };
   }
 
-  const EXPECTED = { regular: { hovers: [], triggered: true, unopened: 0 }, accessible: { hovers: [], tabled: true } };
+  const EXPECTED = { regular: { hovers: [], opens: true, empty: 0 }, accessible: { hovers: [], tabled: true } };
 
   it('gives the Replay screen no SVG hover and a table of values', async () => {
     const data = await screenData();
@@ -327,10 +328,17 @@ describe('no native hover', () => {
   }
 
   it("keeps the marker's inputs out of an SVG hover and in the page's text", async () => {
-    expect(await inRegular(line, MARKER_TIP)).toEqual({ hovers: [], text: true });
+    expect(await inRegular(() => line(), MARKER_TIP)).toEqual({ hovers: [], text: true });
   });
 
-  it("keeps the cost graph's inputs out of an SVG hover and in the page's text", async () => {
-    expect(await inRegular(costGraph, COST_INPUTS)).toEqual({ hovers: [], text: true });
+  // Ticket #93 Failure 4: "a dollar estimate shown alone has no tooltip"; Behaviour 6: with a range, the range and no more.
+  // The read price of `ranged`, 0.04 to 0.0625, is the one at 20 minutes away.
+  it("opens the cost graph's range and no token count, and nothing at a confirmed price", async () => {
+    const opened = async (page: ModePage): Promise<string[]> => (await workingsIn(page.root)).filter((working): working is string => working !== null);
+
+    const confirmed = await inMode('regular', () => costGraph(), opened);
+    const range = await inMode('regular', () => costGraph(ranged), opened);
+
+    expect({ confirmed, range: unshown(range, ['$0.04 to $0.06']), counted: range.filter((tip) => /token/i.test(tip)) }).toEqual({ confirmed: [], range: [], counted: [] });
   });
 });

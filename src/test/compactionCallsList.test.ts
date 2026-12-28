@@ -9,8 +9,7 @@ import { detailMarkup, hovers, popovers } from './screens';
 
 // Ticket #38 criteria 1, 2, 5, 6 and 7 on the session page, through the static-markup harness. The Rewrites
 // list is the markup from the heading whose text begins "rewrites" to the next heading, as
-// rewritesList.test.ts slices it. Token counts are grouped numbers; money is four decimals under a dollar
-// and a range reads "<low> to <high>" (Ruling S5). Figures are hand-derived in compactionCallFixtures.ts.
+// rewritesList.test.ts slices it. Money is the estimate at the listed price, "~$0.31". Figures are hand-derived in compactionCallFixtures.ts.
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -35,6 +34,10 @@ function rewritesMarkup(markup: string): string {
 
 const sectionText = (markup: string): string => textOf(rewritesMarkup(markup));
 
+/** The fixtures' summarised context and summary, as the lower-case text shows them. */
+const CONTEXT = /(?<![\d.,])150k\b/;
+const SUMMARY = /(?<![\d.,])20k\b/;
+
 describe('compaction call on the Rewrites list', () => {
   it('shows a call that started inside the window as warm', async () => {
     const text = sectionText(await pageOf(warmSession()));
@@ -56,32 +59,40 @@ describe('compaction call on the Rewrites list', () => {
     expect(sectionText(await pageOf(warmSession(trigger)))).toContain(says);
   });
 
+  // 150,000 and 20,000, rounded (spec ui-declutter-and-cache-actions Behaviour 2: 10,000 to 999,999 is whole K).
   it('shows the summarised context tokens and the summary tokens', async () => {
     const text = sectionText(await pageOf(warmSession()));
 
-    expect({ context: text.includes('150,000'), summary: text.includes('20,000') }).toEqual({ context: true, summary: true });
+    expect({ context: CONTEXT.test(text), summary: SUMMARY.test(text) }).toEqual({ context: true, summary: true });
   });
 
-  // 0.31 on an unverified entry: 0.248 to 0.3875.
-  it('shows the estimated cost of a warm call as the range of its unverified price', async () => {
-    expect(sectionText(await pageOf(warmSession()))).toContain('$0.2480 to $0.3875');
+  // 0.31 at the listed price (spec ui-declutter-and-cache-actions Behaviour 3).
+  it('shows the estimated cost of a warm call at the listed price', async () => {
+    expect(sectionText(await pageOf(warmSession()))).toContain('~$0.31');
   });
 
-  // 0.50 on an unverified entry: 0.40 to 0.625.
   it('shows the estimated cost of a cold call at the input price', async () => {
-    expect(sectionText(await pageOf(coldSession()))).toContain('$0.4000 to $0.6250');
+    expect(sectionText(await pageOf(coldSession()))).toContain('~$0.50');
   });
 
   it('labels the call estimated', async () => {
     expect(sectionText(await pageOf(warmSession()))).toContain('estimated');
   });
 
-  // Ruling S8: the stems of "compacting before a break, while the cache is warm, reads the context at the
-  // cache read price instead".
-  it("says in a cold call's hover that compacting before a break, while the cache is warm, reads the context at the cache read price", async () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 6: "In a table at most one cell per row is a trigger: the Cost cell when
+  // the table has a Cost column ... Every other cell is plain text." The call's cell is the one with its $0.50.
+  it("opens no tooltip from a cold call's cell", async () => {
+    const section = rewritesMarkup(await pageOf(coldSession()));
+    const cells = [...section.matchAll(/<td\b[\s\S]*?<\/td>/g)].map((m) => m[0]).filter((cell) => textOf(cell).includes('~$0.50'));
+
+    expect({ cells: cells.length, tips: cells.flatMap(popovers), tied: cells.filter((cell) => cell.includes('aria-describedby=')) }).toEqual({ cells: 1, tips: [], tied: [] });
+  });
+
+  // The stems are those of "compacting before a break, while the cache is warm, reads the context at the cache read price".
+  it('gives no advice on when to compact in any tooltip of the list', async () => {
     const tips = popovers(rewritesMarkup(await pageOf(coldSession()))).map((h) => h.toLowerCase());
 
-    expect(tips.some((h) => h.includes('break') && h.includes('warm') && h.includes('cache read'))).toBe(true);
+    expect(tips.filter((h) => /\bbreak\b|\bwarm\b|\bcache\b|\bprice\b/.test(h))).toEqual([]);
   });
 
   // Criterion 5, Ruling S7: the note is matched by the ticket's words "not in the log".
@@ -89,7 +100,7 @@ describe('compaction call on the Rewrites list', () => {
     const section = rewritesMarkup(await pageOf(warmSession()));
 
     const places = [textOf(section), ...hovers(section).map((h) => h.toLowerCase())];
-    expect({ estimate: textOf(section).includes('$0.2480 to $0.3875'), note: places.some((p) => p.includes('not in the log')) }).toEqual({ estimate: true, note: false });
+    expect({ estimate: textOf(section).includes('~$0.31'), note: places.some((p) => p.includes('not in the log')) }).toEqual({ estimate: true, note: false });
   });
 
   // The last request before the compaction has no price; the one after is priced, so the rewrite's own
@@ -97,16 +108,16 @@ describe('compaction call on the Rewrites list', () => {
   it('shows the tokens and no price for a model with no price-file entry', async () => {
     const text = sectionText(await pageOf(warmSession('manual', MODEL, PRICED)));
 
-    expect({ context: text.includes('150,000'), summary: text.includes('20,000'), noPrice: text.includes('no price') }).toEqual({ context: true, summary: true, noPrice: true });
+    expect({ context: CONTEXT.test(text), summary: SUMMARY.test(text), noPrice: text.includes('no price') }).toEqual({ context: true, summary: true, noPrice: true });
   });
 
   // The same requests as the warm fixture, so the rewrite's own measured figures are the warm page's
-  // (criterion 9); "no estimate" is no money figure beyond those, and neither end of the warm call's range.
+  // (criterion 9); "no estimate" is no money figure beyond those, and not the warm call's.
   it('says the log lacks the detail and shows no estimate for a compaction recorded without the numbers', async () => {
     const page = await pageOf(oneSession(requestLine('msg_1', T0, { write5m: 100_000 }, PRICED), compaction(T0 + 2 * MIN), requestLine('msg_2', T0 + 3 * MIN, { write5m: 25_000 }, PRICED)));
     const moneyIn = (s: string): string[] => s.match(/\$[\d,]+(?:\.\d+)?/g) ?? [];
     const warmFigures = new Set(moneyIn(sectionText(await pageOf(warmSession()))));
-    const callEstimate = ['$0.2480', '$0.3875'];
+    const callEstimate = ['$0.31'];
 
     const text = sectionText(page);
     const estimates = moneyIn(text).filter((f) => !warmFigures.has(f) || callEstimate.includes(f));

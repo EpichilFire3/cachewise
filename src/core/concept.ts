@@ -1,5 +1,5 @@
 // Pure: the concept walkthrough's story as data, and the whole picture at any moment of it (spec Behaviour 7 to 13).
-import { formatCountdown, formatTokens } from './wording';
+import { formatCountdown } from './wording';
 
 export const CONCEPT_TITLE = 'If your agent managed its cache';
 export const SIMULATION_LABEL = 'Simulation: nothing here is measured or running';
@@ -107,15 +107,10 @@ export interface SaveCard {
   model: string;
   /** When the session was left, as a clock time. */
   left: string;
-  size: string;
-  sizeWorking: string;
+  tokens: number;
   what: string;
-  /** "Wake in 4 s, or 3 min 5 s to read it all again", the two times separately for their workings. */
+  /** "Wake in 4 s, or 3 min 5 s to read it all again". */
   wake: string;
-  restore: string;
-  reread: string;
-  restoreWorking: string;
-  rereadWorking: string;
 }
 
 export interface Picture {
@@ -126,13 +121,12 @@ export interface Picture {
   session: SessionCard | null;
   memory: Bar | null;
   disk: Bar | null;
-  fuse: { secondsLeft: number; text: string; share: number; working: string } | null;
+  fuse: { secondsLeft: number; text: string; share: number } | null;
   save: { state: 'saving' | 'saved'; text: string; degrees: number } | null;
   saves: SaveCard[] | null;
   fork: { progress: number; block: string; second: SessionCard } | null;
 }
 
-const ILLUSTRATIVE = 'illustrative, not measured on your machine';
 const REREAD_TOKENS_PER_SECOND = 260;
 const RESTORE_RATE = { tokens: 48_000, seconds: 4 };
 
@@ -158,32 +152,9 @@ export function formatSeconds(seconds: number): string {
 
 const formatClock = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
-/** The sentence round a save's two times, in parts so the screen can put each time's working on it; `SaveCard.wake` joins them. */
-export const WAKE_SENTENCE = { lead: 'Wake in ', between: ', or ', tail: ' to read it all again' };
-
 function saveCard({ kind, name, left, tokens, what }: (typeof SAVES)[number]): SaveCard {
-  const restore = formatSeconds(restoreSeconds(tokens));
-  const reread = formatSeconds(rereadSeconds(tokens));
-  return {
-    kind,
-    name,
-    model: MODEL,
-    left: formatClock(left),
-    size: formatTokens(tokens),
-    sizeWorking: `${formatTokens(tokens)} is made up for this story\n${ILLUSTRATIVE}`,
-    what,
-    wake: `${WAKE_SENTENCE.lead}${restore}${WAKE_SENTENCE.between}${reread}${WAKE_SENTENCE.tail}`,
-    restore,
-    reread,
-    restoreWorking: [
-      `${formatTokens(tokens)} at the assumed rate of ${formatTokens(RESTORE_RATE.tokens)} in ${RESTORE_RATE.seconds} seconds, rounded to the second: ${restore}`,
-      ILLUSTRATIVE,
-    ].join('\n'),
-    rereadWorking: [
-      `${formatTokens(tokens)} at ${REREAD_TOKENS_PER_SECOND} tokens a second, the speed one paper measured on a laptop, rounded to the second: ${reread}`,
-      ILLUSTRATIVE,
-    ].join('\n'),
-  };
+  const wake = `Wake in ${formatSeconds(restoreSeconds(tokens))}, or ${formatSeconds(rereadSeconds(tokens))} to read it all again`;
+  return { kind, name, model: MODEL, left: formatClock(left), tokens, what, wake };
 }
 
 const BASE_CARD: SessionCard = { name: SESSION_NAME, model: MODEL, state: 'waiting for you', turns: 6, hasRestoredTurn: false, warmth: 1, place: 'in memory', note: null };
@@ -211,8 +182,7 @@ export function pictureAt(ms: number): Picture {
     case 'walk-away': {
       const secondsLeft = Math.round(FUSE_SECONDS * (1 - p));
       const text = `quicksave, then hibernate in ${formatCountdown(secondsLeft * SECOND)}`;
-      const working = [`${formatCountdown(secondsLeft * SECOND)} of the 5:00 fuse left`, 'the idea document\'s example waits 5 minutes before it saves', ILLUSTRATIVE].join('\n');
-      return { ...picture, session: held, memory: memoryBar(1, 1), disk: olderSaves, fuse: { secondsLeft, text, share: 1 - p, working } };
+      return { ...picture, session: held, memory: memoryBar(1, 1), disk: olderSaves, fuse: { secondsLeft, text, share: 1 - p } };
     }
     case 'quicksave': {
       const isSaving = moment - beat.start < SAVING_MS;

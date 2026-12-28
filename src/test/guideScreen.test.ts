@@ -180,14 +180,30 @@ describe('Guide Glossary', () => {
 // Spec e2-tokens-first Behaviour 7, 9, 22 and 23 and Failure 30. Facts are read through the words the spec and
 // ticket #67 use, in lower case; the build may word the sentences around them.
 describe('Guide on API prices', () => {
-  // Behaviour 22: "says, in this order". Each marker is looked for after the one before it.
-  it('says in order why tokens lead, what at API prices means and when a range shows once', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 8: the words stand in the costs line and "nowhere else on that screen".
+  it('says at API prices once, in the line about its costs', () => {
+    const text = textOf(guide());
+
+    expect({ times: text.split('at api prices').length - 1, line: text.includes('costs are estimates at api prices.'), link: text.includes('how costs are estimated') }).toEqual({
+      times: 1,
+      line: true,
+      link: true,
+    });
+  });
+
+  // Behaviour 22: "says, in this order". Each marker is looked for after the one before it. The step "at API
+  // prices" is gone with Behaviour 8 above, and Failure 4 words the last one: a confirmed price "has no range", "one dollar figure".
+  // The spec quotes no Guide sentence, so the last step also takes "a range whose two ends read the same is not shown".
+  it('says in order why tokens lead, that dollars are a yardstick, the range and when a cost has none', () => {
     const steps: { what: string; marker: RegExp }[] = [
       { what: 'tokens are what a subscription spends', marker: /\btokens?\b[^.]*\bsubscription|\bsubscription[^.]*\btokens?\b/ },
-      { what: 'at API prices', marker: /\bat api prices\b/ },
       { what: 'a yardstick', marker: /\byardstick\b/ },
       { what: '0.8x to 1.25x', marker: /0\.8\D{1,8}1\.25/ },
-      { what: 'shows once', marker: /\bonce\b/ },
+      {
+        what: 'one figure',
+        marker:
+          /\bonce\b|\bno range\b|\bone (?:dollar )?figure\b|\b(?:range|ends)\b[^.]{0,80}\b(?:same|equal)\b[^.]{0,80}\b(?:(?:not|never|isn't) (?:shown|printed)|left out)\b|\b(?:(?:not|never|isn't) (?:shown|printed)|left out)\b[^.]{0,80}\b(?:same|equal)\b/,
+      },
     ];
     let rest = sectionTexts(guide())[3] ?? '';
 
@@ -211,9 +227,8 @@ describe('Guide on API prices', () => {
     expect(sectionTexts(guide())[3] ?? '').toMatch(marker);
   });
 
-  // The spec gives the terms and, in Behaviour 22, what each means.
+  // The spec gives the term and, in Behaviour 22, what it means.
   const terms: { term: string; definition: RegExp }[] = [
-    { term: 'At API prices', definition: /\bat api prices\b.{0,300}(?:pay-per-token|yardstick|\bbill\b)/ },
     { term: 'Price range', definition: /\bprice range\b.{0,300}(?:0\.8\D{1,8}1\.25|verified)/ },
   ];
 
@@ -221,10 +236,10 @@ describe('Guide on API prices', () => {
     expect(sectionTexts(guide())[5] ?? '').toMatch(definition);
   });
 
-  // Behaviour 9's cost line.
+  // Behaviour 9's cost line, without "at API prices", which the test above keeps to the costs line.
   it('uses the words of the cost line in Reading a Live card', () => {
     const text = sectionTexts(guide())[2] ?? '';
-    const words = ['wake cost now', 're-reads', 'at api prices', 'after expiry', 'rewrites', 'penalty', 'last request', 'with its reply'];
+    const words = ['wake cost now', 're-reads', 'after expiry', 'rewrites', 'penalty', 'last request', 'with its reply'];
 
     expect(words.filter((word) => !text.includes(word))).toEqual([]);
   });

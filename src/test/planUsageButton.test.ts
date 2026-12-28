@@ -10,7 +10,7 @@ import { renderSeeded } from './screens';
 import { liveResponse, NOW as SHELL_NOW } from './shellFixtures';
 
 // Ticket #46, spec Behaviour 42 and criteria 1 to 3 on the page: Live shows each line as "<label>: <n>%
-// used, resets <reset text>", under "Plan usage as of <HH:MM:SS>", until the person leaves the page; while
+// used, resets <reset text>", under "Plan usage as of <HH:MM>" (spec ui-declutter Behaviour 4, ticket #93), until the person leaves the page; while
 // a run is going the button reads "Checking plan usage..." with the elapsed seconds (ui-revision
 // Behaviour 10, ticket #48) and is disabled. The suite has no browser: the
 // button is mounted on the fake page of fakePage.ts and pressed as a person does; the browser's fetch, the
@@ -137,7 +137,7 @@ describe('Check plan usage', () => {
 
     await page.press();
 
-    expect(page.shown()).toContain('plan usage as of 14:05:09');
+    expect(page.shown()).toMatch(/plan usage as of 14:05(?!:?\d)/);
   });
 
   it('shows each line as label, percent used and reset text', async () => {

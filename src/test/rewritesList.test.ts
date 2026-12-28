@@ -9,7 +9,8 @@ import { customTitle, metaJson, runPaths } from './titles';
 // Spec m4 Behaviour 11 to 13 and Failure 18 and 20 on the session page, through the static-markup
 // harness. Every request uses a model with no price-file entry, so each extra cost reads "no price".
 // The Rewrites list is the markup from the heading whose text begins "rewrites" to the next heading
-// (ledger Ruling 6); token counts are matched as grouped numbers (Ruling 9).
+// (ledger Ruling 6); token counts are matched as rounded ones, "79k" being 79K in lower case (spec
+// ui-declutter-and-cache-actions Behaviour 2).
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -63,7 +64,7 @@ describe('Rewrites list', () => {
   it('lists the rewrites of the session and its subagent run earliest first', async () => {
     const section = rewritesSection(await pageOf(listFixture));
 
-    const positions = ['79,000', '31,000', '45,000'].map((tokens) => section.indexOf(tokens));
+    const positions = ['79k', '31k', '45k'].map((tokens) => section.indexOf(tokens));
     expect({ found: positions.every((p) => p >= 0), ordered: [...positions].sort((x, y) => x - y) }).toEqual({ found: true, ordered: positions });
   });
 
@@ -84,7 +85,7 @@ describe('Rewrites list', () => {
   it('shows the rewritten tokens and no price for a model with no price-file entry', async () => {
     const section = rewritesSection(await pageOf(oneRewrite));
 
-    expect({ tokens: section.includes('79,000'), noPrice: section.includes('no price') }).toEqual({ tokens: true, noPrice: true });
+    expect({ tokens: section.includes('79k'), noPrice: section.includes('no price') }).toEqual({ tokens: true, noPrice: true });
   });
 });
 
@@ -105,7 +106,7 @@ describe('Rewrites list past the row limit', () => {
   it("lists a rewrite the requests table's row limit leaves out", async () => {
     const section = rewritesSection(await pageOf(pastLimit));
 
-    expect({ tokens: section.includes('67,000'), cause: section.includes(LACKS_DETAIL) }).toEqual({ tokens: true, cause: true });
+    expect({ tokens: section.includes('67k'), cause: section.includes(LACKS_DETAIL) }).toEqual({ tokens: true, cause: true });
   });
 });
 
@@ -117,11 +118,11 @@ describe('requests table', () => {
     expect(text.split(LACKS_DETAIL).length - 1).toBeGreaterThanOrEqual(2);
   });
 
-  it('carries the cause hover on the page', async () => {
-    // Behaviour 16 (ticket #49): in Regular the cause hover is a popover.
+  // Spec ui-declutter-and-cache-actions Behaviour 6: a tooltip holds the exact count behind a rounded figure and no advice.
+  it('carries no word on the cause in a hover', async () => {
     const tips = popovers(await pageOf(oneRewrite)).map((h) => h.toLowerCase());
 
-    expect(tips.some((h) => h.includes('cachewise'))).toBe(true);
+    expect({ counts: tips.some((h) => /^[\d,]+ tokens\.$/.test(h)), cause: tips.filter((h) => /cachewise|cause|\blog\b/.test(h)) }).toEqual({ counts: true, cause: [] });
   });
 });
 

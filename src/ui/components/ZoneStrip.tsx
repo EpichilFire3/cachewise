@@ -14,7 +14,8 @@ export interface ZoneBar {
   name: string;
   fromMin: number;
   toMin: number;
-  tip: string;
+  /** The zone's cost, for the values table. */
+  cost: string;
   /** What the Chart values table says the zone is. */
   text: string;
 }
@@ -41,10 +42,9 @@ export function ZoneStrip({ title, zones, dots, busyCold }: ZoneStripProps) {
   const bandBottom = LABEL_ROW + BAND;
   const axisTop = bandBottom + 8;
   const bottom = axisTop + lane;
-  const tipOf = (key: string) => [...zones, ...dots].find((d) => d.key === key)?.tip;
   return (
     <>
-      <ChartTips tipOf={tipOf}>
+      <ChartTips>
         {({ role, trigger }) => (
           <figure>
             <svg className="time-axis" width="100%" height={bottom + AXIS_HEIGHT} role={role} aria-label={title}>
@@ -74,8 +74,8 @@ export function ZoneStrip({ title, zones, dots, busyCold }: ZoneStripProps) {
       </ChartTips>
       <ChartValues
         title={title}
-        columns={['Mark', 'Inputs']}
-        rows={[...zones.map((z) => ({ key: z.key, cells: [z.text, z.tip] })), ...dots.map((d) => ({ key: d.key, cells: [d.name, d.tip] }))]}
+        columns={['Mark', 'Detail']}
+        rows={[...zones.map((z) => ({ key: z.key, cells: [z.text, z.cost] })), ...dots.map((d) => ({ key: d.key, cells: [d.name, d.facts] }))]}
       />
     </>
   );

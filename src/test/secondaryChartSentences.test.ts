@@ -12,7 +12,7 @@ import { costing, NAMES, replayed } from './verdictFixtures';
 
 // Spec e4 Behaviour 22 and 23: the sentences over "When did the difference build up?" and "How long were pings
 // worth sending?", and which way each line of the first runs. In a costing() history actual costs $100 ($80 to
-// $125) and writes 5,000,000 tokens. Text is lower case.
+// $125) and writes 5,000,000 tokens. Figures are as ticket #93 Behaviour 2 to 4 give them. Text is lower case.
 
 afterEach(() => {
   restoreStorage();
@@ -25,11 +25,10 @@ const buildUpOf = (result: ReplayResult): string => said(renderToStaticMarkup(cr
 const PINGS_SENTENCE = 'cachewise does not send pings';
 
 describe('the build-up sentence', () => {
-  // All 1-hour 90 is $72 to $112.50, all 5-minute 110 is $88 to $137.50.
   it('names the lowest and the highest policy, each with its difference', () => {
     const text = buildUpOf(costing({ all1h: { cost: 90, written: 4_000_000 }, all5m: { cost: 110, written: 6_000_000 } }));
 
-    expect([NAMES.all1h, 'lowest', 'wrote 1,000,000 fewer tokens to the cache (about $8.00 to $12.50 less', NAMES.all5m, 'highest', 'wrote 1,000,000 more tokens to the cache (about $8.00 to $12.50 more'].filter((part) => !text.includes(part))).toEqual([]);
+    expect([NAMES.all1h, 'lowest', 'wrote 1.0m fewer tokens to the cache (~$10 less)', NAMES.all5m, 'highest', 'wrote 1.0m more tokens to the cache (~$10 more)'].filter((part) => !text.includes(part))).toEqual([]);
     expect(text).not.toContain('among the');
     expect(text).not.toContain(PINGS_SENTENCE);
   });
@@ -87,8 +86,8 @@ describe('the build-up sentence', () => {
 describe('the build-up chart', () => {
   // replay(): at the read all 5-minute has cost 0.25 and fixed pings 0.1551 against actual's 0.21.
   const directions: { what: string; value: RegExp }[] = [
-    { what: 'a policy that has cost more as more', value: /\+\$0\.0400(?!\d)|\$0\.0400 more/ },
-    { what: 'a policy that has cost less as less', value: /-\$0\.0549(?!\d)|\$0\.0549 less/ },
+    { what: 'a policy that has cost more as more', value: /\+\$0\.04(?!\d)|\$0\.04 more/ },
+    { what: 'a policy that has cost less as less', value: /-\$0\.05(?!\d)|\$0\.05 less/ },
   ];
 
   it.each(directions)('gives $what', async ({ value }) => {
@@ -109,7 +108,7 @@ describe('the pings sentence', () => {
   const cases: { what: string; charts: () => Charts; says: RegExp }[] = [
     { what: 'the time away at which a ping stops being worth it', charts: () => chartsWith([5, 0.04], [42, 0], [480, -0.01]), says: /\b42 min/ },
     { what: 'that a ping was never worth its cost', charts: () => chartsWith([5, -0.01], [480, -0.01]), says: /\bnever worth\b/ },
-    { what: 'that a ping stayed worth it for the full 8 hours', charts: () => chartsWith([5, 0.04], [480, 0.01]), says: /\b8 hours\b/ },
+    { what: 'that a ping stayed worth it for the full 8 h', charts: () => chartsWith([5, 0.04], [480, 0.01]), says: /\b8 h\b/ },
   ];
 
   it.each(cases)('says $what, then that cachewise does not send pings', ({ charts, says }) => {

@@ -1,18 +1,20 @@
 import { useEffect, type ReactNode } from 'react';
 import { causeName } from '../../core/wording';
 import { Column } from '../components/Column';
+import { CostsNote } from '../components/CostsNote';
+import { Count } from '../components/Figure';
 import { GuideHeading } from '../components/GuideHeading';
 import { GUIDE_SECTIONS, guideHeadingId, routeFragment, type GuideSection } from '../lib/route';
 import { HowItWorks } from './HowItWorks';
 
-const GLOSSARY: [term: string, definition: string][] = [
+const GLOSSARY: [term: string, definition: ReactNode][] = [
   ['Prefix', "Everything a request sends ahead of Claude's reply: the tools, the system prompt and the conversation so far, in that order. It is the request's uncached input, cache reads and cache writes added up; output tokens are not part of it. The cache matches it from the start, so a change near the start makes everything after it a new write. Home and the time-away slider call it the conversation."],
   ['Cache window', "How long a cache entry lives after the start of the request that wrote or read it: 5 minutes or 1 hour. Claude Code chooses it per request, and each request's cache write records which one it got. Not the model's context window."],
   ['Warmth', "The share of a cache timeline's window that is still left at a given moment: 1 at its last request, 0 at expiry and after."],
   ['Request gap', 'Wall time between two consecutive requests on the same cache timeline, from one reply to the next. Whether a rewrite was an expiry is judged from the start of one request to the start of the next, because the cache is counted from when a request starts.'],
   ['Away gap', "The time from a reply that ends the agent's turn (it is waiting for you) to your next prompt in that session. Wakeups do not end it."],
   ['Wakeup', 'A request inside an away gap that none of your prompts caused. Its cause is a task notification, a subagent hand-back, a scheduled wakeup or other.'],
-  ['Rewrite', 'Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least 2,000 tokens.'],
+  ['Rewrite', <>Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least <Count n={2_000} />.</>],
   ['Rewrite cause', "Why a rewrite happened: compaction (read as Conversation compacted), expiry (Cache timed out), model switch (Model changed), early prefix change (Start of the prompt changed, with what changed) or unknown (Cause not found, with its reason). Recorded when Claude Code's log names it, worked out otherwise. Not the cause of a wakeup."],
   ['Break', 'An away gap that has ended: the time from a reply that ended the turn to your next prompt.'],
   ['Return', 'The human prompt that ends an away gap: the moment you come back to a waiting session. Home counts the returns of the last 7 days.'],
@@ -27,8 +29,8 @@ const GLOSSARY: [term: string, definition: string][] = [
   ['Break-even', "Where a ping pays for itself: the chance you come back, times the penalty it avoids, equals the ping's cost."],
   ['Ping', 'A keep-warm request: a read of the last cached prefix with a few output tokens, sent before the window runs out so the cache stays warm.'],
   ['Exposure', 'What a change that rewrites the cache would cost if made now: a model switch for the session it is made in, a tools or plugin change for every warm session at once. An upper bound, since some changes (deferred MCP tools) rewrite nothing.'],
-  ['At API prices', "What the same tokens would cost on Anthropic's pay-per-token API, from the price file. On a Pro or Max plan it is not a bill: it is a yardstick for comparing one choice with another."],
-  ['Price range', "A cost shown as two dollar figures, from 0.8x to 1.25x of a model's listed price, because that price is not verified. When both ends read the same at the decimals shown, it shows as one figure."],
+  ['Estimate', "A dollar figure with a tilde: what the same tokens would cost on Anthropic's pay-per-token API, from the price file. On a Pro or Max plan it is not a bill: it is a yardstick for comparing one choice with another."],
+  ['Price range', "Two dollar figures, from 0.8x to 1.25x of a model's listed price, because that price is not verified. It is in the figure's tooltip; a figure whose two ends read the same has none."],
 ];
 
 function Section({ id, children }: { id: GuideSection; children: ReactNode }) {
@@ -48,6 +50,7 @@ export function Guide({ section }: { section?: GuideSection }) {
 
   return (
     <Column title="Guide">
+      <CostsNote />
       <section className="panel">
         <h2>In this guide</h2>
         <nav aria-label="Guide sections">
@@ -83,7 +86,7 @@ export function Guide({ section }: { section?: GuideSection }) {
         <p>
           Each card opens with one sentence that says what to do. While Claude is working there is nothing to do: each request it sends keeps the cache warm. While it waits for you and the cache is warm, the sentence gives the
           time to reply by and what the next message reads from scratch after that. Once the cache is cold, it gives the time it went cold and what the next message reads from scratch. The cost in the sentence is its tokens first and their
-          dollars beside them, at API prices, priced at the cache write price of the session&apos;s window; its working is a press away.
+          dollars beside them, priced at the cache write price of the session&apos;s window; hover it for the exact count and the range.
         </p>
         <p>
           The sentence has two sources. A card that is waiting and warm says under it either what your own breaks say, once cachewise has counted 30 of them (&quot;Going by your history, it is worth returning&quot; or &quot;it is fine to let it cool&quot;), or that the advice is from
@@ -110,13 +113,13 @@ export function Guide({ section }: { section?: GuideSection }) {
         </p>
       </Section>
       <Section id="ranges">
-        <p>Every cost leads with its tokens, because tokens are what a subscription spends. The dollars beside them are the cost of those tokens at API prices.</p>
+        <p>Every cost leads with its tokens, because tokens are what a subscription spends. The dollars beside them are an estimate of the cost of those tokens.</p>
         <p>
-          At API prices is what the same tokens would cost on Anthropic&apos;s pay-per-token API. On a Pro or Max plan it is a yardstick for comparing one choice with another, not a bill.
+          The estimate is what the same tokens would cost on Anthropic&apos;s pay-per-token API. On a Pro or Max plan it is a yardstick for comparing one choice with another, not a bill.
         </p>
         <p>
-          Every figure comes from the price file. A model whose entry is not verified against the published prices shows a range, from 0.8x to 1.25x of its listed price, instead of a single figure. A
-          range whose two ends read the same shows once.
+          Every figure comes from the price file. A model whose entry is not verified against the published prices has a range, from 0.8x to 1.25x of its listed price, shown when you hover the figure. A
+          range whose two ends read the same is not shown.
         </p>
       </Section>
       <Section id="hooks">
@@ -126,11 +129,11 @@ export function Guide({ section }: { section?: GuideSection }) {
           report has arrived; <a href={routeFragment({ name: 'settings' })}>Settings</a> has the switches, and each one says what it turns on:
         </p>
         <ul>
-          <li>Accessible mode prints every working, icon label and colour word as text and shows every action all the time.</li>
+          <li>Accessible mode prints every figure in full, every icon label and colour word as text and shows every action all the time.</li>
           <li>Claude Code hook route lets a hook event make cachewise read the log early.</li>
           <li>Notify hook sends a notification the chosen number of minutes before a cache goes cold, with the wake cost.</li>
           <li>Notify channel picks the browser or Windows for that notification, and the other when it cannot deliver.</li>
-          <li>Rewrite alerts notify you when a new request rewrites 20,000 tokens or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}.</li>
+          <li>Rewrite alerts notify you when a new request rewrites <Count n={20_000} /> or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}.</li>
         </ul>
       </Section>
       <Section id="glossary">

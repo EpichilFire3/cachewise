@@ -45,6 +45,7 @@
   --s4: #d0750a;
   --s5: #8c8c8c;
   --stroke: 2px;
+  --tip-max: 17.5rem;
   --grid-weight: 1px;
   color-scheme: light dark;
   font-family: Archivo, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
@@ -118,20 +119,15 @@ button.quiet { background: none; border: 0; color: var(--accent); padding: var(-
 button.quiet:hover { text-decoration: underline; }
 button.quiet:active:where(:not(:disabled)) { color: var(--fg); }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button.tip { padding: 0; min-block-size: 0; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dotted var(--muted); border-radius: 0; text-align: inherit; cursor: help; }
+span.tip { border-bottom: 1px dotted var(--muted); cursor: help; }
 .tip-wrap { display: inline; }
-button.tip:hover { border-bottom-style: solid; }
-button.tip:active { color: var(--accent); }
+span.tip:hover { border-bottom-style: solid; }
+span.tip:active { color: var(--accent); }
 summary { list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary::before { content: ''; display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-end: var(--space-1); vertical-align: -0.125em; background: currentcolor; mask: url('./icons/chevron-right.svg') center / contain no-repeat; }
 details[open] > summary::before { transform: rotate(90deg); }
-.card h2 small button.tip { display: inline-flex; align-items: center; min-block-size: var(--gap); }
-.popover { position: fixed; inset: auto; left: var(--tip-x, 0); top: var(--tip-y, 0); margin: 0; box-sizing: border-box; max-width: min(32rem, calc(100vw - 1rem)); padding: var(--space); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--text-small); font-weight: 400; white-space: pre-line; text-align: left; overflow-wrap: anywhere; }
-.working { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); margin: 0; font-size: var(--text-small); font-weight: 400; color: var(--muted); }
-.working dt { color: var(--fg); font-weight: 600; margin-top: var(--space-1); }
-.working dd { margin: 0; }
-.working-row td { padding-top: 0; font-weight: 400; background: var(--panel); }
+.popover { position: fixed; inset: auto; left: var(--tip-x, 0); top: var(--tip-y, 0); margin: 0; box-sizing: border-box; max-width: min(var(--tip-max), calc(100vw - 1rem)); padding: var(--space); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--text-small); font-weight: 400; white-space: pre-line; text-align: left; overflow-wrap: anywhere; }
 .icon svg { width: 1em; height: 1em; vertical-align: -0.125em; }
 .icon-label { position: relative; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -246,8 +242,8 @@ small.hold { display: grid; }
 div.bar { gap: var(--space-1); }
 .bar-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space); }
 div.bar .meter { cursor: default; }
-.card > .meter, .card > .tip-wrap > .meter { box-sizing: border-box; block-size: var(--gap); border-width: var(--space-1) 0; border-color: transparent; background: linear-gradient(var(--head), var(--head)) center / calc(100% - 2px) calc(100% - 2px) no-repeat padding-box, var(--line); background-clip: padding-box; }
-.card > .meter::before, .card > .tip-wrap > .meter::before { inset: 1px; }
+.card > .meter { box-sizing: border-box; block-size: var(--gap); border-width: var(--space-1) 0; border-color: transparent; background: linear-gradient(var(--head), var(--head)) center / calc(100% - 2px) calc(100% - 2px) no-repeat padding-box, var(--line); background-clip: padding-box; }
+.card > .meter::before { inset: 1px; }
 .meter.memory::before { background: var(--heat-4); }
 .meter.disk::before { background: var(--muted); }
 .fuse-row { display: grid; gap: var(--space-1); }
@@ -320,7 +316,6 @@ details > .details { margin-top: var(--space-2); }
 .rank-axis .axis { fill: var(--muted); font-size: var(--text-small); }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr)); gap: var(--gap); align-items: start; }
 .continue-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space); }
-.continue-head .working { flex-basis: 100%; }
 .context { font-size: var(--text-h2); font-weight: 600; font-stretch: 87.5%; font-variant-numeric: tabular-nums; }
 .shelf { display: grid; gap: var(--gap); }
 /* A label with its control on a row of its own under it. */
@@ -356,13 +351,10 @@ details > .details { margin-top: var(--space-2); }
   .stacked tbody tr:last-child { border-bottom: 0; }
   .stacked td { display: flex; justify-content: space-between; gap: var(--space); border-bottom: 0; padding-block: var(--space-1); text-align: end; white-space: normal; }
   .stacked td::before { content: attr(data-label); flex: none; font-weight: 600; text-align: start; }
-  .stacked tr.working-row { padding: 0; }
-  .stacked .working-row td::before { content: none; }
 }
 /* At 40rem and below every table is one block of labelled values per row; a sortable table keeps its headers, as a row of controls. */
 @media (max-width: 40rem) {
   button, select, input[type='number'], input[type='text'] { min-block-size: 2.75rem; }
-  button.tip { min-block-size: 0; }
   table thead { display: none; }
   table, tbody, tfoot, tr, td { display: block; }
   tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }

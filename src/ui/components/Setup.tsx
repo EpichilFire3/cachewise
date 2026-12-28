@@ -4,6 +4,7 @@ import { formatHourMinute } from '../../core/wording';
 import type { LiveResponse } from '../../server/liveRoutes';
 import { useLive, useUpdateLiveSettings } from '../api/live';
 import { askPermission, currentPermission, type Permission } from '../lib/notify';
+import { formatMinutes } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { CodeBlock, SETTINGS_PATH, SETTINGS_PATH_WINDOWS } from './CodeBlock';
 
@@ -109,7 +110,7 @@ function Steps({ live, permission, turnOn, saveError, isSaving }: StepsProps) {
       <NotInLogs post="status line report" receipt={receipts.statusLine} />
       <h3>2. Get told before the cache goes cold</h3>
       <p>
-        cachewise sends a notification {settings.notifyBeforeMinutes} minutes before a session's cache goes cold, with what coming back late would cost. A hook tells it the moment a turn ends.
+        cachewise sends a notification {formatMinutes(settings.notifyBeforeMinutes)} before a session's cache goes cold, with what coming back late would cost. A hook tells it the moment a turn ends.
       </p>
       <p>
         Paste this into {SETTINGS_FILE}, merged with what is there. cachewise never writes that file.

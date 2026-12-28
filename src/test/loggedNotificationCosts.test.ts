@@ -11,8 +11,9 @@ import { renderSeeded } from './screens';
 import { said } from './statementText';
 import { sessionsResponse } from './themeScreens';
 
-// Spec e2-tokens-first Behaviour 3, 7 and 16 and Failure 27: the logged notifications on Session detail. The
-// input side of a request is its uncached input, reads and writes; its output is not part of it.
+// Spec e2-tokens-first Behaviour 16 and Failure 27: the logged notifications on Session detail, their figures in the
+// format of spec ui-declutter Behaviour 2 and 3 (ticket #93). The input side of a request is its uncached input, reads
+// and writes; its output is not part of it.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -49,32 +50,42 @@ function pageWith(...notifies: HookRecord[]): string {
   );
 }
 
+/**
+ * The logged wake costs with their count said once (spec ui-declutter Behaviour 5): the count, the cost now and the cost
+ * after expiry, neither followed by a range. No spec line quotes the words between the two costs.
+ */
+const wakeCosts = (tokens: string, now: string, cold: string): RegExp =>
+  new RegExp(`wake cost now[^$]*?${tokens} tokens \\(~\\$${now}\\)(?:(?!${tokens})[^$])*~\\$${cold}(?!\\d| to )`);
+
 describe('a logged notification', () => {
   const times: { when: string; at: number; tokens: string }[] = [
-    { when: 'before it, with a later one in the log', at: T0 + 30 * MIN, tokens: '123,500' },
-    { when: 'at the same moment', at: SECOND_AT, tokens: '123,500' },
-    { when: 'before it when the next came a millisecond after', at: SECOND_AT - 1, tokens: '100,000' },
+    { when: 'before it, with a later one in the log', at: T0 + 30 * MIN, tokens: '124k' },
+    { when: 'at the same moment', at: SECOND_AT, tokens: '124k' },
+    { when: 'before it when the next came a millisecond after', at: SECOND_AT - 1, tokens: '100k' },
   ];
 
   it.each(times)('states the input side of the latest request $when', ({ at, tokens }) => {
-    expect(pageWith(fired(at))).toContain(`wake cost now: re-reads ${tokens} tokens (about $0.03), after expiry: rewrites ${tokens} tokens (about $0.60)`);
+    expect(pageWith(fired(at))).toMatch(wakeCosts(tokens, '0\\.03', '0\\.60'));
   });
 
-  it('writes both costs as ranges to two decimals', () => {
+  it('writes the point of both costs to two decimals, with no range', () => {
     const record = fired(T0 + 30 * MIN, { point: 0.2, low: 0.16, high: 0.25 }, { point: 0.6, low: 0.48, high: 0.75 });
 
-    expect(pageWith(record)).toContain('wake cost now: re-reads 123,500 tokens (about $0.16 to $0.25), after expiry: rewrites 123,500 tokens (about $0.48 to $0.75)');
+    const page = pageWith(record);
+
+    expect(page).toMatch(wakeCosts('124k', '0\\.20', '0\\.60'));
+    expect(page).not.toMatch(/\$0\.(?:16|48) to /);
   });
 
-  // Behaviour 7: the list's lead-in says it, so two rows add it to the page once.
-  it('says at API prices once for the whole list', () => {
+  // Spec ui-declutter Behaviour 8: the screen's own line says it, so a list of two rows says it no more.
+  it('says at API prices once on the page, whatever the list holds', () => {
     const count = (text: string): number => text.split('at api prices').length - 1;
 
-    expect(count(pageWith(fired(T0 + 25 * MIN), fired(T0 + 30 * MIN))) - count(pageWith())).toBe(1);
+    expect(count(pageWith(fired(T0 + 25 * MIN), fired(T0 + 30 * MIN)))).toBe(1);
   });
 
   it('says the token count is not in the log when no request came before the notification', () => {
-    expect(pageWith(fired(T0 - MIN))).toContain('token count not in the log: wake cost now about $0.03, after expiry about $0.60');
+    expect(pageWith(fired(T0 - MIN))).toContain('token count not in the log: wake cost now ~$0.03, after expiry ~$0.60');
   });
 
   it('states no wake cost for a notification logged without one', () => {

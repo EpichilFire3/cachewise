@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatClockSeconds } from '../../core/wording';
+import { formatHourMinute } from '../../core/wording';
 import { useCheckPlanUsage } from '../api/live';
 import { useNow } from '../lib/useNow';
 
@@ -19,13 +19,13 @@ export function CheckPlanUsage() {
           mutate();
         }}
       >
-        {isPending ? `Checking plan usage... ${elapsed}s` : 'Check plan usage'}
+        {isPending ? `Checking plan usage... ${elapsed} s` : 'Check plan usage'}
       </button>
       {error && <p role="alert">Could not check plan usage: {error.message}</p>}
       {data && !data.ok && <p role="status">{data.message}</p>}
       {data?.ok && (
         <section aria-label="Plan usage">
-          <p>Plan usage as of {formatClockSeconds(data.at)}</p>
+          <p>Plan usage as of {formatHourMinute(data.at)}</p>
           <ul>
             {data.lines.map((line) => (
               <li key={line.label}>
