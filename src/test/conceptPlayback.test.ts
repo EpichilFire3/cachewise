@@ -39,6 +39,16 @@ const PAST_A_STEP = 21_000;
 
 const captionOf = (place: number): string => stepOf(place).caption;
 
+/** The caption shown at first and after each key pressed with the focus in the player. */
+async function captionsOnKeys(player: Player, keys: string[]): Promise<string[]> {
+  const captions = [player.caption()];
+  for (const key of keys) {
+    await player.key('player', key);
+    captions.push(player.caption());
+  }
+  return captions;
+}
+
 /** The scene of the run's last step. */
 const SIXTH = stepOf(STEPS.length - 1).scene;
 
@@ -151,11 +161,8 @@ describe('toggling play', () => {
 describe('the arrow keys', () => {
   it('step forwards on right and backwards on left with the focus in the player', async () => {
     const player = await concept();
-    const captions = [player.caption()];
-    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft']) {
-      await player.key('player', key);
-      captions.push(player.caption());
-    }
+
+    const captions = await captionsOnKeys(player, ['ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft']);
 
     expect(captions).toEqual([captionOf(0), captionOf(1), captionOf(2), captionOf(1), captionOf(0)]);
   });

@@ -67,6 +67,12 @@ describe('the Concept screen', () => {
 const isNumbered = (entry: FakeElement, number: number): boolean =>
   new RegExp(`(?<!\\d)${number}(?!\\d)`).test(entry.textContent) || (entry.nodeName === 'LI' && entry.parentNode?.nodeName === 'OL');
 
+/** Whether the element draws an SVG, built as an element or set as text: the fake page keeps innerHTML as a plain string. */
+const drawsIcon = (element: FakeElement): boolean => {
+  const inner: unknown = Reflect.get(element, 'innerHTML');
+  return element.nodeName.toLowerCase() === 'svg' || (typeof inner === 'string' && /<svg\b/i.test(inner));
+};
+
 describe('the scene list', () => {
   it('shows six titles in order, each with its number and an icon', async () => {
     const entries = sceneControlsIn((await concept()).page).list.map(entryOf);
@@ -74,7 +80,7 @@ describe('the scene list', () => {
     const shown = entries.map((entry, k) => ({
       title: TITLES.find((title) => entry.textContent.includes(title)),
       numbered: isNumbered(entry, k + 1),
-      icon: elementsIn(entry).some((e) => e.nodeName.toLowerCase() === 'svg'),
+      icon: elementsIn(entry).some(drawsIcon),
     }));
     expect(shown).toEqual(TITLES.map((title) => ({ title, numbered: true, icon: true })));
   });

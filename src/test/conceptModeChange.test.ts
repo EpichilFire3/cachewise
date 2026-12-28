@@ -33,6 +33,22 @@ async function captionsAfter(player: Player): Promise<string[]> {
   return changesOf(readings.map((r) => r.caption));
 }
 
+/** The caption shown at first and after each of `presses` presses of Next. */
+async function captionsOnNext(player: Player, presses: number): Promise<string[]> {
+  const captions = [player.caption()];
+  for (let press = 0; press < presses; press++) {
+    await player.pressStep('Next');
+    captions.push(player.caption());
+  }
+  return captions;
+}
+
+/** Plays a second at a time until the caption shows, for no longer than a step can last; returns the caption shown then. */
+async function playUntil(player: Player, caption: string): Promise<string> {
+  for (let ms = 0; ms < PAST_A_STEP && player.caption() !== caption; ms += 1_000) await player.run(1_000);
+  return player.caption();
+}
+
 const MODES: { what: string; on: PlayerOptions; turnOn: (player: Player) => Promise<void> }[] = [
   { what: 'reduced motion', on: { reduced: true }, turnOn: (player) => player.setReduced(true) },
   { what: 'Accessible mode', on: { storage: { kind: 'working', mode: 'accessible' } }, turnOn: (player) => player.page.press() },
@@ -47,13 +63,8 @@ describe('a player opened with stills only', () => {
 
   it.each(MODES)('moves one step on each Next, through all six scenes, with $what', async ({ on }) => {
     const player = await concept(on);
-    const captions = [player.caption()];
-    for (let place = 1; place < STEPS.length; place++) {
-      await player.pressStep('Next');
-      captions.push(player.caption());
-    }
 
-    expect(captions).toEqual(STEPS.map((step) => step.caption));
+    expect(await captionsOnNext(player, STEPS.length - 1)).toEqual(STEPS.map((step) => step.caption));
   });
 
   it.each(MODES)('moves one step back on Back with $what', async ({ on }) => {
@@ -88,9 +99,7 @@ describe('a playing player', () => {
   it('stands on the still of the step before after Back', async () => {
     const second = stepOf(1);
     const player = await concept();
-    // Plays a second at a time until the second step shows.
-    for (let tries = 0; tries < 21 && player.caption() !== second.caption; tries++) await player.run(1_000);
-    const before = player.caption();
+    const before = await playUntil(player, second.caption);
     await player.pressStep('Back');
     const captions = await captionsAfter(player);
 

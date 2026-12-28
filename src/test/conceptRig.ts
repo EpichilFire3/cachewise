@@ -376,7 +376,7 @@ function fakeAddress(start: string): { hash: string } {
     const next = new URL(url, `${ORIGIN}${hash}`).hash;
     if (next === hash) return;
     hash = next;
-    const win = globalThis as unknown as { dispatchEvent?: (event: Event) => boolean };
+    const win: { dispatchEvent?: (event: Event) => boolean } = globalThis;
     if (isTold) queueMicrotask(() => win.dispatchEvent?.(new Event('hashchange')));
   };
   const address = {
