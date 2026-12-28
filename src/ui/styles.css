@@ -211,7 +211,7 @@ pre { overflow-x: auto; margin: 0; padding: var(--space); border: 1px solid var(
 .tabs [role='tab'] { background: none; border-color: transparent; }
 .tabs [role='tab'][aria-selected='true'] { background: var(--panel); border-color: var(--muted); font-weight: 600; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; min-inline-size: var(--control); padding: 0 var(--space-2); }
-.continue-head > .icon-button { margin-inline-start: auto; }
+.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .menu { position: fixed; inset: auto; left: var(--menu-x, 0); top: var(--menu-y, 0); margin: 0; padding: var(--space-2); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .menu:popover-open { display: grid; gap: var(--space-1); }
 .panel p code { overflow-wrap: anywhere; }

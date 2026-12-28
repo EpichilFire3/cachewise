@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ageOf, contextOf, copyTextOf, isPinned, isWarmAt, SAFE_SESSION_ID, wakeSentence, type ContinueSession } from '../../core/continue';
 import { markedName } from '../../core/marks';
 import { formatDayTime, formatTime, formatTokens, WINDOW_LENGTHS, WINDOW_NAMES } from '../../core/wording';
@@ -39,19 +39,20 @@ function wakeTip(s: ContinueSession, isWarm: boolean): string {
 }
 
 /** Copies the resume command, or for an id a terminal could act on the id alone; a browser that refuses the clipboard gets the text in a box to copy by hand (Failure 37, 38). */
-function CopyResume({ session }: { session: ContinueSession }) {
+function CopyResume({ session, children }: { session: ContinueSession; children?: ReactNode }) {
   const [copy, press] = useCopy();
   const isSafe = SAFE_SESSION_ID.test(session.id);
 
   const copied = isSafe ? `Copied. Paste it in a terminal${session.projectPath === null ? '' : ` in ${session.projectPath}`}.` : 'Copied the session id.';
   return (
     <>
-      <p>
+      <div className="card-actions">
         <button type="button" className="primary" onClick={() => press(copyTextOf(session.id))}>
           {isSafe ? 'Copy resume command' : 'Copy session id'}
         </button>
+        {children}
         {copy.kind === 'copied' && <span role="status"> {copied}</span>}
-      </p>
+      </div>
       {!isSafe && <small>There is no resume command: this id holds characters a terminal could act on.</small>}
       {copy.kind === 'refused' && <CopyByHand text={copy.text} rows={2} />}
     </>
@@ -163,11 +164,6 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
         <Tip tip={countdownTip} of="cache window">
           <Icon name="info" label="about the cache window" />
         </Tip>
-        {!isInline && (
-          <OverflowMenu ref={menuButton} label={`More actions for ${markedName(session)}`}>
-            {actions}
-          </OverflowMenu>
-        )}
       </div>
       <Sentence>
         <small>
@@ -181,7 +177,13 @@ export function ContinueCard({ session, isStale, focus, onFocused, onMoved, onDr
         <Tip tip={wakeTip(session, isWarm)}>{wakeSentence(session, now)}</Tip>
       </Sentence>
       {isStale && <p>Keep or drop?</p>}
-      <CopyResume session={session} />
+      <CopyResume session={session}>
+        {!isInline && (
+          <OverflowMenu ref={menuButton} label={`More actions for ${markedName(session)}`}>
+            {actions}
+          </OverflowMenu>
+        )}
+      </CopyResume>
       {isNaming && (
         <p>
           <NameField
