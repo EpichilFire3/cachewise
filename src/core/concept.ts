@@ -1,4 +1,4 @@
-// Pure: the concept's six scenes as data, and the whole stage at any moment of one (spec Behaviour 71 to 79).
+// Pure: the concept's six scenes as an authored script, and the whole stage at any moment of one (spec Behaviour 71 to 79).
 import { formatCountdown } from './wording';
 
 export const CONCEPT_TITLE = 'If your agent managed its cache';
@@ -36,7 +36,7 @@ export interface CacheBar {
 }
 
 /** What the mock window holds during a step. */
-interface Props {
+interface Contents {
   session: string;
   lines: Line[];
   /** What the person has typed and not yet sent. */
@@ -51,31 +51,31 @@ interface Props {
   rows: string[] | null;
 }
 
-export interface Stage extends Omit<Props, 'status'> {
+export interface Stage extends Omit<Contents, 'status'> {
   status: Status & { countdown: string | null };
   /** The button the pointer is making for: `reach` runs 0 to 1, then the button is pressed. */
   pointer: { target: Target; reach: number; isPressed: boolean } | null;
 }
 
-interface StepData {
+interface ScriptStep {
   seconds: number;
   /** At most 16 words. */
   caption: string;
-  props: Props;
+  shows: Contents;
   press?: Target;
   /** The countdown and the quota run from the first figure to the second over the step. */
   countdown?: [from: number, to: number];
   quota?: [from: number, to: number];
 }
 
-interface SceneData {
+interface ScriptScene {
   id: SceneId;
   title: string;
   today: { text: string; link: 'continue' | 'replay'; label: string };
-  steps: StepData[];
+  steps: ScriptStep[];
 }
 
-const BARE: Omit<Props, 'session' | 'lines' | 'status'> = { draft: null, popup: null, slot: null, picker: null, quota: null, caches: null, mode: null, rows: null };
+const BARE: Omit<Contents, 'session' | 'lines' | 'status'> = { draft: null, popup: null, slot: null, picker: null, quota: null, caches: null, mode: null, rows: null };
 
 const you = (text: string): Line => ({ who: 'you', text });
 const agent = (text: string): Line => ({ who: 'agent', text });
@@ -115,17 +115,17 @@ const PINGS = [ping('ping'), ping('pong'), ping('ping'), ping('pong')];
 const clean = { ...BARE, session: 'api-tests' };
 const REMOVED = note('4 pings removed');
 
-const DATA: readonly SceneData[] = [
+const SCRIPT: readonly ScriptScene[] = [
   {
     id: 'save',
     title: 'Save on idle',
     today: { text: 'A hosted cache cannot be saved. A late return re-reads everything.', link: 'continue', label: 'Continue' },
     steps: [
-      { seconds: 3, caption: 'You stop replying, and the cache counts down.', countdown: [60 * MINUTE, 55 * MINUTE], props: { ...save, status: status('waiting', '142K tokens') } },
-      { seconds: 4, caption: 'After 5 minutes idle, the agent offers to save.', press: 'save', props: { ...save, popup: 'Save this for when you come back?', status: status('waiting', '142K tokens', { left: 55 * MINUTE }) } },
-      { seconds: 4, caption: 'One press keeps what the model has read in a save slot.', props: { ...save, slot: SAVED_SLOT, status: status('waiting', '142K tokens', { left: 54 * MINUTE }) } },
-      { seconds: 3, caption: 'Hours pass. The cache expires and the save stays.', props: { ...save, slot: SAVED_SLOT, status: status('cold', '0 tokens') } },
-      { seconds: 4, caption: 'You come back, and the save loads.', props: { ...save, slot: SAVED_SLOT, lines: [...WORK, you('Back. Carry on.'), note('0 tokens re-read')], status: status('waiting', '142K tokens', { left: 60 * MINUTE }) } },
+      { seconds: 3, caption: 'You stop replying, and the cache counts down.', countdown: [60 * MINUTE, 55 * MINUTE], shows: { ...save, status: status('waiting', '142K tokens') } },
+      { seconds: 4, caption: 'After 5 minutes idle, the agent offers to save.', press: 'save', shows: { ...save, popup: 'Save this for when you come back?', status: status('waiting', '142K tokens', { left: 55 * MINUTE }) } },
+      { seconds: 4, caption: 'One press keeps what the model has read in a save slot.', shows: { ...save, slot: SAVED_SLOT, status: status('waiting', '142K tokens', { left: 54 * MINUTE }) } },
+      { seconds: 3, caption: 'Hours pass. The cache expires and the save stays.', shows: { ...save, slot: SAVED_SLOT, status: status('cold', '0 tokens') } },
+      { seconds: 4, caption: 'You come back, and the save loads.', shows: { ...save, slot: SAVED_SLOT, lines: [...WORK, you('Back. Carry on.'), note('0 tokens re-read')], status: status('waiting', '142K tokens', { left: 60 * MINUTE }) } },
     ],
   },
   {
@@ -133,10 +133,10 @@ const DATA: readonly SceneData[] = [
     title: 'Keep warm until',
     today: { text: 'What-if prices what pings would have cost. Nothing sends them.', link: 'replay', label: 'What-if' },
     steps: [
-      { seconds: 4, caption: 'Before a break, you press Keep warm.', press: 'keep-warm', countdown: [5 * MINUTE, 4 * MINUTE], props: { ...keeping, status: status('waiting', '210K tokens') } },
-      { seconds: 4, caption: 'You say when you will be back.', props: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { left: 4 * MINUTE }) } },
-      { seconds: 4, caption: 'The agent shows what staying warm will cost.', props: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { note: KEEPING_NOTE }) } },
-      { seconds: 4, caption: 'At 14:15 you reply, and the cache is still warm.', props: { ...keeping, lines: [...ASKED, you('I am back.'), note('~$0.04 instead of ~$1.06')], status: status('waiting', '210K tokens', { left: 5 * MINUTE }) } },
+      { seconds: 4, caption: 'Before a break, you press Keep warm.', press: 'keep-warm', countdown: [5 * MINUTE, 4 * MINUTE], shows: { ...keeping, status: status('waiting', '210K tokens') } },
+      { seconds: 4, caption: 'You say when you will be back.', shows: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { left: 4 * MINUTE }) } },
+      { seconds: 4, caption: 'The agent shows what staying warm will cost.', shows: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { note: KEEPING_NOTE }) } },
+      { seconds: 4, caption: 'At 14:15 you reply, and the cache is still warm.', shows: { ...keeping, lines: [...ASKED, you('I am back.'), note('~$0.04 instead of ~$1.06')], status: status('waiting', '210K tokens', { left: 5 * MINUTE }) } },
     ],
   },
   {
@@ -144,9 +144,9 @@ const DATA: readonly SceneData[] = [
     title: 'Free your caches',
     today: { text: 'What-if shows the cache your finished sessions left behind.', link: 'replay', label: 'Cache left behind' },
     steps: [
-      { seconds: 4, caption: 'Your quota runs out in the middle of the afternoon.', quota: [80, 100], props: { ...quotaStage, lines: [OUT_OF_QUOTA], status: status('waiting', '620K tokens') } },
-      { seconds: 6, caption: 'Three chats still hold caches you cannot use.', press: 'flush', props: { ...quotaStage, lines: [OUT_OF_QUOTA], quota: 100, caches: CACHES, popup: 'You cannot use these until then. Free them for others?', status: status('waiting', '620K tokens') } },
-      { seconds: 4, caption: 'One press hands the memory back.', props: { ...quotaStage, lines: [OUT_OF_QUOTA, note('Freed 1.1M tokens of provider memory.')], quota: 100, caches: EMPTIED, status: status('cold', '0 tokens') } },
+      { seconds: 4, caption: 'Your quota runs out in the middle of the afternoon.', quota: [80, 100], shows: { ...quotaStage, lines: [OUT_OF_QUOTA], status: status('waiting', '620K tokens') } },
+      { seconds: 6, caption: 'Three chats still hold caches you cannot use.', press: 'flush', shows: { ...quotaStage, lines: [OUT_OF_QUOTA], quota: 100, caches: CACHES, popup: 'You cannot use these until then. Free them for others?', status: status('waiting', '620K tokens') } },
+      { seconds: 4, caption: 'One press hands the memory back.', shows: { ...quotaStage, lines: [OUT_OF_QUOTA, note('Freed 1.1M tokens of provider memory.')], quota: 100, caches: EMPTIED, status: status('cold', '0 tokens') } },
     ],
   },
   {
@@ -154,9 +154,9 @@ const DATA: readonly SceneData[] = [
     title: 'Flush on summary',
     today: { text: 'After a summary, the old cache sits until it expires.', link: 'replay', label: 'Cache left behind' },
     steps: [
-      { seconds: 4, caption: 'A long conversation fills the context.', props: { ...summary, lines: [...LONG_TALK, note('Context is full. Summarising.')], status: status('working', '180K tokens') } },
-      { seconds: 4, caption: 'The conversation folds into a short summary.', props: { ...summary, lines: [SUMMARY_LINE], status: status('working', '12K tokens') } },
-      { seconds: 6, caption: 'The old cache goes as soon as the new one is made.', props: { ...summary, lines: [SUMMARY_LINE, note('The old cache is useless after a summary, so it is dropped at once.')], status: status('waiting', '12K tokens', { left: 5 * MINUTE, note: 'Old 180K cache flushed' }) } },
+      { seconds: 4, caption: 'A long conversation fills the context.', shows: { ...summary, lines: [...LONG_TALK, note('Context is full. Summarising.')], status: status('working', '180K tokens') } },
+      { seconds: 4, caption: 'The conversation folds into a short summary.', shows: { ...summary, lines: [SUMMARY_LINE], status: status('working', '12K tokens') } },
+      { seconds: 6, caption: 'The old cache goes as soon as the new one is made.', shows: { ...summary, lines: [SUMMARY_LINE, note('The old cache is useless after a summary, so it is dropped at once.')], status: status('waiting', '12K tokens', { left: 5 * MINUTE, note: 'Old 180K cache flushed' }) } },
     ],
   },
   {
@@ -164,10 +164,10 @@ const DATA: readonly SceneData[] = [
     title: 'Auto mode',
     today: { text: 'What-if finds the best setting from your history. You set it by hand.', link: 'replay', label: 'What-if' },
     steps: [
-      { seconds: 4, caption: 'Instead of choosing a cache window, you pick Auto.', press: 'auto', props: { ...auto, mode: '5 min', status: status('waiting', '96K tokens') } },
-      { seconds: 4, caption: 'The agent looks at how long you usually step away.', props: { ...auto, mode: 'Auto', lines: [READS], status: status('working', '96K tokens') } },
-      { seconds: 4, caption: 'It plans a different choice for each part of your day.', props: { ...auto, mode: 'Auto', lines: [READS], rows: AUTO_ROWS, status: status('waiting', '96K tokens') } },
-      { seconds: 4, caption: 'You never touch the setting again.', props: { ...auto, mode: 'Auto', lines: [READS, note('12% less re-reading, with nothing to set.')], rows: AUTO_ROWS, status: status('waiting', '96K tokens') } },
+      { seconds: 4, caption: 'Instead of choosing a cache window, you pick Auto.', press: 'auto', shows: { ...auto, mode: '5 min', status: status('waiting', '96K tokens') } },
+      { seconds: 4, caption: 'The agent looks at how long you usually step away.', shows: { ...auto, mode: 'Auto', lines: [READS], status: status('working', '96K tokens') } },
+      { seconds: 4, caption: 'It plans a different choice for each part of your day.', shows: { ...auto, mode: 'Auto', lines: [READS], rows: AUTO_ROWS, status: status('waiting', '96K tokens') } },
+      { seconds: 4, caption: 'You never touch the setting again.', shows: { ...auto, mode: 'Auto', lines: [READS, note('12% less re-reading, with nothing to set.')], rows: AUTO_ROWS, status: status('waiting', '96K tokens') } },
     ],
   },
   {
@@ -175,10 +175,10 @@ const DATA: readonly SceneData[] = [
     title: 'Ping-free history',
     today: { text: 'A ping sent today would stay in the conversation for good.', link: 'replay', label: 'What-if' },
     steps: [
-      { seconds: 4, caption: 'Pings kept the cache alive while you were away.', props: { ...clean, lines: [...TESTS, ...PINGS], status: status('waiting', '88K tokens') } },
-      { seconds: 3, caption: 'You come back and start typing.', props: { ...clean, lines: [...TESTS, ...PINGS], draft: 'Now update the docs.', status: status('waiting', '88K tokens') } },
-      { seconds: 4, caption: 'The pings fold away.', props: { ...clean, lines: [...TESTS, REMOVED], draft: 'Now update the docs.', status: status('waiting', '88K tokens') } },
-      { seconds: 5, caption: 'Your conversation reads as if they were never sent.', props: { ...clean, lines: [...TESTS, REMOVED, note('Pings kept the cache alive and never enter your history. The cached part still matches.'), you('Now update the docs.')], status: status('working', '88K tokens') } },
+      { seconds: 4, caption: 'Pings kept the cache alive while you were away.', shows: { ...clean, lines: [...TESTS, ...PINGS], status: status('waiting', '88K tokens') } },
+      { seconds: 3, caption: 'You come back and start typing.', shows: { ...clean, lines: [...TESTS, ...PINGS], draft: 'Now update the docs.', status: status('waiting', '88K tokens') } },
+      { seconds: 4, caption: 'The pings fold away.', shows: { ...clean, lines: [...TESTS, REMOVED], draft: 'Now update the docs.', status: status('waiting', '88K tokens') } },
+      { seconds: 5, caption: 'Your conversation reads as if they were never sent.', shows: { ...clean, lines: [...TESTS, REMOVED, note('Pings kept the cache alive and never enter your history. The cached part still matches.'), you('Now update the docs.')], status: status('working', '88K tokens') } },
     ],
   },
 ];
@@ -193,20 +193,20 @@ export interface Step {
 export interface Scene {
   id: SceneId;
   title: string;
-  today: SceneData['today'];
+  today: ScriptScene['today'];
   steps: Step[];
   /** Milliseconds into the run of all six, and the scene's own length. */
   start: number;
   length: number;
 }
 
-const msOf = (steps: readonly StepData[]): number => steps.reduce((sum, step) => sum + step.seconds * SECOND, 0);
+const msOf = (steps: readonly ScriptStep[]): number => steps.reduce((sum, step) => sum + step.seconds * SECOND, 0);
 
-export const SCENES: readonly Scene[] = DATA.map(({ id, title, today, steps }, i) => ({
+export const SCENES: readonly Scene[] = SCRIPT.map(({ id, title, today, steps }, i) => ({
   id,
   title,
   today,
-  start: DATA.slice(0, i).reduce((sum, scene) => sum + msOf(scene.steps), 0),
+  start: SCRIPT.slice(0, i).reduce((sum, scene) => sum + msOf(scene.steps), 0),
   length: msOf(steps),
   steps: steps.map((step, k) => {
     const start = msOf(steps.slice(0, k));
@@ -240,19 +240,19 @@ export const stepIndexAt = (id: SceneId, elapsed: number): number => Math.max(0,
 /** The whole stage at a moment of a scene. It depends on the two alone, so any route to a moment draws the same stage. */
 export function stageAt(id: SceneId, elapsed: number): Stage {
   const index = stepIndexAt(id, elapsed);
-  const data = DATA[sceneIndex(id)]?.steps[index];
+  const script = SCRIPT[sceneIndex(id)]?.steps[index];
   const step = sceneOf(id).steps[index];
-  if (!data || !step) throw new Error(`no step ${index} in scene ${id}`);
+  if (!script || !step) throw new Error(`no step ${index} in scene ${id}`);
   const share = Math.min(1, Math.max(0, (elapsed - step.start) / (step.end - step.start)));
   const runs = ([from, to]: [number, number]): number => Math.round(from + (to - from) * share);
-  const left = data.countdown ? runs(data.countdown) : data.props.status.left;
-  const pointer = data.press ? { target: data.press, reach: Math.min(1, share / REACH_BY), isPressed: share >= PRESS_AT } : null;
+  const left = script.countdown ? runs(script.countdown) : script.shows.status.left;
+  const pointer = script.press ? { target: script.press, reach: Math.min(1, share / REACH_BY), isPressed: share >= PRESS_AT } : null;
   return {
-    ...data.props,
+    ...script.shows,
     // The mode selector answers the press itself; every other button's result is the next step.
-    mode: pointer?.target === 'auto' && pointer.isPressed ? 'Auto' : data.props.mode,
-    quota: data.quota ? runs(data.quota) : data.props.quota,
-    status: { ...data.props.status, left, countdown: left === null ? null : formatCountdown(left) },
+    mode: pointer?.target === 'auto' && pointer.isPressed ? 'Auto' : script.shows.mode,
+    quota: script.quota ? runs(script.quota) : script.shows.quota,
+    status: { ...script.shows.status, left, countdown: left === null ? null : formatCountdown(left) },
     pointer,
   };
 }
