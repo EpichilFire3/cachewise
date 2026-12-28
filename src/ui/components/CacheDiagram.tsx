@@ -21,6 +21,7 @@ export function CacheDiagram({ kept }: { kept: string }) {
       </div>
       <div className="flow-model">
         <div className="flow-box">Model</div>
+        <div className="flow-link" />
         <div className="flow-box">
           Cache<small>kept {kept}</small>
         </div>

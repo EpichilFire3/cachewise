@@ -367,9 +367,12 @@ a.button:active:where(:not(.primary)) { background: var(--line); }
 .hist-cold { fill: var(--cold-tint); stroke: var(--cold); stroke-width: var(--stroke); }
 .swatch-bar { vertical-align: middle; }
 /* Home: the cache drawn left to right, the two stakes, the two ways back and the week's tiles. */
-.flow { grid-template-columns: auto var(--gap) auto minmax(14rem, 1fr) auto; align-items: center; gap: var(--space-2); padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: center; }
-.flow-box { display: grid; padding: var(--space-2) var(--space); border: var(--stroke) solid var(--fg); border-radius: var(--radius); }
-.flow-model { display: grid; gap: var(--space-2); }
+.flow { grid-template-columns: auto var(--gap) auto minmax(12rem, 1fr) auto; align-items: center; gap: var(--space-2); padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: center; }
+.flow-box { display: grid; align-content: center; padding: var(--space-2) var(--space); border: var(--stroke) solid var(--fg); border-radius: var(--radius); }
+/* Model is as tall as the boundary so that both arrows end on it, and a line ties the cache to it. */
+.flow-model { display: flex; align-self: stretch; }
+.flow-link { align-self: center; inline-size: var(--gap); border-block-start: var(--stroke) solid var(--fg); }
+.flow-model > .flow-box:last-child { align-self: center; }
 .flow-step, .flow-arrow::after { block-size: var(--space); background: var(--fg); clip-path: polygon(0 40%, calc(100% - var(--space)) 40%, calc(100% - var(--space)) 0, 100% 50%, calc(100% - var(--space)) 100%, calc(100% - var(--space)) 60%, 0 60%); }
 .flow-boundary { position: relative; display: grid; gap: var(--space); font-size: var(--text-small); }
 .flow-boundary::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 50%; border-inline-start: var(--stroke) dashed var(--muted); }
@@ -398,6 +401,9 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   .flow-boundary { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
   .flow-boundary::before { inset-block: auto; inset-block-end: var(--gap); inset-inline: 0; border-inline-start: 0; border-block-start: var(--stroke) dashed var(--muted); }
   .flow-api { grid-column: 1 / -1; }
+  .flow-model { flex-direction: column; }
+  .flow-link { inline-size: auto; block-size: var(--gap); border-block-start: 0; border-inline-start: var(--stroke) solid var(--fg); }
+  .flow-model > .flow-box:last-child { align-self: stretch; }
   .flow-arrow { display: grid; justify-items: center; }
   .flow-arrow::after { inline-size: var(--gap); margin-block: var(--space); rotate: 90deg; }
 }
