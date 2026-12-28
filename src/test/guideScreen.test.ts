@@ -80,8 +80,8 @@ describe('Guide sections', () => {
   const facts: { what: string; index: number; markers: (string | RegExp)[] }[] = [
     { what: 'Using cachewise', index: 0, markers: ['claude code', 'log', 'home folder', 'settings', 'parse cache'] },
     { what: 'A first visit', index: 1, markers: ['1-hour', 'ping'] },
-    // Spec L1 Behaviour 31 (ticket #81): the sentence and its source, the meter and countdown, the details. The fuse and
-    // Just went cold parts are LC-02's (ticket Out of scope), so they are not asked of this ticket's Guide.
+    // Spec L1 Behaviour 31 (ticket #81): the sentence, the meter and countdown, and the disclosure with the card's costs,
+    // which Behaviour 39 (ticket #98) names "Cost breakdown" in place of Details and its wake cost, penalty and exposure.
     {
       what: 'Reading a Live card',
       index: 2,
@@ -89,15 +89,12 @@ describe('Guide sections', () => {
         'sentence',
         'meter',
         'countdown',
-        'details',
+        'cost breakdown',
         'warmth',
         // Ticket #94, spec L1 Behaviour 1: the three words for a session's cache state.
         /\bworking\b/,
         /\bwarm\b/,
         /\bcold\b/,
-        'wake cost',
-        'penalty',
-        'exposure',
       ],
     },
     { what: 'Why some costs are ranges', index: 3, markers: ['price file', 'verified', '0.8', '1.25'] },
@@ -235,14 +232,6 @@ describe('Guide on API prices', () => {
 
   it.each(terms)('defines $term in the Glossary', ({ definition }) => {
     expect(sectionTexts(guide())[5] ?? '').toMatch(definition);
-  });
-
-  // Behaviour 9's cost line, without "at API prices", which the test above keeps to the costs line.
-  it('uses the words of the cost line in Reading a Live card', () => {
-    const text = sectionTexts(guide())[2] ?? '';
-    const words = ['wake cost now', 're-reads', 'after expiry', 'rewrites', 'penalty', 'last request', 'with its reply'];
-
-    expect(words.filter((word) => !text.includes(word))).toEqual([]);
   });
 
   const sentences = (): string[] => textOf(guide()).split(/(?<=[.!?])\s+/);

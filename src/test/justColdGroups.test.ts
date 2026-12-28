@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildJustColdCards, buildLiveCards, ENDING_MS, groupCards, isEnding, lastShare, pendingFuse, type LiveCard as Card } from '../core/live';
+import { buildJustColdCards, buildLiveCards, ENDING_MS, groupCards, isEnding, pendingFuse, type LiveCard as Card } from '../core/live';
 import type { SessionView } from '../core/sessions';
 import { humanPrompt, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession } from './liveFixtures';
@@ -142,21 +142,6 @@ describe('isEnding', () => {
 
   it('plays for about a second, not for several', () => {
     expect(isEnding(liveX, END_X + 10 * SEC)).toBe(false);
-  });
-});
-
-// Behaviour 22: the last of the meter's fill drains to nothing; the fill left a second before the end is the share of
-// the window still left then: 1 second of 3600 on a 1-hour window, 1 second of 300 on a 5-minute one.
-describe('lastShare', () => {
-  const fiveMinutes = liveCardOf(viewOf('m', T0, MINUTES_WRITE), T0 + MIN);
-  const rows: { name: string; card: Card; share: number }[] = [
-    { name: 'a 1-hour window', card: liveX, share: 1 / 3600 },
-    { name: 'a 1-hour window of a request made 10 minutes later', card: liveCardOf(viewY, T0 + 12 * MIN), share: 1 / 3600 },
-    { name: 'a 5-minute window', card: fiveMinutes, share: 1 / 300 },
-  ];
-
-  it.each(rows)('is the share left a second before the end of $name', ({ card, share }) => {
-    expect(lastShare(card)).toBeCloseTo(share, 9);
   });
 });
 

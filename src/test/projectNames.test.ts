@@ -184,6 +184,11 @@ const screens: { screen: string; markup: (loaded: Loaded) => Promise<string>; na
   { screen: 'the rail', markup: (loaded) => Promise.resolve(railMarkup(loaded)), names: ['work/app', 'oss/app', 'jsonrag'] },
 ];
 
+/** The markup without the code elements that hold a resume command. */
+function withoutResumeCommands(markup: string): string {
+  return markup.replace(/<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/g, (block) => (textOf(block).includes('resume') ? ' ' : block));
+}
+
 describe('project names on the screens', () => {
   it.each(screens)('shows the project names $names on $screen', async ({ markup, names }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
@@ -201,11 +206,13 @@ describe('project names on the screens', () => {
     expect(FOLDERS.filter((folder) => drawn.includes(folder))).toEqual([]);
   });
 
-  // Behaviour 12: the id stays in the session's URL only.
-  it.each(screens)('shows no session id in the text or hovers of $screen', async ({ markup }) => {
+  // Behaviour 12: the id stays in the session's URL. Behaviour 38 and 42 (ticket #98) put Reopen on a Live card, and under
+  // Terminal its code block holds the resume command, which names the session by its id; the id is nowhere else on the card.
+  it.each(screens)('shows no session id in the text or hovers of $screen', async ({ screen, markup }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
 
-    const drawn = await markup(loaded);
+    const whole = await markup(loaded);
+    const drawn = screen === 'the Live cards' ? withoutResumeCommands(whole) : whole;
 
     const seen = `${textOf(drawn)} ${hovers(drawn).join(' ')}`;
     expect(IDS.filter((id) => seen.includes(id))).toEqual([]);

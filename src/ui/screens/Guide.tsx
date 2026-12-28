@@ -19,7 +19,7 @@ const GLOSSARY: [term: string, definition: ReactNode][] = [
   ['Break', 'An away gap that has ended: the time from a reply that ended the turn to your next prompt.'],
   ['Return', 'The human prompt that ends an away gap: the moment you come back to a waiting session. Home counts the returns of the last 7 days.'],
   ['Cold return', 'A return (the prompt that ends a break) whose first request made a rewrite because the cache window had expired: you came back after the cache had gone cold. A return after a compaction or a wakeup is judged by the same request.'],
-  ['Read from scratch', 'What Home, the time-away slider and the first sentence of a Live card say when the next message after the cache went cold makes Claude Code read the whole conversation again. The technical word is rewrite; "re-read" is the cheap read of a warm cache.'],
+  ['Read from scratch', 'What Home and the time-away slider say when the next message after the cache went cold makes Claude Code read the whole conversation again. A Live card calls this a re-read: its sentence says what a late reply, or the next message, would re-read.'],
   ['Just went cold', 'Said of a session whose cache window ended 30 minutes ago or less and which has no subagent run still warm. Live keeps its card, in a group of that name, until the 30 minutes are over.'],
   ['Connected', 'What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Kept in memory only, so a restart waits for the next post.'],
   ['Verdict', "One sentence that answers a screen's question from the loaded history and names how much history it rests on."],
@@ -84,28 +84,22 @@ export function Guide({ section }: { section?: GuideSection }) {
       </Section>
       <Section id="live-card">
         <p>
-          Each card opens with one sentence that says what to do. While Claude is working there is nothing to do: each request it sends keeps the cache warm. While it waits for you and the cache is warm, the sentence gives the
-          time to reply by and what the next message reads from scratch after that. Once the cache is cold, it gives the time it went cold and what the next message reads from scratch. The cost in the sentence is its tokens first and their
+          Each card says one sentence. While Claude is working there is nothing to do: each request it sends keeps the cache warm. While it waits for you and the cache is warm, the sentence gives the
+          time the cache is warm until and what a late reply re-reads. Once the cache is cold, it gives the time it went cold and what the next message re-reads. The cost in the sentence is its tokens first and their
           dollars beside them, priced at the cache write price of the session&apos;s window; hover it for the exact count and the range.
         </p>
         <p>
-          The sentence has two sources. A card that is waiting and warm says under it either what your own breaks say, once cachewise has counted 30 of them (&quot;Going by your history, it is worth returning&quot; or &quot;it is fine to let it cool&quot;), or that the advice is from
-          prices, not yet from your history, with how many breaks it has seen out of 30. A break counts when it has ended and no background task ran during it.
+          The state chip says what the session is doing: Working (Claude is mid-turn, or you have sent a prompt since it finished), Warm (Claude has finished and the cache is cooling), or Cold (the window has run out). A warm card also shows the meter, the cache&apos;s warmth: full right after a request, empty when the cache window runs out, with the window&apos;s length at its end. The countdown above it is the time left. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones that are not in the Just went cold group, which comes last.
         </p>
         <p>
-          The state beside the name says what the session is doing: Working (Claude is mid-turn, or you have sent a prompt since it finished), Warm (Claude has finished and the cache is cooling), or Cold (the window has run out). The meter, the
-          bar under the sentence and the history line, is the cache&apos;s warmth: full right after a request, empty when the cache window runs out. The countdown under it is the time left. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones that are not in the Just went cold group, which comes last.
-        </p>
-        <p>
-          The fuse is the thin line beside the countdown when a notification is pending, with the time it will be sent and a Cancel button. It burns down to the moment the notification is sent: full at the session&apos;s last request, empty when it fires. It
+          The fuse is the thin line on the warning row, shown while a notification is pending, with the time it will be sent and a Cancel button. It burns down to the moment the notification is sent: full at the session&apos;s last request, empty when it fires. It
           goes with the notification, at that time or when you cancel.
         </p>
         <p>
-          Details is one fold on each card, printed in full in Accessible mode. It holds the wake cost now (re-reads) and after expiry (rewrites, costing the penalty more, because the whole conversation is written to the cache again), the last request&apos;s tokens with its reply,
-          the cost of switching model here now, Claude Code&apos;s own reading of the cache, and the subagent runs that have gone cold. When Claude Code&apos;s reading disagrees with cachewise&apos;s it is shown under the time left instead, marked as differing.
+          Cost breakdown is one fold on each card, open in Accessible mode. It holds the details in a table: the tokens and cost of replying now, of replying after the window ends and of switching model now, and Claude Code&apos;s own reading of the cache when it disagrees with cachewise&apos;s. A second table lists the helper (subagent) runs and the time each cache has left, or that it has gone cold.
         </p>
         <p>
-          Across your sessions, the last panel, holds the exposure: what a change that rewrites the cache would cost if made now, such as a model switch for this session or a tools or plugin change for every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
+          The last panel, Across your sessions, shows what a tools or plugin change would re-read now across every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
         </p>
         <p>
           A session whose cache window ended 30 minutes ago or less, with no subagent run still warm, moves to a group called Just went cold, with its card as it was, and stays on screen until the 30 minutes are over, also after a reload. With nothing running, Live says so and
