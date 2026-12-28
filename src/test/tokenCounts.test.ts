@@ -13,6 +13,7 @@ import { assistant, HOUR, humanPrompt, jsonl, loadFixture, onlyId, removeTempDir
 import { ctxAt, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, policy, PREFIX, PRICES, req, session } from './replayFixtures';
 import { detailMarkup, popovers, renderSeeded, sessionsMarkup } from './screens';
+import { served } from './servedReplay';
 import { runPaths } from './titles';
 
 // Spec Behaviour 51 (Addendum 2): wherever a cost is shown for a session, a subagent run, a request or
@@ -150,7 +151,7 @@ describe('replayHistory token totals', () => {
 describe('Replay screen tokens', () => {
   // Spec Behaviour 56: the table holds the options a person can turn on, so the pings' 400,020 is not on the screen.
   it("shows an option's token total and not the fixed pings'", () => {
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay: twelveMinuteGap() };
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay: served(twelveMinuteGap()) };
 
     const markup = renderSeeded([[['replay'], response]], createElement(Replay), SCREEN_NOW);
 

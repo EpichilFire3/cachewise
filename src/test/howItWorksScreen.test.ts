@@ -8,6 +8,7 @@ import { assistant, T0, type Usage } from './jsonl';
 import { textOf } from './liveFixtures';
 import { PRICES, req, session } from './replayFixtures';
 import { renderSeeded } from './screens';
+import { served } from './servedReplay';
 import { NOW } from './shellFixtures';
 import { attrOf, buttonsIn, readRepoFile } from './theme';
 
@@ -21,7 +22,7 @@ afterEach(() => {
 });
 
 function screen(sessions: SessionView[], found = true): string {
-  const response: ReplayResponse = { logDir: '/logs/checked-here', found, replay: replayHistory(sessions, PRICES) };
+  const response: ReplayResponse = { logDir: '/logs/checked-here', found, replay: served(replayHistory(sessions, PRICES)) };
   return renderSeeded([[['replay'], response]], createElement(HowItWorks), NOW);
 }
 

@@ -15,7 +15,6 @@ import {
 import { addMoney, NO_MONEY, priceOf, priceRequest, type Money, type PriceFile, type Tokens, type Window } from './pricing';
 import { breaksOf, type Break } from './breaks';
 import type { HowItWorks } from './howItWorks';
-import type { LeftBehind } from './leftBehind';
 import { medianOf, pickMedian, type ClosedAway, type MedianPrefix } from './replayCharts';
 import { costInputs, type CostInputs, type RequestView, type SessionView } from './sessions';
 
@@ -63,8 +62,6 @@ export interface ReplayResult {
   median: MedianPrefix | null;
   /** Every break of the loaded history, busy ones included: what the histogram counts. */
   breaks: Break[];
-  /** The caches of finished conversations. The server adds it to each answer, because which sessions have ended depends on the time of asking. */
-  leftBehind?: LeftBehind;
   /** What the opening sentence says it rests on: the breaks (away gaps that have ended, busy ones included) and the sessions of the loaded history. */
   counts: { breaks: number; sessions: number };
   /** null: no priced request in the history. */

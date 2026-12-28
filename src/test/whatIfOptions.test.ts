@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReplayResult } from '../core/replay';
+import type { LeftBehind } from '../core/leftBehind';
 import { compareOptions } from '../core/verdict';
 import { Replay } from '../ui/screens/Replay';
 import { MIN, OPTION_NAMES } from './replayFixtures';
@@ -27,10 +27,8 @@ type Choices = Partial<Record<ChoiceId, Figure>>;
 
 const at = (cost: number, pings = 0): Figure => ({ cost, written: 4_000_000, pings });
 
-const screenOf = (choices: Choices, served: Pick<ReplayResult, 'leftBehind'> = {}): string => {
-  const result: ReplayResult = { ...withBreaks(costing(choices)), ...served };
-  return renderSeeded([[['replay'], responseOf(result)]], createElement(Replay), NOW);
-};
+const screenOf = (choices: Choices, leftBehind?: LeftBehind): string =>
+  renderSeeded([[['replay'], responseOf(withBreaks(costing(choices)), leftBehind)]], createElement(Replay), NOW);
 
 describe('the opening sentence at a 12% saving', () => {
   it('names the main chat option with the estimate, the share, the breaks and the sessions', () => {
@@ -92,7 +90,7 @@ describe('the line on keep-warm pings', () => {
     const ended = { count: 1, tokens: 240_000, heldMs: 60 * MIN };
     const leftBehind = { ended, summaries: { count: 0, tokens: 0, heldMs: 0 }, total: ended };
     const conceptLinks = (choices: Choices): string[] =>
-      [...screenOf(choices, { leftBehind }).matchAll(/<a\b[^>]*>/g)].map((m) => attrOf(m[0], 'href') ?? '').filter((href) => href.startsWith('#/concept')).sort();
+      [...screenOf(choices, leftBehind).matchAll(/<a\b[^>]*>/g)].map((m) => attrOf(m[0], 'href') ?? '').filter((href) => href.startsWith('#/concept')).sort();
 
     expect({ withLine: conceptLinks(PINGS_BEAT), withoutLine: conceptLinks({ mainOn1h: at(88) }) }).toEqual({
       withLine: ['#/concept/flush', '#/concept/keep-warm'],

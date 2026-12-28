@@ -11,6 +11,7 @@ import { clickPlay, dragSliderTo, fakeClockAndFrames, playButtonIn, pressKeyOn, 
 import { type ModePage, openMode, type StorageSetup } from './displayModeRig';
 import { jsonl, T0, type Usage } from './jsonl';
 import { PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
+import { served } from './servedReplay';
 import { NOW } from './shellFixtures';
 import { said } from './statementText';
 
@@ -63,7 +64,7 @@ export function sectionMarkup(markup: string, name: string): string {
 /** GET /api/replay over one request with the usage, priced unless `prices` leaves its model out. */
 export function replayOf(usage: Usage = { write5m: PREFIX }, prices: PriceFile = SLIDER_PRICES): ReplayResponse {
   const { view } = buildSession('sess-1', 'proj-a', parseTranscript(jsonl(req('msg_1', T0, usage))), [], prices);
-  return { logDir: LOG_DIR, found: true, replay: replayHistory([view], prices) };
+  return { logDir: LOG_DIR, found: true, replay: served(replayHistory([view], prices)) };
 }
 
 /** The same request with no price for its model, so the example numbers show: $0.05 read, $1.00 written, 1 hour. */

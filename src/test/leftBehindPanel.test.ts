@@ -34,7 +34,7 @@ const NONE_YET = 'no finished session yet.';
 
 /** The panel's markup after its heading, on a What-if screen with these left-behind figures. */
 function panelOf(leftBehind: LeftBehind, history: ReplayResult = withBreaks(costing({}))): string {
-  const markup = renderSeeded([[['replay'], responseOf({ ...history, leftBehind })]], createElement(Replay), NOW);
+  const markup = renderSeeded([[['replay'], responseOf(history, leftBehind)]], createElement(Replay), NOW);
   return sectionUnder(markup, 'cache left behind');
 }
 

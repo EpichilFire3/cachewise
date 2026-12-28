@@ -4,7 +4,7 @@ import { continueSessionOf, type ContinueSession } from '../core/continue';
 import type { Mark, MarksResponse } from '../core/marks';
 import { DEFAULT_MINUTES, replayHook, type HookReplay } from '../core/hook';
 import { replayHistory, type ReplayResult } from '../core/replay';
-import { leftBehindOf } from '../core/leftBehind';
+import { leftBehindOf, type LeftBehind } from '../core/leftBehind';
 import { findAlertRewrites, totalRewrites, type RewriteTotals } from '../core/rewrites';
 import { coldSince, type HookRecord } from '../core/live';
 import { weekOf, type Week } from '../core/week';
@@ -61,7 +61,8 @@ export type SessionDetailResponse = SessionView & { notifies: HookRecord[] };
 export interface ReplayResponse {
   logDir: string;
   found: boolean;
-  replay: ReplayResult;
+  /** With the caches of finished conversations, added to each answer: which sessions have ended depends on the time of asking. */
+  replay: ReplayResult & { leftBehind: LeftBehind };
 }
 
 export interface WeekResponse {
