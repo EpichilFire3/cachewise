@@ -53,7 +53,7 @@ describe('differenceAmount', () => {
   ];
 
   it.each(rows)('reads $what in prose as $text', ({ cost, text }) => {
-    expect(differenceAmount({ tokens: 0, cost })).toBe(text);
+    expect(differenceAmount({ cost })).toBe(text);
   });
 });
 

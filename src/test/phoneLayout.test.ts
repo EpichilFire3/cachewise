@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BreakDots } from '../ui/components/BreakDots';
+import { BreakBars } from '../ui/components/BreakBars';
 import { LineChart } from '../ui/components/LineChart';
-import type { AxisDot } from '../ui/components/TimeAxis';
-import { ZoneStrip } from '../ui/components/ZoneStrip';
-import { drawingStart } from './timeAxisRig';
+import { axisStart } from './timeAxisRig';
 import { bothSheets, declared, elementOf, firstOpenTag, openAncestors, ownRules, rulesCovering, sheetRules } from './theme';
 
 // Ticket #58: layout faults the visual audit does not measure. The browser's layout is absent here, so each is
-// read as the rule, or the markup, that prevents it. The charts on the shared time axis keep to their panel
-// another way (spec e4 Behaviour 35): they "fit their panel at any width with text at its normal size and never
+// read as the rule, or the markup, that prevents it. The chart on the time axis keeps to its panel
+// another way (spec e4 Behaviour 35): such charts "fit their panel at any width with text at its normal size and never
 // scroll sideways".
 
 const SCROLL = elementOf('<div class="scroll">');
@@ -41,21 +39,10 @@ describe('layout on a narrow screen', () => {
     expect(renderToStaticMarkup(chart)).toMatch(/<div class="scroll"><svg\b[^>]*class="chart"/);
   });
 
-  const dots: AxisDot[] = [
-    { key: 'd1', minutes: 10, kind: 'cold', name: 'cold return', facts: 'e' },
-    { key: 'd2', minutes: 20, kind: 'busy', name: 'busy break', facts: 'f' },
-  ];
-
-  it.each([
-    { name: 'break dots', chart: createElement(BreakDots, { title: 'Breaks', dots, busyCold: 0 }) },
-    {
-      name: 'zone strip',
-      chart: createElement(ZoneStrip, { title: 'Zones', zones: [{ key: 'z1', action: 'nothing', number: 1, name: 'Nothing', fromMin: 0, toMin: 480, cost: 'c', text: 'd' }], dots, busyCold: 0 }),
-    },
-  ])('fits the $name to its panel, with no sideways scroll, no least width and no scaled text', ({ chart }) => {
-    const markup = renderToStaticMarkup(chart);
-    // The outermost drawing that holds a mark: the legend's own shapes hold none.
-    const at = drawingStart(markup);
+  // Spec Behaviour 59: the histogram stands "on the existing time axis".
+  it('fits the break bars to their panel, with no sideways scroll, no least width and no scaled text', () => {
+    const markup = renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }));
+    const at = axisStart(markup);
     const tag = firstOpenTag(markup.slice(at));
     const least = declared(rulesCovering(elementOf(tag), undefined, undefined, bothSheets), ['min-width', 'min-inline-size']).at(-1) ?? '0';
 

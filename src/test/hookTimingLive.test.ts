@@ -24,7 +24,7 @@ import {
 import { MIN } from './replayFixtures';
 
 // Spec Behaviour 1 to 6, 9 and 10 on the running app: what moves a pending notify while the server runs,
-// the bounds of M, and the hook replay the Replay and Settings routes serve for the current M. The clock
+// the bounds of M, and the hook replay the Settings route serves for the current M. The clock
 // is frozen at LIVE_NOW and runs on from there, as in notifyHook.test.ts.
 
 beforeEach(() => {
@@ -153,17 +153,15 @@ describe('M at its bounds', () => {
   });
 });
 
-describe('hook replay routes', () => {
-  const routes: { path: string }[] = [{ path: '/api/replay' }, { path: '/api/settings' }];
-
+describe('hook replay route', () => {
   // The agent stopped at 10:00 and the user came back at 11:30: a near miss at M = 7. The hook stays off.
-  it.each(routes)('serves the row of the new M from GET $path after M is changed', async ({ path }) => {
+  it('serves the row of the new M from GET /api/settings after M is changed', async () => {
     const end = LIVE_NOW - 2 * HOUR;
     const back = LIVE_NOW - 30 * MIN;
     const rig = await startRig(await sessionDirs(back, ...waitingLines(end), humanPrompt(back)));
     await put(rig, { notifyBeforeMinutes: 7 });
 
-    const { hook } = await getJson<{ hook: HookReplay }>(rig.app, path);
+    const { hook } = await getJson<{ hook: HookReplay }>(rig.app, '/api/settings');
 
     expect({
       minutes: hook.rows.map((r) => r.minutes).sort((a, b) => a - b),

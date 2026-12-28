@@ -7,6 +7,7 @@ import { inputTotal, type LiveCard } from '../core/live';
 import { closedAwayGaps } from '../core/replay';
 import type { RewriteCause } from '../core/rewrites';
 import { sessionRequests as allRequests, type RequestView, type SessionView } from '../core/sessions';
+import { compareOptions } from '../core/verdict';
 import type { ReplayResponse, SessionsResponse } from '../server/app';
 import { sampleText } from '../server/buildDemoLogs';
 import { TICKER_SESSIONS } from '../server/demo';
@@ -597,21 +598,22 @@ describe('Replay on the demo', () => {
     expect(policy(replay, 'smartKeepWarm').total.point).toBeLessThan(0.95 * cheapest);
   });
 
-  it('draws the Value of the next ping chart', async () => {
+  // Ticket #100: "the demo has a winner". Behaviour 54: an option "cheaper than what they did by more than the tie", 2%.
+  it('has a setting to change that saves more than 2%', async () => {
     const rig = await demoApp(start);
 
-    const replay = await replayOf(rig);
+    const { winner } = compareOptions(await replayOf(rig));
 
-    expect(replay.charts.nextPing.length).toBeGreaterThan(0);
+    expect(winner?.share ?? 0).toBeGreaterThan(0.02);
   });
 
-  // Ledger Ruling 6: the Break-even heading names this median prefix.
+  // Ledger Ruling 6: What-if prices one return at this median prefix (Behaviour 59, "Cost per return").
   it('names a median prefix of 100,000 tokens or more', async () => {
     const rig = await demoApp(start);
 
     const replay = await replayOf(rig);
 
-    expect(replay.charts.median?.tokens ?? 0).toBeGreaterThanOrEqual(100_000);
+    expect(replay.median?.tokens ?? 0).toBeGreaterThanOrEqual(100_000);
   });
 });
 

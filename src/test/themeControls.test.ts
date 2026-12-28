@@ -4,10 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
-import { BreakDots } from '../ui/components/BreakDots';
+import { BreakBars } from '../ui/components/BreakBars';
 import { LineChart } from '../ui/components/LineChart';
 import { LiveCard } from '../ui/components/LiveCard';
-import type { AxisDot } from '../ui/components/TimeAxis';
 import { Sessions } from '../ui/screens/Sessions';
 import { chainAt, fillAt, mainChain } from './controlRig';
 import { textOf } from './liveFixtures';
@@ -39,11 +38,6 @@ function cardMarkup(): string {
   return renderSeeded([], createElement(LiveCard, { card: liveCard() }), NOW);
 }
 
-const DOTS: AxisDot[] = [
-  { key: 'd1', minutes: 3, kind: 'warm', name: 'warm return', facts: 'WARM-FACTS' },
-  { key: 'd2', minutes: 10, kind: 'cold', name: 'cold return', facts: 'COLD-FACTS' },
-  { key: 'd3', minutes: 20, kind: 'busy', name: 'busy break', facts: 'BUSY-FACTS' },
-];
 const SERIES = [
   {
     id: 's1',
@@ -55,8 +49,8 @@ const SERIES = [
   },
 ];
 
-function breakDotsMarkup(): string {
-  return renderToStaticMarkup(createElement(BreakDots, { title: 'Breaks', dots: DOTS, busyCold: 1 }));
+function breakBarsMarkup(): string {
+  return renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }));
 }
 
 /** The chart's drawing: the outermost svg that holds a mark (the rig's drawingStart), so a shape of the legend is not read as it. */
@@ -159,7 +153,7 @@ describe('panels', () => {
 
 describe('charts', () => {
   const charts: { name: string; markup: () => string }[] = [
-    { name: 'break dots', markup: breakDotsMarkup },
+    { name: 'break bars', markup: breakBarsMarkup },
     { name: 'line chart', markup: lineChartMarkup },
   ];
 
