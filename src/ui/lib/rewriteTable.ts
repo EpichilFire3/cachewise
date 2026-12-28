@@ -1,13 +1,12 @@
 import type { Rewrite } from '../../core/rewrites';
 import type { RequestView } from '../../core/sessions';
-import { formatDayTime, formatDuration, NOT_IN_LOG } from '../../core/wording';
+import { formatDaySeconds, formatDuration, NOT_IN_LOG } from '../../core/wording';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** The copied table keeps the weekday and the seconds: it is data to line up with a log, not a figure on a screen. */
 function logTime(ts: number): string {
-  const d = new Date(ts);
-  return `${DAYS[d.getDay()]} ${formatDayTime(ts)}:${String(d.getSeconds()).padStart(2, '0')}`;
+  return `${DAYS[new Date(ts).getDay()]} ${formatDaySeconds(ts)}`;
 }
 
 /** A cache window's length as a sentence or a cell says it: 5 minutes, 1 hour. */

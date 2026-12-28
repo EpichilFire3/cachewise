@@ -103,11 +103,12 @@ function Values({ values }: { values: [string, ReactNode][] }) {
 
 /** The Reopen of the page's header, in the client's form; a Working session has none. */
 function HeaderReopen({ session }: { session: SessionView }) {
-  const continued = useContinue();
-  const [client] = useClient(firstClient(continued.data?.sessions ?? []));
+  const { data, error } = useContinue();
+  const [client] = useClient(data ? firstClient(data.sessions) : null);
   const card = useLive().data?.cards.find((c) => c.sessionId === session.id);
   const now = useNow();
   if (card?.state === 'working' && !isColdAt(card, now)) return null;
+  if (!client) return error ? <p role="alert">Could not load sessions: {error.message}</p> : null;
   return <Reopen id={session.id} name={sessionName(session)} projectPath={session.projectPath} client={client} />;
 }
 
@@ -207,10 +208,12 @@ export function SessionDetail({ id }: { id: string }) {
           <TurnStrip marks={marks} onPress={(mark: StripMark) => setTarget({ key: mark.key })} />
         </section>
       )}
-      <section className="panel">
-        <h2>Requests</h2>
-        <RequestsTable key={data.id} marks={marks} calls={data.compactionCalls} target={target} />
-      </section>
+      {(marks.length > 0 || data.compactionCalls.length > 0) && (
+        <section className="panel">
+          <h2>Requests</h2>
+          <RequestsTable key={data.id} marks={marks} calls={data.compactionCalls} target={target} />
+        </section>
+      )}
       {data.notifies.length > 0 && (
         <section className="panel">
           <h2>Notifications</h2>

@@ -183,6 +183,9 @@ export function formatDayTime(ts: number): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${formatHourMinute(ts)}`;
 }
 
+/** A clock time with its date and seconds, to line up with a log: 27 Dec 14:17:05. */
+export const formatDaySeconds = (ts: number): string => `${formatDayTime(ts)}:${String(new Date(ts).getSeconds()).padStart(2, '0')}`;
+
 export interface Named {
   title: string | null;
   project: string;

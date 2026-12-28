@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { CompactionCallEntry } from '../../core/compactionCalls';
 import { tokenTotal, type RequestView } from '../../core/sessions';
 import { markKey, type StripMark } from '../../core/turnStrip';
-import { estimate, formatDayTime, formatDuration, fullDollars, WINDOW_LENGTHS } from '../../core/wording';
+import { estimate, formatDaySeconds, formatDayTime, formatDuration, fullDollars, NOT_IN_LOG, WINDOW_LENGTHS } from '../../core/wording';
 import { useDisplayMode } from '../lib/displayMode';
 import { requestRowId } from '../lib/route';
 import { CauseCell } from './CauseCell';
@@ -24,15 +24,12 @@ type Filter = (typeof FILTERS)[number]['id'];
 
 const rowsUnder = (marks: StripMark[], filter: Filter): StripMark[] => marks.filter(FILTERS.find((f) => f.id === filter)!.keeps).sort((a, b) => a.request.ts - b.request.ts);
 
-/** Seconds show in the technical columns alone. */
-const clockTime = (ts: number): string => `${formatDayTime(ts)}:${String(new Date(ts).getSeconds()).padStart(2, '0')}`;
-
 const TECHNICAL: { label: string; numeric?: boolean; cell: (r: RequestView, isExact: boolean) => ReactNode }[] = [
-  { label: 'Exact time', cell: (r) => clockTime(r.ts) },
+  { label: 'Exact time', cell: (r) => formatDaySeconds(r.ts) },
   { label: 'Model', cell: (r) => r.model },
   { label: 'Gap', numeric: true, cell: (r) => (r.gapMs === null ? '-' : formatDuration(r.gapMs)) },
   { label: 'Stop', cell: (r) => r.stop },
-  { label: 'Cache window', cell: (r) => (r.isWindowRecorded ? WINDOW_LENGTHS[r.window] : 'not in the log') },
+  { label: 'Cache window', cell: (r) => (r.isWindowRecorded ? WINDOW_LENGTHS[r.window] : NOT_IN_LOG) },
   { label: 'Input', numeric: true, cell: (r) => <TokenCell n={r.tokens.input} /> },
   { label: 'Read', numeric: true, cell: (r) => <TokenCell n={r.tokens.read} /> },
   { label: 'Written, 5-minute', numeric: true, cell: (r) => <TokenCell n={r.tokens.write5m} /> },
@@ -41,9 +38,9 @@ const TECHNICAL: { label: string; numeric?: boolean; cell: (r: RequestView, isEx
   { label: 'Output', numeric: true, cell: (r) => <TokenCell n={r.tokens.output} /> },
   { label: 'Tokens re-read', numeric: true, cell: (r) => (r.rewrite ? <TokenCell n={r.rewrite.tokens} /> : '-') },
   { label: 'Extra cost', numeric: true, cell: (r, isExact) => (r.rewrite?.extra ? (isExact ? fullDollars(r.rewrite.extra) : estimate(r.rewrite.extra.point)) : '-') },
-  { label: 'Message id', cell: (r) => r.messageId ?? 'not in the log' },
-  { label: 'Request id', cell: (r) => r.requestId ?? 'not in the log' },
-  { label: 'Claude Code version', cell: (r) => r.version ?? 'not in the log' },
+  { label: 'Message id', cell: (r) => r.messageId ?? NOT_IN_LOG },
+  { label: 'Request id', cell: (r) => r.requestId ?? NOT_IN_LOG },
+  { label: 'Claude Code version', cell: (r) => r.version ?? NOT_IN_LOG },
 ];
 
 function State({ badge }: { badge: RequestView['badge'] }) {
@@ -86,6 +83,15 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
   // A call shares the row of the re-read its compaction caused; one that caused none has no row to sit on.
   const rowed = new Set(marks.flatMap((m) => (m.request.rewrite?.cause === 'compaction' ? [m.request.ts] : [])));
   const unrowed = calls.filter((c) => c.requestTs === null || !rowed.has(c.requestTs));
+
+  const unrowedLines = unrowed.map((c) => (
+    <p key={c.ts}>
+      Compaction at {formatDayTime(c.ts)}:
+      <CompactionCallCell call={c.call} />
+    </p>
+  ));
+  // With no request there is nothing to filter or list.
+  if (marks.length === 0) return <>{unrowedLines}</>;
 
   return (
     <>
@@ -186,12 +192,7 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
           </button>
         </nav>
       )}
-      {unrowed.map((c) => (
-        <p key={c.ts}>
-          Compaction at {formatDayTime(c.ts)}:
-          <CompactionCallCell call={c.call} />
-        </p>
-      ))}
+      {unrowedLines}
     </>
   );
 }
