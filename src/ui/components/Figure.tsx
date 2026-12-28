@@ -1,7 +1,6 @@
 // The figures of every screen, one component for each way a figure is printed: rounded with its tooltip, or in full in Accessible.
 import type { Money as Cost } from '../../core/pricing';
 import { costStatement, estimate, exactCount, exactTokens, figureTip, formatCount, formatTokens, fullDollars, type StatementOptions } from '../../core/wording';
-import { useDisplayMode } from '../lib/displayMode';
 import { Tip } from './Tip';
 
 /** A cost in prose, "423K tokens (~$1.06)"; `cost` null: the model has no price. */
@@ -31,9 +30,13 @@ export function Dollars({ cost }: { cost: Cost }) {
   );
 }
 
-/** A table's token cell where the row has a cost: plain text, since the row's one trigger is the cost. The column header names the unit. */
-export function TokenCell({ n }: { n: number }) {
-  return <>{useDisplayMode() === 'accessible' ? exactCount(n) : formatCount(n)}</>;
+/** A table's token cell. The column header names the unit. Where the row has a cost it is plain text, since the row's one trigger is the cost; `isTrigger`: the row has none, so this cell holds the exact count. */
+export function TokenCell({ n, isTrigger = false }: { n: number; isTrigger?: boolean }) {
+  return (
+    <Tip tip={isTrigger ? figureTip(n, null, true) : ''} full={exactCount(n)}>
+      {formatCount(n)}
+    </Tip>
+  );
 }
 
 /** A table's cost cell, the row's one trigger: its tooltip holds the row's exact token count and the cost's range. */

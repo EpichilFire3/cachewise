@@ -1,11 +1,11 @@
-// Pure: what a Live card says to do, from the card and the clock of whoever draws it (spec Behaviour 1 to 11).
-import { MIN_HISTORY, MINUTE } from './keepWarm';
+// Pure: what a Live card says to do, from the card and the clock of whoever draws it (spec Behaviour 36).
+import { MINUTE } from './keepWarm';
 import { inputTotal, isColdAt, type LiveCard } from './live';
 import type { Money } from './pricing';
 import { formatDayTime, formatHourMinute } from './wording';
 
 /** A sentence around its one figure. */
-export interface Pieces<Figure = string> {
+interface Pieces<Figure> {
   before: string;
   figure: Figure;
   after: string;
@@ -26,41 +26,9 @@ const sentenceTime = (ts: number, now: number): string => (now - ts >= DAY_FORM_
 /** The cost the lead names: every input token of the last request at the write price of its window, or its tokens alone with no price. */
 const leadCost = (card: LiveCard): Amount => ({ tokens: inputTotal(card.lastTokens), cost: card.wake?.cold ?? null });
 
-/** The card's first sentence, chosen by its state at `now`. */
+/** The card's one sentence, chosen by its state at `now`. */
 export function leadSentence(card: LiveCard, now: number): Pieces<Amount | null> {
-  if (isColdAt(card, now)) {
-    const next = card.awaitsPrompt ? 'The next message' : "Claude's next request";
-    return { before: `Went cold at ${sentenceTime(card.expiresAt, now)}. ${next} reads `, figure: leadCost(card), after: ' from scratch.' };
-  }
-  if (card.state === 'working') return { before: 'Claude is working. Nothing to do: each request it sends keeps the cache warm.', figure: null, after: '' };
-  return { before: `Reply by ${sentenceTime(card.expiresAt, now)} to stay warm. After that the next message reads `, figure: leadCost(card), after: ' from scratch.' };
-}
-
-/** What follows the lead of a waiting, warm, priced card: what the person's own breaks say, or that the advice is from prices alone. */
-export interface HistoryLine extends Pieces {
-  kind: 'sentence' | 'caption';
-}
-
-const BREAKS_LASTED_AFTER = ' of your breaks that lasted this long ended before the cache would go cold.';
-
-export function historyLine(card: LiveCard, now: number): HistoryLine | null {
-  const { recommendation: r, wake } = card;
-  if (!r || !wake || card.state !== 'waiting' || isColdAt(card, now)) return null;
-  if (r.counted < MIN_HISTORY) {
-    return {
-      kind: 'caption',
-      before: 'from prices, not yet from your history (',
-      figure: `${r.counted}`,
-      after: ` of ${MIN_HISTORY} breaks seen)`,
-    };
-  }
-  const percent = Math.round(r.probability * 100);
-  const lead = 'Going by your history, it is';
-  const pieces: Pieces =
-    r.outlasted === 0
-      ? { before: `${lead} fine to let it cool: none of your `, figure: `${r.counted}`, after: ' breaks lasted this long.' }
-      : r.worthReturning
-        ? { before: `${lead} worth returning: `, figure: `${percent}%`, after: BREAKS_LASTED_AFTER }
-        : { before: `${lead} fine to let it cool: only `, figure: `${percent}%`, after: BREAKS_LASTED_AFTER };
-  return { kind: 'sentence', ...pieces };
+  if (isColdAt(card, now)) return { before: `Cold since ${sentenceTime(card.expiresAt, now)}. The next message re-reads `, figure: leadCost(card), after: '.' };
+  if (card.state === 'working') return { before: 'Claude is working. Nothing to do.', figure: null, after: '' };
+  return { before: `Warm until ${sentenceTime(card.expiresAt, now)}. A late reply re-reads `, figure: leadCost(card), after: '.' };
 }

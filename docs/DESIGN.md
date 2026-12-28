@@ -20,8 +20,8 @@ the second is the dark scheme's.
 | `--radius` | radius | 6px | corners of panels, controls, badges and charts |
 | `--text-small` | type | 14px | captions, badges, popovers, axis labels |
 | `--text` | type | 16px | body, line height 1.5 |
-| `--text-h3` | type | 18px | h3, and a Live card's lead sentence (semibold) |
-| `--text-h2` | type | 24px | h2 |
+| `--text-h3` | type | 18px | h3, and a Live card's sentence (semibold) |
+| `--text-h2` | type | 24px | h2, and a Live card's countdown |
 | `--text-h1` | type | 36px | h1 |
 | `--bg` | colour | #eceef3 / #14161f | page canvas |
 | `--panel` | colour | #f9fafc / #1c1f2b | panels, cards, tables, controls |
@@ -88,7 +88,7 @@ ticking sessions.
 | --- | --- | --- | --- |
 | `/#/` | orient, then operate: what cachewise is, the time-away slider, the last 7 days of returns, three links | default, replay-loading, week-loading, live-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading; live-loading: intercept /api/live loading |
 | `/#/setup` | operate (Connect Claude Code): two numbered steps, each with its instruction, connection chip and snippet, step 1 also with a version badge | default, loading, error | loading: intercept /api/live loading |
-| `/#/live` | operate: one card per running session that opens with a sentence saying what to do (nothing while Claude works, reply by a time while warm, what the next message reads from scratch once cold), then the meter and countdown, a fuse with Cancel while a notify is pending, and a Details fold, waiting cards first, then a Just went cold group for the cards whose window ended 30 minutes ago or less (drained meter and faded chip once as the window ends, no motion in Accessible or under reduced motion); the last panel, Across your sessions, holds what a cache rewrite would cost now and Check plan usage | default, loading, error | loading: intercept /api/live loading |
+| `/#/live` | operate: one card per running session with its name, project and state chips, a countdown and labelled meter while warm, one sentence (nothing while Claude works, warm until a time, cold since a time, with what would be re-read), a warning row with its fuse and Cancel while a notify is pending, Reopen (primary when cold) and a Cost breakdown fold, waiting cards first, then a Just went cold group for the cards whose window ended 30 minutes ago or less (faded chip once as the window ends, no motion in Accessible or under reduced motion); the last panel, Across your sessions, holds what a tools or plugin change would re-read now and Check plan usage, drawn as labelled bars | default, loading, error | loading: intercept /api/live loading |
 | `/#/continue` | operate: the tabs Pick up and All sessions; Pick up has the client choice (Terminal, VS Code, Claude app), the filter chips Warm, Cold, Idle and Archived and the sort, then one card for each session that made a request of its own, with its state, what it costs to re-read, one Reopen control and a menu to rename, pin or archive it | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
 | `/#/sessions` | All sessions: every past session with its cost, sortable, showing the names you gave and an Archived mark with Restore, as the second tab of Continue | default, loading, no-logs, error | loading: intercept /api/sessions loading; no-logs: intercept /api/sessions empty |
 | `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: when it went cold, the turn strip, rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |

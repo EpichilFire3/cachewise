@@ -34,6 +34,8 @@ interface LiveRun {
   task: RunTask | null;
   lastTs: number;
   expiresAt: number;
+  /** The input side of the run's last request. */
+  tokens: number;
 }
 
 export interface LiveCard {
@@ -168,9 +170,6 @@ export const ENDING_MS = 1500;
 /** Whether the end-of-window motion plays at `now`: the window ended no more than ENDING_MS ago (spec Behaviour 21, 22). */
 export const isEnding = (card: LiveCard, now: number): boolean => now > card.expiresAt && now - card.expiresAt <= ENDING_MS;
 
-/** The share the meter drains from when the window ends: the warmth one second before its end. */
-export const lastShare = (card: LiveCard): number => computeWarmth(card.lastTs, card.expiresAt, card.expiresAt - 1000);
-
 /** The order the screen draws the cards above the group in: waiting and warm first, the window ending soonest first; then working, then cold, each the most recent request first. */
 export function sortCards(cards: LiveCard[], now: number): LiveCard[] {
   const rank = (c: LiveCard): number => (isColdAt(c, now) ? 2 : c.state === 'waiting' ? 0 : 1);
@@ -218,11 +217,11 @@ export interface Exposure {
   warm: number;
   /** Every warm card's last request, priced or not. */
   tokens: number;
-  /** The tokens of the warm cards that have a price, which `extra` prices (Behaviour 5). */
+  /** The tokens of the warm cards that have a price, which `cost` prices. */
   pricedTokens: number;
-  /** The extra cost of the warm cards that have a price. */
-  extra: Money;
-  /** Warm cards whose model has no price-file entry; their tokens are in `tokens` and their cost is not in `extra`. */
+  /** What re-reading the warm cards that have a price would cost. */
+  cost: Money;
+  /** Warm cards whose model has no price-file entry; their tokens are in `tokens` and their cost is not in `cost`. */
   unpriced: number;
 }
 
@@ -232,7 +231,7 @@ export function sumExposure(cards: LiveCard[], now: number): Exposure {
     warm: warm.length,
     tokens: warm.reduce((sum, c) => sum + inputTotal(c.lastTokens), 0),
     pricedTokens: warm.reduce((sum, c) => (c.wake ? sum + c.wake.tokens : sum), 0),
-    extra: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.penalty) : sum), NO_MONEY),
+    cost: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.cold) : sum), NO_MONEY),
     unpriced: warm.filter((c) => !c.wake).length,
   };
 }
@@ -291,7 +290,7 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     statusLine: ctx.reports?.get(session.id) ?? null,
     runs: session.subagents.flatMap((run) => {
       const r = lastOf(run.timelines);
-      return r ? [{ id: run.id, task: run.task, lastTs: r.ts, expiresAt: windowEnd(r) }] : [];
+      return r ? [{ id: run.id, task: run.task, lastTs: r.ts, expiresAt: windowEnd(r), tokens: inputTotal(r.tokens) }] : [];
     }),
   };
 }
