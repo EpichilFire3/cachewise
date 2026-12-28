@@ -22,10 +22,12 @@ interface CodeBlockProps {
   windows?: { file: string; text: string };
   /** False in the demo, whose snippets carry a port that is gone once the demo closes. */
   canCopy?: boolean;
+  /** The copy button is the screen's or card's primary control. */
+  isPrimary?: boolean;
 }
 
 /** Every snippet and command: the lines keep their breaks and the block scrolls. The copy button puts exactly the shown text on the clipboard; a refused clipboard leaves it selected, to be copied by hand. */
-export function CodeBlock({ label, file, text, windows, canCopy = true }: CodeBlockProps) {
+export function CodeBlock({ label, file, text, windows, canCopy = true, isPrimary = false }: CodeBlockProps) {
   const [tab, setTab] = useCodeTab();
   const [copy, press] = useCopy();
   const code = useRef<HTMLPreElement>(null);
@@ -44,7 +46,7 @@ export function CodeBlock({ label, file, text, windows, canCopy = true }: CodeBl
         {windows && <Tabs label={`Operating system of the ${label}`} tabs={OS_TABS} selected={tab} onSelect={setTab} panelId={id} />}
         <span className="code-file">{shown.file}</span>
         {canCopy && (
-          <button type="button" className="code-copy" aria-label={isCopied ? undefined : `Copy the ${label}`} onClick={() => void press(shown.text)}>
+          <button type="button" className={isPrimary ? 'code-copy primary' : 'code-copy'} aria-label={isCopied ? undefined : `Copy the ${label}`} onClick={() => void press(shown.text)}>
             <Icon name={isCopied ? 'check' : 'copy'} />
             {isCopied && 'Copied'}
           </button>

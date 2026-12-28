@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { restoreStorage } from './displayModeRig';
+import type { FakeElement } from './fakePage';
 import { HOUR } from './jsonl';
 import { besideButton, buttonNamed, cardNamed, fieldIn, left, openMarked, outline, pressButton, pressNamed, REASON, textOfField, typeOver, type MarkedPage } from './marksRig';
 
@@ -16,19 +17,19 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-/** Pinned Prism, then Alpha, then Quartz on the shelf. */
+/** Pinned Prism, then Alpha. */
 async function open(): Promise<MarkedPage> {
-  const page = await openMarked([left('Alpha', 2 * HOUR), left('Prism', 3 * HOUR, { marks: { pinned: true } }), left('Quartz', 50 * HOUR)]);
+  const page = await openMarked([left('Alpha', 2 * HOUR), left('Prism', 3 * HOUR, { marks: { pinned: true } })]);
   pages.push(page);
   return page;
 }
 
-const NAMES = ['alpha', 'prism', 'quartz'];
-const SHOWN = ['prism', 'alpha', 'stale', 'quartz'];
+const NAMES = ['alpha', 'prism'];
+const SHOWN = ['prism', 'alpha'];
 
-/** What the failure beside the button says, and the sessions named in the same place. */
-function failureAt(page: MarkedPage, card: string | null, label: RegExp): { says: boolean; names: string[] } {
-  const text = besideButton(buttonNamed(card === null ? page.root : cardNamed(page.root, card), label), /could not save/);
+/** What the failure beside the first button of that name under the element says, and the sessions named in the same place. */
+function failureAt(within: FakeElement, label: RegExp): { says: boolean; names: string[] } {
+  const text = besideButton(buttonNamed(within, label), /could not save/);
   return { says: text.includes('could not save') && text.includes(REASON), names: NAMES.filter((name) => text.includes(name)) };
 }
 
@@ -37,8 +38,7 @@ describe('a change that could not be saved', () => {
   const rows: { button: string; card: string; label: RegExp }[] = [
     { button: 'Pin', card: 'alpha', label: /^pin\b/ },
     { button: 'Unpin', card: 'prism', label: /^unpin\b/ },
-    { button: 'Drop', card: 'alpha', label: /^drop\b/ },
-    { button: 'Keep', card: 'quartz', label: /^keep\b/ },
+    { button: 'Archive', card: 'alpha', label: /^archive\b/ },
   ];
 
   it.each(rows)('says so beside $button and changes nothing', async ({ card, label }) => {
@@ -47,46 +47,41 @@ describe('a change that could not be saved', () => {
 
     await pressNamed(page, cardNamed(page.root, card), label);
 
-    const { says, names } = failureAt(page, card, label);
+    const { says, names } = failureAt(cardNamed(page.root, card), label);
     expect({ says, others: names.filter((name) => name !== card), shown: outline(page.root) }).toEqual({ says: true, others: [], shown: SHOWN });
   });
 
-  it("says so on the shelf's heading row for Drop all and changes nothing", async () => {
-    const page = await open();
-    page.server.taking = 'unreachable';
-
-    await pressNamed(page, page.root, /^drop all\b/);
-
-    expect({ ...failureAt(page, null, /^drop all\b/), shown: outline(page.root) }).toEqual({ says: true, names: [], shown: SHOWN });
-  });
-
+  // Spec L1 Behaviour 48: archiving "shows the line "Archived. Undo"".
   it('says so on the undo line for Undo and changes nothing', async () => {
     const page = await open();
-    await pressNamed(page, cardNamed(page.root, 'alpha'), /^drop\b/);
+    await pressNamed(page, cardNamed(page.root, 'alpha'), /^archive\b/);
     page.server.taking = 'unreachable';
 
     await pressNamed(page, page.root, /^undo\b/);
 
-    const { says, names } = failureAt(page, null, /^undo\b/);
+    const { says, names } = failureAt(page.root, /^undo\b/);
     expect({ says, others: names.filter((name) => name !== 'alpha'), shown: outline(page.root) }).toEqual({
       says: true,
       others: [],
-      shown: ['prism', 'dropped alpha.', 'stale', 'quartz'],
+      shown: ['prism', 'archived.'],
     });
   });
 
+  // Save is the primary button while a session is being renamed (spec L1 Behaviour 48), so the card is not looked up by its copy button here.
   it('keeps a typed name in its open field', async () => {
     const page = await open();
-    await pressNamed(page, cardNamed(page.root, 'alpha'), /^name\b/);
+    await pressNamed(page, cardNamed(page.root, 'alpha'), /^rename\b/);
     await typeOver(page, 'Dawn optics');
     page.server.taking = 'unreachable';
 
     await pressNamed(page, page.root, /^save\b/);
 
-    expect({ field: textOfField(fieldIn(page.root)), says: failureAt(page, 'alpha', /^save\b/).says, shown: outline(page.root) }).toEqual({
+    const { says, names } = failureAt(page.root, /^save\b/);
+    expect({ field: textOfField(fieldIn(page.root)), says, others: names.filter((name) => name !== 'alpha'), kept: page.server.kept('s-alpha') }).toEqual({
       field: 'Dawn optics',
       says: true,
-      shown: SHOWN,
+      others: [],
+      kept: {},
     });
   });
 
@@ -123,6 +118,6 @@ describe('a change being saved', () => {
     await page.pass(50);
     await page.pass(50);
 
-    expect({ during, after: outline(page.root) }).toEqual({ during: SHOWN, after: ['alpha', 'prism', 'stale', 'quartz'] });
+    expect({ during, after: outline(page.root) }).toEqual({ during: SHOWN, after: ['alpha', 'prism'] });
   });
 });
