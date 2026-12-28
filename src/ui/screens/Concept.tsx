@@ -87,6 +87,7 @@ export function Concept({ scene: named }: { scene?: SceneId }) {
               <button
                 key={s.id}
                 type="button"
+                className="segment"
                 aria-label={`Scene ${i + 1}: ${s.title}`}
                 aria-current={s.id === scene.id ? 'step' : undefined}
                 style={{ '--fill': Math.min(1, Math.max(0, (position - s.start) / s.length)) } as CSSProperties}
