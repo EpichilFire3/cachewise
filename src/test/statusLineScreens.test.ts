@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveCard as Card } from '../core/live';
-import { parseReport, type Receipts, type StatusLineReport } from '../core/statusLine';
+import type { Receipts, StatusLineReport } from '../core/statusLine';
 import type { LiveResponse } from '../server/liveRoutes';
 import type { LiveSettings as Settings } from '../server/liveSettings';
 import { LiveCard } from '../ui/components/LiveCard';
@@ -15,9 +15,9 @@ import { connectionRows } from './settingRows';
 import { cardAt, NOW } from './shellFixtures';
 
 // Spec ui-declutter-and-cache-actions Behaviour 66 (Settings shows whether each route is connected) and 33 (Setup
-// shows the status line snippet with its caveats); spec cachewise-others Addendum 1: Behaviour 38 (a live card
-// holding a report shows "Claude Code says ..." beside its own countdown, the miss line and the "differs" mark),
-// Failure 43 and 44 (the not-named texts). Settings and the card are rendered from a LiveResponse and a LiveCard
+// shows the status line snippet with its caveats); Behaviour 35 and 39 (ticket #98): a Live card keeps its own countdown
+// and adds a "Claude Code says" row to its Cost breakdown only when that reading differs from cachewise's. Settings and
+// the card are rendered from a LiveResponse and a LiveCard
 // as liveScreens.test.ts and warmExposure.test.ts render them; the browser's Notification is faked for Settings,
 // as liveScreens.test.ts does. The local time zone is UTC (pinned with vi.stubEnv, ledger Ruling S1): T0 is 10:00:00.
 // Text is read with whitespace before "," ":" and ";" dropped (ledger Ruling S5).
@@ -117,11 +117,11 @@ describe('the status line snippet', () => {
   });
 });
 
-// A card whose last request, a tool use at T0 (10:00), wrote 1-hour cache tokens, read at NOW = T0 + 2 min:
+// A Warm card whose last request, an end of turn at T0 (10:00), wrote 1-hour cache tokens, read at NOW = T0 + 2 min:
 // its own window ends at 11:00 and its own countdown reads 58:00 (liveCardMarkup.test.ts).
-const WORKING = cardAt('tool_use', NOW);
+const WARM = cardAt('end_turn', NOW);
 
-/** A report that agrees with WORKING: arrived 10:01:05, warm, 1-hour, expiring 11:00, 3 misses, last at 10:00. */
+/** A report that agrees with WARM: arrived 10:01:05, warm, 1-hour, expiring 11:00, 3 misses, last at 10:00. */
 function report(patch: Partial<StatusLineReport> = {}): StatusLineReport {
   return {
     ttl: '1h',
@@ -138,70 +138,26 @@ function report(patch: Partial<StatusLineReport> = {}): StatusLineReport {
 }
 
 function cardText(statusLine: StatusLineReport | null): string {
-  const card: Card = { ...WORKING, statusLine };
+  const card: Card = { ...WARM, statusLine };
   return said(renderSeeded([], createElement(LiveCard, { card }), NOW));
 }
 
-const DIFFERS = "differs from cachewise's reading";
-
 describe('LiveCard status line report', () => {
-  // Behaviour 38 quotes "Claude Code says (at <time>): <5-minute | 1-hour> window, expires <HH:MM>"; its first time is HH:MM too.
-  it('shows the Claude Code says line on a card with a report', () => {
-    expect(cardText(report())).toContain('claude code says (at 10:01): 1-hour window, expires 11:00');
-  });
-
-  // Behaviour 38 quotes "<n> misses; last miss <HH:MM>: <cause>".
-  it('shows the miss line on a card with a report', () => {
-    expect(cardText(report())).toContain('3 misses; last miss 10:00: tools_changed');
-  });
-
-  // Behaviour 38 quotes "no misses" when misses is 0.
-  it('shows no misses on a card whose report counts 0 misses', () => {
-    expect(cardText(report({ misses: 0, lastMissAt: null, lastMissCause: null, missCauses: [] }))).toContain('no misses');
-  });
-
-  // Behaviour 38: "beside cachewise's own countdown (which stays)".
+  // Behaviour 35: the countdown of a Warm card is cachewise's own.
   it("keeps cachewise's own 58:00 countdown on a card with a report", () => {
     expect(cardText(report())).toContain('58:00');
   });
 
-  it('shows no Claude Code says line on a card with no report', () => {
-    expect(cardText(null)).not.toContain('claude code says');
-  });
-
-  // Behaviour 38: "differs from cachewise's reading" when the two windows differ.
-  it("marks differs from cachewise's reading when the windows differ", () => {
-    expect(cardText(report({ ttl: '5m' }))).toContain(DIFFERS);
-  });
-
-  it('shows no differs mark when the report agrees', () => {
-    expect(cardText(report())).not.toContain(DIFFERS);
-  });
-
-  // Failure 43 and 44 on the card. Two rows go through parseReport, the contract the server applies to what
-  // the snippet posted: a ttl of the wrong type and a 41-character label.
-  const notNamed: { given: string; statusLine: StatusLineReport; text: string }[] = [
-    { given: 'names no window', statusLine: report({ ttl: null }), text: 'window not named' },
-    { given: 'names no expiry', statusLine: report({ expiresAt: null }), text: 'expiry not named' },
-    { given: 'names neither warmth nor expiry', statusLine: report({ warm: null, expiresAt: null }), text: 'warmth not named' },
-    { given: 'names a miss with no cause', statusLine: report({ lastMissCause: null }), text: 'last miss 10:00, cause not named' },
-    { given: 'names misses with neither time nor cause', statusLine: report({ lastMissAt: null, lastMissCause: null }), text: '3 misses, time and cause not named' },
-    {
-      given: 'carries a ttl of the wrong type',
-      statusLine: parseReport({ ttl: 60, warm: true, expires_at: 1_796_734_800 }, T0 + MIN + 5 * SEC),
-      text: 'window not named',
-    },
-    {
-      given: 'carries a last_miss_cause of 41 characters',
-      statusLine: parseReport(
-        { ttl: '1h', warm: true, expires_at: 1_796_734_800, misses: 1, last_miss_at: 1_796_731_230, last_miss_cause: 'abcdefghijabcdefghijabcdefghijabcdefghijk' },
-        T0 + MIN + 5 * SEC,
-      ),
-      text: 'cause not named',
-    },
+  // Behaviour 39: 'A row "Claude Code says" is added only when Claude Code's own reading differs from cachewise's.' A
+  // report that names no window, warmth or expiry holds no reading that could differ.
+  const rows: { given: string; statusLine: StatusLineReport | null; shown: boolean }[] = [
+    { given: 'a report whose window differs', statusLine: report({ ttl: '5m' }), shown: true },
+    { given: 'a report that agrees', statusLine: report(), shown: false },
+    { given: 'a report that names no window, warmth or expiry', statusLine: report({ ttl: null, warm: null, expiresAt: null }), shown: false },
+    { given: 'no report', statusLine: null, shown: false },
   ];
 
-  it.each(notNamed)('shows $text on a card whose report $given', ({ statusLine, text }) => {
-    expect(cardText(statusLine)).toContain(text);
+  it.each(rows)('has a Claude Code says row: $shown, given $given', ({ statusLine, shown }) => {
+    expect(cardText(statusLine).includes('claude code says')).toBe(shown);
   });
 });

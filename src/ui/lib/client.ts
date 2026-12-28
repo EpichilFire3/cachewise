@@ -36,5 +36,5 @@ function subscribe(onChange: () => void): () => void {
 
 const getSnapshot = (): Client | null => (chosen === undefined ? (chosen = readStored()) : chosen);
 
-/** The client the person chose, else `first`, which is never stored, and the function that chooses one. */
-export const useClient = (first: Client): [Client, (next: Client) => void] => [useSyncExternalStore(subscribe, getSnapshot, () => null) ?? first, setClient];
+/** The client the person chose, else `first` (null: not known yet), which is never stored, and the function that chooses one. */
+export const useClient = <First extends Client | null>(first: First): [Client | First, (next: Client) => void] => [useSyncExternalStore(subscribe, getSnapshot, () => null) ?? first, setClient];

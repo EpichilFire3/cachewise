@@ -58,7 +58,8 @@ describe('Live with no session in the log folder', () => {
     expect(textOf(liveMarkup(FOLDER, found))).toContain('cachewise --demo');
   });
 
-  it.each(states)('links to the Guide given $what', ({ found }) => {
+  // Behaviour 40 (ticket #98): Live's intro is two sentences with no link, so outside the no-logs panel no spec line asks for one.
+  it.each(asTheServerSends)('links to the Guide given $what', ({ found }) => {
     expect(liveMarkup(FOLDER, found)).toMatch(/<a\b[^>]*href="#\/guide(\/[a-z-]+)?"/);
   });
 

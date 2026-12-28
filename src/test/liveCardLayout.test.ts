@@ -9,13 +9,13 @@ import { HOUR, humanPrompt, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, textOf, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
-import { said } from './statementText';
+import { said, tableHeaded } from './statementText';
 import { elementAt, firstOpenTag } from './theme';
 
-// Spec e6-live-card Behaviour 1, 6, 7, 11 to 14 and 16 and Failure 32 (ticket #81): what a Live card draws in Regular,
-// where, and what its Details fold holds. The session's last request is at LAST (10:50 UTC) with 100,000 input-side
-// tokens written for 1 hour, so its window ends at 11:50; at NOW its countdown reads 58:00. One subagent run wrote
-// 5-minute cache at 10:00 and is cold, the other at 10:49:30 and is warm. Text is lower case.
+// Spec Behaviour 35, 36 and 39 (ticket #98): what a Live card draws in Regular, where, and what its Cost breakdown
+// holds. The session's last request is at LAST (10:50 UTC) with 100,000 input-side tokens written for 1 hour, so its
+// window ends at 11:50; at NOW its countdown reads 58:00. One helper run wrote 5-minute cache at 10:00 and is cold, the
+// other at 10:49:30 and is warm. Text is lower case.
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
@@ -31,8 +31,7 @@ const NOW = LAST + 2 * MIN;
 const EXPIRY = LAST + HOUR;
 const COLD_NOW = EXPIRY + MIN;
 
-// Behaviour 14: the cold runs show as today's folded line "N subagent runs cold"; with one cold run, N is 1.
-const COLD_LINE = '1 subagent run';
+const COLD_RUN = 'read the old logs';
 const WARM_RUN = 'index the docs';
 const TASKS: Record<string, RunTask> = {
   'agent-0': { description: 'Read the old logs', agentType: 'explorer' },
@@ -102,13 +101,13 @@ function inOrder(text: string, marks: string[]): { missing: string[]; ordered: b
 
 const IN_ORDER = { missing: [], ordered: true };
 
-describe('the lead on a card', () => {
-  const COST = '100k tokens (~$0.60) from scratch.';
+describe('the sentence on a card', () => {
+  const COST = '100k tokens (~$0.60).';
   const rows: { name: string; stop: string; now: number; text: string }[] = [
-    { name: 'working', stop: 'tool_use', now: NOW, text: 'claude is working. nothing to do: each request it sends keeps the cache warm.' },
-    { name: 'waiting and warm', stop: 'end_turn', now: NOW, text: `reply by 11:50 to stay warm. after that the next message reads ${COST}` },
-    { name: 'cold with the turn ended', stop: 'end_turn', now: COLD_NOW, text: `went cold at 11:50. the next message reads ${COST}` },
-    { name: 'cold with the turn not ended', stop: 'tool_use', now: COLD_NOW, text: `went cold at 11:50. claude's next request reads ${COST}` },
+    { name: 'working', stop: 'tool_use', now: NOW, text: 'claude is working. nothing to do.' },
+    { name: 'waiting and warm', stop: 'end_turn', now: NOW, text: `warm until 11:50. a late reply re-reads ${COST}` },
+    { name: 'cold with the turn ended', stop: 'end_turn', now: COLD_NOW, text: `cold since 11:50. the next message re-reads ${COST}` },
+    { name: 'cold with the turn not ended', stop: 'tool_use', now: COLD_NOW, text: `cold since 11:50. the next message re-reads ${COST}` },
   ];
 
   it.each(rows)('is drawn once on a card that is $name', ({ stop, now, text }) => {
@@ -119,7 +118,7 @@ describe('the lead on a card', () => {
   // its tooltip, which at a confirmed price holds the exact token count and nothing else.
   it('holds the exact count of its cost, and nothing else, in the tooltip of the figure', () => {
     const markup = render(cardOf('end_turn', NOW), NOW).toLowerCase();
-    const sentence = /after that the next message reads([\s\S]*?)from scratch/.exec(withoutPopovers(markup))?.[1] ?? '';
+    const sentence = /a late reply re-reads([\s\S]*?)0\.60/.exec(withoutPopovers(markup))?.[1] ?? '';
     const ids = [...sentence.matchAll(/\saria-describedby="([^"]*)"/g)].map((m) => m[1] ?? '');
     const tooltips = ids.map((id) => textOf(elementAt(markup, markup.lastIndexOf('<', markup.indexOf(` id="${id}"`)))).trim());
 
@@ -139,8 +138,10 @@ describe('the state chip', () => {
   });
 });
 
-describe('the source of the advice on a card', () => {
+// Behaviour 36: "The card has no sentence about the person's history of breaks." The gate holds 30 breaks of 10 hours.
+describe('the history of breaks on a card', () => {
   const rows: { name: string; stop: string; now: number; model?: string }[] = [
+    { name: 'waiting and warm', stop: 'end_turn', now: NOW },
     { name: 'working', stop: 'tool_use', now: NOW },
     { name: 'cold', stop: 'end_turn', now: COLD_NOW },
     { name: 'waiting with a model that has no price', stop: 'end_turn', now: NOW, model: 'model-none' },
@@ -149,17 +150,17 @@ describe('the source of the advice on a card', () => {
   it.each(rows)('is not drawn on a card that is $name', ({ stop, now, model }) => {
     const text = said(render(cardOf(stop, now, {}, [], model), now));
 
-    expect(['going by your history', 'from prices, not yet'].filter((words) => text.includes(words))).toEqual([]);
+    expect(text.match(/\bbreaks?\b|\byour history\b/g) ?? []).toEqual([]);
   });
 });
 
 describe('the order of a card', () => {
-  // Behaviour 12. The history sentence is the one of 30 breaks of 10 hours.
-  it('runs from the name to the details', () => {
-    const shown = withoutPopovers(render(cardOf('end_turn', NOW), NOW)).toLowerCase();
-    const name = shown.slice(shown.search(/<h[1-6]\b/));
+  // Behaviour 35: the name, the row of chips with the countdown, then the meter with the label of its window. The meter
+  // has no words of its own, so a mark stands in the text where it starts.
+  it('runs from the name to the label of the meter', () => {
+    const shown = render(cardOf('end_turn', NOW, { title: 'Juliet' }), NOW).replace(/<[a-zA-Z][\w-]*\b[^>]*\srole="meter"/g, (tag) => `[meter] ${tag}`);
 
-    expect(inOrder(name, ['proj-a', 'reply by 11:50', 'going by your history', 'role="meter"', '58:00', WARM_RUN, '<details'])).toEqual(IN_ORDER);
+    expect(inOrder(said(shown), ['juliet', 'proj-a', 'warm', '58:00', '[meter]', '1 h'])).toEqual(IN_ORDER);
   });
 
   // Behaviour 13. A minute past the end of the window, a countdown would read 0:00 or -1:00.
@@ -170,36 +171,49 @@ describe('the order of a card', () => {
   });
 });
 
-describe('the Details fold', () => {
-  it('is one closed fold labelled Details', () => {
+/** The headings of the cost table and the first cell of each of its rows. */
+function costTable(markup: string): { headings: string[]; when: string[] } {
+  const { headings, rows } = tableHeaded(markup, /^when$/);
+  return { headings, when: rows.map((row) => row[0] ?? '') };
+}
+
+describe('the Cost breakdown', () => {
+  it('is one closed fold labelled Cost breakdown', () => {
     const { folds, label, closed } = splitAtFold(render(cardOf('end_turn', NOW), NOW));
 
-    expect({ folds, label, closed }).toEqual({ folds: 1, label: 'details', closed: true });
+    expect({ folds, label, closed }).toEqual({ folds: 1, label: 'cost breakdown', closed: true });
   });
 
-  it('holds the wake cost, the switch figure, the agreeing reading and the cold run, in that order', () => {
-    const { inside } = splitAtFold(render(cardOf('end_turn', NOW, { statusLine: report() }), NOW));
-
-    expect(inOrder(inside, ['wake cost now', 'switching model here now', 'claude code says', '3 misses', COLD_LINE])).toEqual(IN_ORDER);
+  // Behaviour 9 and 39: the reading agrees, so it has no row.
+  it('holds the three rows of a warm card, with no row for a reading that agrees', () => {
+    expect(costTable(render(cardOf('end_turn', NOW, { statusLine: report() }), NOW))).toEqual({
+      headings: ['when', 'tokens', 'cost'],
+      when: ['reply now', 'reply after 11:50', 'switch model now'],
+    });
   });
 
-  it('leaves none of them outside', () => {
-    const { outside } = splitAtFold(render(cardOf('end_turn', NOW, { statusLine: report() }), NOW));
+  it('leaves none of its rows outside', () => {
+    const { inside, outside } = splitAtFold(render(cardOf('end_turn', NOW, { statusLine: report() }), NOW));
+    const parts = ['reply now', 'reply after', 'switch model now', COLD_RUN, WARM_RUN];
 
-    expect(['wake cost now', 'switching model here now', 'claude code says', '3 misses', COLD_LINE].filter((words) => outside.includes(words))).toEqual([]);
+    expect({ missing: parts.filter((words) => !inside.includes(words)), outside: parts.filter((words) => outside.includes(words)) }).toEqual({ missing: [], outside: [] });
   });
 
-  it('holds no subagent run that is still warm', () => {
-    const { inside } = splitAtFold(render(cardOf('end_turn', NOW), NOW));
+  // Behaviour 39: "the columns Helper, Tokens and Cache (the time left, or Cold)". The form of the time left is not quoted.
+  it('holds the helper runs in a second table, the warm one with a time and the cold one reading Cold', () => {
+    const { headings, rows } = tableHeaded(render(cardOf('end_turn', NOW), NOW), /^helper$/);
+    const cacheOf = (name: string): string => rows.find((row) => (row[0] ?? '').includes(name))?.at(-1) ?? '';
 
-    expect(inside).not.toContain(WARM_RUN);
+    expect({ headings, count: rows.length, cold: cacheOf(COLD_RUN), warm: /\d/.test(cacheOf(WARM_RUN)) }).toEqual({
+      headings: ['helper', 'tokens', 'cache'],
+      count: 2,
+      cold: 'cold',
+      warm: true,
+    });
   });
 
-  // Behaviour 14: the switch figure is only on a card that is not cold; the wake cost stays.
-  it('holds the wake cost and no switch figure on a cold card', () => {
-    const { inside } = splitAtFold(render(cardOf('end_turn', COLD_NOW), COLD_NOW));
-
-    expect({ wake: inside.includes('wake cost now'), switching: inside.includes('switching model here now') }).toEqual({ wake: true, switching: false });
+  it('holds the one row Reply now on a cold card', () => {
+    expect(costTable(render(cardOf('end_turn', COLD_NOW), COLD_NOW)).when).toEqual(['reply now']);
   });
 
   // Failure 32.
@@ -211,19 +225,14 @@ describe('the Details fold', () => {
 });
 
 describe("a reading that differs from cachewise's", () => {
-  const PARTS = ['claude code says', '3 misses', "differs from cachewise's reading"];
   const differing = (): string => render(cardOf('end_turn', NOW, { statusLine: report({ ttl: '5m' }) }), NOW);
 
-  // Behaviour 16: "on the card under the time row".
-  it('shows outside the details, under the countdown', () => {
-    const { outside } = splitAtFold(differing());
-
-    expect({ missing: PARTS.filter((part) => !outside.includes(part)), under: outside.indexOf('claude code says') > outside.indexOf('58:00') }).toEqual({ missing: [], under: true });
+  // Behaviour 39: 'A row "Claude Code says" is added only when Claude Code's own reading differs from cachewise's.'
+  it('adds one row to the cost table', () => {
+    expect(costTable(differing()).when.filter((when) => when.startsWith('claude code says'))).toHaveLength(1);
   });
 
-  it('is not in the details', () => {
-    const { inside } = splitAtFold(differing());
-
-    expect(PARTS.filter((part) => inside.includes(part))).toEqual([]);
+  it('is not outside the Cost breakdown', () => {
+    expect(splitAtFold(differing()).outside).not.toContain('claude code says');
   });
 });

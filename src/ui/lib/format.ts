@@ -7,8 +7,8 @@ export { causeLabel, formatCountdown, formatTokens, runName } from '../../core/w
 /** A length of time given in minutes, as formatDuration reads it. */
 export const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 
-/** What both exposure figures on Live qualify themselves with: a model switch or a tools change only costs when it rewrites the cache. */
-export const EXPOSURE_NOTE = 'holds only if the change rewrites the cache; adding deferred MCP tools does not';
+/** What the figure in Live's last panel qualifies itself with: a tools or plugin change only costs when it resets the cache. */
+export const EXPOSURE_NOTE = 'holds only if the change resets the cache; adding deferred MCP tools does not';
 
 /** What a compaction rewrite says wherever it is shown, alone or counted in a total (Behaviour 13). */
 export const COMPACTION_NOTE = "the compaction's own call is not in the log, so not in the cost; each re-read is the first request after a compaction";

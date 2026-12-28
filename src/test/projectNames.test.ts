@@ -193,6 +193,11 @@ const screens: NamedScreen[] = [
   { screen: 'the rail', markup: (loaded) => Promise.resolve(railMarkup(loaded)), names: ['work/app', 'oss/app', 'jsonrag'] },
 ];
 
+/** The markup without the code elements that hold a resume command. */
+function withoutResumeCommands(markup: string): string {
+  return markup.replace(/<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/g, (block) => (textOf(block).includes('resume') ? ' ' : block));
+}
+
 describe('project names on the screens', () => {
   it.each(screens)('shows the project names $names on $screen', async ({ markup, names }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
@@ -211,11 +216,14 @@ describe('project names on the screens', () => {
   });
 
   // Behaviour 12: the id stays in the session's URL, and in the resume command where the screen has Reopen. Tags are taken
-  // out with no space left, so a command drawn in several elements reads whole.
-  it.each(screens)('shows no session id in the text or hovers of $screen, but for its resume command', async ({ markup, command }) => {
+  // out with no space left, so a command drawn in several elements reads whole. Behaviour 38 and 42 (ticket #98) put Reopen
+  // on a Live card, and under Terminal its code block holds the resume command, which names the session by its id; the id is
+  // nowhere else on the card.
+  it.each(screens)('shows no session id in the text or hovers of $screen, but for its resume command', async ({ screen, markup, command }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
 
-    const drawn = await markup(loaded);
+    const whole = await markup(loaded);
+    const drawn = screen === 'the Live cards' ? withoutResumeCommands(whole) : whole;
 
     const text = drawn.replace(/<[^>]*>/g, '');
     const seen = [...(command === undefined ? [text] : text.split(command)), ...hovers(drawn)].join(' ').toLowerCase();

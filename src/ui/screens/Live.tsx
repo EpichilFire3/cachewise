@@ -12,24 +12,20 @@ import { EXPOSURE_NOTE } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { useNow } from '../lib/useNow';
 
-/** The open sessions' exposure to a change that rewrites every cache; the cards that are cold have nothing left to rewrite. */
+/** What a tools or plugin change would re-read across the warm sessions; the cards that are cold have nothing left to lose. */
 function ExposureLine({ cards }: { cards: Card[] }) {
-  const { warm, tokens, pricedTokens, extra, unpriced } = sumExposure(cards, useNow());
+  const { warm, tokens, pricedTokens, cost } = sumExposure(cards, useNow());
   const isExact = useDisplayMode() === 'accessible';
-  if (warm === 0) {
-    return (
-      <p>
-        Exposure: no warm sessions, so a change that rewrites the cache would cost nothing now. The <a href={routeFragment({ name: 'guide', section: 'live-card' })}>Guide</a> explains exposure.
-      </p>
-    );
-  }
-  const total = { cost: extra, tokens, pricedTokens };
+  if (warm === 0) return <p>Changing tools or plugins now costs nothing: there are no warm sessions.</p>;
+  const total = { cost, tokens, pricedTokens };
   return (
-    <p>
-      Exposure: a tools or plugin change now would rewrite <Statement {...priced(total)} more />
-      {unpricedTokens(total, isExact)} across {warm} warm {warm === 1 ? 'session' : 'sessions'}
-      {unpriced > 0 && <span className="warn"> ({unpriced} could not be priced: no price for its model)</span>}. <small>This {EXPOSURE_NOTE}.</small>
-    </p>
+    <>
+      <p>
+        Changing tools or plugins now re-reads <Statement {...priced(total)} />
+        {unpricedTokens(total, isExact)}.
+      </p>
+      <small>This {EXPOSURE_NOTE}.</small>
+    </>
   );
 }
 
@@ -43,17 +39,11 @@ export function Live() {
   if (!data.found) return <Column title="Live"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   const { above, group } = groupCards(data, now);
-  const guide = routeFragment({ name: 'guide', section: 'live-card' });
 
   return (
     <Column title="Live">
       {above.length + group.length > 0 && <CostsNote />}
-      {above.length + group.length > 0 && (
-        <small className="block">
-          Claude keeps what it has read of your conversation in a cache for a few minutes or an hour after each request. While it is warm your next message is cheap; once it is cold, Claude reads the whole conversation from scratch.{' '}
-          <a href={guide}>How to read a Live card</a>
-        </small>
-      )}
+      <p>Sessions with a running clock. Reply before it reaches zero.</p>
       {above.length === 0 && (
         <section className="panel">
           <h2>No live session</h2>

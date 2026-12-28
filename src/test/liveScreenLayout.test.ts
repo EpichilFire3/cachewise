@@ -15,8 +15,8 @@ import { liveResponse, NOW, WAITING } from './shellFixtures';
 import { shellScreen } from './shellScreens';
 import { said } from './statementText';
 
-// Spec e6-live-card Behaviour 24, 28 and 30 (ticket #81): the Live screen around its cards. The words and the working of
-// the exposure sentence are in warmExposure.test.ts, the button's kind in buttonKinds.test.ts and what it does in
+// Spec e6-live-card Behaviour 24 and 30 (ticket #81) and Behaviour 40 (ticket #98): the Live screen around its cards. The
+// words of the last panel's sentence and its caveat are in warmExposure.test.ts, the button's kind in buttonKinds.test.ts and what it does in
 // planUsageButton.test.ts. Text is lower case.
 
 beforeEach(() => {
@@ -40,9 +40,8 @@ function cardOf(title: string, at: number, usage: Usage, stop: string): Card {
   return { ...card, title };
 }
 
-const EXPLANATION =
-  'claude keeps what it has read of your conversation in a cache for a few minutes or an hour after each request. while it is warm your next message is cheap; once it is cold, claude reads the whole conversation from scratch.';
-const LINK = /<a\b[^>]*\shref="#\/guide\/live-card"[^>]*>([\s\S]*?)<\/a>/;
+/** Behaviour 40 quotes the intro. */
+const INTRO = 'sessions with a running clock. reply before it reaches zero.';
 
 describe('the cards on Live', () => {
   // The server lists the most recent request first. Ending-soon's 5-minute window ends at 10:04, ending-later's 1-hour one at 11:00.
@@ -60,23 +59,17 @@ describe('the cards on Live', () => {
   });
 });
 
-describe('the line that explains the cache', () => {
-  it('stands under the page title and above the cards, followed by its link to the Guide', async () => {
+describe('the intro of Live', () => {
+  it('stands under the page title and above the cards', async () => {
     const page = await shellScreen({ name: 'live' });
     const from = page.slice(page.indexOf('<h1'));
     const above = from.slice(0, from.indexOf('role="meter"'));
 
-    expect(said(above)).toContain(`${EXPLANATION} how to read a live card`);
+    expect(said(above)).toContain(INTRO);
   });
 
-  it('links How to read a Live card to its section of the Guide', () => {
-    expect(said(LINK.exec(liveMarkup([WAITING]))?.[1] ?? '')).toBe('how to read a live card');
-  });
-
-  it('is not there without a card', () => {
-    const markup = liveMarkup([]);
-
-    expect({ line: said(markup).includes('claude keeps what it has read'), link: said(markup).includes('how to read a live card') }).toEqual({ line: false, link: false });
+  it('is in place of the line that explained the cache', async () => {
+    expect(said(await shellScreen({ name: 'live' }))).not.toContain('claude keeps what it has read');
   });
 });
 
@@ -90,20 +83,20 @@ describe('the panel Across your sessions', () => {
     expect(headings(withoutPopovers(liveMarkup(cards))).at(-1)?.text).toBe('across your sessions');
   });
 
-  it.each(states)('holds the exposure sentence, then Check plan usage, $name', ({ cards }) => {
+  it.each(states)('holds the sentence about changing tools, then Plan usage, $name', ({ cards }) => {
     const shown = withoutPopovers(liveMarkup(cards));
     const panel = said(shown.slice(headings(shown).at(-1)?.from ?? shown.length));
-    const exposure = panel.search(/\bexposure\b|\bno warm sessions\b/);
-    const button = panel.indexOf('check plan usage');
+    const sentence = panel.search(/\bchanging tools or plugins now re-reads\b|\bno warm sessions\b/);
+    const button = panel.indexOf('plan usage');
 
-    expect({ exposure: exposure >= 0, after: button > exposure }).toEqual({ exposure: true, after: true });
+    expect({ sentence: sentence >= 0, after: button > sentence }).toEqual({ sentence: true, after: true });
   });
 
-  it('leaves neither the exposure sentence nor Check plan usage above it', () => {
+  it('leaves neither that sentence nor Plan usage above it', () => {
     const shown = withoutPopovers(liveMarkup([WAITING]));
     const before = said(shown.slice(0, headings(shown).at(-1)?.from ?? shown.length));
 
-    expect(['a tools or plugin change now', 'check plan usage'].filter((words) => before.includes(words))).toEqual([]);
+    expect(['changing tools or plugins now', 'plan usage'].filter((words) => before.includes(words))).toEqual([]);
   });
 
   // The no-logs screen is told by the command it names, as liveNoLogs.test.ts reads it.

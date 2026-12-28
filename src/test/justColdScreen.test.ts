@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type LiveCard as Card } from '../core/live';
 import type { StatusLineReport } from '../core/statusLine';
+import { LiveCard } from '../ui/components/LiveCard';
 import { Shell } from '../ui/Shell';
 import { Live } from '../ui/screens/Live';
 import { humanPrompt, SEC, T0 } from './jsonl';
@@ -82,12 +83,15 @@ describe('the group Just went cold', () => {
     expect({ kiloAbove: at.kilo >= 0 && at.kilo < at.heading, julietUnder: at.heading >= 0 && at.juliet > at.heading }).toEqual({ kiloAbove: true, julietUnder: true });
   });
 
-  // Failure 41: no live region is added for a card that moves to the group.
-  it('adds no live region', () => {
+  // Failure 41: no live region is added for a card that moves to the group. Behaviour 38 (ticket #98) puts Reopen, with its
+  // copy button, on a Warm card and a Cold one, so the group is compared with the same card while it was warm.
+  it('adds no live region to those the card had while warm', () => {
+    const regions = (markup: string): string[] => markup.match(/\saria-live="[^"]*"|\srole="(?:status|alert|log)"/g) ?? [];
+    const warm = withoutPopovers(renderSeeded([], createElement(LiveCard, { card: live('cold-j', 'Juliet') }), NOW));
     const group = fromGroup(liveMarkup([KILO], [JULIET], AT, AT));
     const end = headings(group).find((h) => h.text === 'across your sessions')?.from ?? group.length;
 
-    expect(group.slice(0, end).match(/\saria-live="[^"]*"|\srole="(?:status|alert|log)"/g) ?? []).toEqual([]);
+    expect(regions(group.slice(0, end))).toEqual(regions(warm));
   });
 });
 
@@ -112,11 +116,12 @@ describe('the panel No live session', () => {
 });
 
 describe('the fuse', () => {
-  // WAITING's last request was at T0; the notify is due at T0 + 8 min, so T0 + 4 min is halfway.
+  // WAITING's last request was at T0 (10:00 UTC); the notify is due at T0 + 8 min, so T0 + 4 min is halfway.
   const DUE = T0 + 8 * MIN;
 
-  it('says notify in 4:00 halfway to the notify', () => {
-    expect(said(liveMarkup([{ ...WAITING, notifyDue: DUE }], [], T0 + 4 * MIN, T0 + 4 * MIN))).toContain('notify in 4:00');
+  // Behaviour 37 (ticket #98): "Warning at <HH:MM>", the fuse and Cancel.
+  it('says Warning at 10:08 halfway to the notify', () => {
+    expect(said(liveMarkup([{ ...WAITING, notifyDue: DUE }], [], T0 + 4 * MIN, T0 + 4 * MIN))).toContain('warning at 10:08');
   });
 
   const gone: { name: string; notifyDue: number; now: number }[] = [
@@ -129,12 +134,12 @@ describe('the fuse', () => {
   it.each(gone)('draws no line, words or Cancel $name', ({ notifyDue, now }) => {
     const markup = liveMarkup([{ ...WAITING, notifyDue }], [], now, now);
 
-    expect({ words: said(markup).includes('notify in'), cancel: buttonsIn(markup).some((b) => said(b.inner) === 'cancel') }).toEqual({ words: false, cancel: false });
+    expect({ words: said(markup).includes('warning at'), cancel: buttonsIn(markup).some((b) => said(b.inner) === 'cancel') }).toEqual({ words: false, cancel: false });
   });
 
-  // Behaviour 18: the time row holds the fuse; Behaviour 16: Claude Code's reading, its misses and "differs from
-  // cachewise's reading" show on the card under the time row. A 5-minute reading against the card's 1-hour window differs.
-  it("puts notify in before differs from cachewise's reading", () => {
+  // Behaviour 37 and 39 (ticket #98): the warning row, and a "Claude Code says" row when the readings differ. No spec line
+  // orders the two. A 5-minute reading against the card's 1-hour window differs.
+  it('shows the warning beside a reading that differs', () => {
     const statusLine: StatusLineReport = {
       ttl: '5m',
       warm: true,
@@ -147,9 +152,8 @@ describe('the fuse', () => {
       at: T0 + MIN,
     };
     const text = said(liveMarkup([{ ...WAITING, notifyDue: DUE, statusLine }], [], T0 + 4 * MIN, T0 + 4 * MIN));
-    const at = { fuse: text.indexOf('notify in'), differs: text.indexOf("differs from cachewise's reading") };
 
-    expect({ both: at.fuse >= 0 && at.differs >= 0, fuseFirst: at.fuse < at.differs }).toEqual({ both: true, fuseFirst: true });
+    expect(['warning at 10:08', 'claude code says'].filter((words) => !text.includes(words))).toEqual([]);
   });
 });
 

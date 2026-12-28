@@ -8,10 +8,10 @@ import { HOUR, humanPrompt, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
 
-// ui-revision Behaviour 20 and Failure 33: long lists group before they cap. On a live card, working and warm
-// subagent runs show one per line; cold runs fold into one line "N subagent runs cold" carrying the latest
-// cold-since, which opens to the runs. The session page has no Away gaps panel to fold (spec
-// ui-declutter-and-cache-actions Behaviour 52).
+// ui-revision Behaviour 20 and Failure 33: long lists group before they cap.
+// - Live card (Behaviour 39, ticket #98): helper runs are a table with the columns Helper, Tokens and Cache (the time
+//   left, or Cold), at most three rows with "Show all <n>" beyond that.
+// - The session page has no Away gaps panel to fold (spec ui-declutter-and-cache-actions Behaviour 52).
 // A folded line opens through the shared "Show all N" control (ledger Ruling 1). Times are read in the zone UTC.
 // T0 is Sat 5 Dec 2026, 10:00 UTC.
 
@@ -28,30 +28,27 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-// Live card. NOW is Mon 7 Dec 10:00, the day the session works on. The latest cold run went cold on Sun 6 Dec
-// 15:30; the other 40 on Fri 4 Dec from 12:01. The latest is the 20th, so neither the first nor the last run
-// carries it (ledger Ruling 4: cold-since is read by its day).
+// Live card. NOW is Mon 7 Dec 10:00, the day the session works on. Two runs are warm, with 58 and 57 minutes left; the
+// other 41 went cold on Fri 4 Dec from 12:01.
 const NOW = T0 + 48 * HOUR;
 
 type Run = Card['runs'][number];
 
 function run(id: string, description: string, lastTs: number, expiresAt: number): Run {
-  return { id, task: { description, agentType: null }, lastTs, expiresAt };
+  return { id, task: { description, agentType: null }, lastTs, expiresAt, tokens: 100_000 };
 }
 
 const WARM: Run[] = [run('warm-1', 'Warm alpha', NOW - 2 * MIN, NOW + 58 * MIN), run('warm-2', 'Warm beta', NOW - 3 * MIN, NOW + 57 * MIN)];
 
-const LATEST = 20;
-const SUNDAY_COLD = T0 + 29 * HOUR + 30 * MIN;
 const FRIDAY_COLD = T0 - 22 * HOUR;
 
 const COLD: Run[] = Array.from({ length: 41 }, (_, i) => {
   const k = i + 1;
-  const expiresAt = k === LATEST ? SUNDAY_COLD : FRIDAY_COLD + k * MIN;
+  const expiresAt = FRIDAY_COLD + k * MIN;
   return run(`cold-${k}`, `Cold c${pad(k, 2)}`, expiresAt - HOUR, expiresAt);
 });
 
-const COLD_NAMES = COLD.map((r) => r.task?.description.toLowerCase() ?? '');
+const namesOf = (runs: Run[]): string[] => runs.map((r) => r.task?.description.toLowerCase() ?? '');
 
 /** The working session's card with the given runs. */
 function cardWith(runs: Run[]): Card {
@@ -67,38 +64,48 @@ async function cardPage(runs: Run[]): Promise<Page> {
   return page;
 }
 
-describe('Live card subagent runs', () => {
-  it('shows each warm run on its own line', async () => {
-    const text = (await cardPage([...WARM, ...COLD])).text();
+/** The text of the helper table: the only table on a working card (Behaviour 39: the first table has no rows while Working). */
+function helperTable(page: Page): string {
+  const tables = page.tables().map((table) => table.text);
+  if (tables.length !== 1) throw new Error(`the working card has ${tables.length} tables, not one`);
+  return tables[0] ?? '';
+}
 
-    expect({ alpha: text.includes('warm alpha'), beta: text.includes('warm beta') }).toEqual({ alpha: true, beta: true });
+describe('Live card helper runs', () => {
+  it('shows each warm run with the minutes it has left', async () => {
+    const text = helperTable(await cardPage(WARM));
+
+    // Behaviour 39 does not quote the form of the time left, so its minutes alone are read.
+    expect({ alpha: /warm alpha.*(?<!\d)58(?!\d)/.test(text), beta: /warm beta.*(?<!\d)57(?!\d)/.test(text), cold: /\bcold\b/.test(text) }).toEqual({ alpha: true, beta: true, cold: false });
   });
 
-  it('folds the 41 cold runs behind one line 41 subagent runs cold', async () => {
-    const text = (await cardPage([...WARM, ...COLD])).text();
+  it('shows three of 43 runs, and Show all 43', async () => {
+    const all = [...WARM, ...COLD];
+    const text = (await cardPage(all)).text();
 
-    expect({ line: text.includes('41 subagent runs cold'), runs: COLD_NAMES.filter((name) => text.includes(name)) }).toEqual({ line: true, runs: [] });
+    expect({ rows: namesOf(all).filter((name) => text.includes(name)).length, more: text.includes('show all 43') }).toEqual({ rows: 3, more: true });
   });
 
-  it('carries the latest cold-since on the folded line', async () => {
-    const text = (await cardPage([...WARM, ...COLD])).text();
+  it('reads Cold, with no date, on a cold run', async () => {
+    const text = helperTable(await cardPage(COLD.slice(0, 1)));
 
-    // Spec ui-declutter Behaviour 4 (ticket #93): a time with a date reads "27 Dec 14:17"; the latest is Sunday 6 December 15:30.
-    expect({ latest: /(?<!\d)6 dec 15:30(?!:?\d)/.test(text), earlier: /(?<!\d)4 dec\b/.test(text) }).toEqual({ latest: true, earlier: false });
+    expect({ cache: /cold c01.*\bcold$/.test(text), dated: /\bdec\b/.test(text) }).toEqual({ cache: true, dated: false });
   });
 
-  it('shows all 41 cold runs after Show all 41 is pressed', async () => {
-    const page = await cardPage([...WARM, ...COLD]);
+  it('shows all 43 runs after Show all 43 is pressed', async () => {
+    const all = [...WARM, ...COLD];
+    const page = await cardPage(all);
 
-    await page.press('show all 41');
+    await page.press('show all 43');
 
     const text = page.text();
-    expect(COLD_NAMES.filter((name) => text.includes(name))).toEqual(COLD_NAMES);
+    expect(namesOf(all).filter((name) => !text.includes(name))).toEqual([]);
   });
 
-  it('shows no cold line on a card whose runs are all warm', async () => {
-    const text = (await cardPage(WARM)).text();
+  it('shows three runs with no Show all', async () => {
+    const three = COLD.slice(0, 3);
+    const text = (await cardPage(three)).text();
 
-    expect(text).not.toContain('subagent runs cold');
+    expect({ missing: namesOf(three).filter((name) => !text.includes(name)), more: text.includes('show all') }).toEqual({ missing: [], more: false });
   });
 });

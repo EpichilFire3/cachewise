@@ -166,9 +166,11 @@ function drawn(markup: string, setting: Setting): Drawn[] {
 
 describe('a card moving to the group', () => {
   // The live state was made two seconds before the window ended; the page opens half a second before it ends.
-  it('keeps its Details fold open', async () => {
+  // Behaviour 39 (ticket #98): the card's disclosure is named "Cost breakdown", and a Cold card has it too.
+  it('keeps its Cost breakdown open', async () => {
     const live = await openLive([WAITING], END - 2 * SEC, END - SEC / 2);
-    const fold = () => elementsIn(live.page.root).find((e) => e.nodeName === 'DETAILS' && elementsIn(e).some((s) => s.nodeName === 'SUMMARY' && norm(s.textContent) === 'details'));
+    const fold = () =>
+      elementsIn(live.page.root).find((e) => e.nodeName === 'DETAILS' && elementsIn(e).some((s) => s.nodeName === 'SUMMARY' && norm(s.textContent) === 'cost breakdown'));
     const opened = fold();
     opened?.setAttribute('open', '');
     Object.assign(opened ?? {}, { open: true });
@@ -182,12 +184,15 @@ describe('a card moving to the group', () => {
 });
 
 describe('motion as the window ends', () => {
-  it('moves the meter in the second the window ends', async () => {
+  // Behaviour 35 (ticket #98): "A Cold card has no meter and no countdown."
+  it('takes the meter off the card in the second the window ends', async () => {
     const live = await openLive([WAITING], END - 2 * SEC, END - SEC / 2);
+    const hasMeter = (): boolean => drawn(live.page.markup(), REGULAR).some((d) => d.inMeter);
+    const before = hasMeter();
 
     await live.pass(SEC);
 
-    expect(drawn(live.page.markup(), REGULAR).filter((d) => d.inMeter && d.moving.length > 0).length).toBeGreaterThan(0);
+    expect({ before, after: hasMeter() }).toEqual({ before: true, after: false });
   });
 
   // Behaviour 22: the chip fades from the warm colour to the cold one; a transition on the chip was rejected.

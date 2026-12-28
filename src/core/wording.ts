@@ -65,15 +65,17 @@ export interface StatementOptions {
   penalty?: Money;
   /** Accessible mode's form: every digit of the count, and the range of the dollars. */
   exact?: boolean;
+  /** A null cost reads "(no price)", for a sentence with no room for the longer form. */
+  brief?: boolean;
 }
 
 /**
  * A cost worded as the tokens it prices and then the dollars: "423K tokens (~$1.06)". The tokens are exactly what the cost prices,
  * and the statement holds no verb: the sentence around it supplies one. `cost` null: the model has no price.
  */
-export function costStatement(tokens: number, cost: Money | null, { more = false, penalty, exact = false }: StatementOptions = {}): string {
+export function costStatement(tokens: number, cost: Money | null, { more = false, penalty, exact = false, brief = false }: StatementOptions = {}): string {
   const count = exact ? exactTokens(tokens) : formatTokens(tokens);
-  if (!cost) return `${count} (no price for this model)`;
+  if (!cost) return `${count} (no price${brief ? '' : ' for this model'})`;
   const dollars = (m: Money): string => (exact ? fullDollars(m) : estimate(m.point));
   const extra = !more && penalty ? `, a penalty of ${dollars(penalty)}` : '';
   return `${count} (${dollars(cost)}${more ? ' more' : ''}${extra})`;
