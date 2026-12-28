@@ -128,7 +128,7 @@ summary::-webkit-details-marker { display: none; }
 summary::before { content: ''; display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-end: var(--space-1); vertical-align: -0.125em; background: currentcolor; mask: url('./icons/chevron-right.svg') center / contain no-repeat; }
 details[open] > summary::before { transform: rotate(90deg); }
 /* A figure in a fold's own line is a target as tall as a control needs to be at least. */
-summary .tip { display: inline-block; }
+summary .tip { padding-block: var(--space-1); }
 .popover { position: fixed; inset: auto; left: var(--tip-x, 0); top: var(--tip-y, 0); margin: 0; box-sizing: border-box; max-width: min(var(--tip-max), calc(100vw - 1rem)); padding: var(--space); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--text-small); font-weight: 400; white-space: pre-line; text-align: left; overflow-wrap: anywhere; }
 .icon svg { width: 1em; height: 1em; vertical-align: -0.125em; }
 .icon-label { position: relative; }
