@@ -11,6 +11,7 @@ import {
   cardNamed,
   focused,
   focusOn,
+  focusOnMenu,
   labelOf,
   left,
   openMarked,
@@ -89,15 +90,16 @@ describe('the shelf', () => {
     });
   });
 
-  it('pins a kept card and moves it to the list with the focus on Unpin', async () => {
+  // Ticket #94, spec L1 Behaviour 13: "Secondary actions sit in an overflow menu", so Unpin is in the card's menu.
+  it('pins a kept card and moves it to the list with the focus on the menu that holds Unpin', async () => {
     const page = await open(RECENT, ...old(2));
 
     await pressNamed(page, cardNamed(page.root, 'old 2'), /^keep\b/);
 
-    expect({ shown: outline(page.root), kept: page.server.kept('s-old-2'), focus: focusOn(page.root) }).toEqual({
+    expect({ shown: outline(page.root), kept: page.server.kept('s-old-2'), focus: focusOnMenu(page.root) }).toEqual({
       shown: ['old 2', 'recent', 'stale', 'old 1'],
       kept: { pinned: true },
-      focus: { button: expect.stringMatching(/^unpin\b/) as unknown, card: 'old 2', inSight: true },
+      focus: { offers: expect.arrayContaining([expect.stringMatching(/^unpin\b/)]) as unknown, card: 'old 2', inSight: true },
     });
   });
 

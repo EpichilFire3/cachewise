@@ -8,15 +8,16 @@ import type { WindowsStatus } from '../server/windowsNotify';
 import type { Route } from '../ui/lib/route';
 import { fakeClockAndFrames, stubMotion } from './conceptRig';
 import { fakeEventSource } from './continueRig';
-import { settle } from './detailsRig';
+import { elOf, norm, settle } from './detailsRig';
 import { type ModePage, openMode } from './displayModeRig';
-import { elementsIn, FakeElement } from './fakePage';
+import { elementsIn, FakeElement, type FakeNode } from './fakePage';
 import { replayOf, sectionMarkup, SETUP, weekOfHome } from './homeRig';
 import { T0 } from './jsonl';
 import { fakeNotification } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { liveResponse, NOW } from './shellFixtures';
 import { said } from './statementText';
+import { declared, rulesCovering } from './theme';
 
 // Home, Settings or the whole Shell on the fake page of displayModeRig.ts, beside the live stream hook as the
 // app runs them. Faked at their boundaries: the clock, the browser's Notification, the event stream and the
@@ -99,8 +100,14 @@ export interface SetupPage {
   push: (live: LiveResponse) => Promise<void>;
   /** Clicks the first button whose text holds the phrase. */
   press: (phrase: string) => Promise<void>;
-  /** Clicks the first Copy button after the snippet in document order. */
+  /** Presses the tab with this name on every code block that has it. */
+  tab: (name: CodeTabName) => Promise<void>;
+  /** Clicks the copy button in the header above the snippet. */
   copy: (text: string) => Promise<void>;
+  /** What the copy button above the snippet says: its shown text and its aria-label, lower case. */
+  copyLabel: (text: string) => string;
+  /** The text the page has selected, '' when none. */
+  selected: () => string;
   /** Draws the Shell on another route, as a change of the address does. */
   go: (route: Route) => Promise<void>;
   /** The settings the server holds. */
@@ -122,13 +129,83 @@ export function snippetElement(page: ModePage, text: string): FakeElement {
   return found;
 }
 
-/** The snippet's own Copy button: the first one after the snippet in document order. Several snippets share an ancestor, so no ancestor's first button will do. */
+/** The two tabs of a code block whose text has both variants (spec L1 Behaviour 17), lower case. */
+export type CodeTabName = 'macos / linux' | 'windows';
+
+/** The snippet's own copy button: the last button of the header above it (spec L1 Behaviour 17), so the nearest one before the snippet that is no tab. */
 function copyButton(page: ModePage, text: string): FakeElement {
-  const shown = snippetElement(page, text);
   const all = elementsIn(page.root);
-  const button = all.slice(all.indexOf(shown) + 1).find((e) => e.nodeName === 'BUTTON' && /\bcopy\b/i.test(e.textContent) && !shown.contains(e));
-  if (button === undefined) throw new Error('no Copy button follows the snippet');
+  const button = all
+    .slice(0, all.indexOf(snippetElement(page, text)))
+    .filter((e) => e.nodeName === 'BUTTON' && e.getAttribute('role') !== 'tab')
+    .at(-1);
+  if (button === undefined) throw new Error('no copy button stands above the snippet');
   return button;
+}
+
+/** The texts under the node that are seen or read aloud: text clipped for screen readers counts, undrawn text does not. */
+function textsIn(node: FakeNode): string[] {
+  if (node.nodeType === 3) return [node.nodeValue ?? ''];
+  if (node instanceof FakeElement) {
+    const covering = rulesCovering(elOf(node));
+    if (node.hasAttribute('hidden') || declared(covering, ['display']).includes('none') || declared(covering, ['visibility']).includes('hidden')) return [];
+  }
+  return node.childNodes.flatMap(textsIn);
+}
+
+/** The button has an icon and may have no text, so its aria-label is read too. */
+const labelOn = (button: FakeElement): string => norm([...textsIn(button), button.getAttribute('aria-label') ?? ''].join(' '));
+
+class FakeRange {
+  node: FakeNode | null = null;
+  selectNodeContents(node: FakeNode): void {
+    this.node = node;
+  }
+  selectNode(node: FakeNode): void {
+    this.node = node;
+  }
+}
+
+/** A browser's selection, as far as holding the whole of one node. */
+class FakeSelection {
+  node: FakeNode | null = null;
+  readonly anchorOffset = 0;
+  readonly focusOffset = 0;
+  get anchorNode(): FakeNode | null {
+    return this.node;
+  }
+  get focusNode(): FakeNode | null {
+    return this.node;
+  }
+  get rangeCount(): number {
+    return this.node === null ? 0 : 1;
+  }
+  selectAllChildren(node: FakeNode): void {
+    this.node = node;
+  }
+  setBaseAndExtent(node: FakeNode): void {
+    this.node = node;
+  }
+  addRange(range: FakeRange): void {
+    this.node = range.node;
+  }
+  removeAllRanges(): void {
+    this.node = null;
+  }
+  empty(): void {
+    this.node = null;
+  }
+  toString(): string {
+    return this.node?.textContent ?? '';
+  }
+}
+
+/** Gives the page a selection, which the fake page lacks. */
+function selectionOn(page: ModePage): FakeSelection {
+  const selection = new FakeSelection();
+  vi.stubGlobal('getSelection', () => selection);
+  Object.assign(page.root.ownerDocument ?? {}, { getSelection: () => selection, createRange: () => new FakeRange() });
+  return selection;
 }
 
 const failed = (): Response => Response.json({ error: 'qx7' }, { status: 500 });
@@ -203,6 +280,7 @@ export async function openSetup({
     },
     NOW,
   );
+  const selection = selectionOn(page);
   await drain();
 
   return {
@@ -217,12 +295,24 @@ export async function openSetup({
       await page.pressSaying(phrase);
       await drain();
     },
+    tab: async (name) => {
+      const tabs = elementsIn(page.root).filter((e) => e.getAttribute('role') === 'tab' && norm(e.textContent) === name);
+      if (tabs.length === 0) throw new Error(`no code block has a tab named ${name}`);
+      for (const tab of tabs) {
+        tab.focus();
+        tab.fire('click');
+        await drain();
+      }
+    },
     copy: async (text) => {
       const button = copyButton(page, text);
+      if (!/\bcopy\b/.test(labelOn(button))) throw new Error(`the button above the snippet says "${labelOn(button)}", not copy`);
       button.focus();
       button.fire('click');
       await drain();
     },
+    copyLabel: (text) => labelOn(copyButton(page, text)),
+    selected: () => selection.toString().trim(),
     go: async (route) => {
       address.set(route);
       await drain();

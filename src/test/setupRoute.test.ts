@@ -11,8 +11,8 @@ import { openSetup, type SetupPage } from './setupRig';
 import { NOW } from './shellFixtures';
 import { attrOf } from './theme';
 
-// Spec e3-landing-and-setup Behaviour 3: `#/setup` opens Home with the focus on the Setup heading, the rail marking
-// Home and the title Home's. That `#/setup/anything` names no page is in homeRoute.test.ts.
+// Spec e3-landing-and-setup Behaviour 3: `#/setup` opens Home with the focus on the Setup heading and the title
+// Home's; the rail marks nothing (ticket #94). That `#/setup/anything` names no page is in homeRoute.test.ts.
 
 const open: SetupPage[] = [];
 
@@ -49,11 +49,12 @@ describe('the setup address', () => {
     expect(routeTitle({ name: 'setup' })).toBe('Home - cachewise');
   });
 
-  it('marks only #/ as current at the setup address', () => {
+  // Ticket #94, spec L1 Behaviour 21: "The rail highlights the item whose screen is shown: ...; nothing for Setup."
+  it('marks no rail item as current at the setup address', () => {
     const markup = renderSeeded([], createElement(Shell, { route: { name: 'setup' } }), NOW);
-    const current = [...markup.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]).filter((tag) => attrOf(tag, 'aria-current') === 'page');
+    const links = [...markup.matchAll(/<a\b[^>]*>/g)].map((m) => m[0]);
 
-    expect(current.map((tag) => attrOf(tag, 'href'))).toEqual(['#/']);
+    expect({ rail: links.some((tag) => attrOf(tag, 'href') === '#/'), current: links.filter((tag) => attrOf(tag, 'aria-current') !== undefined) }).toEqual({ rail: true, current: [] });
   });
 
   it('opens with the focus on the Setup heading', async () => {
