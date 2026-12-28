@@ -298,7 +298,6 @@ small.hold { display: grid; }
 .mark.uncached { fill: none; stroke: var(--muted); stroke-width: var(--stroke); }
 .strip-key { vertical-align: middle; }
 tr.row-target { outline: var(--stroke) solid var(--accent); outline-offset: calc(var(--stroke) * -1); }
-.advice-lines { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
 small.block { display: block; }
 .verdict, .lead { font-size: var(--text-h3); font-weight: 600; }
 .details { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); }
@@ -347,6 +346,18 @@ a.button { display: inline-flex; align-items: center; justify-content: center; g
 a.button.primary { background: var(--fg); color: var(--panel); border-color: var(--fg); }
 a.button.primary:hover { opacity: 0.85; }
 a.button.primary:active { color: var(--panel); opacity: 0.7; }
+/* Figures each under its own name. */
+.values { display: flex; flex-wrap: wrap; gap: var(--space) var(--gap); margin: 0; }
+.values dt { font-size: var(--text-small); color: var(--muted); }
+.values dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.breadcrumb { font-size: var(--text-small); }
+/* The Requests table scrolls in its own box, so its header stays in view. */
+.requests-scroll { max-block-size: 32rem; overflow: auto; }
+.requests-scroll th { position: sticky; inset-block-start: 0; z-index: 1; }
+.requests-scroll td { vertical-align: top; }
+.requests-scroll .block { display: block; margin-block-start: var(--space-1); }
+.toggle { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--control); font-size: var(--text-small); cursor: pointer; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); font-size: var(--text-small); }
 /* A label with its control on a row of its own under it. */
 .field { display: grid; justify-items: start; gap: var(--space-1); }
 .continue-card input[type='text'] { inline-size: 100%; }
@@ -377,4 +388,6 @@ a.button.primary:active { color: var(--panel); opacity: 0.7; }
   table.sortable thead, .sortable thead tr { display: flex; flex-wrap: wrap; }
   .sortable thead tr { padding: 0; }
   .sortable th, .sortable th.num { border-bottom: 0; }
+  .sortable th:not([aria-sort]) { display: none; }
+  .requests-scroll { max-block-size: none; }
 }

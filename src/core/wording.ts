@@ -3,7 +3,7 @@ import { MINUTE } from './keepWarm';
 import type { Notice } from './live';
 import { NO_MONEY, type Money, type Window } from './pricing';
 import type { AlertRewrite, Rewrite, RewriteCause } from './rewrites';
-import { tokenTotal, type CostInputs, type RunTask, type TimelineView } from './sessions';
+import { tokenTotal, type CostInputs, type RunTask } from './sessions';
 
 /** The unit a count is rounded to from here on: under 1,000 it is printed exactly. */
 const ROUNDED_FROM = 1_000;
@@ -207,24 +207,6 @@ export const WINDOW_LENGTHS: Record<Window, string> = { '5m': '5-minute', '1h': 
 
 export const WINDOW_NAMES: Record<Window, string> = { '5m': `${WINDOW_LENGTHS['5m']} window`, '1h': `${WINDOW_LENGTHS['1h']} window` };
 
-/**
- * The cache window a timeline's heading names, each change with the time of the first request on the new window. Only requests whose
- * write recorded a window count: before the first write the 1-hour window is a fallback for the arithmetic, not a fact (Failure 24). A
- * timeline that wrote only unsplit says its window is not in the log; "no cache write" is for one on which no request wrote.
- */
-export function windowHeading(timeline: Pick<TimelineView, 'requests'>): string {
-  const writes = timeline.requests.filter((r) => r.tokens.write5m + r.tokens.write1h > 0).sort((a, b) => a.logIndex - b.logIndex);
-  const parts: string[] = [];
-  let current: Window | null = null;
-  for (const r of writes) {
-    if (r.window === current) continue;
-    parts.push(current === null ? WINDOW_NAMES[r.window] : `${WINDOW_NAMES[r.window]} from ${formatHourMinute(r.ts)}`);
-    current = r.window;
-  }
-  if (parts.length > 0) return parts.join(', ');
-  return timeline.requests.some((r) => r.tokens.writeUnsplit > 0) ? `window ${NOT_IN_LOG}` : 'no cache write';
-}
-
 /** What each rewrite cause is called wherever a person reads it; the glossary's term stays in stored and copied data (Behaviour 32, 33). */
 const CAUSE_NAMES: Record<RewriteCause, string> = {
   compaction: 'Conversation compacted',
@@ -244,23 +226,16 @@ export function causeLabel(r: Rewrite): string {
   return r.cause === 'early prefix change' ? `${name}: ${r.changed.join(', ')}` : name;
 }
 
-const ADVICE: Record<Exclude<RewriteCause, 'unknown'>, string> = {
-  compaction: 'Nothing to fix: a summary is a new start. Compacting just before a break, while the cache is warm, costs less than compacting after it.',
-  expiry: 'Come back inside the cache window, or use the 1-hour window. Notify before cold, in Settings, can call you back in time.',
-  'model switch': 'Pick the model at the start: each model keeps a cache of its own.',
-  'early prefix change': 'Change tools, MCP servers, the system prompt and settings between sessions, not during one.',
+const ADVICE: Record<RewriteCause, string> = {
+  compaction: 'Compact just before a break, while warm.',
+  expiry: 'Reply in time, or use the 1-hour cache.',
+  'model switch': 'Pick the model at the start.',
+  'early prefix change': 'Change tools and settings between sessions.',
+  unknown: 'Nothing to do.',
 };
 
-const MISSING_DETAIL = 'A request record is missing, so a change could not be seen. Newer Claude Code versions write them.';
-const NO_CHANGE = 'Both request records show no change, so there is nothing to change on your side.';
-/** The two reasons of an unknown cause given as alternatives, for a total over many rewrites. */
-const EITHER_REASON = 'either a request record is missing, so a change could not be seen, or both records show no change.';
-
-/** The line saying what to do about a cause; an unknown one gives the explanation of its reason, or, when the reason is not known (a total over many rewrites), the two as alternatives. */
-export function causeAdvice(cause: RewriteCause, isDetailMissing?: boolean): string {
-  if (cause !== 'unknown') return ADVICE[cause];
-  return `Nothing to do: ${isDetailMissing === undefined ? EITHER_REASON : isDetailMissing ? MISSING_DETAIL : NO_CHANGE}`;
-}
+/** What to do about a cause, in at most eight words. */
+export const causeAdvice = (cause: RewriteCause): string => ADVICE[cause];
 
 /** The words of a fired notify, the same on both channels: the session's name, the time left before cold, and the wake costs as cost statements (Behaviour 17, 21). */
 export function noticeText(notice: Notice): { title: string; body: string } {
