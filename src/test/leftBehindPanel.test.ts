@@ -73,6 +73,13 @@ describe('the panel "Cache left behind"', () => {
       [expect.stringContaining('total'), '8'],
     ]);
   });
+
+  it('draws its table for a finished session that left nothing cached', () => {
+    const oneEmpty: LeftBehindRow = { count: 1, tokens: 0, heldMs: 0 };
+    const panel = panelOf({ ended: oneEmpty, summaries: NOTHING, total: oneEmpty });
+
+    expect({ line: said(panel).includes(NONE_YET), table: panel.includes('<table') }).toEqual({ line: false, table: true });
+  });
 });
 
 // Failure 9: "whether or not a compaction has happened".

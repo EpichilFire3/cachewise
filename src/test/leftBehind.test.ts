@@ -7,7 +7,7 @@ import { MIN, req, session } from './replayFixtures';
 import { PRICED, requestLine } from './rewriteTotalsFixtures';
 
 // Spec ui-declutter-and-cache-actions Behaviour 62: the cache held, unread, after the last request of each ended
-// session and of each part of a conversation that a compaction ended. No request here has uncached input.
+// session and of each part of a conversation that a compaction ended. No request here has both cached and uncached input.
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -43,6 +43,15 @@ describe('a session that has ended', () => {
     const short = session([req('msg_2', T0, { write5m: 60_000 })], [], 'sess-2');
 
     expect(leftBehindOf([long, short], LATER).ended).toEqual({ count: 2, tokens: 300_000, heldMs: HOUR + 5 * MIN });
+  });
+
+  const uncached: { what: string; lines: string[] }[] = [
+    { what: 'and no request before it did', lines: [req('msg_1', T0, { input: 5_000 })] },
+    { what: 'after one that wrote', lines: [req('msg_1', T0 - 2 * MIN, { write5m: 90_000 }), req('msg_2', T0, { input: 5_000 })] },
+  ];
+
+  it.each(uncached)('is counted with no tokens and no time when its last request cached nothing, $what', ({ lines }) => {
+    expect(leftBehindOf([session(lines)], LATER).ended).toEqual({ count: 1, tokens: 0, heldMs: 0 });
   });
 });
 
@@ -90,10 +99,21 @@ describe('a compaction', () => {
     expect(leftBehindOf([twice], T0 + 5 * MIN).summaries).toEqual({ count: 2, tokens: 330_000, heldMs: HOUR + 5 * MIN });
   });
 
-  it('is counted when no request follows it', () => {
+  // With no request after it, the compaction is the session's end: one cache, never in both rows.
+  describe('that no request follows', () => {
     const summarised = session([req('msg_1', T0, { write5m: 180_000 }), compaction(T0 + MIN)]);
 
-    expect(leftBehindOf([summarised], T0 + 2 * MIN).summaries).toEqual({ count: 1, tokens: 180_000, heldMs: 5 * MIN });
+    it('is in no row while the window of the last request runs', () => {
+      expect(leftBehindOf([summarised], T0 + 2 * MIN)).toEqual({ ended: NOTHING, summaries: NOTHING, total: NOTHING });
+    });
+
+    it('is counted once, as an ended session, after that window', () => {
+      expect(leftBehindOf([summarised], LATER)).toEqual({
+        ended: { count: 1, tokens: 180_000, heldMs: 5 * MIN },
+        summaries: NOTHING,
+        total: { count: 1, tokens: 180_000, heldMs: 5 * MIN },
+      });
+    });
   });
 
   it('leaves nothing when no request comes before it', () => {
