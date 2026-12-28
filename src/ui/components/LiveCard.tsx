@@ -9,7 +9,7 @@ import { useCancelNotify } from '../api/live';
 import { useClient } from '../lib/client';
 import { useNow } from '../lib/useNow';
 import { CostBreakdown } from './CostBreakdown';
-import { Count, Statement } from './Figure';
+import { Statement } from './Figure';
 import { Fuse } from './Fuse';
 import { Icon } from './Icon';
 import { Reopen } from './Reopen';
@@ -19,20 +19,13 @@ interface LiveCardProps {
   card: Card;
 }
 
-/** The card's one sentence, with the cost inside it; a model with no price says so in place of the dollars. */
+/** The card's one sentence, with the cost inside it. */
 function Lead({ card, now }: { card: Card; now: number }) {
   const { before, figure, after } = leadSentence(card, now);
   return (
     <p className="lead">
       {before}
-      {figure &&
-        (figure.cost ? (
-          <Statement {...figure} />
-        ) : (
-          <>
-            <Count n={figure.tokens} /> <span className="warn">(no price)</span>
-          </>
-        ))}
+      {figure && <Statement {...figure} />}
       {after}
     </p>
   );
@@ -55,9 +48,9 @@ function WarmthMeter({ card, now }: { card: Card; now: number }) {
 export function LiveCard({ card }: LiveCardProps) {
   const now = useNow();
   const cancel = useCancelNotify();
-  // Every card reads the one Continue query, which names the client to start with before the person chooses.
-  const { data } = useContinue();
-  const [client] = useClient(firstClient(data?.sessions ?? []));
+  // Every card reads the one Continue query, which names the client to start with before the person chooses; until then there is none to shape Reopen by.
+  const { data, error } = useContinue();
+  const [client] = useClient(data ? firstClient(data.sessions) : null);
   const state = isColdAt(card, now) ? 'cold' : card.state;
   const fuse = pendingFuse(card, now);
 
@@ -92,7 +85,8 @@ export function LiveCard({ card }: LiveCardProps) {
           </button>
         </Fuse>
       )}
-      {state !== 'working' && <Reopen id={card.sessionId} name={sessionName(card)} projectPath={card.projectPath} client={client} isPrimary={state === 'cold'} />}
+      {state !== 'working' && client && <Reopen id={card.sessionId} name={sessionName(card)} projectPath={card.projectPath} client={client} isPrimary={state === 'cold'} />}
+      {state !== 'working' && !client && error && <p role="alert">Could not load sessions: {error.message}</p>}
       <CostBreakdown card={card} state={state} now={now} />
     </article>
   );

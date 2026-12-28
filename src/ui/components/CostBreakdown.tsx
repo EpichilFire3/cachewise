@@ -15,9 +15,9 @@ interface CostBreakdownProps {
 /** How many helper runs show before "Show all". */
 const HELPERS_SHOWN = 3;
 
-/** A card's cost arithmetic, one case per row, and its helper runs; absent when there is neither. Accessible shows it open. */
+/** A card's cost arithmetic, one case per row, and its helper runs; absent when there is neither. Accessible opens it. */
 export function CostBreakdown({ card, state, now }: CostBreakdownProps) {
-  const isAccessible = useDisplayMode() === 'accessible';
+  const isExact = useDisplayMode() === 'accessible';
   const { wake, statusLine } = card;
   const tokens = inputTotal(card.lastTokens);
   const rows =
@@ -40,77 +40,75 @@ export function CostBreakdown({ card, state, now }: CostBreakdownProps) {
   if (!hasCosts && runs.length === 0) return null;
   const misses = statusLine && missesLine(statusLine);
 
-  const tables = (
-    <>
-      {hasCosts && (
-        <table>
-          <thead>
-            <tr>
-              <th>When</th>
-              <th className="num">Tokens</th>
-              <th className="num">Cost</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.when}>
-                <td data-label="When">{row.when}</td>
-                <td className="num" data-label="Tokens">
-                  <TokenCell n={tokens} />
-                </td>
-                <td className="num" data-label="Cost">
-                  <CostCell tokens={tokens} cost={row.cost} />
-                </td>
-              </tr>
-            ))}
-            {says && (
-              <tr>
-                <td className="warn" colSpan={3}>
-                  {says}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      )}
-      {runs.length > 0 && (
-        <Capped items={runs} cap={HELPERS_SHOWN}>
-          {(shown) => (
+  return (
+    <details open={isExact || undefined}>
+      <summary>Cost breakdown</summary>
+      <div className="details">
+        {hasCosts && (
+          <div className="scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Helper</th>
+                  <th>When</th>
                   <th className="num">Tokens</th>
-                  <th>Cache</th>
+                  <th className="num">Cost</th>
                 </tr>
               </thead>
               <tbody>
-                {shown.map((run) => (
-                  <tr key={run.id}>
-                    <td data-label="Helper">
-                      <RunName task={run.task} />
-                    </td>
+                {rows.map((row) => (
+                  <tr key={row.when}>
+                    <td data-label="When">{row.when}</td>
                     <td className="num" data-label="Tokens">
-                      <TokenCell n={run.tokens} isTrigger />
+                      <TokenCell n={tokens} />
                     </td>
-                    <td data-label="Cache">{run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : 'Cold'}</td>
+                    <td className="num" data-label="Cost">
+                      <CostCell tokens={tokens} cost={row.cost} />
+                    </td>
                   </tr>
                 ))}
+                {says && (
+                  <tr>
+                    <td className="warn" colSpan={3}>
+                      {says}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
-          )}
-        </Capped>
-      )}
-      {misses && <small>Claude Code counts {misses}.</small>}
-    </>
-  );
-
-  return isAccessible ? (
-    <div className="details">{tables}</div>
-  ) : (
-    <details>
-      <summary>Cost breakdown</summary>
-      <div className="details">{tables}</div>
+          </div>
+        )}
+        {runs.length > 0 && (
+          <Capped items={runs} cap={HELPERS_SHOWN}>
+            {(shown) => (
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Helper</th>
+                      <th className="num">Tokens</th>
+                      <th>Cache</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((run) => (
+                      <tr key={run.id}>
+                        <td data-label="Helper">
+                          <RunName task={run.task} />
+                        </td>
+                        <td className="num" data-label="Tokens">
+                          <TokenCell n={run.tokens} isTrigger />
+                        </td>
+                        <td data-label="Cache">{run.expiresAt > now ? `${formatCountdown(run.expiresAt - now)} left` : 'Cold'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Capped>
+        )}
+        {misses && <small>Claude Code counts {misses}.</small>}
+      </div>
     </details>
   );
 }
