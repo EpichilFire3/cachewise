@@ -16,11 +16,11 @@ function NotInLogs({ post, receipt }: { post: string; receipt: Receipt<string> |
   );
 }
 
-/** A step's version badge and the status that follows the live state, so it changes with no reload when the first report arrives. */
-function StepStatus({ version, demo, at }: { version: string; demo?: true; at: number | null }) {
+/** A step's version badge, shown only where a minimum version is known, and the status that follows the live state, so it changes with no reload when the first report arrives. */
+function StepStatus({ version, demo, at }: { version?: string; demo?: true; at: number | null }) {
   return (
     <p className="setting-control" role="status">
-      <span className="badge">Requires Claude Code {version}+</span>
+      {version && <span className="badge">Requires Claude Code {version}+</span>}
       <ConnectionChip demo={demo} at={at} />
     </p>
   );
@@ -42,7 +42,7 @@ function Steps({ live }: { live: LiveResponse }) {
         <p>
           A hook tells cachewise when a turn ends. Merge it with your hooks, then turn on &quot;Instant updates&quot; and &quot;Warn me before the cache goes cold&quot; in <a href={routeFragment({ name: 'settings' })}>Settings</a>.
         </p>
-        <StepStatus version="2.1.84" demo={demo} at={receipts.firstHookAt} />
+        <StepStatus demo={demo} at={receipts.firstHookAt} />
         <CodeBlock
           label="hook snippet"
           file={SETTINGS_PATH}

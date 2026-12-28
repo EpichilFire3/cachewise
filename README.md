@@ -111,7 +111,7 @@ cachewise reads the Claude Code log folder and writes its own files in its own h
 
 ### Paste the hook snippet
 
-"Connect Claude Code" (`#/setup`) shows the hook snippet with two tabs, "macOS / Linux" (also WSL and Git Bash) and "Windows" (PowerShell). Press Copy on the tab for where Claude Code runs and paste its `hooks` entries into Claude Code's settings file (`~/.claude/settings.json`, or `%USERPROFILE%\.claude\settings.json` on Windows), merging them with any `hooks` you already have. cachewise never writes that file. Each snippet sends the session id and nothing else of the hook payload to 127.0.0.1 and your port. The Windows PowerShell snippet's hook entry sets its shell to PowerShell, so it needs no Git Bash. The hook step needs Claude Code 2.1.84 or later. Settings offers the Windows notification channel only where `powershell.exe` can be found: on native Windows, and under WSL.
+"Connect Claude Code" (`#/setup`) shows the hook snippet with two tabs, "macOS / Linux" (also WSL and Git Bash) and "Windows" (PowerShell). Press Copy on the tab for where Claude Code runs and paste its `hooks` entries into Claude Code's settings file (`~/.claude/settings.json`, or `%USERPROFILE%\.claude\settings.json` on Windows), merging them with any `hooks` you already have. cachewise never writes that file. Each snippet sends the session id and nothing else of the hook payload to 127.0.0.1 and your port. The Windows PowerShell snippet's hook entry sets its shell to PowerShell, so it needs no Git Bash. Settings offers the Windows notification channel only where `powershell.exe` can be found: on native Windows, and under WSL.
 
 #### Paste the status line snippet
 
