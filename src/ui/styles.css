@@ -252,7 +252,7 @@ small.hold { display: grid; }
 .mock-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .mock { position: relative; padding: var(--space-1) var(--space); border: 1px solid var(--muted); border-radius: var(--radius); font-size: var(--text-small); }
 .mock.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.mock.pressed { background: var(--line); }
+.mock.pressed { background: var(--line); color: var(--fg); }
 .mock-pointer { position: absolute; z-index: 1; inset-block-start: 50%; inset-inline-start: 50%; inline-size: 1.5rem; block-size: 1.5rem; fill: var(--fg); stroke: var(--panel); stroke-width: var(--stroke); translate: calc(var(--away, 0) * 2rem) calc(var(--away, 0) * -6rem); }
 .mock-caches li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space); }
 .mock-caches .mock-bar { grid-column: 1 / -1; }
