@@ -145,7 +145,7 @@ export function Replay() {
   const { replay } = data;
   const actual = replay.policies.find((p) => p.id === 'actual');
   const { options, winner, pingSaved } = compareOptions(replay);
-  const { priced: pricedCount, unpriced } = replay.noCaching.inputs;
+  const { priced: pricedCount, unpriced } = replay.requests;
   const isPriced = pricedCount > 0;
   const comparison = (
     <>

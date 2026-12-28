@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function replayOf(sessions: SessionView[], found = true): ReplayResponse {
-  return { logDir: '/logs/checked-here', found, replay: replayHistory(sessions, PRICES), hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
+  return { logDir: '/logs/checked-here', found, replay: replayHistory(sessions, PRICES) };
 }
 
 /** One priced request that wrote a 100,000-token prefix to the 1-hour cache. */

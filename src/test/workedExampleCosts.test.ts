@@ -42,7 +42,6 @@ function replayOf(sessions: SessionView[]): [QueryKey, unknown][] {
     logDir: '/logs',
     found: sessions.length > 0,
     replay: replayHistory(sessions, UNVERIFIED),
-    hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } },
   };
   return [[['replay'], response]];
 }

@@ -64,7 +64,6 @@ export async function screenData(): Promise<[QueryKey, unknown][]> {
     logDir: '/logs',
     found: true,
     replay: replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 12 * MIN, { read: PREFIX })])], PRICES),
-    hook: HOOK,
   };
   const detail: SessionDetailResponse = { ...view, notifies: [] };
   return [

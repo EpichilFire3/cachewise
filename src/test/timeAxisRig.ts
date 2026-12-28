@@ -1,7 +1,6 @@
 import type { Break } from '../core/breaks';
 import type { ReplayResult } from '../core/replay';
 import { UNDER_LABEL } from '../ui/lib/timeAxis';
-import { T0 } from './jsonl';
 import { MIN } from './replayFixtures';
 import { attrOf, bothSheets, compoundCovers, declared, elementAt, elementWithValues, openAncestors, resolve, rootVars, unconditional, type El } from './theme';
 
@@ -9,9 +8,9 @@ import { attrOf, bothSheets, compoundCovers, declared, elementAt, elementWithVal
 // with data-tip, what ChartTips spreads onto each mark. Positions are shares of the chart's width, so they are read
 // as the percentages the drawing is given.
 
-/** A break of so many minutes that ended at 20:00 UTC, or that many minutes after it when `endsAfter`; a warm return that was not busy unless the patch says otherwise. */
-export function brk(minutes: number, patch: Partial<Break> = {}, endsAfter = false): Break {
-  return { end: T0 + 600 * MIN + (endsAfter ? minutes * MIN : 0), durationMs: minutes * MIN, busy: false, isColdReturn: false, tokens: 0, session: 'sess-1', ...patch };
+/** A break of so many minutes; a warm return unless the patch says otherwise. */
+export function brk(minutes: number, patch: Partial<Break> = {}): Break {
+  return { durationMs: minutes * MIN, isColdReturn: false, ...patch };
 }
 
 /** The result with as many breaks as it counts, 1, 2, 3 ... minutes long, so that its counts and its breaks agree. */

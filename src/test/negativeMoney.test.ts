@@ -30,7 +30,7 @@ describe('shortDifference', () => {
   ];
 
   it.each(rows)('writes $name', ({ cost, text }) => {
-    expect(shortDifference({ tokens: 100_000, cost })).toBe(text);
+    expect(shortDifference({ cost })).toBe(text);
   });
 });
 

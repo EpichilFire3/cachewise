@@ -116,7 +116,6 @@ describe('replayHistory with a built-in model id', () => {
     const totals = {
       policies: result.policies.map((p) => p.total),
       settings: result.settings.map((s) => s.total),
-      noCaching: result.noCaching.total,
     };
     expect(numbersWhere(totals, notFinite)).toEqual([]);
   });

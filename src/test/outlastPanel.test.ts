@@ -26,8 +26,8 @@ const HEADING = 'how long are your breaks?';
 
 /** Three warm breaks and two cold ones of one length, so one bar holds them all; replay()'s own history has no break. */
 const fiveBreaks = (): ReplayResult => {
-  const cold = { isColdReturn: true, tokens: 40_000 };
-  return { ...replay(), breaks: [brk(10), brk(10), brk(10, { busy: true }), brk(10, cold), brk(10, cold)], counts: { breaks: 5, sessions: 1 } };
+  const cold = { isColdReturn: true };
+  return { ...replay(), breaks: [brk(10), brk(10), brk(10),brk(10, cold), brk(10, cold)], counts: { breaks: 5, sessions: 1 } };
 };
 
 describe('the breaks panel', () => {

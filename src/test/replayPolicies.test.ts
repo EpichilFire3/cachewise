@@ -30,16 +30,9 @@ describe('replayHistory policies', () => {
     });
   });
 
-  // Prompt tokens: (1,000 + 100,000) + (100,000 + 10,000) = 211,000 at 1 per million = 0.211.
   // Actual: 1,000 + 100,000 x 2 + 100,000 x 0.1 + 10,000 x 1.25 = 223,500 -> 0.2235.
   const mixed = (): SessionView =>
     session([req('msg_1', T0, { input: 1_000, write1h: 100_000 }), req('msg_2', T0 + 1 * MIN, { read: 100_000, write5m: 10_000 })]);
-
-  it('prices no caching as every prompt token at the base input price', () => {
-    const result = replayHistory([mixed()], PRICES);
-
-    expect(result.noCaching.total.point).toBeCloseTo(0.211, 9);
-  });
 
   it('prices actual with its uncached input and its two kinds of write', () => {
     const result = replayHistory([mixed()], PRICES);

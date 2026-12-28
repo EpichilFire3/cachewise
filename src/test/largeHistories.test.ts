@@ -8,7 +8,7 @@ import { PARSER_VERSION, type ParsedFile, type RawRequest } from '../core/transc
 import type { ReplayResponse } from '../server/app';
 import { BreakBars } from '../ui/components/BreakBars';
 import { LineChart } from '../ui/components/LineChart';
-import { assistant, HOUR, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
+import { assistant, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN, policy, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 
 afterEach(removeTempDirs);
@@ -28,7 +28,6 @@ const SCALE_MS = 60_000;
 // all 5-minute: cold 1,000 x 1.25 / 1e6 = 0.00125, then every 1-minute gap warm, reading the
 // smaller prefix 1,000 and writing 0: 0.00125 + 5.9999 = 6.00115. Fixed pings and smart keep-warm
 // run on the 5-minute window and no gap passes 5 minutes, so no ping: 6.00115 each.
-// No caching: 60,000 x 1,000 prompt tokens at 1 per million = 60.
 const REQUESTS = 60_000;
 const TOKENS = 1_000;
 
@@ -76,22 +75,18 @@ function manyRequests(): SessionView {
 
 describe('replayHistory on a large history', () => {
   it(
-    'returns every policy total and the no-caching total for a replay of 300,000 charges',
+    'returns every policy total for a replay of 300,000 charges',
     () => {
       const view = manyRequests();
 
       const result = replayHistory([view], PRICES);
 
-      expect({
-        ...Object.fromEntries(result.policies.map((p) => [p.id, p.total.point])),
-        noCaching: result.noCaching.total.point,
-      }).toEqual({
+      expect(Object.fromEntries(result.policies.map((p) => [p.id, p.total.point]))).toEqual({
         actual: expect.closeTo(6.0019, 6),
         all5m: expect.closeTo(6.00115, 6),
         all1h: expect.closeTo(6.0019, 6),
         fixedPings: expect.closeTo(6.00115, 6),
         smartKeepWarm: expect.closeTo(6.00115, 6),
-        noCaching: expect.closeTo(60, 6),
       });
     },
     SCALE_MS,
@@ -147,18 +142,13 @@ describe('GET /api/replay on a large log folder', () => {
   );
 });
 
-// Ruling 6: 300,000 breaks of 1 to 480 minutes, every other one busy and every third one a cold return, all inside the
-// 8 hours of the time axis.
+// Ruling 6: 300,000 breaks of 1 to 480 minutes, every third one a cold return, all inside the 8 hours of the time axis.
 const BREAKS = 300_000;
 
 function largeBreaks(): Break[] {
   return Array.from({ length: BREAKS }, (_, k) => ({
-    end: T0 + (k + 1) * 9 * HOUR,
     durationMs: ((k % 480) + 1) * MIN,
-    busy: k % 2 === 1,
     isColdReturn: k % 3 === 0,
-    tokens: k % 3 === 0 ? PREFIX : 0,
-    session: 'sess-large',
   }));
 }
 

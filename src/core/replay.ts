@@ -56,8 +56,8 @@ export interface ReplayResult {
   policies: PolicyResult[];
   /** The two settings, each priced on its own. */
   settings: SettingResult[];
-  /** Every prompt token priced as uncached input: not a policy. It says how many requests have a price. */
-  noCaching: { total: Money; inputs: CostInputs };
+  /** How many of the history's requests have a price and how many have none. */
+  requests: Pick<CostInputs, 'priced' | 'unpriced'>;
   /** The request at the median prefix, whose cost of one return What-if prices; null: no priced request in the history. */
   median: MedianPrefix | null;
   /** Every break of the loaded history, busy ones included: what the histogram counts. */
@@ -251,11 +251,6 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
     bills[id] = [];
     pings[id] = lines.reduce((sum, line) => sum + replayLine(line, spec, prices, bills[id]), 0);
   }
-  const noCachingBill = requests.map((r) => {
-    const t = r.tokens;
-    return charge(r.ts, r.model, { input: t.input + prefixOf(t), read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: t.output }, '5m', prices);
-  });
-
   const priced = lines.flatMap((line) => line.requests.filter((r) => r.cost).map((request) => ({ prefix: prefixOf(request.tokens), model: request.model, request, line })));
   const median = medianOf(priced, prices);
   const middle = pickMedian(priced);
@@ -268,10 +263,11 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
     });
     return { ...row, minVersion: SETTING_MIN_VERSION, total: sumCost(charges), inputs: costInputs(charges, prices) };
   });
+  const { priced: pricedRequests, unpriced } = costInputs(bills.actual, prices);
   return {
     settings,
     policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
-    noCaching: { total: sumCost(noCachingBill), inputs: costInputs(noCachingBill, prices) },
+    requests: { priced: pricedRequests, unpriced },
     median,
     breaks,
     counts: { breaks: breaks.length, sessions: sessions.length },

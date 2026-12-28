@@ -6,7 +6,6 @@ import { assistant, compaction, getJson, HOUR, humanPrompt, jsonl, loadFixture, 
 import { MIN, REPLAY_MODEL, req, session } from './replayFixtures';
 import { SWITCHED_MODEL } from './rewriteTotalsFixtures';
 import { brk } from './timeAxisRig';
-import { customTitle } from './titles';
 
 // Spec e4-replay-and-session-pages Behaviour 16 and Failure 46: a cold return is a break "whose next request in that
 // session is a rewrite caused by expiry". A break runs from the reply that ended
@@ -19,21 +18,19 @@ const CACHED = 40_000;
 
 const start = (): string => req('msg_1', T0, { write5m: CACHED }, 'end_turn');
 
-const returnsOf = (view: SessionView) => breaksOf([view]).map(({ durationMs, isColdReturn, tokens }) => ({ minutes: durationMs / MIN, isColdReturn, tokens }));
+const returnsOf = (view: SessionView) => breaksOf([view]).map(({ durationMs, isColdReturn }) => ({ minutes: durationMs / MIN, isColdReturn }));
 
 describe('a break', () => {
-  const cold: { what: string; lines: string[]; minutes: number; tokens: number }[] = [
+  const cold: { what: string; lines: string[]; minutes: number }[] = [
     {
       what: 'when the next request writes again 30,000 tokens that timed out',
       lines: [start(), humanPrompt(T0 + 7 * MIN), req('msg_2', T0 + 7 * MIN + SEC, { read: 10_000, write5m: 30_000 })],
       minutes: 7,
-      tokens: 30_000,
     },
     {
       what: 'when the next request comes at the very end of the break',
       lines: [start(), humanPrompt(T0 + 7 * MIN), req('msg_2', T0 + 7 * MIN, { write5m: CACHED })],
       minutes: 7,
-      tokens: CACHED,
     },
     {
       what: 'when a wakeup kept the cache warm only part of the way',
@@ -45,18 +42,16 @@ describe('a break', () => {
         req('msg_3', T0 + 20 * MIN + SEC, { write5m: CACHED }),
       ],
       minutes: 20,
-      tokens: CACHED,
     },
     {
       what: 'when it outlasted the 1-hour window it was written on',
       lines: [req('msg_1', T0, { write1h: CACHED }, 'end_turn'), humanPrompt(T0 + 61 * MIN), req('msg_2', T0 + 61 * MIN + SEC, { write1h: CACHED })],
       minutes: 61,
-      tokens: CACHED,
     },
   ];
 
-  it.each(cold)('is a cold return $what', ({ lines, minutes, tokens }) => {
-    expect(returnsOf(session(lines))).toEqual([{ minutes, isColdReturn: true, tokens }]);
+  it.each(cold)('is a cold return $what', ({ lines, minutes }) => {
+    expect(returnsOf(session(lines))).toEqual([{ minutes, isColdReturn: true }]);
   });
 
   const warm: { what: string; lines: string[]; minutes: number }[] = [
@@ -101,11 +96,11 @@ describe('a break', () => {
   ];
 
   it.each(warm)('is not a cold return $what', ({ lines, minutes }) => {
-    expect(returnsOf(session(lines))).toEqual([{ minutes, isColdReturn: false, tokens: 0 }]);
+    expect(returnsOf(session(lines))).toEqual([{ minutes, isColdReturn: false }]);
   });
 
-  // The background task has no notification, so it still runs at the end of the log and the break is busy.
-  it('is busy and a cold return when a task ran through it and the cache timed out', () => {
+  // The background task has no notification, so it still runs at the end of the log and the away gap is a busy one.
+  it('is a cold return when a task ran through it and the cache timed out', () => {
     const view = session([
       assistant({
         id: 'msg_bg',
@@ -120,7 +115,7 @@ describe('a break', () => {
       req('msg_2', T0 + 10 * MIN + SEC, { write5m: 41_000 }),
     ]);
 
-    expect(breaksOf([view]).map(({ busy, isColdReturn, tokens }) => ({ busy, isColdReturn, tokens }))).toEqual([{ busy: true, isColdReturn: true, tokens: 41_000 }]);
+    expect(returnsOf(view)).toEqual([{ minutes: 10, isColdReturn: true }]);
   });
 });
 
@@ -151,9 +146,9 @@ describe('lengthBins', () => {
     expect(holding.map((bin) => ({ inside: bin.fromMin < minutes && minutes <= last(bin.toMin), warm: bin.warm, cold: bin.cold }))).toEqual([{ inside: true, warm: 1, cold: 0 }]);
   });
 
-  it('splits a bar into warm and cold returns, busy ones included', () => {
-    const cold = { isColdReturn: true, tokens: 5_000 };
-    const holding = lengthBins([brk(10), brk(10, { busy: true }), brk(10, cold), brk(10, { busy: true, ...cold }), brk(10, cold)]).filter((bin) => bin.warm + bin.cold > 0);
+  it('splits a bar into warm and cold returns', () => {
+    const cold = { isColdReturn: true };
+    const holding = lengthBins([brk(10), brk(10), brk(10, cold), brk(10, cold), brk(10, cold)]).filter((bin) => bin.warm + bin.cold > 0);
 
     expect(holding.map(({ warm, cold: colds }) => ({ warm, cold: colds }))).toEqual([{ warm: 2, cold: 3 }]);
   });
@@ -169,13 +164,11 @@ describe('lengthBins', () => {
   });
 });
 
-// Technical constraints: "The replay answer adds, per break: length, end, busy, cold return, tokens re-read and
-// session name. Rules out: sending prompts or any other transcript text."
+// Spec Behaviour 59: the histogram needs each break's length and whether its return was cold.
 describe('GET /api/replay', () => {
-  it('carries each break with its length, end, session name and tokens re-read', async () => {
+  it('carries each break with its length and whether it was a cold return', async () => {
     const loaded = await loadFixture({
       'proj-a/sess-1.jsonl': jsonl(
-        customTitle('Cold study qx', 'sess-1'),
         assistant({ id: 'msg_1', at: T0, stop: 'end_turn', usage: { write5m: 38_355 } }),
         humanPrompt(T0 + HOUR),
         assistant({ id: 'msg_2', at: T0 + HOUR + MIN, usage: { write5m: 38_355 } }),
@@ -184,6 +177,6 @@ describe('GET /api/replay', () => {
 
     const body = await getJson<ReplayResponse>(loaded.app, '/api/replay');
 
-    expect(body.replay.breaks).toEqual([{ durationMs: HOUR, end: T0 + HOUR, busy: false, isColdReturn: true, tokens: 38_355, session: 'Cold study qx' }]);
+    expect(body.replay.breaks).toEqual([{ durationMs: HOUR, isColdReturn: true }]);
   });
 });

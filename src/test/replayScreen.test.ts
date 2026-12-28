@@ -1,7 +1,5 @@
 import { createElement, type ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LineChart } from '../ui/components/LineChart';
 import { inMode, unshown, workingsIn } from './chartTipsRig';
 import { restoreStorage } from './displayModeRig';
 
@@ -33,12 +31,5 @@ describe('Chart primitives markup', () => {
     const chart = async (): Promise<ReactElement> => createElement((await import('../ui/components/LineChart')).LineChart, { title: 'Line', series, formatX, formatY });
 
     expect(await inMode('regular', chart, async (page) => unshown(await workingsIn(page.root), ['POINT-TIP-A', 'POINT-TIP-B']))).toEqual([]);
-  });
-
-  it('draws something more when the zero line is asked for', () => {
-    const without = renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY, zeroLine: false }));
-    const withZero = renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY, zeroLine: true }));
-
-    expect(withZero).not.toBe(without);
   });
 });

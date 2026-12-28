@@ -218,7 +218,6 @@ describe('on a screen', () => {
       logDir: '/logs/checked-here',
       found: true,
       replay: replayHistory([session([req('msg_1', T0, { write5m: 84_321 })])], PRICES),
-      hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } },
     };
     const data: [QueryKey, unknown][] = [[['replay'], response]];
     const howItWorks = async (): Promise<ReactElement> => createElement((await import('../ui/screens/HowItWorks')).HowItWorks);

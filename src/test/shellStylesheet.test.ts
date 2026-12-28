@@ -170,7 +170,7 @@ describe('shell stylesheet', () => {
     const formatY = (y: number) => `${y} usd`;
     const chart = new Set([
       ...classNames(renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }))),
-      ...classNames(renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY, zeroLine: true }))),
+      ...classNames(renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY }))),
     ]);
 
     expect(selectorClasses(shellCss).filter((c) => chart.has(c))).toEqual([]);

@@ -52,7 +52,6 @@ const guideReplay = (): ReplayResponse => ({
   logDir: '/logs/checked-here',
   found: true,
   replay: replayHistory([session([req('msg_1', T0, { write1h: 100_000 })])], PRICES),
-  hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } },
 });
 
 const occurrences = (text: string, part: string): number => text.split(part.toLowerCase()).length - 1;

@@ -109,24 +109,20 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(minutes / 60)} h${minutes % 60 > 0 ? ` ${minutes % 60} min` : ''}`;
 }
 
-/** The tokens a request or ping wrote to the cache, among the ones its dollars price (Behaviour 18). */
-export const writtenTokens = ({ pricedTokens: t }: CostInputs): number => t.write5m + t.write1h + t.writeUnsplit;
-
-/** A total with the requests and pings it sums, which the difference between two of them is read from. */
+/** A total with the requests and pings it sums. */
 export interface Priced {
   total: Money;
   inputs: CostInputs;
 }
 
-/** What a choice wrote and cost against what was paid: the tokens written less actual's, and each end of the dollar range less the same end of actual's. */
+/** What a choice cost against what was paid: each end of the dollar range less the same end of actual's. */
 export interface Difference {
-  tokens: number;
   cost: Money;
 }
 
-export function difference(row: Priced, actual: Priced | undefined): Difference {
+export function difference(row: Pick<Priced, 'total'>, actual: Pick<Priced, 'total'> | undefined): Difference {
   const [a, b] = [row.total, actual?.total ?? NO_MONEY];
-  return { tokens: writtenTokens(row.inputs) - (actual ? writtenTokens(actual.inputs) : 0), cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
+  return { cost: { point: a.point - b.point, low: a.low - b.low, high: a.high - b.high } };
 }
 
 /** The difference as a cell or a bar reads it: the point dollars, signed. */

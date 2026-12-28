@@ -15,7 +15,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const COLD: Partial<Break> = { isColdReturn: true, tokens: 40_000 };
+const COLD: Partial<Break> = { isColdReturn: true };
 
 const many = (count: number, minutes: number, patch: Partial<Break> = {}): Break[] => Array.from({ length: count }, () => brk(minutes, patch));
 

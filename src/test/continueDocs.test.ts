@@ -98,7 +98,6 @@ describe('the Guide', () => {
       logDir: '/logs',
       found: true,
       replay: replayHistory([session([req('msg_1', T0, { write1h: PREFIX })])], PRICES),
-      hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } },
     };
     return textIn(renderSeeded([[['replay'], replay]], createElement(Guide, {}), NOW));
   }

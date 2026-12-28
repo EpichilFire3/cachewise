@@ -150,7 +150,7 @@ describe('replayHistory token totals', () => {
 describe('Replay screen tokens', () => {
   // Spec Behaviour 56: the table holds the options a person can turn on, so the pings' 400,020 is not on the screen.
   it("shows an option's token total and not the fixed pings'", () => {
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay: twelveMinuteGap(), hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay: twelveMinuteGap() };
 
     const markup = renderSeeded([[['replay'], response]], createElement(Replay), SCREEN_NOW);
 
