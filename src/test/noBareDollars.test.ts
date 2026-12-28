@@ -161,7 +161,8 @@ describe('the demo scan', () => {
   it.each(MODES)('reads dollar figures on every screen with costs in $mode', ({ mode }) => {
     const priced = new Set(found[mode].filter(holdsDollars).map((piece) => piece.screen));
 
-    expect(['Live', 'Sessions', 'Session detail', 'Replay', 'Settings', 'Guide'].filter((name) => !priced.has(name))).toEqual([]);
+    // The Guide is scanned and has no cost of its own: none of its sections holds one (spec ui-declutter Behaviour 69).
+    expect(['Live', 'Sessions', 'Session detail', 'Replay', 'Settings'].filter((name) => !priced.has(name))).toEqual([]);
   });
 
   const kinds: { mode: Mode; kinds: Piece['kind'][] }[] = [

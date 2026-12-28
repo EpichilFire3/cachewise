@@ -1,97 +1,30 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Costliest, Week } from '../core/week';
-import { restoreStorage } from './displayModeRig';
-import { headings, type HomeOptions, type HomePage, LAST_WEEK, LOG_DIR, NEXT, openHome, sectionMarkup, SLIDER, weekOfHome } from './homeRig';
+import { beyondFigure } from './chartTipsRig';
+import { type ModePage, restoreStorage } from './displayModeRig';
+import { DEFINITION, headings, HOME_TITLE, type HomeOptions, LAST_WEEK, noLogsReplay, openHome, SECTIONS, sectionMarkup, WARM_OR_COLD, weekOfHome, WHY } from './homeRig';
 import { T0 } from './jsonl';
 import { MIN } from './replayFixtures';
 import { said, tips } from './statementText';
 
-// Spec e3-landing-and-setup Behaviour 5, 6 and 9 (Home's title, opening, order and links), 21 to 23 (the words
-// of the last 7 days) and Failure 37 to 40 (loading, failing, no logs, no price, no request). The setup section
-// and every link to it are the next ticket's. Home is mounted over a stand-in server (homeRig.ts). Text is
-// lower case and leaves popovers out (statementText.ts). TZ is pinned so a clock time reads the same anywhere.
+// Spec ui-declutter-and-cache-actions Behaviour 27 (Home's title, why and definition), 31 (the last 7 days as stat
+// tiles) and 32 (no "Where to go next"), and Failure 1 and 2 (no logs, loading, failing). The "Warm or cold" panel is in
+// workedExampleCosts.test.ts, what Home ends with in setupSection.test.ts. Home is mounted over a stand-in server
+// (homeRig.ts). Text is lower case and leaves popovers out (statementText.ts).
 
-const open: HomePage[] = [];
+const open: ModePage[] = [];
 
-async function home(options: HomeOptions = {}): Promise<HomePage> {
-  const opened = await openHome(options);
-  open.push(opened);
-  return opened;
+async function home(options: HomeOptions = {}): Promise<ModePage> {
+  const page = await openHome(options);
+  open.push(page);
+  return page;
 }
-
-beforeEach(() => {
-  vi.stubEnv('TZ', 'UTC');
-});
 
 afterEach(async () => {
-  for (const { page } of open.splice(0)) await page.unmount();
+  for (const page of open.splice(0)) await page.unmount();
   restoreStorage();
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
   vi.useRealTimers();
-});
-
-
-const OPENING =
-  'claude code keeps what it has read of your conversation in a cache for 5 minutes, or for an hour in some sessions. ' +
-  'come back later than that and it has to read the whole conversation from scratch. ' +
-  'cachewise shows the clock, what coming back will cost, and what to do before you walk away.';
-
-const lastWeek = ({ page }: HomePage): string => said(sectionMarkup(page.markup(), LAST_WEEK));
-
-/** Every link with its text, its address and the words between it and the next link. */
-function links(markup: string): { text: string; href: string; after: string }[] {
-  return [...markup.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => {
-    const rest = markup.slice((m.index ?? 0) + m[0].length);
-    const next = rest.search(/<a\b/);
-    return { text: said(m[2] ?? ''), href: m[1] ?? '', after: said(next < 0 ? rest : rest.slice(0, next)) };
-  });
-}
-
-const NEXT_LINKS = [
-  { text: 'is a session warm now', href: '#/live' },
-  { text: 'what would have been cheaper', href: '#/replay' },
-  { text: 'where this is going', href: '#/concept' },
-];
-
-/** The parts that wait for nothing. */
-function fixedParts(markup: string): { title: boolean; opening: boolean; links: string[] } {
-  const shown = links(sectionMarkup(markup, NEXT));
-  return {
-    title: headings(markup).some((h) => h.level === 'h1' && h.text === 'cachewise'),
-    opening: said(markup).includes(OPENING),
-    links: NEXT_LINKS.map(({ text }) => shown.find((link) => link.text.includes(text))?.href ?? 'none'),
-  };
-}
-
-const ALL_FIXED = { title: true, opening: true, links: ['#/live', '#/replay', '#/concept'] };
-
-describe('Home', () => {
-  it('names the product in its only h1', async () => {
-    const { page } = await home();
-
-    expect(headings(page.markup()).filter((h) => h.level === 'h1').map((h) => h.text)).toEqual(['cachewise']);
-  });
-
-  it('opens with the sentences of the spec', async () => {
-    const { page } = await home();
-
-    expect(said(page.markup())).toContain(OPENING);
-  });
-
-  it('holds its sections in order', async () => {
-    const { page } = await home();
-    const shown = headings(page.markup()).map((h) => h.text);
-
-    expect(shown.filter((text) => ['cachewise', SLIDER, LAST_WEEK, NEXT].includes(text))).toEqual(['cachewise', SLIDER, LAST_WEEK, NEXT]);
-  });
-
-  it.each(NEXT_LINKS)('ends with a link "$text" to $href and a clause after it', async ({ text, href }) => {
-    const { page } = await home();
-    const shown = links(sectionMarkup(page.markup(), NEXT));
-
-    expect(shown.find((link) => link.text.includes(text))).toMatchObject({ href, after: expect.stringMatching(/[a-z]+ [a-z]+/) });
-  });
 });
 
 const COSTLIEST: Costliest = {
@@ -105,127 +38,187 @@ const COSTLIEST: Costliest = {
   extra: { point: 1.1, low: 1, high: 1.25 },
 };
 
-/** Three cold returns of seven. The extra cost is between a dollar and $10, so it has two decimals. */
-const SOME_COLD: Partial<Week> = { returns: 7, cold: 3, tokens: 250_000, pricedTokens: 250_000, extra: { point: 1.5, low: 1.2, high: 1.88 }, costliest: COSTLIEST };
+/** Three late returns of seven. The extra cost is between a dollar and $10, so it has two decimals. */
+const SOME_LATE: Partial<Week> = { returns: 7, cold: 3, tokens: 250_000, pricedTokens: 250_000, extra: { point: 1.5, low: 1.2, high: 1.88 }, costliest: COSTLIEST };
+
+const NO_RETURNS = 'no returns in the last 7 days.';
+const ALL_IN_TIME = 'none came back late.';
+
+const lastWeek = (page: ModePage): string => said(sectionMarkup(page.markup(), LAST_WEEK));
+
+/** Every link with its text and its address. */
+const links = (markup: string): { text: string; href: string }[] =>
+  [...markup.matchAll(/<a\b[^>]*\shref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({ text: said(m[2] ?? ''), href: m[1] ?? '' }));
+
+const sessionLinks = (page: ModePage): { text: string; href: string }[] => links(page.markup()).filter(({ href }) => href.startsWith('#/sessions/'));
+
+/** The parts that wait for nothing. */
+function fixedParts(markup: string): { title: boolean; why: boolean; definition: boolean } {
+  const text = said(markup);
+  return { title: headings(markup).some((h) => h.level === 'h1' && h.text === HOME_TITLE), why: text.includes(WHY), definition: text.includes(DEFINITION) };
+}
+
+const ALL_FIXED = { title: true, why: true, definition: true };
+
+/** Behaviour 28's two arrow labels, which the diagram alone holds. */
+const isDiagramDrawn = (markup: string): boolean =>
+  ['warm: only what is new is read', 'cold: the whole conversation is read again'].every((label) => said(markup).includes(label));
+
+describe('Home', () => {
+  it('has its title as its only h1', async () => {
+    const page = await home();
+
+    expect(headings(page.markup()).filter((h) => h.level === 'h1').map((h) => h.text)).toEqual([HOME_TITLE]);
+  });
+
+  it('says why and then what a cache is, in the words of the spec', async () => {
+    const text = said((await home()).markup());
+
+    expect({ why: text.includes(WHY), definitionAfter: text.indexOf(DEFINITION) > text.indexOf(WHY) }).toEqual({ why: true, definitionAfter: true });
+  });
+
+  it('holds its sections in order', async () => {
+    const page = await home({ week: weekOfHome(SOME_LATE) });
+
+    expect(headings(page.markup()).map((h) => h.text).filter((text) => SECTIONS.includes(text))).toEqual([HOME_TITLE, WARM_OR_COLD, LAST_WEEK]);
+  });
+
+  // Behaviour 32: "Home has no "Where to go next" panel".
+  it('has no Where to go next', async () => {
+    expect(said((await home()).markup())).not.toContain('where to go next');
+  });
+
+  // Behaviour 1: the words no screen uses.
+  it('uses none of the retired words', async () => {
+    const text = said((await home({ week: weekOfHome(SOME_LATE) })).markup());
+
+    expect(
+      text.match(/\b(?:rewrit\w*|prefix\w*|wake costs?|exposure|hosted session|stale shelf|away gaps?|near miss(?:es)?|ceiling|not saved|read from scratch|polic(?:y|ies)|ties?|verdicts?)\b/g) ?? [],
+    ).toEqual([]);
+  });
+});
 
 describe('Your last 7 days', () => {
   const rows: { what: string; week: Partial<Week>; text: string }[] = [
-    { what: 'some cold returns', week: SOME_COLD, text: '3 of the 7 times you came back, the cache had gone cold.' },
-    { what: 'one return, cold', week: { ...SOME_COLD, returns: 1, cold: 1 }, text: 'the one time you came back, the cache had gone cold.' },
-    { what: 'returns and none cold', week: { returns: 4 }, text: 'all 4 times you came back, the cache was still warm.' },
-    { what: 'one return, not cold', week: { returns: 1 }, text: 'the one time you came back, the cache was still warm.' },
-    { what: 'sessions and no return', week: {}, text: 'you did not come back to a waiting session in the last 7 days.' },
-    { what: 'no session', week: { sessions: 0 }, text: 'no claude code sessions in the last 7 days.' },
+    { what: 'some late returns', week: SOME_LATE, text: '3 of 7' },
+    { what: 'one return, late', week: { ...SOME_LATE, returns: 1, cold: 1 }, text: '1 of 1' },
+    { what: 'returns that were all in time', week: { returns: 4 }, text: '0 of 4' },
+    { what: 'one return, in time', week: { returns: 1 }, text: '0 of 1' },
   ];
 
   it.each(rows)('reads "$text" given $what', async ({ week, text }) => {
     expect(lastWeek(await home({ week: weekOfHome(week) }))).toContain(text);
   });
 
-  it('names the folder checked given no logs', async () => {
-    const text = lastWeek(await home({ week: weekOfHome({ sessions: 0 }, false) }));
+  it('reads 15 of 449 and 1.8M given 15 late returns of 449 that re-read 1,823,292 tokens', async () => {
+    const text = lastWeek(await home({ week: weekOfHome({ ...SOME_LATE, returns: 449, cold: 15, tokens: 1_823_292, pricedTokens: 1_823_292 }) }));
 
-    expect({ message: /\bno logs\b/.test(text), folder: text.includes(LOG_DIR) }).toEqual({ message: true, folder: true });
+    expect(['15 of 449', '1.8m'].filter((figure) => !text.includes(figure))).toEqual([]);
   });
 
-  it('states the tokens read from scratch and their extra cost', async () => {
-    const opened = await home({ week: weekOfHome(SOME_COLD) });
-    const text = lastWeek(opened);
+  // "With returns that were all in time ... the one line "None came back late." replaces the other three tiles."
+  it('replaces the other three tiles with one line when all returns were in time', async () => {
+    const page = await home({ week: weekOfHome({ returns: 4 }) });
+    const text = lastWeek(page);
 
-    // Spec ui-declutter-and-cache-actions Behaviour 2, 3 and 8: the point, rounded, and the prices named once on the screen.
-    expect({
-      statement: text.includes('250k tokens (~$1.50 more)'),
-      scratch: text.includes('from scratch'),
-      prices: said(opened.page.markup()).split('at api prices').length - 1,
-    }).toEqual({ statement: true, scratch: true, prices: 1 });
+    expect({ line: text.includes(ALL_IN_TIME), cost: text.includes('$'), sessions: sessionLinks(page) }).toEqual({ line: true, cost: false, sessions: [] });
   });
 
-  it('says rewrite once', async () => {
-    const text = lastWeek(await home({ week: weekOfHome(SOME_COLD) }));
+  const without: { what: string; week: Partial<Week> }[] = [
+    { what: 'sessions and no return', week: {} },
+    { what: 'no session', week: { sessions: 0 } },
+  ];
 
-    expect(text.match(/\brewrites?\b/g)).toHaveLength(1);
+  it.each(without)('is one line given $what', async ({ week }) => {
+    const text = said((await home({ week: weekOfHome(week) })).markup());
+
+    expect({ line: text.includes(NO_RETURNS), tiles: /\b\d+ of \d+\b/.test(text) }).toEqual({ line: true, tiles: false });
   });
 
-  // Spec ui-declutter-and-cache-actions Behaviour 6: the counts 3 and 7 are not rounded, so they have none.
-  it('gives each rounded figure, and nothing else, a tooltip with its exact count and range', async () => {
-    const { page } = await home({ week: weekOfHome(SOME_COLD) });
+  // Failure 1: "the last-7-days tiles are not drawn", and no "Your last 7 days".
+  it('is not drawn given no logs', async () => {
+    const text = said((await home({ replay: noLogsReplay(), week: weekOfHome({ sessions: 0 }, false) })).markup());
 
-    expect(tips(sectionMarkup(page.markup(), LAST_WEEK))).toEqual(['250,000 tokens. $1.20 to $1.88.', '120,000 tokens. $1.00 to $1.25.']);
+    expect({ home: text.includes(HOME_TITLE), week: text.includes(LAST_WEEK) }).toEqual({ home: true, week: false });
   });
 
-  it('links the costliest cold return to its session detail by its name', async () => {
-    const { page } = await home({ week: weekOfHome(SOME_COLD) });
+  it('states the tokens re-read and their extra cost', async () => {
+    const page = await home({ week: weekOfHome(SOME_LATE) });
+    const text = lastWeek(page);
 
-    expect(links(sectionMarkup(page.markup(), LAST_WEEK)).filter((link) => link.href.startsWith('#/sessions/'))).toMatchObject([
-      { href: '#/sessions/sess-dear', text: expect.stringContaining('alpha study') },
-    ]);
+    // Behaviour 8: the prices named once on the screen.
+    expect({ tokens: /\b250k\b/.test(text), cost: text.includes('~$1.50'), prices: said(page.markup()).split('at api prices').length - 1 }).toEqual({ tokens: true, cost: true, prices: 1 });
   });
 
-  it('names an untitled costliest session by its project', async () => {
-    const { page } = await home({ week: weekOfHome({ ...SOME_COLD, costliest: { ...COSTLIEST, title: null } }) });
+  // Behaviour 6: the counts 3 and 7 are not rounded, so they have none.
+  it('gives each rounded figure a tooltip with its exact count or range, and nothing else one', async () => {
+    const shown = tips(sectionMarkup((await home({ week: weekOfHome(SOME_LATE) })).markup(), LAST_WEEK));
 
-    expect(links(sectionMarkup(page.markup(), LAST_WEEK)).find((link) => link.href === '#/sessions/sess-dear')?.text).toContain('proj-qx7');
-  });
-
-  it('says when the person came back, after how long and at what cost', async () => {
-    const text = lastWeek(await home({ week: weekOfHome(SOME_COLD) }));
-
-    expect({ when: text.includes('09:41'), away: /\b45\s?m(?:in(?:ute)?s?)?\b/.test(text), cost: /\b120k tokens \(~\$1\.10\b/.test(text) }).toEqual({ when: true, away: true, cost: true });
-  });
-
-  it('links no session when no return was cold', async () => {
-    const { page } = await home({ week: weekOfHome({ returns: 4 }) });
-
-    expect(sectionMarkup(page.markup(), LAST_WEEK)).not.toContain('#/sessions/');
-  });
-
-  it('prices only the priced tokens and names the rest as having no price', async () => {
-    const text = lastWeek(await home({ week: weekOfHome({ ...SOME_COLD, tokens: 300_000, unpriced: 1 }) }));
-
-    expect({ priced: /\b250k tokens \(~\$1\.50 more\b/.test(text), rest: /\b50k tokens[^.]*\bno price\b/.test(text), mixed: /\b300k tokens \(~?\$/.test(text) }).toEqual({
-      priced: true,
-      rest: true,
-      mixed: false,
+    expect({ missing: ['250,000 tokens.', '$1.20 to $1.88.', '120,000 tokens.'].filter((exact) => !shown.some((tip) => tip.includes(exact))), beyond: beyondFigure(shown) }).toEqual({
+      missing: [],
+      beyond: [],
     });
   });
 
-  it('says there is no price when no cold return has one', async () => {
-    const week = weekOfHome({ ...SOME_COLD, pricedTokens: 0, extra: { point: 0, low: 0, high: 0 }, unpriced: 3, costliest: { ...COSTLIEST, extra: null } });
+  it('links the worst break to its session by its name', async () => {
+    expect(sessionLinks(await home({ week: weekOfHome(SOME_LATE) }))).toEqual([{ href: '#/sessions/sess-dear', text: expect.stringContaining('alpha study') }]);
+  });
+
+  it('names an untitled worst break by its project', async () => {
+    const page = await home({ week: weekOfHome({ ...SOME_LATE, costliest: { ...COSTLIEST, title: null } }) });
+
+    expect(sessionLinks(page)).toEqual([{ href: '#/sessions/sess-dear', text: expect.stringContaining('proj-qx7') }]);
+  });
+
+  it('says how long the worst break was and what it re-read', async () => {
+    const text = lastWeek(await home({ week: weekOfHome(SOME_LATE) }));
+
+    expect({ away: /\b45\s?m(?:in(?:ute)?s?)?\b/.test(text), tokens: /\b120k\b/.test(text) }).toEqual({ away: true, tokens: true });
+  });
+
+  // The tokens tile counts every late return; only a return with a price has an extra cost.
+  it('counts the tokens of a return with no price', async () => {
+    const text = lastWeek(await home({ week: weekOfHome({ ...SOME_LATE, tokens: 300_000, unpriced: 1 }) }));
+
+    expect({ tokens: /\b300k\b/.test(text), cost: text.includes('~$1.50') }).toEqual({ tokens: true, cost: true });
+  });
+
+  it('states no dollar figure when no late return has a price', async () => {
+    const week = weekOfHome({ ...SOME_LATE, pricedTokens: 0, extra: { point: 0, low: 0, high: 0 }, unpriced: 3, costliest: { ...COSTLIEST, extra: null } });
 
     const text = lastWeek(await home({ week }));
 
-    expect({ total: /\b250k tokens[^.]*\bno price\b/.test(text), costliest: /\b120k tokens[^.]*\bno price\b/.test(text), dollars: text.includes('$') }).toEqual({ total: true, costliest: true, dollars: false });
+    expect({ tokens: /\b250k\b/.test(text), dollars: text.includes('$') }).toEqual({ tokens: true, dollars: false });
   });
 });
 
 describe('sections that load on their own', () => {
   const FAILED = /\b(?:could not|couldn't|cannot|can't|failed)\b/;
 
-  const failures: { section: string; options: HomeOptions; failed: string; other: string; stands: RegExp }[] = [
-    { section: 'the week', options: { week: 'fails' }, failed: LAST_WEEK, other: SLIDER, stands: /your next message finds the cache warm/ },
-    { section: 'the slider', options: { replay: 'fails' }, failed: SLIDER, other: LAST_WEEK, stands: /you did not come back to a waiting session/ },
+  const failures: { section: string; options: HomeOptions; stands: RegExp }[] = [
+    { section: 'the week', options: { week: 'fails' }, stands: /\breuses 100k tokens\b/ },
+    { section: 'the typical conversation', options: { replay: 'fails', week: weekOfHome(SOME_LATE) }, stands: /\b3 of 7\b/ },
   ];
 
-  it.each(failures)('says $section could not be loaded and keeps the rest', async ({ options, failed, other, stands }) => {
-    const { page } = await home(options);
-    const markup = page.markup();
+  it.each(failures)('says $section could not be loaded and keeps the rest', async ({ options, stands }) => {
+    const markup = (await home(options)).markup();
+    const text = said(markup);
 
-    const otherText = said(sectionMarkup(markup, other));
-
-    expect({ failed: FAILED.test(said(sectionMarkup(markup, failed))), otherFailed: FAILED.test(otherText), stands: stands.test(otherText), fixed: fixedParts(markup) }).toEqual({
+    expect({ failed: FAILED.test(text), stands: stands.test(text), diagram: isDiagramDrawn(markup), fixed: fixedParts(markup) }).toEqual({
       failed: true,
-      otherFailed: false,
       stands: true,
+      diagram: true,
       fixed: ALL_FIXED,
     });
   });
 
-  it('shows the title, the opening and the links while both sections load', async () => {
-    const { page } = await home({ week: 'waits', replay: 'waits' });
-    const markup = page.markup();
+  it('says nothing failed when both load', async () => {
+    expect(said((await home({ week: weekOfHome(SOME_LATE) })).markup())).not.toMatch(FAILED);
+  });
 
-    const loading = [SLIDER, LAST_WEEK].map((name) => sectionMarkup(markup, name).includes('role="status"'));
+  it('shows the title, the why and the definition while both load', async () => {
+    const markup = (await home({ week: 'waits', replay: 'waits' })).markup();
 
-    expect({ loading, fixed: fixedParts(markup) }).toEqual({ loading: [true, true], fixed: ALL_FIXED });
+    expect({ loading: markup.includes('role="status"'), fixed: fixedParts(markup) }).toEqual({ loading: true, fixed: ALL_FIXED });
   });
 });

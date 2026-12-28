@@ -1,120 +1,199 @@
+import { useEffect } from 'react';
+import { coldTimes, prefixCost, typicalOf } from '../../core/howItWorks';
+import { WINDOW_MS } from '../../core/keepWarm';
+import { savedPercent } from '../../core/replay';
 import type { Week } from '../../core/week';
-import { formatDayTime, formatDuration, priced, sessionName, unpricedTokens } from '../../core/wording';
+import { formatDuration, priced, sessionName } from '../../core/wording';
+import type { ReplayResponse } from '../../server/app';
 import { useReplay, useWeek } from '../api/history';
 import { useLive } from '../api/live';
+import { CacheDiagram } from '../components/CacheDiagram';
 import { Column } from '../components/Column';
-import { NoLogs } from '../components/NoLogs';
 import { CostsNote } from '../components/CostsNote';
-import { Statement } from '../components/Figure';
-import { TimeAway, TIME_AWAY_HEADING } from '../components/TimeAway';
-import { useDisplayMode } from '../lib/displayMode';
-import { routeFragment } from '../lib/route';
+import { Count, CountCell, Dollars } from '../components/Figure';
+import { Icon } from '../components/Icon';
+import { StateChip } from '../components/StateChip';
+import { COMPARE_ID, routeFragment } from '../lib/route';
 
-const OPENING =
-  'Claude Code keeps what it has read of your conversation in a cache for 5 minutes, or for an hour in some sessions. Come back later than that and it has to read the whole conversation from scratch. cachewise shows the clock, what coming back will cost, and what to do before you walk away.';
+const WHY =
+  'An AI agent re-reads your whole conversation before every reply. A cache lets it skip what it has already read, so replies start sooner and cost a fraction. Know when the cache runs out and you save time and money on every message.';
+const DEFINITION =
+  "Cache: the model's short-term memory of your conversation. It lasts 5 minutes or 1 hour after the last message. Reply in time and nothing is re-read.";
 
-const SETUP_LINK = <a href={routeFragment({ name: 'setup' })}>Set it up in two steps</a>;
-
-/** The opening, which waits for nothing: its link to setup shows while the live state loads and after it fails, and goes only when that state says setup is done. */
-function Opening() {
-  const { data, isError } = useLive();
-  // Done: both routes have had a post and the notify setting is on.
-  const isDone = data !== undefined && !isError && data.receipts.firstHookAt !== null && data.receipts.firstStatusLineAt !== null && data.settings.notifyOn;
+/** What a late reply costs and what the cache has saved; nothing while the replay is not there, which the panel under it says. */
+function Stakes({ replay }: { replay: ReplayResponse }) {
+  const { how } = typicalOf(replay);
+  const paid = replay.replay.policies.find((p) => p.id === 'actual')?.total;
+  const { uncached } = replay.replay;
+  const percent = replay.found && paid ? savedPercent(paid, uncached) : null;
   return (
-    <section className="panel">
-      <p>
-        {OPENING}
-        {!isDone && <> {SETUP_LINK}</>}
-      </p>
-    </section>
+    <div className="stakes">
+      <p className="panel lead">A late reply costs {coldTimes(how).times}x more</p>
+      {paid && percent !== null && (
+        <div className="panel">
+          <p className="lead">The cache saved you {percent}%</p>
+          <p>
+            <Dollars cost={paid} /> instead of <Dollars cost={uncached} />
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
-function Slider() {
-  const { data, isPending, error } = useReplay();
-  if (isPending) return <section className="panel"><h2>{TIME_AWAY_HEADING}</h2><p role="status">Loading...</p></section>;
-  if (error) return <section className="panel"><h2>{TIME_AWAY_HEADING}</h2><p role="alert">Could not load the replay numbers: {error.message}</p></section>;
-  return <TimeAway replay={data} />;
-}
-
-/** What the week says when somebody came back, cold or not. */
-function Returns({ week }: { week: Week }) {
-  const isExact = useDisplayMode() === 'accessible';
-  const { returns, cold } = week;
-  if (cold === 0) {
-    return <p>{returns === 1 ? 'The one time' : `All ${returns} times`} you came back, the cache was still warm.</p>;
-  }
-  const total = { cost: week.extra, tokens: week.tokens, pricedTokens: week.pricedTokens };
-  const { costliest } = week;
+/** The same conversation twice: back in time, and back late. */
+function Compare({ replay }: { replay: ReplayResponse }) {
+  const { how, isExample } = typicalOf(replay);
   return (
     <>
-      <p>
-        {returns === 1 ? 'The one time' : `${cold} of the ${returns} times`} you came back, the cache had gone cold. In all, <Statement {...priced(total)} more />
-        {unpricedTokens(total, isExact)} had to be read from scratch. The other screens call this a rewrite.
-      </p>
-      {costliest && (
-        <p>
-          The costliest was <a href={routeFragment({ name: 'session', id: costliest.sessionId })}>{sessionName(costliest)}</a>: you came back {formatDayTime(costliest.at)}, after {formatDuration(costliest.awayMs)} away, and{' '}
-          <Statement tokens={costliest.tokens} cost={costliest.extra} more /> had to be read from scratch.
-        </p>
-      )}
+      <div className="versus">
+        <div className="versus-side warm">
+          <h3>Back in time</h3>
+          <StateChip state="waiting" />
+          <p>
+            reuses <Count n={how.tokens} />
+          </p>
+          <p className="context">
+            <Dollars cost={prefixCost(how, 0)} />
+          </p>
+        </div>
+        <div className="versus-side cold">
+          <h3>Back late</h3>
+          <StateChip state="cold" />
+          <p>
+            re-reads <Count n={how.tokens} />
+          </p>
+          <p className="context">
+            <Dollars cost={prefixCost(how, Infinity)} /> ({coldTimes(how).times}x)
+          </p>
+        </div>
+      </div>
+      <small>{isExample ? 'For an example conversation, not one of yours.' : `For your typical conversation on ${how.model}.`}</small>
     </>
   );
 }
 
+/** The tiles of a week somebody came back in. */
+function Returns({ week }: { week: Week }) {
+  const { returns, cold, costliest } = week;
+  const total = { cost: week.extra, tokens: week.tokens, pricedTokens: week.pricedTokens };
+  const { cost } = priced(total);
+  const unpriced = week.pricedTokens > 0 ? week.tokens - week.pricedTokens : 0;
+  return (
+    <>
+      <dl className="tiles">
+        <div>
+          <dt>Late returns</dt>
+          <dd>
+            {cold} of {returns}
+          </dd>
+        </div>
+        {cold > 0 && (
+          <>
+            <div>
+              <dt>Tokens re-read</dt>
+              <dd>
+                <CountCell n={week.tokens} />
+              </dd>
+            </div>
+            <div>
+              <dt>Extra cost</dt>
+              <dd>{cost ? <Dollars cost={cost} /> : 'no price'}</dd>
+              {unpriced > 0 && (
+                <dd className="tile-note">
+                  <Count n={unpriced} /> with no price
+                </dd>
+              )}
+            </div>
+            {costliest && (
+              <div>
+                <dt>Worst break</dt>
+                <dd>
+                  <a href={routeFragment({ name: 'session', id: costliest.sessionId })}>{sessionName(costliest)}</a>
+                </dd>
+                <dd className="tile-note">{formatDuration(costliest.awayMs)} away</dd>
+                <dd className="tile-note">
+                  <Count n={costliest.tokens} />
+                </dd>
+              </div>
+            )}
+          </>
+        )}
+      </dl>
+      {cold === 0 && <p>None came back late.</p>}
+    </>
+  );
+}
+
+/** The last 7 days; with no log folder found there is no week to speak of, so no panel. */
 function LastWeek() {
   const { data, isPending, error } = useWeek();
-  const heading = <h2>Your last 7 days</h2>;
-  if (isPending) return <section className="panel">{heading}<p role="status">Loading...</p></section>;
-  if (error) return <section className="panel">{heading}<p role="alert">Could not load the last 7 days: {error.message}</p></section>;
-  const { week } = data;
-
+  if (data && !data.found) return null;
   return (
     <section className="panel">
-      {heading}
-      {!data.found ? (
-        <>
-          <NoLogs logDir={data.logDir} />
-          <p>{SETUP_LINK}.</p>
-        </>
-      ) : week.sessions === 0 ? (
-        <>
-          <p>No Claude Code sessions in the last 7 days.</p>
-          <p>{SETUP_LINK}.</p>
-        </>
-      ) : week.returns === 0 ? (
-        <p>You did not come back to a waiting session in the last 7 days.</p>
+      <h2>Your last 7 days</h2>
+      {isPending ? (
+        <p role="status">Loading...</p>
+      ) : error ? (
+        <p role="alert">Could not load the last 7 days: {error.message}</p>
+      ) : data.week.returns === 0 ? (
+        <p>No returns in the last 7 days.</p>
       ) : (
-        <Returns week={week} />
+        <Returns week={data.week} />
       )}
     </section>
   );
 }
 
-const NEXT: { screen: 'live' | 'replay' | 'concept'; link: string; clause: string }[] = [
-  { screen: 'live', link: 'Is a session warm now', clause: 'one card for each running session, with its countdown.' },
-  { screen: 'replay', link: 'What would have been cheaper', clause: 'your past sessions priced again under other cache policies.' },
-  { screen: 'concept', link: 'Where this is going', clause: 'a simulation of saves for local models.' },
-];
-
-/** The first screen: what cachewise is, what a break costs and what the last 7 days cost. Its title, opening and links wait for nothing; each section loads on its own. */
-export function Home() {
+/** Home's last word: connect, or that both steps are done, or that this is the demo. It shows the button while the live state loads and after it fails. */
+function Connect() {
+  const { data, isError } = useLive();
+  const live = isError ? undefined : data;
+  if (live?.demo) return <p>This is sample data. Run cachewise without --demo to connect.</p>;
+  if (live && live.receipts.firstHookAt !== null && live.receipts.firstStatusLineAt !== null) {
+    return (
+      <p className="card-actions">
+        <span className="badge chip connection">
+          <Icon name="check" /> Connected
+        </span>
+        <a href={routeFragment({ name: 'settings' })}>Settings</a>
+      </p>
+    );
+  }
   return (
-    <Column title="cachewise">
-      <CostsNote />
-      <Opening />
-      <Slider />
-      <LastWeek />
+    <p>
+      <a className="button primary" href={routeFragment({ name: 'setup' })}>
+        Connect your sessions (2 steps)
+      </a>
+    </p>
+  );
+}
+
+/** The first screen, and the one that explains the cache: why, what it is, the drawing, what is at stake, and the last 7 days. Each section loads on its own. */
+export function Home({ section }: { section?: 'warm-or-cold' }) {
+  const { data, isPending, error } = useReplay();
+  useEffect(() => {
+    if (section) document.getElementById(COMPARE_ID)?.focus();
+    // Again once the numbers are in, since what they add above the panel moves it.
+  }, [section, isPending]);
+
+  return (
+    <Column title="Keep your agent's memory warm">
+      <div className="details">
+        <p>{WHY}</p>
+        <p className="lead">{DEFINITION}</p>
+      </div>
+      <CacheDiagram kept={data ? formatDuration(WINDOW_MS[typicalOf(data).how.window]) : '5 min or 1 h'} />
+      {data && !error && <Stakes replay={data} />}
       <section className="panel">
-        <h2>Where to go next</h2>
-        <ul>
-          {NEXT.map(({ screen, link, clause }) => (
-            <li key={screen}>
-              <a href={routeFragment({ name: screen })}>{link}</a>: {clause}
-            </li>
-          ))}
-        </ul>
+        <h2 id={COMPARE_ID} tabIndex={-1}>
+          Warm or cold
+        </h2>
+        {isPending ? <p role="status">Loading...</p> : error ? <p role="alert">Could not load the replay numbers: {error.message}</p> : <Compare replay={data} />}
       </section>
+      <LastWeek />
+      <CostsNote />
+      <Connect />
     </Column>
   );
 }

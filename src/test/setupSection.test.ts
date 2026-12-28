@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveResponse } from '../server/liveRoutes';
 import { restoreStorage } from './displayModeRig';
-import { LAST_WEEK, sectionMarkup, weekOfHome } from './homeRig';
+import { DEFINITION } from './homeRig';
 import { MIN } from './replayFixtures';
 import { textIn } from './screens';
 import {
@@ -23,7 +23,7 @@ import { said } from './statementText';
 import { buttonsIn } from './theme';
 
 // Spec ui-declutter-and-cache-actions Behaviour 33 and 34: Setup's two steps over a stand-in server and its event
-// stream (setupRig.ts); and what Home keeps of spec e3-landing-and-setup, its link to Setup and its week. Copying is in
+// stream (setupRig.ts); and Behaviour 32, what Home ends with. Copying is in
 // setupSnippets.test.ts, the server's side in setupReceipts.test.ts. Text is lower case; TZ is pinned.
 
 const open: SetupPage[] = [];
@@ -142,21 +142,58 @@ describe('the two steps of Setup', () => {
   });
 });
 
-describe('the link that ends the opening of Home', () => {
-  const rows: { what: string; live: LiveResponse | 'waits' | 'fails'; shown: boolean }[] = [
-    { what: 'a live state still loading', live: 'waits', shown: true },
-    { what: 'a live state that failed', live: 'fails', shown: true },
-    { what: 'no report yet', live: liveState(), shown: true },
-    { what: 'both steps connected and the notification off', live: doneState({}, { notifyOn: false }), shown: true },
-    { what: 'setup done (no link)', live: doneState(), shown: false },
+// Behaviour 32: "Home ends with one primary button, "Connect your sessions (2 steps)", which goes to Setup. Once both
+// setup steps are connected it is replaced by a "Connected" chip with a link to Settings. In the demo it is replaced by
+// the line "This is sample data. Run cachewise without --demo to connect.""
+describe('what Home ends with', () => {
+  const CONNECT = 'connect your sessions (2 steps)';
+  const SAMPLE = 'this is sample data. run cachewise without --demo to connect.';
+
+  /** The texts of Home's links to Setup, and whether it says it is connected or sample data. */
+  function endOf(markup: string): { toSetup: string[]; connected: boolean; sample: boolean } {
+    const text = said(markup);
+    return {
+      toSetup: [...markup.matchAll(/<a\b[^>]*\shref="#\/setup"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => said(m[1] ?? '')),
+      connected: /\bconnected\b/.test(text),
+      sample: text.includes(SAMPLE),
+    };
+  }
+
+  const unconnected: { what: string; live: LiveResponse }[] = [
+    { what: 'no report yet', live: liveState() },
+    { what: 'step one alone connected', live: liveState(statusLinePosted()) },
+    { what: 'step two alone connected', live: liveState(hookPosted()) },
   ];
 
-  it.each(rows)('ends the opening with a link to #/setup given $what', async ({ live, shown }) => {
-    const { page } = await home({ live });
-    const opening = sectionMarkup(page.markup(), 'cachewise');
-    const link = /<a\b[^>]*\shref="#\/setup"[^>]*>([\s\S]*?)<\/a>/.exec(opening);
+  it.each(unconnected)('is the button to Setup given $what', async ({ live }) => {
+    expect(endOf((await home({ live })).page.markup())).toEqual({ toSetup: [CONNECT], connected: false, sample: false });
+  });
 
-    expect({ link: said(link?.[1] ?? '') === 'set it up in two steps', last: /before you walk away\.\s*set it up in two steps\b/.test(said(opening)) }).toEqual({ link: shown, last: shown });
+  const connected: { what: string; live: LiveResponse }[] = [
+    { what: 'both steps connected', live: doneState() },
+    { what: 'both steps connected and the notification off', live: doneState({}, { notifyOn: false }) },
+  ];
+
+  it.each(connected)('is the Connected chip with a link to Settings given $what', async ({ live }) => {
+    const markup = (await home({ live })).page.markup();
+
+    expect({ ...endOf(markup), settings: /<a\b[^>]*\shref="#\/settings"/.test(markup) }).toEqual({ toSetup: [], connected: true, sample: false, settings: true });
+  });
+
+  const demo: { what: string; live: LiveResponse }[] = [
+    { what: 'no post', live: { ...liveState(), demo: true } },
+    { what: 'a post to both routes', live: { ...doneState(), demo: true } },
+  ];
+
+  it.each(demo)('is the sample-data line in the demo given $what', async ({ live }) => {
+    expect(endOf((await home({ live })).page.markup())).toEqual({ toSetup: [], connected: false, sample: true });
+  });
+
+  // "Home has no "Where to go next" panel and no snippet."
+  it('is no snippet', async () => {
+    const { page } = await home();
+
+    expect({ drawn: said(page.markup()).includes(CONNECT), snippet: page.root.textContent.includes('form-qx7') }).toEqual({ drawn: true, snippet: false });
   });
 });
 
@@ -262,25 +299,10 @@ describe('a live state that is not there', () => {
     expect((await setup({ live: 'waits' })).page.markup()).toMatch(/\srole="status"[^>]*>[^<]*[a-z]/i);
   });
 
-  it('leaves the week and the link to Live on Home when the live state fails', async () => {
-    const markup = (await home({ live: 'fails' })).page.markup();
+  // Failure 2: "the other sections still show".
+  it('leaves the definition and the week on Home when the live state fails', async () => {
+    const text = said((await home({ live: 'fails' })).page.markup());
 
-    expect({ week: said(sectionMarkup(markup, LAST_WEEK)).includes('you did not come back to a waiting session in the last 7 days.'), next: markup.includes('href="#/live"') }).toEqual({
-      week: true,
-      next: true,
-    });
-  });
-});
-
-describe('the week of Home', () => {
-  const empty = [
-    { what: 'no log folder', week: weekOfHome({ sessions: 0 }, false) },
-    { what: 'no session in the period', week: weekOfHome({ sessions: 0 }) },
-  ];
-
-  it.each(empty)('links to #/setup given $what', async ({ week }) => {
-    const { page } = await home({ week });
-
-    expect(sectionMarkup(page.markup(), LAST_WEEK)).toMatch(/<a\b[^>]*\shref="#\/setup"/);
+    expect({ definition: text.includes(DEFINITION), week: text.includes('no returns in the last 7 days.') }).toEqual({ definition: true, week: true });
   });
 });

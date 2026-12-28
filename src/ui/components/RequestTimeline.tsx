@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { MINUTE, staysWarm, WINDOW_MS } from '../../core/keepWarm';
+import { staysWarm, WINDOW_MS } from '../../core/keepWarm';
 import type { TimelineRequest } from '../../core/howItWorks';
 import { formatDayTime, formatDuration } from '../../core/wording';
 import { readHeatColour } from '../lib/heat';
@@ -9,13 +9,13 @@ import { ChartValues } from './ChartValues';
 const [W, H, PAD, PITCH, BAR] = [1000, 130, 16, 64, 46];
 const MOST = Math.floor((W - 2 * PAD) / PITCH);
 const [NODE_Y, BAR_Y] = [30, 24];
-const TITLE = 'The requests of this cache timeline in order, and the time away after the last';
+const TITLE = 'The requests of this cache timeline in order';
 
 interface Span {
   key: string;
   ts: number;
   x: number;
-  /** The share of the window that had run out when the next request came, or the time away has so far. */
+  /** The share of the window that had run out when the next request came. */
   share: number;
   isCold: boolean;
   label: string;
@@ -25,21 +25,18 @@ interface Span {
 interface RequestTimelineProps {
   /** In time order, ending at the request the screen's numbers come from. */
   requests: TimelineRequest[];
-  awayMinutes: number;
 }
 
-/** Requests in order on one cache timeline, the share of the window each gap used up, and the time away draining the last window. The oldest are left out when they do not fit. */
-export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps) {
+/** Requests in order on one cache timeline and the share of the window each gap used up. The oldest are left out when they do not fit. */
+export function RequestTimeline({ requests }: RequestTimelineProps) {
   const shown = requests.slice(-MOST);
   const skipped = requests.length - shown.length;
   const last = shown.at(-1);
   if (!last) return <ChartEmpty />;
   const x = (i: number) => PAD + i * PITCH + 8;
-  // Centred under the last bar, the caption ran off whichever edge that bar was near: it hangs from the side with room.
-  const isCaptionRight = x(shown.length - 1) > W / 2;
-  const spans: Span[] = shown.map((r, i) => {
-    const next = shown[i + 1];
-    const gapMs = next ? next.ts - r.ts : awayMinutes * MINUTE;
+  const spans: Span[] = shown.slice(1).map((next, i) => {
+    const r = shown[i]!;
+    const gapMs = next.ts - r.ts;
     const length = formatDuration(gapMs);
     return {
       key: `${skipped + i}`,
@@ -48,7 +45,7 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
       share: gapMs / WINDOW_MS[r.window],
       isCold: !staysWarm(gapMs, r.window),
       label: length,
-      title: next ? `${length} before the next request, of a ${r.window} window` : `${length} away so far, of a ${r.window} window`,
+      title: `${length} before the next request, of a ${r.window} window`,
     };
   });
 
@@ -59,9 +56,9 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
       <figure>
         <div className="scroll">
           <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={TITLE} className="chart timeline">
-            {spans.map((s, i) => (
+            {spans.map((s) => (
               <g key={s.key}>
-                <circle className={i === spans.length - 1 ? 'node median' : 'node'} cx={s.x} cy={NODE_Y} r={6} />
+                <circle className="node" cx={s.x} cy={NODE_Y} r={6} />
                 <rect className="track" x={s.x + 10} y={BAR_Y} width={BAR} height={12} rx={3} />
                 <rect
                   className={s.isCold ? 'span cold' : 'span'}
@@ -80,9 +77,7 @@ export function RequestTimeline({ requests, awayMinutes }: RequestTimelineProps)
                 </text>
               </g>
             ))}
-            <text className="axis" x={isCaptionRight ? x(shown.length - 1) + 10 + BAR : x(shown.length - 1) - 8} y={H - 14} textAnchor={isCaptionRight ? 'end' : 'start'}>
-              this request, then the time away
-            </text>
+            <circle className="node median" cx={x(shown.length - 1)} cy={NODE_Y} r={6} />
           </svg>
         </div>
         <figcaption>

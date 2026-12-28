@@ -223,9 +223,6 @@ small.hold { display: grid; }
 .meter::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to right, var(--heat-0), var(--heat-1), var(--heat-2), var(--heat-3), var(--heat-4)); clip-path: inset(0 calc((1 - var(--warmth, 0)) * 100%) 0 0); transition: clip-path 1s linear; }
 .badge.ended { animation: cool 1s linear; }
 @keyframes cool { from { color: var(--warm); } }
-.slider { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); }
-.slider input[type='range'] { flex: 1 1 16rem; margin: 0; font: inherit; background: none; accent-color: var(--accent); }
-.slider output { min-width: 6rem; font-variant-numeric: tabular-nums; }
 .meter-row > .meter { box-sizing: border-box; block-size: var(--gap); border-width: var(--space-1) 0; border-color: transparent; background: linear-gradient(var(--head), var(--head)) center / calc(100% - 2px) calc(100% - 2px) no-repeat padding-box, var(--line); background-clip: padding-box; }
 .meter-row > .meter::before { inset: 1px; }
 .meter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
@@ -266,8 +263,7 @@ small.hold { display: grid; }
 .track .segment:hover:where(:not(:disabled)), .track .segment:active:where(:not(:disabled)) { background: linear-gradient(var(--accent), var(--accent)) left center / calc(var(--fill, 0) * 100%) var(--space) no-repeat, linear-gradient(var(--muted), var(--muted)) center / 100% var(--space) no-repeat; }
 .scenes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .scenes button[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.prefix-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--space); }
-.prefix-row, .early { margin: 0; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.early { margin: 0; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .blocks { display: block; width: 100%; height: auto; }
 .block.read { fill: var(--heat, var(--heat-4)); }
 .block.written { fill: var(--heat-0); stroke: var(--fg); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
@@ -370,6 +366,41 @@ a.button:active:where(:not(.primary)) { background: var(--line); }
 .hist-warm { fill: var(--warm); }
 .hist-cold { fill: var(--cold-tint); stroke: var(--cold); stroke-width: var(--stroke); }
 .swatch-bar { vertical-align: middle; }
+/* Home: the cache drawn left to right, the two stakes, the two ways back and the week's tiles. */
+.flow { grid-template-columns: auto var(--gap) auto minmax(14rem, 1fr) auto; align-items: center; gap: var(--space-2); padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: center; }
+.flow-box { display: grid; padding: var(--space-2) var(--space); border: var(--stroke) solid var(--fg); border-radius: var(--radius); }
+.flow-model { display: grid; gap: var(--space-2); }
+.flow-step, .flow-arrow::after { block-size: var(--space); background: var(--fg); clip-path: polygon(0 40%, calc(100% - var(--space)) 40%, calc(100% - var(--space)) 0, 100% 50%, calc(100% - var(--space)) 100%, calc(100% - var(--space)) 60%, 0 60%); }
+.flow-boundary { position: relative; display: grid; gap: var(--space); font-size: var(--text-small); }
+.flow-boundary::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 50%; border-inline-start: var(--stroke) dashed var(--muted); }
+.flow-api, .flow-arrow { position: relative; display: grid; }
+.flow-arrow > span { justify-self: center; padding-inline: var(--space-2); background: var(--panel); }
+.flow-api { justify-self: center; padding-inline: var(--space-2); background: var(--panel); font-weight: 600; }
+.flow-arrow::after { content: ''; display: block; }
+.flow-arrow.cold { font-weight: 600; }
+.flow-arrow.cold::after { clip-path: polygon(0 20%, calc(100% - var(--space)) 20%, calc(100% - var(--space)) 0, 100% 50%, calc(100% - var(--space)) 100%, calc(100% - var(--space)) 80%, 0 80%); }
+.stakes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: var(--gap); }
+.stakes > * { margin: 0; align-content: start; }
+.versus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space); }
+.versus-side { display: grid; justify-items: start; align-content: start; gap: var(--space-1); padding: var(--space); border-radius: var(--radius); }
+.versus-side > p { margin: 0; }
+.versus-side.warm { background: var(--warm-tint); }
+.versus-side.cold { background: var(--cold-tint); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: var(--space); }
+.tiles > div { padding: var(--space); border-radius: var(--radius); background: var(--bg); overflow-wrap: anywhere; }
+.tiles dt { font-size: var(--text-small); color: var(--muted); }
+.tiles dd { margin: 0; font-size: var(--text-h3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tiles dd.tile-note { font-size: var(--text-small); font-weight: 400; }
+ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
+@media (max-width: 40rem) {
+  .versus, .flow { grid-template-columns: minmax(0, 1fr); }
+  .flow-step { justify-self: center; inline-size: var(--gap); rotate: 90deg; }
+  .flow-boundary { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .flow-boundary::before { inset-block: auto; inset-block-end: var(--gap); inset-inline: 0; border-inline-start: 0; border-block-start: var(--stroke) dashed var(--muted); }
+  .flow-api { grid-column: 1 / -1; }
+  .flow-arrow { display: grid; justify-items: center; }
+  .flow-arrow::after { inline-size: var(--gap); margin-block: var(--space); rotate: 90deg; }
+}
 /* At 40rem and below every table is one block of labelled values per row; a sortable table keeps its headers, as a row of controls. */
 @media (max-width: 40rem) {
   .setting { grid-template-columns: minmax(0, 1fr) auto; }

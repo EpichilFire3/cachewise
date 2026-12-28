@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXAMPLE, maxAway, prefixCost, warmthAfter, type HowItWorks } from '../core/howItWorks';
+import { EXAMPLE, prefixCost, type HowItWorks } from '../core/howItWorks';
 import type { Window } from '../core/pricing';
 import { replayHistory, type ReplayResult } from '../core/replay';
 import { heatColour } from '../ui/lib/heat';
@@ -7,7 +7,7 @@ import { assistant, T0 } from './jsonl';
 import { MIN, PRICE, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 
 // Spec Behaviour 22 (the screen's numbers come from the request at the median prefix, the one
-// What-if prices a return at), 23 (the slider's range), 24 (the heat ramp from warm to cold), 25 (read price up
+// What-if prices a return at), 24 (the heat ramp from warm to cold), 25 (read price up
 // to and including the window, write price after it), 26 (the requests of that request's timeline) and
 // Failure 40 (the example numbers). At $5 per million input tokens a 100,000-token prefix reads for
 // 0.1 x $0.50 = $0.05 and is written for 2 x $0.50 = $1.00 on the 1-hour window, 1.25 x 0.50 = 0.625 on
@@ -36,31 +36,6 @@ describe('prefixCost', () => {
     const costs = Array.from({ length: 121 }, (_, minute) => prefixCost(how('1h'), minute).point);
 
     expect(costs.flatMap((cost, minute) => (minute > 0 && cost !== costs[minute - 1] ? [minute] : []))).toEqual([61]);
-  });
-});
-
-describe('maxAway', () => {
-  const rows: { window: Window; minutes: number }[] = [
-    { window: '1h', minutes: 120 },
-    { window: '5m', minutes: 10 },
-  ];
-
-  it.each(rows)('is $minutes minutes on the $window window', ({ window, minutes }) => {
-    expect(maxAway(window)).toBe(minutes);
-  });
-});
-
-describe('warmthAfter', () => {
-  const rows: { window: Window; away: number; warmth: number }[] = [
-    { window: '1h', away: 0, warmth: 1 },
-    { window: '1h', away: 30, warmth: 0.5 },
-    { window: '1h', away: 60, warmth: 0 },
-    { window: '1h', away: 61, warmth: 0 },
-    { window: '5m', away: 2.5, warmth: 0.5 },
-  ];
-
-  it.each(rows)('leaves $warmth of the $window window after $away minutes', ({ window, away, warmth }) => {
-    expect(warmthAfter(window, away)).toBeCloseTo(warmth, 9);
   });
 });
 

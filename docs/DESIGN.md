@@ -86,7 +86,7 @@ ticking sessions.
 
 | Route | Purpose | States | How each state is reached |
 | --- | --- | --- | --- |
-| `/#/` | orient, then operate: what cachewise is, the time-away slider, the last 7 days of returns, three links | default, replay-loading, week-loading, live-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading; live-loading: intercept /api/live loading |
+| `/#/` | persuade (title Keep your agent's memory warm): the why, the cache definition and its drawing, two stakes tiles, Warm or cold in two columns, the last 7 days as four tiles, one button to Setup | default, replay-loading, week-loading, live-loading, error | replay-loading: intercept /api/replay loading; week-loading: intercept /api/week loading; live-loading: intercept /api/live loading |
 | `/#/setup` | operate (Connect Claude Code): two numbered steps, each with its instruction, connection chip and snippet, step 1 also with a version badge | default, loading, error | loading: intercept /api/live loading |
 | `/#/live` | operate: one card per running session with its name, project and state chips, a countdown and labelled meter while warm, one sentence (nothing while Claude works, warm until a time, cold since a time, with what would be re-read), a warning row with its fuse and Cancel while a notify is pending, Reopen (primary when cold) and a Cost breakdown fold, waiting cards first, then a Just went cold group for the cards whose window ended 30 minutes ago or less (faded chip once as the window ends, no motion in Accessible or under reduced motion); the last panel, Across your sessions, holds what a tools or plugin change would re-read now and Check plan usage, drawn as labelled bars | default, loading, error | loading: intercept /api/live loading |
 | `/#/continue` | operate: the tabs Pick up and All sessions; Pick up has the client choice (Terminal, VS Code, Claude app), the filter chips Warm, Cold, Idle and Archived and the sort, then one card for each session that made a request of its own, with its state, what it costs to re-read, one Reopen control and a menu to rename, pin or archive it | default, loading, no-logs, error | loading: intercept /api/continue loading; no-logs: intercept /api/continue empty |
@@ -94,7 +94,7 @@ ticking sessions.
 | `/#/sessions/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01` | one session: when it went cold, the turn strip, rewrites, requests, away gaps, notifications, subagent runs | default, loading, not-found, error | loading: intercept /api/sessions/ loading; not-found: url /#/sessions/no-such-session |
 | `/#/replay` | operate (What-if): one sentence naming a cheaper setting with the setting to copy, or a card saying nothing needs changing; ranked bars and a table of the settings (folded away with nothing to change); a histogram of break lengths with what to do for each; the cache left behind by finished sessions and compactions | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/settings` | operate: five sections of label, control and help line: Notifications, Connection, Prices, Display, Diagnostics (closed) | default, loading, live-loading, error | loading: intercept /api/settings loading; live-loading: intercept /api/live loading |
-| `/#/guide` | how to use cachewise, the glossary, how caching works | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
+| `/#/guide` | read: the three states, what you can do, the screens, ten terms and a closed Advanced section | default, loading, no-logs, error | loading: intercept /api/replay loading; no-logs: intercept /api/replay empty |
 | `/#/concept` | persuade: a player for six scenes of a mock agent window that manages its own cache; it plays on open and steps still by still | default, keep-warm, flush, auto-flush, auto, clean-history | keep-warm: url /#/concept/keep-warm; flush: url /#/concept/flush; auto-flush: url /#/concept/auto-flush; auto: url /#/concept/auto; clean-history: url /#/concept/clean-history |
 | `/#/no-such-page` | the screen for a fragment that names no page: "No such page" and a link to Home | default | |
 
@@ -105,13 +105,12 @@ until the last one fails. The audit takes its picture once the network has been 
 States that exist but that the audit cannot reach, because it can answer a request only with `[]`, an error or
 silence:
 
-- Home's last 7 days with no logs ("No logs were found"), with no session in the period, with sessions but no return, and with returns that were all warm. The audit's `[]` is a shape the server never sends. The demo's own week, with cold returns and the costliest linked to its session, is the default state and the audit renders it.
-- Home's slider moved past the window: the sentence, the first row of blocks and the marker on the graph are all cold. The audit never moves the slider.
+- Home with no logs (one stakes tile, the built-in example, no last 7 days), and its last 7 days with no return or with returns that were all in time. The audit's `[]` is a shape the server never sends. The demo's own week, with late returns and the worst break linked to its session, is the default state and the audit renders it.
 - Home's cold returns with some or no price: the extra cost is only the priced part, and a return with no price says so. The demo's returns all have a price.
 - Setup after a first report: a chip reading "Connected HH:MM", and the warning for a post from a session the log folder does not hold. The audit's demo server takes no post. The demo's own screen, with "Sample data" chips and no Copy button, is the default state and the audit renders it.
 - Setup on a server that has had no report and is not the demo: both chips read "Not connected" and each snippet has its Copy button. The audit runs on `--demo`.
 - Setup's snippet whose clipboard is refused: the text selected in its block, with a line that says to copy it by hand. The audit presses nothing.
-- Home with the live state failing: the opening keeps its link to setup.
+- Home with the live state failing: the closing button to Setup stays.
 - Home with the replay or the week failing: that section says what could not be loaded and the rest shows.
 - Live with no logs: a "No logs were found" panel. The audit's `[]` is a shape the server never sends, and the
   rail's Live now list fails on it, so the page goes blank.
@@ -121,7 +120,7 @@ silence:
 - Sessions with a log folder that holds no session.
 - Session detail when there are no logs at all.
 - Settings with no logs: the usual panels under a "No logs were found" panel.
-- What-if and Guide charts with nothing to draw: each chart is replaced by one sentence.
+- What-if charts with nothing to draw: each chart is replaced by one sentence. The Guide's Advanced section is closed, so its states show only when it is opened.
 - What-if with nothing to change, the comparison folded away: the demo has a winner.
 - The Accessible display mode, which prints every figure in full and enlarges the controls.
 

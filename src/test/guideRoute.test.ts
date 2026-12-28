@@ -2,15 +2,17 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseRoute, routeFragment, routeTitle, type GuideSection, type Route } from '../ui/lib/route';
 import { Shell } from '../ui/Shell';
+import { headings, HOME_TITLE } from './homeRig';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { attrOf } from './theme';
 
-// Spec ui-revision Behaviour 21: a Guide screen at "#/guide" replaces How it works; "#/how" opens the Guide; the
-// rail lists Guide among its seven items (order set by ticket #94). A section's id is the last part of its fragment
-// ("#/guide/hooks", bundle). The title follows the base spec's "<Screen> - cachewise" (ledger Ruling 8); a screen
-// name in the wrong case is not found (base Failure 29, Ruling 9). The Shell renders from a route value alone.
+// Spec ui-revision Behaviour 21: a Guide screen at "#/guide"; the rail lists Guide among its seven items (order set by
+// ticket #94). A section's id is the last part of its fragment (bundle); the five sections are spec
+// ui-declutter-and-cache-actions Behaviour 69's, and Behaviour 26 sends the address of the former how-it-works section
+// to Home. The title follows the base spec's "<Screen> - cachewise" (ledger Ruling 8); a screen name in the wrong case
+// is not found (base Failure 29, Ruling 9). The Shell renders from a route value alone.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -35,12 +37,12 @@ function currentLinks(markup: string): string[] {
     .map((tag) => attrOf(tag, 'href') ?? '');
 }
 
-/** The first seven links addressed to a Guide section, in document order: the jump links. */
+/** The first five links addressed to a Guide section, in document order: the jump links. */
 function jumpLinks(markup: string): string[] {
-  return [...markup.matchAll(/href="(#\/guide\/[^"]*)"/g)].map((m) => m[1] ?? '').slice(0, 7);
+  return [...markup.matchAll(/href="(#\/guide\/[^"]*)"/g)].map((m) => m[1] ?? '').slice(0, 5);
 }
 
-const JUMP_LINKS = ['#/guide/using', '#/guide/first-visit', '#/guide/live-card', '#/guide/ranges', '#/guide/hooks', '#/guide/glossary', '#/guide/how'];
+const JUMP_LINKS = ['#/guide/states', '#/guide/actions', '#/guide/screens', '#/guide/glossary', '#/guide/advanced'];
 
 describe('Guide route', () => {
   const rows: { what: string; fragment: string; route: Route }[] = [
@@ -52,19 +54,12 @@ describe('Guide route', () => {
     expect(parseRoute(fragment)).toEqual(route);
   });
 
-  // Behaviour 21: "#/how opens the Guide". Which section it opens at is not stated (Ruling 4).
-  it('reads #/how as the guide route', () => {
-    expect(parseRoute('#/how').name).toBe('guide');
-  });
-
   const sections: { section: GuideSection; fragment: string }[] = [
-    { section: 'using', fragment: '#/guide/using' },
-    { section: 'first-visit', fragment: '#/guide/first-visit' },
-    { section: 'live-card', fragment: '#/guide/live-card' },
-    { section: 'ranges', fragment: '#/guide/ranges' },
-    { section: 'hooks', fragment: '#/guide/hooks' },
+    { section: 'states', fragment: '#/guide/states' },
+    { section: 'actions', fragment: '#/guide/actions' },
+    { section: 'screens', fragment: '#/guide/screens' },
     { section: 'glossary', fragment: '#/guide/glossary' },
-    { section: 'how', fragment: '#/guide/how' },
+    { section: 'advanced', fragment: '#/guide/advanced' },
   ];
 
   it.each(sections)('reads "$fragment" as the guide route at $section', ({ section, fragment }) => {
@@ -84,6 +79,34 @@ describe('Guide route', () => {
   });
 });
 
+describe('an address the Guide no longer has', () => {
+  // Behaviour 26: "The address that named the Guide's how-it-works section lands on Home's "Warm or cold" panel."
+  it('reads #/guide/how as Home at Warm or cold', () => {
+    expect(parseRoute('#/guide/how')).toEqual({ name: 'home', section: 'warm-or-cold' });
+  });
+
+  it('shows Home from #/guide/how', () => {
+    const titles = headings(shell(parseRoute('#/guide/how'))).filter((h) => h.level === 'h1').map((h) => h.text);
+
+    expect(titles).toEqual([HOME_TITLE]);
+  });
+
+  // Technical constraints: "No address changes or disappears; an address whose content moved lands on the new owner."
+  // The spec does not name the owner of any of these, so only that each still opens a screen is read.
+  const former: { fragment: string }[] = [
+    { fragment: '#/how' },
+    { fragment: '#/guide/using' },
+    { fragment: '#/guide/first-visit' },
+    { fragment: '#/guide/live-card' },
+    { fragment: '#/guide/ranges' },
+    { fragment: '#/guide/hooks' },
+  ];
+
+  it.each(former)('still opens a screen from $fragment', ({ fragment }) => {
+    expect(parseRoute(fragment).name).not.toBe('notFound');
+  });
+});
+
 describe('Guide in the rail', () => {
   // Ticket #94, spec L1 Behaviour 21: "The rail holds seven items in this order ...: Home, Guide, Live, Continue,
   // What-if, Concept, Settings." What-if keeps the address #/replay (Behaviour 24).
@@ -99,7 +122,7 @@ describe('Guide in the rail', () => {
 
   const currentRows: { what: string; route: Route }[] = [
     { what: 'the guide route', route: { name: 'guide' } },
-    { what: 'the guide route at its hooks section', route: { name: 'guide', section: 'hooks' } },
+    { what: 'the guide route at its glossary', route: { name: 'guide', section: 'glossary' } },
   ];
 
   it.each(currentRows)('marks only #/guide as current from $what', ({ route }) => {
@@ -110,9 +133,5 @@ describe('Guide in the rail', () => {
 describe('Guide from the shell', () => {
   it('draws the Guide jump links from #/guide', () => {
     expect(jumpLinks(shell({ name: 'guide' }))).toEqual(JUMP_LINKS);
-  });
-
-  it('draws the Guide jump links from the route of #/how', () => {
-    expect(jumpLinks(shell(parseRoute('#/how')))).toEqual(JUMP_LINKS);
   });
 });

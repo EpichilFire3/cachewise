@@ -1,31 +1,10 @@
-import { createElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Guide } from '../ui/screens/Guide';
-import { replayOf } from './homeRig';
-import { renderSeeded } from './screens';
-import { NOW } from './shellFixtures';
-import { said } from './statementText';
+import { describe, expect, it } from 'vitest';
 import { readRepoFile } from './theme';
 
-// Spec e3-landing-and-setup Behaviour 35 and 36: the Guide, the design document, the architecture document and the
-// glossary describe Home, the week and its terms. The README is in conceptDocs.test.ts. The markers are names,
-// addresses and terms the spec gives, so the wording around them is the writer's.
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-describe('the Guide', () => {
-  it('starts a first visit at Home', () => {
-    const markup = renderSeeded([[['replay'], replayOf()]], createElement(Guide, {}), NOW);
-    const headings = [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({ text: said(m[2] ?? ''), from: m.index ?? 0, to: (m.index ?? 0) + m[0].length }));
-    const at = headings.findIndex((h) => h.text.includes('a first visit'));
-
-    const section = said(markup.slice(headings[at]?.to ?? markup.length, headings[at + 1]?.from ?? markup.length));
-
-    expect(/\b(?:home|live|sessions|replay|settings)\b/.exec(section)?.[0]).toBe('home');
-  });
-});
+// Spec e3-landing-and-setup Behaviour 35 and 36: the design document, the architecture document and the glossary
+// describe Home, the week and its terms. The README is in conceptDocs.test.ts, the Guide's link to Home in
+// guideScreen.test.ts. The markers are names, addresses and terms the spec gives, so the wording around them is the
+// writer's.
 
 describe('the design document', () => {
   it('has a table row for Home at #/', () => {

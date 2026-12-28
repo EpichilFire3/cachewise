@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseRoute, routeFragment, routeTitle } from '../ui/lib/route';
 import { Shell } from '../ui/Shell';
+import { DEFINITION, HOME_TITLE, WHY } from './homeRig';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
 import { said } from './statementText';
@@ -45,7 +46,11 @@ describe('Home in the shell', () => {
     expect(linksIn(shell()).filter((link) => link.current === 'page').map((link) => link.href)).toEqual(['#/']);
   });
 
-  it('draws the opening', () => {
-    expect(said(shell())).toContain('cachewise shows the clock, what coming back will cost, and what to do before you walk away.');
+  // Spec ui-declutter-and-cache-actions Behaviour 27: the title and, under it in this order, the why and the definition.
+  it('draws the title, the why and the definition in that order', () => {
+    const text = said(shell());
+    const places = [HOME_TITLE, WHY, DEFINITION].map((part) => text.indexOf(part));
+
+    expect({ missing: places.filter((at) => at < 0).length, places }).toEqual({ missing: 0, places: [...places].sort((a, b) => a - b) });
   });
 });

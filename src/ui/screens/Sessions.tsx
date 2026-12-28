@@ -46,7 +46,7 @@ export function Sessions() {
     return (
       <section className="panel">
         <p className="empty" role="status">
-          No sessions in the log folder yet. A session appears here once Claude Code has run one; the <a href={routeFragment({ name: 'guide', section: 'first-visit' })}>Guide</a> shows what to do first.
+          No sessions in the log folder yet. A session appears here once Claude Code has run one; the <a href={routeFragment({ name: 'guide', section: 'actions' })}>Guide</a> shows what you can do.
         </p>
       </section>
     );

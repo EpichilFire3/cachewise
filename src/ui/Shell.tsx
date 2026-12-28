@@ -78,7 +78,7 @@ function DemoLabel() {
 function Screen({ route }: { route: Route }) {
   switch (route.name) {
     case 'home':
-      return <Home />;
+      return <Home section={route.section} />;
     case 'setup':
       return <Setup />;
     case 'live':

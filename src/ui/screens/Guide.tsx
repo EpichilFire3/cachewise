@@ -1,36 +1,56 @@
 import { useEffect, type ReactNode } from 'react';
-import { causeName } from '../../core/wording';
+import { typicalOf } from '../../core/howItWorks';
+import { useReplay } from '../api/history';
 import { Column } from '../components/Column';
-import { CostsNote } from '../components/CostsNote';
-import { Count } from '../components/Figure';
+import { EarlyChange } from '../components/EarlyChange';
 import { GuideHeading } from '../components/GuideHeading';
-import { GUIDE_SECTIONS, guideHeadingId, routeFragment, type GuideSection } from '../lib/route';
-import { HowItWorks } from './HowItWorks';
+import { Icon, type IconName } from '../components/Icon';
+import { NoLogs } from '../components/NoLogs';
+import { RequestTimeline } from '../components/RequestTimeline';
+import { StateChip } from '../components/StateChip';
+import { useDisplayMode } from '../lib/displayMode';
+import { GUIDE_SECTIONS, guideHeadingId, routeFragment, type GuideSection, type Page } from '../lib/route';
+
+const CHANGED_AT = 3;
+
+const STATES: [state: 'working' | 'waiting' | 'cold', line: string][] = [
+  ['working', 'Claude is busy. There is nothing to do.'],
+  ['waiting', 'Claude waits for you. A reply reuses the cache.'],
+  ['cold', 'The cache timed out. The next message re-reads everything.'],
+];
+
+const ACTIONS: [action: string, page: Page, link: string][] = [
+  ['Reply in time, before the countdown ends', { name: 'live' }, 'Live'],
+  ['Get a warning before the cache goes cold', { name: 'setup' }, 'Connect Claude Code'],
+  ['Reopen a past session', { name: 'continue' }, 'Continue'],
+  ['Archive a session you are done with', { name: 'continue' }, 'Continue'],
+  ['Change the cache setting when another is cheaper', { name: 'replay' }, 'What-if'],
+];
+
+const SCREENS: [name: 'live' | 'continue' | 'replay' | 'concept' | 'settings', icon: IconName, label: string, line: string][] = [
+  ['live', 'radio', 'Live', 'Running sessions and their countdowns.'],
+  ['continue', 'rotate-ccw', 'Continue', 'Past sessions, ready to reopen.'],
+  ['replay', 'split', 'What-if', 'Cheaper cache settings for your own history.'],
+  ['concept', 'lightbulb', 'Concept', 'What an agent managing its cache could look like.'],
+  ['settings', 'settings', 'Settings', 'Warnings, connections and prices.'],
+];
 
 const GLOSSARY: [term: string, definition: ReactNode][] = [
-  ['Prefix', "Everything a request sends ahead of Claude's reply: the tools, the system prompt and the conversation so far, in that order. It is the request's uncached input, cache reads and cache writes added up; output tokens are not part of it. The cache matches it from the start, so a change near the start makes everything after it a new write. Home and the time-away slider call it the conversation."],
-  ['Cache window', "How long a cache entry lives after the start of the request that wrote or read it: 5 minutes or 1 hour. Claude Code chooses it per request, and each request's cache write records which one it got. Not the model's context window."],
-  ['Warmth', "The share of a cache timeline's window that is still left at a given moment: 1 at its last request, 0 at expiry and after."],
-  ['Request gap', 'Wall time between two consecutive requests on the same cache timeline, from one reply to the next. Whether a rewrite was an expiry is judged from the start of one request to the start of the next, because the cache is counted from when a request starts.'],
-  ['Away gap', "The time from a reply that ends the agent's turn (it is waiting for you) to your next prompt in that session. Wakeups do not end it."],
-  ['Wakeup', 'A request inside an away gap that none of your prompts caused. Its cause is a task notification, a subagent hand-back, a scheduled wakeup or other.'],
-  ['Rewrite', <>Tokens a request wrote to the cache that the request before it had already cached and this one did not read: the previous request on its cache timeline, or for the first request after a compaction, the last request before the compaction. Counted when they are more than 5% of what was cached and at least <Count n={2_000} />.</>],
-  ['Rewrite cause', "Why a rewrite happened: compaction (read as Conversation compacted), expiry (Cache timed out), model switch (Model changed), early prefix change (Start of the prompt changed, with what changed) or unknown (Cause not found, with its reason). Recorded when Claude Code's log names it, worked out otherwise. Not the cause of a wakeup."],
-  ['Break', 'An away gap that has ended: the time from a reply that ended the turn to your next prompt.'],
-  ['Return', 'The human prompt that ends an away gap: the moment you come back to a waiting session. Home counts the returns of the last 7 days.'],
-  ['Cold return', 'A return (the prompt that ends a break) whose first request made a rewrite because the cache window had expired: you came back after the cache had gone cold. A return after a compaction or a wakeup is judged by the same request.'],
-  ['Read from scratch', 'What Home and the time-away slider say when the next message after the cache went cold makes Claude Code read the whole conversation again. A Live card calls this a re-read: its sentence says what a late reply, or the next message, would re-read.'],
-  ['Just went cold', 'Said of a session whose cache window ended 30 minutes ago or less and which has no subagent run still warm. Live keeps its card, in a group of that name, until the 30 minutes are over.'],
-  ['Connected', 'What a setup step is once its route has received a post since cachewise started: the status line report for step one, the hook post for step two. Kept in memory only, so a restart waits for the next post.'],
-  ['Verdict', "One sentence that answers a screen's question from the loaded history and names how much history it rests on."],
-  ['Tie', 'Two costs that differ by at most 2% of what was actually paid. A choice beats what you did only when it costs less by more than a tie.'],
-  ['Policy', 'A rule for what happens to a cache timeline across gaps, such as always the 5-minute window, always the 1-hour window, or keep-warm pings. Replays compare policies.'],
-  ['Replay', 'Pricing past cache timelines again as if a given policy had been in force.'],
-  ['Break-even', "Where a ping pays for itself: the chance you come back, times the penalty it avoids, equals the ping's cost."],
-  ['Ping', 'A keep-warm request: a read of the last cached prefix with a few output tokens, sent before the window runs out so the cache stays warm.'],
-  ['Exposure', 'What a change that rewrites the cache would cost if made now: a model switch for the session it is made in, a tools or plugin change for every warm session at once. An upper bound, since some changes (deferred MCP tools) rewrite nothing.'],
-  ['Estimate', "A dollar figure with a tilde: what the same tokens would cost on Anthropic's pay-per-token API, from the price file. On a Pro or Max plan it is not a bill: it is a yardstick for comparing one choice with another."],
-  ['Price range', "Two dollar figures, from 0.8x to 1.25x of a model's listed price, because that price is not verified. It is in the figure's tooltip; a figure whose two ends read the same has none."],
+  [
+    'Cache',
+    <>
+      The model&apos;s short-term memory of your conversation. See <a href={routeFragment({ name: 'home' })}>Home</a>.
+    </>,
+  ],
+  ['Warm', 'The cache is still there, so a reply reuses it.'],
+  ['Cold', 'The cache timed out, so a reply re-reads everything.'],
+  ['Token', 'The unit a model reads and writes, about four characters.'],
+  ['Re-read', 'Reading the conversation in full again instead of reusing it.'],
+  ['Cache window', 'How long the cache lasts after a message: 5 minutes or 1 hour.'],
+  ['Estimate', 'A dollar figure with a tilde, worked out from pay-per-token prices.'],
+  ['Break', "The time from Claude finishing its turn to your next message."],
+  ['Archive', 'Hides a session from Pick up until you restore it.'],
+  ['Option', 'A Claude Code setting that What-if prices against what you did.'],
 ];
 
 function Section({ id, children }: { id: GuideSection; children: ReactNode }) {
@@ -42,92 +62,71 @@ function Section({ id, children }: { id: GuideSection; children: ReactNode }) {
   );
 }
 
-/** The Guide: how to use cachewise first, the theory behind it last. A section's fragment (`#/guide/hooks`) moves focus to its title. */
+/** Why the start of a conversation matters and the requests in order, from the loaded history's numbers or made-up ones. */
+function Advanced() {
+  const { data, isPending, error } = useReplay();
+  if (isPending) return <p role="status">Loading...</p>;
+  if (error) return <p role="alert">Could not load the replay numbers: {error.message}</p>;
+  const { how, isExample } = typicalOf(data);
+  return (
+    <>
+      {!data.found && <NoLogs logDir={data.logDir} isInGuide />}
+      {isExample && (
+        <p className="empty">
+          These are made-up numbers: no request in the history has a price. <a href={routeFragment({ name: 'settings' })}>Settings</a> lists the models that have one.
+        </p>
+      )}
+      <h3>Why the start of a conversation matters</h3>
+      <EarlyChange tokens={how.tokens} changedAt={CHANGED_AT} />
+      <h3>{isExample ? 'A made-up row of requests' : 'Your requests in order'}</h3>
+      <RequestTimeline requests={how.requests} />
+    </>
+  );
+}
+
+/** The Guide: the three states, what you can do, the screens and ten terms. A section's fragment (`#/guide/glossary`) moves focus to its title. */
 export function Guide({ section }: { section?: GuideSection }) {
+  const isExact = useDisplayMode() === 'accessible';
   useEffect(() => {
     if (section) document.getElementById(guideHeadingId(section))?.focus();
   }, [section]);
 
   return (
     <Column title="Guide">
-      <CostsNote />
-      <section className="panel">
-        <h2>In this guide</h2>
-        <nav aria-label="Guide sections">
-          <ol>
-            {GUIDE_SECTIONS.map((s) => (
-              <li key={s.id}>
-                <a href={routeFragment({ name: 'guide', section: s.id })}>{s.label}</a>
-              </li>
-            ))}
-          </ol>
-        </nav>
-      </section>
-      <Section id="using">
-        <p>
-          cachewise reads the logs Claude Code keeps on this computer and shows what prompt caching saved you and what it cost. It only reads them: it changes nothing in Claude Code&apos;s folder,
-          sends nothing off this machine, and writes only to its own home folder (its settings, a parse cache and your marks).
-        </p>
-        <p>cachewise is an independent project, not affiliated with or endorsed by Anthropic.</p>
-        <p>
-          Where this is going: <a href={routeFragment({ name: 'concept' })}>a simulation of saves for local models</a>.
-        </p>
+      <nav className="panel" aria-label="Guide sections">
+        <ol>
+          {GUIDE_SECTIONS.map((s) => (
+            <li key={s.id}>
+              <a href={routeFragment({ name: 'guide', section: s.id })}>{s.label}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <Section id="states">
+        <ul className="plain">
+          {STATES.map(([state, line]) => (
+            <li key={state}>
+              <StateChip state={state} /> {line}
+            </li>
+          ))}
+        </ul>
       </Section>
-      <Section id="first-visit">
-        <p>
-          Start on <a href={routeFragment({ name: 'home' })}>Home</a>: what cachewise is, a slider that shows what a break costs, and what the breaks of the last 7 days cost you. Next, <a href={routeFragment({ name: 'live' })}>Live</a>: one card for each session running now, with how warm its cache is. Then open{' '}
-          <a href={routeFragment({ name: 'continue' })}>Continue</a>, a card for each past session you can pick up again, with what it costs to re-read and one way to reopen it, or{' '}
-          <a href={routeFragment({ name: 'sessions' })}>All sessions</a>, every past session with its cost, and open one to see its requests, away gaps and rewrites. Finish on{' '}
-          <a href={routeFragment({ name: 'replay' })}>What-if</a>: it prices your past sessions again as if another policy had been in force, such as always using the 1-hour cache window or
-          sending keep-warm pings.
-        </p>
-      </Section>
-      <Section id="live-card">
-        <p>
-          Each card says one sentence. While Claude is working there is nothing to do: each request it sends keeps the cache warm. While it waits for you and the cache is warm, the sentence gives the
-          time the cache is warm until and what a late reply re-reads. Once the cache is cold, it gives the time it went cold and what the next message re-reads. The cost in the sentence is its tokens first and their
-          dollars beside them, priced at the cache write price of the session&apos;s window; hover it for the exact count and the range.
-        </p>
-        <p>
-          The state chip says what the session is doing: Working (Claude is mid-turn, or you have sent a prompt since it finished), Warm (Claude has finished and the cache is cooling), or Cold (the window has run out). A warm card also shows the meter, the cache&apos;s warmth: full right after a request, empty when the cache window runs out, with the window&apos;s length at its end. The countdown above it is the time left. Cards with something to do come first: waiting ones, the one whose window ends soonest at the top, then working ones, then cold ones that are not in the Just went cold group, which comes last.
-        </p>
-        <p>
-          The fuse is the thin line on the warning row, shown while a notification is pending, with the time it will be sent and a Cancel button. It burns down to the moment the notification is sent: full at the session&apos;s last request, empty when it fires. It
-          goes with the notification, at that time or when you cancel.
-        </p>
-        <p>
-          Cost breakdown is one fold on each card, open in Accessible mode. It holds the details in a table: the tokens and cost of replying now, of replying after the window ends and of switching model now, and Claude Code&apos;s own reading of the cache when it disagrees with cachewise&apos;s. A second table lists the helper (subagent) runs and the time each cache has left, or that it has gone cold.
-        </p>
-        <p>
-          The last panel, Across your sessions, shows what a tools or plugin change would re-read now across every warm session at once. Check plan usage there reads your plan&apos;s usage limits.
-        </p>
-        <p>
-          A session whose cache window ended 30 minutes ago or less, with no subagent run still warm, moves to a group called Just went cold, with its card as it was, and stays on screen until the 30 minutes are over, also after a reload. With nothing running, Live says so and
-          points to Continue, which reopens a past session, and to Home.
-        </p>
-      </Section>
-      <Section id="ranges">
-        <p>Every cost leads with its tokens, because tokens are what a subscription spends. The dollars beside them are an estimate of the cost of those tokens.</p>
-        <p>
-          The estimate is what the same tokens would cost on Anthropic&apos;s pay-per-token API. On a Pro or Max plan it is a yardstick for comparing one choice with another, not a bill.
-        </p>
-        <p>
-          Every figure comes from the price file. A model whose entry is not verified against the published prices has a range, from 0.8x to 1.25x of its listed price, shown when you hover the figure. A
-          range whose two ends read the same is not shown.
-        </p>
-      </Section>
-      <Section id="hooks">
-        <p>
-          Without them, cachewise learns of a request when Claude Code writes it to the log. The notify hook tells cachewise the moment a turn ends, so it can warn you before the cache goes
-          cold. The status line snippet passes Claude Code&apos;s own cache reading to cachewise. <a href={routeFragment({ name: 'setup' })}>Connect Claude Code</a> shows the text to paste for each and says when the first
-          report has arrived; <a href={routeFragment({ name: 'settings' })}>Settings</a> has the switches:
-        </p>
+      <Section id="actions">
         <ul>
-          <li>Accessible mode prints every figure in full, every icon label and colour word as text and shows every action all the time.</li>
-          <li>Instant updates lets a hook event make cachewise read the log early.</li>
-          <li>Warn me before the cache goes cold sends a notification the lead time before it does, with the wake cost.</li>
-          <li>Channel picks the browser or Windows for that notification, and the other when it cannot deliver.</li>
-          <li>Alert on unexpected re-reads notifies you when a new request rewrites <Count n={20_000} /> or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}.</li>
+          {ACTIONS.map(([action, page, link]) => (
+            <li key={action}>
+              {action}: <a href={routeFragment(page)}>{link}</a>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      <Section id="screens">
+        <ul className="plain">
+          {SCREENS.map(([name, icon, label, line]) => (
+            <li key={name}>
+              <Icon name={icon} /> <a href={routeFragment({ name })}>{label}</a>: {line}
+            </li>
+          ))}
         </ul>
       </Section>
       <Section id="glossary">
@@ -140,7 +139,14 @@ export function Guide({ section }: { section?: GuideSection }) {
           ))}
         </dl>
       </Section>
-      <HowItWorks />
+      <Section id="advanced">
+        <details open={isExact || undefined}>
+          <summary>Why the start matters, and requests in order</summary>
+          <div className="details">
+            <Advanced />
+          </div>
+        </details>
+      </Section>
     </Column>
   );
 }
