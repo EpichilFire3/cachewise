@@ -231,8 +231,9 @@ describe('the Sessions totals', () => {
   });
 });
 
-// Round 3 item 4: what Settings and the Guide say of rewrite alerts names the three causes that send one
-// (rewriteAlerts.test.ts) by their plain names. Text inside popovers is read too.
+// Round 3 item 4: what the Guide says of rewrite alerts names the three causes that send one (rewriteAlerts.test.ts)
+// by their plain names. Settings names no cause (spec ui-declutter-and-cache-actions Behaviour 65: the switch's one help
+// line is quoted whole). Text inside popovers is read too.
 describe('the rewrite alert lines', () => {
   const ALERTING = ['model changed', 'start of the prompt changed', 'cause not found'];
   const OLD_TERMS = ['model switch', 'early prefix change', 'unknown cause'];
@@ -243,21 +244,28 @@ describe('the rewrite alert lines', () => {
     old: OLD_TERMS.filter((term) => text.includes(term)),
   });
 
-  it.each(MODES)('name the causes by their plain names in Settings in $mode', async ({ mode }) => {
+  // The help line is read as printed, popovers left out: the count is rounded in Regular, with the exact count in
+  // its tooltip, and printed exact in Accessible (spec ui-declutter-and-cache-actions, Data flow "A cost" step 4).
+  const HELP: { mode: Mode; help: string }[] = [
+    { mode: 'regular', help: 'when 20k tokens or more are re-read for a reason other than time.' },
+    { mode: 'accessible', help: 'when 20,000 tokens or more are re-read for a reason other than time.' },
+  ];
+
+  it.each(HELP)('say in Settings when an alert comes and use no old term in $mode', async ({ mode, help }) => {
     fakeNotification('granted');
     const status: WindowsStatus = { available: true, hasEntry: false, hasIcon: false, entry: 'HKCU:\\Software\\Example\\entry-qx7', iconPath: null, removeCommand: 'Remove-Both-qx7' };
 
-    const text = await inMode(
+    const markup = await inMode(
       mode,
       async () => createElement((await import('../ui/screens/LiveSettings')).LiveSettings),
-      (page) => textOf(page.markup()),
+      (page) => page.markup(),
       [
         [['live'], liveResponse([])],
         [['live', 'windows'], status],
       ],
     );
 
-    expect(namesIn(text)).toEqual(PLAIN);
+    expect({ help: said(markup).includes(help), old: namesIn(textOf(markup)).old }).toEqual({ help: true, old: [] });
   });
 
   // The Guide keeps the terms elsewhere: beside the plain names in the glossary, and "model switch" in what it says

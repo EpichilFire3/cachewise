@@ -6,7 +6,6 @@ import { Column } from '../components/Column';
 import { NoLogs } from '../components/NoLogs';
 import { CostsNote } from '../components/CostsNote';
 import { Statement } from '../components/Figure';
-import { Setup, setupTimes } from '../components/Setup';
 import { TimeAway, TIME_AWAY_HEADING } from '../components/TimeAway';
 import { useDisplayMode } from '../lib/displayMode';
 import { routeFragment } from '../lib/route';
@@ -19,7 +18,8 @@ const SETUP_LINK = <a href={routeFragment({ name: 'setup' })}>Set it up in two s
 /** The opening, which waits for nothing: its link to setup shows while the live state loads and after it fails, and goes only when that state says setup is done. */
 function Opening() {
   const { data, isError } = useLive();
-  const isDone = data !== undefined && !isError && setupTimes(data) !== null;
+  // Done: both routes have had a post and the notify setting is on.
+  const isDone = data !== undefined && !isError && data.receipts.firstHookAt !== null && data.receipts.firstStatusLineAt !== null && data.settings.notifyOn;
   return (
     <section className="panel">
       <p>
@@ -97,15 +97,14 @@ const NEXT: { screen: 'live' | 'replay' | 'concept'; link: string; clause: strin
   { screen: 'concept', link: 'Where this is going', clause: 'a simulation of saves for local models.' },
 ];
 
-/** The first screen: what cachewise is, what a break costs, what the last 7 days cost, and setup in two steps; the setup address opens it with focus on that heading. Its title, opening and links wait for nothing; each section loads on its own. */
-export function Home({ isSetup = false }: { isSetup?: boolean }) {
+/** The first screen: what cachewise is, what a break costs and what the last 7 days cost. Its title, opening and links wait for nothing; each section loads on its own. */
+export function Home() {
   return (
     <Column title="cachewise">
       <CostsNote />
       <Opening />
       <Slider />
       <LastWeek />
-      <Setup isTarget={isSetup} />
       <section className="panel">
         <h2>Where to go next</h2>
         <ul>

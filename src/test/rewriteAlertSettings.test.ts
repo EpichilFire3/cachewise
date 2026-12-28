@@ -1,25 +1,24 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { QueryKey } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SettingsResponse } from '../server/app';
 import type { LiveResponse } from '../server/liveRoutes';
 import type { WindowsStatus } from '../server/windowsNotify';
 import { LiveSettings } from '../ui/screens/LiveSettings';
-import { Shell } from '../ui/Shell';
 import { compaction, fixtureDirs, getJson, jsonl, loadFixture, SEC, T0, type Files } from './jsonl';
-import { closeRigs, fakeNotification, liveOf, sendJson, startRig, stopRig, textOf, type LiveRig } from './liveFixtures';
+import { closeRigs, fakeNotification, liveOf, sendJson, startRig, stopRig, type LiveRig } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { noRewrites, requestLine, SWITCHED_MODEL } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
+import { switchLabelled } from './settingRows';
 import { liveResponse, NOW } from './shellFixtures';
-import { screenData } from './shellScreens';
+import { said } from './statementText';
 import { runPaths } from './titles';
 
-// Ticket #39 AC8 and AC9: Settings gains a Rewrite alerts switch, on by default, kept in the settings file
-// and on when the file has no value for it; and one line saying how many rewrites in the loaded logs would
-// have sent an alert, "none" when there are none (ledger Ruling 10). A change of the wrong type is refused
+// Ticket #39 AC8 and AC9: Settings gains a switch for rewrite alerts, on by default, kept in the settings file and
+// on when the file has no value for it; the server counts the rewrites in the loaded logs that would have sent an
+// alert. Spec ui-declutter-and-cache-actions Behaviour 65 words the switch and its one help line. A change of the wrong type is refused
 // with 400 and changes nothing, as the settings route answers every such body (liveSettings.test.ts).
 
 afterEach(async () => {
@@ -144,33 +143,20 @@ function settingsMarkup(rewriteAlerts: boolean): string {
 }
 
 describe('Settings screen', () => {
-  it('names the Rewrite alerts switch', () => {
+  const states: { saved: string; rewriteAlerts: boolean }[] = [
+    { saved: 'on', rewriteAlerts: true },
+    { saved: 'off', rewriteAlerts: false },
+  ];
+
+  it.each(states)('shows the switch "Alert on unexpected re-reads" $saved when it is saved $saved', ({ rewriteAlerts }) => {
     fakeNotification('granted');
 
-    expect(textOf(settingsMarkup(true))).toContain('rewrite alerts');
+    expect(switchLabelled(settingsMarkup(rewriteAlerts), 'Alert on unexpected re-reads').on).toBe(rewriteAlerts);
   });
 
-  it('shows the saved switch state', () => {
+  it('says under the switch when an alert comes', () => {
     fakeNotification('granted');
 
-    expect(settingsMarkup(false)).not.toBe(settingsMarkup(true));
-  });
-});
-
-/** The text of the Settings screen, every query seeded, with this many rewrites that would have alerted. */
-async function settingsScreenText(alertCount: number): Promise<string> {
-  const data = (await screenData()).map(([key, value]): [QueryKey, unknown] =>
-    key.length === 1 && key[0] === 'settings' ? [key, { ...(value as SettingsResponse), alertCount }] : [key, value],
-  );
-  return textOf(renderSeeded(data, createElement(Shell, { route: { name: 'settings' } }), NOW));
-}
-
-describe('Settings alert count line', () => {
-  it('says 37 rewrites would have sent an alert', async () => {
-    expect(await settingsScreenText(37)).toMatch(/\b37\b[^.]{0,80}alert|alert[^.]{0,80}\b37\b/);
-  });
-
-  it('says none when no rewrite would have sent one', async () => {
-    expect(await settingsScreenText(0)).toMatch(/\bnone\b[^.]{0,80}alert|alert[^.]{0,80}\bnone\b/);
+    expect(said(settingsMarkup(true))).toContain('when 20k tokens or more are re-read for a reason other than time.');
   });
 });

@@ -8,12 +8,13 @@ import { restoreStorage } from './displayModeRig';
 import { fixtureDirs } from './jsonl';
 import { closeRigs, liveOf, snippetCommand, snippetHooks, startRig, textOf, type SnippetHook } from './liveFixtures';
 import { renderSeeded } from './screens';
+import { connectionRows } from './settingRows';
 import { type CodeTabName, HOOK_SNIPPET, openSetup, POWERSHELL_SNIPPET as POWERSHELL_HOOK_SNIPPET, type SetupPage } from './setupRig';
 import { liveResponse, NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
 
 // Ticket #41, spec Behaviour 6 and 7 and the constraint "Each hook snippet sends the session id and nothing
-// else of the hook payload, to 127.0.0.1 and the configured port". Settings offers two hook snippets, under the
+// else of the hook payload, to 127.0.0.1 and the configured port". Setup offers two hook snippets, under the
 // tabs "macOS / Linux" and "Windows" (ticket #94), on every platform; the PowerShell form is a hook
 // entry that sets its shell to PowerShell and posts to http://127.0.0.1:<port>/api/hook. Running the
 // PowerShell form needs Windows PowerShell, which the POSIX suite does not have (ledger matrix, partial row).
@@ -117,36 +118,37 @@ const POWERSHELL_MARKER = 'ps-form-qx7';
 const POSIX_SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: POSIX_MARKER }] }] } });
 const POWERSHELL_SNIPPET = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: POWERSHELL_MARKER, shell: 'powershell' }] }] } });
 
-/** The Settings screen's markup, every query seeded, with the two snippets above and this platform. */
-async function settingsMarkup(isWindows: boolean): Promise<string> {
+/** The markup of Setup or of Settings, every query seeded, with the two snippets above and this platform. */
+async function screenMarkup(name: 'setup' | 'settings', isWindows: boolean): Promise<string> {
   const live: LiveResponse = { ...liveResponse([]), hookSnippet: POSIX_SNIPPET, hookSnippetPowerShell: POWERSHELL_SNIPPET };
   const data = (await screenData()).map(([key, value]): [QueryKey, unknown] => {
-    const name = key.join('/');
-    if (name === 'live') return [key, live];
-    if (name === 'settings') return [key, { ...(value as SettingsResponse), isWindows }];
+    const query = key.join('/');
+    if (query === 'live') return [key, live];
+    if (query === 'settings') return [key, { ...(value as SettingsResponse), isWindows }];
     return [key, value];
   });
-  return renderSeeded(data, createElement(Shell, { route: { name: 'settings' } }), NOW);
+  return renderSeeded(data, createElement(Shell, { route: { name } }), NOW);
 }
 
 /** The names of the two tabs nearest above the hook snippet, whichever of its forms is shown. */
 function hookTabs(markup: string): string[] {
   const at = markup.search(new RegExp(`${POSIX_MARKER}|${POWERSHELL_MARKER}`));
-  if (at < 0) throw new Error('Settings shows neither form of the hook snippet');
+  if (at < 0) throw new Error('Setup shows neither form of the hook snippet');
   return [...markup.slice(0, at).matchAll(/<([a-z]+)\b[^>]*\srole="tab"[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2] ?? '').trim()).slice(-2);
 }
 
 // Ticket #94, spec L1 Behaviour 17: "Its header holds, left to right: the tabs "macOS / Linux" and "Windows" when the
-// text has both variants". One form is shown at a time, so each is read with its own tab pressed.
-describe('Settings hook snippets', () => {
+// text has both variants". One form is shown at a time, so each is read with its own tab pressed. Ticket #96, Behaviour 33
+// and 66: the snippets are on Setup, and Settings holds none.
+describe('Setup hook snippets', () => {
   const labels: { label: CodeTabName }[] = [{ label: POSIX_LABEL }, { label: POWERSHELL_LABEL }];
 
   it.each(labels)('names the tab $label', async ({ label }) => {
-    expect(hookTabs(await settingsMarkup(false))).toContain(label);
+    expect(hookTabs(await screenMarkup('setup', false))).toContain(label);
   });
 
   it.each(labels)('shows only its own snippet under the tab $label', async ({ label }) => {
-    const opened = await openSetup({ screen: 'settings' });
+    const opened = await openSetup();
     pages.push(opened);
 
     await opened.tab(label);
@@ -161,6 +163,12 @@ describe('Settings hook snippets', () => {
   const platforms: { isWindows: boolean }[] = [{ isWindows: true }, { isWindows: false }];
 
   it.each(platforms)('offers both tabs in order when isWindows is $isWindows', async ({ isWindows }) => {
-    expect(hookTabs(await settingsMarkup(isWindows))).toEqual([POSIX_LABEL, POWERSHELL_LABEL]);
+    expect(hookTabs(await screenMarkup('setup', isWindows))).toEqual([POSIX_LABEL, POWERSHELL_LABEL]);
+  });
+
+  it('are not on Settings', async () => {
+    const markup = await screenMarkup('settings', false);
+
+    expect({ hookRow: connectionRows(markup).hook.setUp, snippet: markup.includes(POSIX_MARKER) || markup.includes(POWERSHELL_MARKER) }).toEqual({ hookRow: '#/setup', snippet: false });
   });
 });

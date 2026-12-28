@@ -5,10 +5,11 @@ import { closeRigs, fakeNotification, LIVE_NOW, liveOf, seedSettings, sendJson, 
 import { withOrigin } from './origins';
 import { MIN } from './replayFixtures';
 import { renderSeeded } from './screens';
+import { connectionRows } from './settingRows';
 import { customTitle } from './titles';
 
-// Ticket #50, Behaviour 14: the Settings line that shows the last status line report names the session by its
-// session name, not by characters of its id. Behaviour 12: a session is named by its title, else its project name
+// Ticket #50, Behaviour 14: the receipt of the last status line report names the session by its session name, not by
+// characters of its id. Behaviour 12: a session is named by its title, else its project name
 // and start time; its id appears in no visible text, so the hook receipt carries the name too. The real app over
 // a temporary log folder holding the live session sess-1 (folder proj-a); the clock is frozen at LIVE_NOW and runs
 // on (Date only), as statusLineRoute.test.ts does.
@@ -21,6 +22,7 @@ beforeEach(() => {
 afterEach(async () => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   await closeRigs();
 });
 
@@ -68,19 +70,17 @@ describe('status line receipt', () => {
     });
   });
 
-  it('shows the session name and no session id on the Settings status line receipt line', async () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 66: the row's chip reads "Connected <HH:MM>". LIVE_NOW is 12:00 in UTC.
+  it('shows the time and no session id in the Settings Status line row', async () => {
+    vi.stubEnv('TZ', 'UTC');
     const rig = await liveRig(titled());
     await postStatusLine(rig);
     const live = await liveOf(rig.app);
     fakeNotification('granted');
 
-    const text = textOf(renderSeeded([[['live'], live]], createElement(LiveSettings), LIVE_NOW));
+    const markup = renderSeeded([[['live'], live]], createElement(LiveSettings), LIVE_NOW);
 
-    expect({ line: text.includes('last status line report at'), name: text.includes('compaction study'), id: text.includes(SESSION_ID) }).toEqual({
-      line: true,
-      name: true,
-      id: false,
-    });
+    expect({ chip: connectionRows(markup).statusLine.chip, id: textOf(markup).includes(SESSION_ID) }).toEqual({ chip: 'connected 12:00', id: false });
   });
 });
 

@@ -162,6 +162,12 @@ export function formatCountdown(ms: number): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** A price file's checked date, "2026-12-11", as "11 Dec 2026"; read as text, so no time zone moves the day. */
+export function formatPriceDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return `${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
+}
+
 /** The 24-hour clock time in the local time zone: 14:05. */
 export function formatHourMinute(ts: number): string {
   const d = new Date(ts);

@@ -10,7 +10,8 @@ export const MAX_MINUTES = 30;
 export const DEFAULT_MINUTES = 10;
 export const isMinutes = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MINUTES;
 
-const REPLAY_MINUTES = [1, 2, 5, 10, 15, 20, 30];
+/** The lead times the replay shows and Settings offers. */
+export const REPLAY_MINUTES: readonly number[] = [1, 2, 5, 10, 15, 20, 30];
 const DAY = 24 * 60 * MINUTE;
 
 type Timed = Pick<RequestView, 'ts' | 'window'>;

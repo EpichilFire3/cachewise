@@ -2,15 +2,20 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HookReplay as Hook, HookRow } from '../core/hook';
 import type { Money } from '../core/pricing';
+import type { LiveResponse } from '../server/liveRoutes';
 import { HookLine } from '../ui/screens/HookReplay';
-import { textOf } from './liveFixtures';
+import { LiveSettings } from '../ui/screens/LiveSettings';
+import { fakeNotification, textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
-import { NOW } from './shellFixtures';
+import { selectLabelled } from './settingRows';
+import { liveResponse, NOW } from './shellFixtures';
+import { said } from './statementText';
 
-// Ticket #31 (a browser pass; no spec, the ticket body is the authority): the hook line over a range and
+// Ticket #31 (a browser pass; no spec, the ticket body is the authority): the hook line over a range and the lead time
 // at one minute.
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -44,12 +49,11 @@ describe('HookLine over a near-miss range', () => {
     expect(lineText(RANGE)).not.toMatch(/up to \$[\d.,]+ (to|-|and|or) \$/);
   });
 
-  // The wording is not stated: "up to" the figure, or any sentence with "most" or "maximum", is accepted.
   it('still says the near-miss figure is the most the hook could have saved', () => {
-    const text = lineText(RANGE);
+    const text = said(render(createElement(HookLine, { hook: RANGE })));
 
-    // Spec ui-declutter-and-cache-actions Behaviour 3: the point, in whole dollars from $10 on.
-    expect({ figure: text.includes('2.3m tokens (~$18'), most: /up to 2\.3m tokens \(~\$18|\bmost\b|\bmaximum\b/.test(text) }).toEqual({ figure: true, most: true });
+    // Spec ui-declutter-and-cache-actions Behaviour 3: the point, in whole dollars from $10 on; Behaviour 65: "Saves at most <T> tokens (<estimate>)."
+    expect(text).toContain('saves at most 2.3m tokens (~$18)');
   });
 });
 
@@ -60,8 +64,13 @@ const minuteRows: { minutes: number; words: RegExp; wrong: RegExp }[] = [
 ];
 
 describe('minutes before cold', () => {
-  it.each(minuteRows)('are written in the right number in the hook line at $minutes', ({ minutes, words, wrong }) => {
-    const text = lineText(hookOf({ minutes }));
+  // Behaviour 65: Settings names the lead time in its select, "10 min", and not in the help line under it.
+  it.each(minuteRows)('are written in the right number in the lead time select at $minutes', ({ minutes, words, wrong }) => {
+    fakeNotification('granted');
+    const base = liveResponse([]);
+    const live: LiveResponse = { ...base, settings: { ...base.settings, notifyBeforeMinutes: minutes } };
+
+    const text = selectLabelled(renderSeeded([[['live'], live]], createElement(LiveSettings), NOW), 'Lead time').selected.join(' ');
 
     expect({ said: words.test(text), wrong: wrong.test(text) }).toEqual({ said: true, wrong: false });
   });
