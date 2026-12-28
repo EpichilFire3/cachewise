@@ -166,6 +166,19 @@ describe('the wake sentence', () => {
 
 // Spec ui-declutter-and-cache-actions Behaviour 6 and Failure 4: a tooltip holds the exact count, and the dollar range
 // when low and high differ; no time, no parts of the context, no price. The fixtures' price is confirmed, so it has no range.
+
+/**
+ * The texts of the tooltips alone: the popovers that an aria-describedby names, which ties a figure's trigger to its
+ * tooltip (Behaviour 7: the text is the accessible description). The popover of a card's overflow menu (Behaviour 13:
+ * secondary actions) describes nothing and is left out.
+ */
+function tooltips(markup: string): string[] {
+  const described = [...markup.matchAll(/\saria-describedby="([^"]*)"/g)].flatMap((m) => (m[1] ?? '').split(/\s+/));
+  const tags = [...markup.matchAll(/<[a-zA-Z][\w-]*\b[^>]*\spopover(?=[\s=>/])[^>]*>/g)].map((m) => m[0]);
+  const texts = popovers(markup);
+  return tags.flatMap((tag, i) => (described.includes(attrOf(tag, 'id') ?? '') ? [texts[i] ?? ''] : []));
+}
+
 describe("a card's tooltips", () => {
   const cards: { name: string; session: ContinueSession }[] = [
     { name: 'a cold card', session: COLD },
@@ -175,7 +188,7 @@ describe("a card's tooltips", () => {
   ];
 
   it.each(cards)('hold the exact token count and nothing else on $name', ({ session }) => {
-    expect([...new Set(popovers(drawn(session)))]).toEqual(['500,000 tokens.']);
+    expect([...new Set(tooltips(drawn(session)))]).toEqual(['500,000 tokens.']);
   });
 
   it('add the dollar range of a price that is not confirmed', () => {

@@ -48,7 +48,7 @@ describe('the line about costs', () => {
 
   const without: { name: string; route: Route; shown: string }[] = [
     { name: 'Settings', route: { name: 'settings' }, shown: 'api prices per million tokens' },
-    { name: 'the concept', route: { name: 'concept' }, shown: 'where this is going' },
+    { name: 'the concept', route: { name: 'concept' }, shown: 'if your agent managed its cache' },
   ];
 
   it.each(without)('is not on $name', async ({ route, shown }) => {
