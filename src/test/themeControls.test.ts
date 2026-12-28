@@ -9,17 +9,18 @@ import { LineChart } from '../ui/components/LineChart';
 import { LiveCard } from '../ui/components/LiveCard';
 import type { AxisDot } from '../ui/components/TimeAxis';
 import { Sessions } from '../ui/screens/Sessions';
+import { chainAt, fillAt, mainChain } from './controlRig';
 import { textOf } from './liveFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { drawingStart } from './timeAxisRig';
 import { buttonsIn, compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
-import { buttonInCell, detailMarkup, liveCard, NOW, sessionsMarkup, view } from './themeScreens';
+import { buttonInCell, detailMarkup, liveCard, nameLinkAt, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
 // accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). Back to Sessions is a link
-// (ui-revision Behaviour 10); the session names in the Sessions table and its sorting column
-// headers take no fill (Ruling 6, observed on the buttons as drawn). Cards, tables, charts and empty
+// (ui-revision Behaviour 10); the session names in the Sessions table, links since ticket #94, and its
+// sorting column headers, buttons, take no fill (Ruling 6, observed on each as drawn). Cards, tables, charts and empty
 // states have a 1px border in the line colour, and nothing has a shadow (Ruling 7). Charts take their
 // colours from the stylesheet, so their markup carries no colour literal. Elements are found in the
 // rendered markup and matched against the theme's rules by tag, class and attribute.
@@ -30,7 +31,7 @@ afterEach(() => {
 
 function zeroSessionsMarkup(): string {
   const empty: SessionsResponse = { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES } };
-  return renderSeeded([[['sessions'], empty]], createElement(Sessions, { onOpen: () => undefined }), NOW);
+  return renderSeeded([[['sessions'], empty]], createElement(Sessions), NOW);
 }
 
 /** A waiting card with a notify due in 3:40, which shows the Cancel notify button. */
@@ -118,8 +119,15 @@ describe('buttons', () => {
     expect({ buttons: buttons.length, links: links.length > 0 }).toEqual({ buttons: 0, links: true });
   });
 
+  // Ticket #94, Behaviour 13 made the session name a link; a browser fills no link, so no rule may give it one.
+  it('leaves the session name link unfilled', () => {
+    const markup = sessionsMarkup();
+    const at = nameLinkAt(markup);
+
+    expect({ link: at >= 0, fill: fillAt([...mainChain(), ...chainAt(markup, at)]) }).toEqual({ link: true, fill: null });
+  });
+
   const plain: { name: string; el: () => El }[] = [
-    { name: 'session name', el: () => buttonInCell(sessionsMarkup(), 'td') },
     { name: 'sorting column header', el: () => buttonInCell(sessionsMarkup(), 'th') },
   ];
 

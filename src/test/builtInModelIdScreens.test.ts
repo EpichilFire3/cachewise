@@ -48,7 +48,7 @@ describe('Sessions screen', () => {
     const loaded = await loadFixture(fixture(model));
     const sessions = await getJson<SessionsResponse>(loaded.app, '/api/sessions');
 
-    expect(() => renderSeeded([[['sessions'], sessions]], createElement(Sessions, { onOpen: () => undefined }), SCREEN_NOW)).not.toThrow();
+    expect(() => renderSeeded([[['sessions'], sessions]], createElement(Sessions), SCREEN_NOW)).not.toThrow();
   });
 });
 

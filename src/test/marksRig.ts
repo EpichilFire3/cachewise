@@ -123,7 +123,7 @@ export async function openTable(response: SessionsResponse, now: number): Promis
     const { Sessions } = await import('../ui/screens/Sessions');
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     cache.clear = () => client.clear();
-    return createElement(QueryClientProvider, { client }, createElement(Sessions, { onOpen: () => undefined }));
+    return createElement(QueryClientProvider, { client }, createElement(Sessions));
   };
   const page = await openMode({ kind: 'working' }, build, now);
   const pass = async (ms: number): Promise<void> => {

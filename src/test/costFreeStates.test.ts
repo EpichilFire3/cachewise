@@ -21,7 +21,7 @@ const LOADING = /<p\b[^>]*\srole="status"[^>]*>/;
 const COST = /\$\d|\d tokens/;
 
 const SCREENS: { name: string; key: string[]; screen: () => ReactElement }[] = [
-  { name: 'Sessions', key: ['sessions'], screen: () => createElement(Sessions, { onOpen: () => undefined }) },
+  { name: 'Sessions', key: ['sessions'], screen: () => createElement(Sessions) },
   { name: 'Session detail', key: ['sessions', SESSION_ID], screen: () => createElement(SessionDetail, { id: SESSION_ID }) },
 ];
 
@@ -52,7 +52,7 @@ describe('states with no data', () => {
   it('shows no cost when the log folder holds no session', () => {
     const empty: SessionsResponse = { ...sessionsResponse(), sessions: [] };
 
-    const text = said(renderSeeded([[['sessions'], empty]], createElement(Sessions, { onOpen: () => undefined }), NOW));
+    const text = said(renderSeeded([[['sessions'], empty]], createElement(Sessions), NOW));
 
     expect({ empty: text.includes('no sessions in the log folder yet.'), cost: COST.test(text) }).toEqual({ empty: true, cost: false });
   });

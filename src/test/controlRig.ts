@@ -116,9 +116,9 @@ export function valueAt(chain: El[], props: string[], width = WIDE, isBefore = f
   return resolve(value, varsAt(chain, width)).trim();
 }
 
-/** The value of an inherited property: the element's own, else the nearest one around it. */
+/** The value of an inherited property: the element's own, else the nearest one around it; inherit and unset ask for the one around. */
 export function inheritedAt(chain: El[], props: string[], width = WIDE): string | undefined {
-  return downTo(chain).map((part) => valueAt(part, props, width)).filter((value) => value !== undefined).at(-1);
+  return downTo(chain).map((part) => valueAt(part, props, width)).filter((value) => value !== undefined && value !== 'inherit' && value !== 'unset').at(-1);
 }
 
 /** The chain of the element whose opening tag starts there. */

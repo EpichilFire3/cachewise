@@ -1,12 +1,12 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../ui/Shell';
-import { routeFragment } from '../ui/lib/route';
+import { chainAt, inheritedAt } from './controlRig';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW as SHELL_NOW } from './shellFixtures';
-import { attrOf, declared, elementOf, firstOpenTag, openAncestors, rules, rulesCovering, words, type El, type Rule } from './theme';
-import { detailMarkup, sessionsMarkup, view } from './themeScreens';
+import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
+import { detailMarkup, nameLinkAt, sessionsMarkup } from './themeScreens';
 
 // Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
 // link that is not in the rail takes the accent colour, the not-found page's "Go to Home" link among
@@ -60,35 +60,16 @@ describe('links', () => {
   });
 });
 
-/**
- * The text-align values in force on the last element of a chain of open tags: those of the nearest
- * element a rule gives one, else the initial value, start. A selector counts only when every class it
- * names is on one of those elements.
- */
-function alignmentOf(chain: El[]): string[] {
-  const present = new Set(chain.flatMap((el) => el.classes));
-  const reachable = rules.map((rule) => ({
-    ...rule,
-    selectors: rule.selectors.filter((s) => [...s.replace(/:not\([^)]*\)/g, '').matchAll(/\.([\w-]+)/g)].every((m) => present.has(m[1] ?? ''))),
-  }));
-  for (const el of [...chain].reverse()) {
-    const own = declared(rulesCovering(el, undefined, undefined, reachable), ['text-align']).filter((v) => v !== 'inherit' && v !== 'unset');
-    if (own.length > 0) return own;
-  }
-  return ['start'];
-}
-
 describe('session names', () => {
   // Ticket #94, Behaviour 13: "Anything that navigates is a link with an address."
   it('left-aligns the session name link in the Sessions table', () => {
     const markup = sessionsMarkup();
-    const address = routeFragment({ name: 'session', id: view.id });
-    const link = [...markup.matchAll(/<a\b[^>]*>/g)].find((m) => attrOf(m[0], 'href') === address);
-    const open = openAncestors(markup, link?.index ?? 0);
-    const inCell = open.some((el) => el.tag === 'td');
-    const aligns = alignmentOf([...open, elementOf(link?.[0] ?? '')]);
+    const at = nameLinkAt(markup);
+    const chain = chainAt(markup, at);
+    const inCell = chain.some((el) => el.tag === 'td');
+    const align = inheritedAt(chain, ['text-align']) ?? 'start';
 
-    expect({ link: link !== undefined, inCell, left: aligns.every((v) => v === 'left' || v === 'start'), aligns }).toMatchObject({
+    expect({ link: at >= 0, inCell, left: align === 'left' || align === 'start', align }).toMatchObject({
       link: true,
       inCell: true,
       left: true,
