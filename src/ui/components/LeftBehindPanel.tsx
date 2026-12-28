@@ -1,16 +1,24 @@
-import type { LeftBehind } from '../../core/leftBehind';
+import type { LeftBehind, LeftBehindRow } from '../../core/leftBehind';
 import { formatDuration } from '../../core/wording';
 import { routeFragment } from '../lib/route';
 import { Count, CountCell } from './Figure';
 
+function KindRow({ kind, count, tokens, heldMs }: LeftBehindRow & { kind: string }) {
+  return (
+    <tr>
+      <td data-label="Kind">{kind}</td>
+      <td className="num" data-label="Count">{count}</td>
+      <td className="num" data-label="Tokens left cached">
+        <CountCell n={tokens} />
+      </td>
+      <td className="num" data-label="Held unused">{formatDuration(heldMs)}</td>
+    </tr>
+  );
+}
+
 /** The cache held, unread, after finished conversations (spec Behaviour 63, Failure 9). */
 export function LeftBehindPanel({ leftBehind }: { leftBehind: LeftBehind }) {
   const { ended, summaries, total } = leftBehind;
-  const rows = [
-    { kind: 'Sessions ended', ...ended },
-    { kind: 'Summaries', ...summaries },
-    { kind: 'Total', ...total },
-  ];
   return (
     <section className="panel">
       <h2>Cache left behind</h2>
@@ -32,17 +40,12 @@ export function LeftBehindPanel({ leftBehind }: { leftBehind: LeftBehind }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.kind}>
-                    <td data-label="Kind">{r.kind}</td>
-                    <td className="num" data-label="Count">{r.count}</td>
-                    <td className="num" data-label="Tokens left cached">
-                      <CountCell n={r.tokens} />
-                    </td>
-                    <td className="num" data-label="Held unused">{formatDuration(r.heldMs)}</td>
-                  </tr>
-                ))}
+                <KindRow kind="Sessions ended" {...ended} />
+                <KindRow kind="Summaries" {...summaries} />
               </tbody>
+              <tfoot>
+                <KindRow kind="Total" {...total} />
+              </tfoot>
             </table>
           </div>
         </>

@@ -185,7 +185,7 @@ export function Replay() {
         <Advice median={replay.median} />
         <small className="block">Cost per return is for your typical conversation.</small>
       </section>
-      <LeftBehindPanel leftBehind={replay.leftBehind} />
+      {replay.leftBehind && <LeftBehindPanel leftBehind={replay.leftBehind} />}
     </Column>
   );
 }

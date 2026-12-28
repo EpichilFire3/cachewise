@@ -1,7 +1,7 @@
 // Pure: the caches of finished conversations, which nobody reads again and the provider holds for their whole window (spec Behaviour 62).
 import { prefixOf, WINDOW_MS } from './keepWarm';
-import { lastOf, windowEnd } from './live';
-import type { RequestView, SessionView } from './sessions';
+import { windowEnd } from './live';
+import type { RequestView, SessionView, TimelineView } from './sessions';
 
 export interface LeftBehindRow {
   count: number;
@@ -29,21 +29,22 @@ function rowOf(last: RequestView[]): LeftBehindRow {
   };
 }
 
+/** The last in log order, the order of record (spec Failure 44): a timestamp can run backwards. */
+const lastLogged = (t: TimelineView): RequestView | undefined => t.requests.find((r) => r.logIndex === t.requests.length - 1);
+
 /** The sessions' own conversations only: helper runs are not counted. */
 export function leftBehindOf(sessions: SessionView[], now: number): LeftBehind {
   const ended: RequestView[] = [];
   const summaries: RequestView[] = [];
   for (const session of sessions) {
-    const latest = lastOf(session.timelines);
     for (const t of session.timelines) {
-      if (!t.isCompacted) continue;
-      // The last in log order, which is the one the compaction followed.
-      const last = t.requests.find((r) => r.logIndex === t.requests.length - 1);
+      const last = t.isCompacted && lastLogged(t);
       if (last) summaries.push(last);
     }
+    const final = session.timelines.at(-1);
     // A last request a compaction already ended is that summary's cache, counted once.
-    const isSummarised = latest && session.timelines.some((t) => t.isCompacted && t.requests.includes(latest));
-    if (latest && !isSummarised && now > windowEnd(latest)) ended.push(latest);
+    const latest = final && !final.isCompacted ? lastLogged(final) : undefined;
+    if (latest && now > windowEnd(latest)) ended.push(latest);
   }
   return { ended: rowOf(ended), summaries: rowOf(summaries), total: rowOf([...ended, ...summaries]) };
 }
