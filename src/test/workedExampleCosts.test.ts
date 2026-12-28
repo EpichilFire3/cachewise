@@ -1,15 +1,11 @@
-import type { QueryKey } from '@tanstack/react-query';
-import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PriceFile } from '../core/pricing';
 import type { ReplayResponse } from '../server/app';
-import { Home } from '../ui/screens/Home';
 import { beyondFigure } from './chartTipsRig';
 import { elementsNamed, shapeIn, shapeOf } from './controlRig';
-import { noLogsReplay, replayOf, sectionMarkup, WARM_OR_COLD, weekOfHome } from './homeRig';
+import { homeOver } from './homeMarkup';
+import { noLogsReplay, replayOf, sectionMarkup, WARM_OR_COLD } from './homeRig';
 import { PREFIX, PRICE, REPLAY_MODEL } from './replayFixtures';
-import { renderSeeded } from './screens';
-import { liveResponse, NOW } from './shellFixtures';
 import { said, tips } from './statementText';
 import { attrOf, buttonsIn, classesIn } from './theme';
 
@@ -27,15 +23,6 @@ const UNVERIFIED: PriceFile = { [REPLAY_MODEL]: { ...PRICE, verified: false } };
 
 /** One request that wrote the conversation to the 1-hour cache. */
 const oneWrite = (): ReplayResponse => replayOf({ write1h: PREFIX }, UNVERIFIED);
-
-function homeOver(replay: ReplayResponse): string {
-  const data: [QueryKey, unknown][] = [
-    [['live'], liveResponse([])],
-    [['replay'], replay],
-    [['week'], weekOfHome({}, replay.found)],
-  ];
-  return renderSeeded(data, createElement(Home, {}), NOW);
-}
 
 const panelOf = (replay: ReplayResponse): string => sectionMarkup(homeOver(replay), WARM_OR_COLD);
 

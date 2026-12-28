@@ -150,7 +150,6 @@ describe('every chart', () => {
   const charts: { name: string; chart: Build; opens: boolean }[] = [
     { name: 'line chart', chart: () => line(), opens: true },
     { name: 'break bars', chart: breakBars, opens: false },
-    { name: 'request timeline of 1 request', chart: () => timeline(1), opens: false },
     { name: 'request timeline of 3 requests', chart: () => timeline(3), opens: false },
     { name: 'request timeline of 100 requests', chart: () => timeline(100), opens: false },
   ];
@@ -169,6 +168,24 @@ describe('every chart', () => {
       regular: { hovers: [], opens, empty: 0, tables: 0, disclosures: 0 },
       accessible: { hovers: [], tabled: true },
     });
+  });
+
+  // RequestTimeline: "Requests in order on one cache timeline and the share of the window each gap used up." One
+  // request has no gap, so there is nothing to draw and ChartEmpty stands in the chart's place.
+  it('shows the empty state and no table of values for a request timeline of 1 request', async () => {
+    const blank = async (): Promise<ReactElement> => createElement((await import('../ui/components/ChartEmpty')).ChartEmpty);
+    const seen = async (mode: 'regular' | 'accessible'): Promise<unknown> => {
+      const emptyText = await inMode(mode, blank, (page) => page.root.textContent ?? '');
+      return inMode(mode, () => timeline(1), (page) => ({
+        empty: emptyText !== '' && (page.root.textContent ?? '').includes(emptyText),
+        tables: countOf(page.root, 'TABLE'),
+        hovers: svgHovers(page.markup()),
+      }));
+    };
+
+    const expected = { empty: true, tables: 0, hovers: [] };
+
+    expect({ regular: await seen('regular'), accessible: await seen('accessible') }).toEqual({ regular: expected, accessible: expected });
   });
 });
 

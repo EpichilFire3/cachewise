@@ -2,6 +2,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { replayHistory } from '../core/replay';
 import type { ReplayResponse, WeekResponse } from '../server/app';
 import { EarlyChange } from '../ui/components/EarlyChange';
 import { RequestTimeline } from '../ui/components/RequestTimeline';
@@ -16,12 +17,14 @@ import { homeOver } from './homeMarkup';
 import { DEFINITION, headings, noLogsReplay, replayOf, weekOfHome, WHY } from './homeRig';
 import { getJson, removeTempDirs, T0 } from './jsonl';
 import { LIVE_NOW, liveOf } from './liveFixtures';
-import { MIN } from './replayFixtures';
+import { MIN, PRICES, req, session } from './replayFixtures';
 import { renderSeeded, textIn, withoutPopovers } from './screens';
+import { served } from './servedReplay';
+import { visibleMarkup } from './settingsRig';
 import { NOW } from './shellFixtures';
 import { screenData } from './shellScreens';
 import { said } from './statementText';
-import { attrOf, classesIn, elementAt, elementOf, hides } from './theme';
+import { attrOf, classesIn } from './theme';
 
 // Spec ui-declutter-and-cache-actions Behaviour 1, 25, 32, 69 and 70: how many words Home and the Guide show in the demo,
 // the words neither uses, and what the Guide and the other screens leave to Home. Text is lower case (statementText.ts).
@@ -33,30 +36,11 @@ afterEach(async () => {
   await removeTempDirs();
 });
 
-/** What stays of an element a sighted reader does not see whole: of a closed disclosure its summary; null when it is seen whole. */
-function restOf(openTag: string, whole: string): string | null {
-  const el = elementOf(openTag);
-  if (el.tag === 'details' && !el.attrs.includes('open')) return /<summary\b[\s\S]*?<\/summary>/.exec(whole)?.[0] ?? '';
-  // An element that is only aria-hidden is seen.
-  const isUnseen = ['title', 'desc', 'pre'].includes(el.tag) || hides({ ...el, attrs: el.attrs.filter((name) => name !== 'aria-hidden') });
-  return isUnseen ? '' : null;
-}
-
 /** The spec's visible words: the text in its default state, "leaving out closed disclosures, code blocks, the rail and tooltip text". */
 function visibleText(markup: string): string {
-  const shown = withoutPopovers(markup);
-  let out = '';
-  let from = 0;
-  for (const m of shown.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)) {
-    const at = m.index ?? 0;
-    if (at < from) continue;
-    const whole = elementAt(shown, at);
-    const rest = restOf(m[0], whole);
-    if (rest === null) continue;
-    out += shown.slice(from, at) + rest;
-    from = at + whole.length;
-  }
-  return said(out + shown.slice(from));
+  // An element that is only aria-hidden is seen, so the attribute comes off before visibleMarkup would leave it out.
+  const shown = visibleMarkup(withoutPopovers(markup).replace(/\saria-hidden="[^"]*"/g, ''));
+  return said(shown.replace(/<(title|desc|pre)\b[^>]*>[\s\S]*?<\/\1>/g, ''));
 }
 
 const countWords = (text: string): number => text.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
@@ -108,6 +92,17 @@ describe('Home in the demo', () => {
 });
 
 const guide = (replay: ReplayResponse = replayOf()): string => renderSeeded([[['replay'], replay]], createElement(Guide, {}), NOW);
+
+/** Three requests on one timeline, each over a longer conversation than the one before, so the typical one (the median) has a request before it. */
+const grownReplay = (): ReplayResponse => ({
+  ...replayOf(),
+  replay: served(
+    replayHistory(
+      [session([req('msg_1', T0, { write5m: 50_000 }), req('msg_2', T0 + MIN, { read: 50_000, write5m: 50_000 }), req('msg_3', T0 + 2 * MIN, { read: 100_000, write5m: 50_000 })])],
+      PRICES,
+    ),
+  ),
+});
 
 describe('the retired words', () => {
   // Behaviour 1's list of what no screen says.
@@ -163,8 +158,8 @@ describe('the Guide', () => {
   it('holds the early change and the request timeline in Advanced', () => {
     const early = classesIn(renderToStaticMarkup(createElement(EarlyChange, { tokens: 100_000, changedAt: 4 })));
     const timeline = classesIn(renderToStaticMarkup(createElement(RequestTimeline, { requests: [{ ts: T0, window: '5m' }, { ts: T0 + MIN, window: '5m' }] })));
-    const markup = guide();
-    const advanced = elementsNamed(markup.slice(markup.indexOf(` id="${guideHeadingId('advanced')}"`)), ['details'])[0]?.whole ?? '';
+    const markup = guide(grownReplay());
+    const advanced =elementsNamed(markup.slice(markup.indexOf(` id="${guideHeadingId('advanced')}"`)), ['details'])[0]?.whole ?? '';
     const held = classesIn(advanced);
 
     expect({ early: early.length > 0 && early.every((name) => held.includes(name)), timeline: timeline.length > 0 && held.includes(timeline[0] ?? '') }).toEqual({ early: true, timeline: true });

@@ -3,11 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BreakBars } from '../ui/components/BreakBars';
 import { LineChart } from '../ui/components/LineChart';
-import { Home } from '../ui/screens/Home';
 import { chainAt, elementsNamed, valueAt } from './controlRig';
-import { replayOf, weekOfHome } from './homeRig';
-import { renderSeeded } from './screens';
-import { liveResponse, NOW } from './shellFixtures';
+import { homeOver } from './homeMarkup';
 import { axisStart } from './timeAxisRig';
 import { bothSheets, declared, type El, elementOf, firstOpenTag, openAncestors, ownRules, rulesCovering, sheetRules, splitTop } from './theme';
 
@@ -26,7 +23,7 @@ afterEach(() => {
 
 /** The innermost element of Home that holds both columns of "Warm or cold", with the elements around it. */
 function warmOrColdChain(): El[] {
-  const markup = renderSeeded([[['live'], liveResponse([])], [['replay'], replayOf()], [['week'], weekOfHome()]], createElement(Home, {}), NOW);
+  const markup = homeOver();
   const pair = elementsNamed(markup, ['div', 'dl', 'ul', 'ol', 'section', 'figure']).filter(({ whole }) => /Back in time/.test(whole) && /Back late/.test(whole)).at(-1);
   if (pair === undefined) throw new Error('Home shows no "Back in time" beside "Back late"');
   return chainAt(markup, pair.at);
