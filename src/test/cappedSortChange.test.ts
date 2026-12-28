@@ -44,7 +44,7 @@ describe('Sessions sort change while capped', () => {
   it('shows the first 50 of the new order after the sort changes while closed', async () => {
     const page = await openMode(
       { kind: 'working' },
-      async () => createElement((await import('../ui/screens/Sessions')).Sessions, { onOpen: () => undefined }),
+      async () => createElement((await import('../ui/screens/Sessions')).Sessions),
       NOW,
       [[['sessions'], sessionsOf(51)]],
     );

@@ -32,7 +32,7 @@ const NOW = T0 + 2 * MIN;
 describe('loading state', () => {
   const screens: { name: string; screen: () => ReactElement }[] = [
     { name: 'Live', screen: () => createElement(Live) },
-    { name: 'Sessions', screen: () => createElement(Sessions, { onOpen: () => undefined }) },
+    { name: 'Sessions', screen: () => createElement(Sessions) },
     { name: 'Session detail', screen: () => createElement(SessionDetail, { id: 'sess-1' }) },
     {
       name: 'Live settings',
@@ -57,7 +57,7 @@ function emptyHistory(): SessionsResponse {
 }
 
 function zeroSessionsMarkup(): string {
-  return renderSeeded([[['sessions'], emptyHistory()]], createElement(Sessions, { onOpen: () => undefined }), NOW);
+  return renderSeeded([[['sessions'], emptyHistory()]], createElement(Sessions), NOW);
 }
 
 describe('Sessions zero state', () => {

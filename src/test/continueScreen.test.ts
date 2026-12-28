@@ -10,7 +10,7 @@ import { HOUR, SEC } from './jsonl';
 import { MIN } from './replayFixtures';
 import { hovers, popovers, renderSeeded, textIn } from './screens';
 import { said } from './statementText';
-import { attrOf, firstOpenTag } from './theme';
+import { attrOf } from './theme';
 
 // Ticket #75, the Continue screen as it is drawn: spec e5-continue-screen Behaviour 4 (the panel), 5 and 8 to 15
 // (a card), Failure 32, 33 and 36, and the constraint that a session id is in no visible text, popover or title.
@@ -117,13 +117,18 @@ describe('a card', () => {
 });
 
 describe('the chip', () => {
-  function chipOf(session: ContinueSession, now = NOW): { text: string; href: string | undefined } {
-    const [chip = ''] = withClass(drawn(session, now), 'badge');
-    return { text: said(chip), href: attrOf(firstOpenTag(chip), 'href') };
+  /** The chip's text, and whether a link is the chip, holds it or sits in it. */
+  function chipOf(session: ContinueSession, now = NOW): { text: string; linked: boolean } {
+    const card = drawn(session, now);
+    const [chip = ''] = withClass(card, 'badge');
+    const inLink = [...card.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].some((m) => m[0].includes(chip));
+    return { text: said(chip), linked: inLink || /<a\b/.test(chip) };
   }
 
-  it('reads warm, 3:12 left and links to Live', () => {
-    expect(chipOf(WARM)).toEqual({ text: 'warm, 3:12 left', href: '#/live' });
+  // Ticket #94, spec L1 Behaviour 14: "Given a Warm session on Continue, when its chip is inspected, then it is not
+  // a link and its text is "Warm"."
+  it('reads Warm and is not a link', () => {
+    expect(chipOf(WARM)).toEqual({ text: 'warm', linked: false });
   });
 
   it('reads cold one second after the window ends', () => {

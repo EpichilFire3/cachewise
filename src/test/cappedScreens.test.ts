@@ -33,7 +33,7 @@ const NOW = T0 + 4 * HOUR;
 
 // Sessions over cappedFixtures.ts: every sortable field rises with the session number (ledger Ruling 2).
 function sessionsScreen(count: number): string {
-  return renderSeeded([[['sessions'], sessionsOf(count)]], createElement(Sessions, { onOpen: () => undefined }), NOW);
+  return renderSeeded([[['sessions'], sessionsOf(count)]], createElement(Sessions), NOW);
 }
 
 describe('Sessions', () => {

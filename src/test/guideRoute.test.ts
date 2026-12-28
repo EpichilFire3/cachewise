@@ -8,7 +8,7 @@ import { NOW } from './shellFixtures';
 import { attrOf } from './theme';
 
 // Spec ui-revision Behaviour 21: a Guide screen at "#/guide" replaces How it works; "#/how" opens the Guide; the
-// rail lists Live, Continue, Replay, Settings and Guide (order set by ticket #75). A section's id is the last part of its fragment
+// rail lists Guide among its seven items (order set by ticket #94). A section's id is the last part of its fragment
 // ("#/guide/hooks", bundle). The title follows the base spec's "<Screen> - cachewise" (ledger Ruling 8); a screen
 // name in the wrong case is not found (base Failure 29, Ruling 9). The Shell renders from a route value alone.
 
@@ -85,11 +85,10 @@ describe('Guide route', () => {
 });
 
 describe('Guide in the rail', () => {
-  // LPS-01 spec item 2: "Home is the first link of the rail, labelled "Home", and is marked as the current
-  // page on Home." Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay,
-  // Settings, Guide." Together: Home, Live, Continue, Replay, Settings, Guide.
-  it('links home, live, continue, replay, settings and guide in that order', () => {
-    expect(screenLinks(shell({ name: 'replay' }))).toEqual(['#/', '#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
+  // Ticket #94, spec L1 Behaviour 21: "The rail holds seven items in this order ...: Home, Guide, Live, Continue,
+  // What-if, Concept, Settings." What-if keeps the address #/replay (Behaviour 24).
+  it('links home, guide, live, continue, what-if, concept and settings in that order', () => {
+    expect(screenLinks(shell({ name: 'replay' }))).toEqual(['#/', '#/guide', '#/live', '#/continue', '#/replay', '#/concept', '#/settings']);
   });
 
   it('names the link to #/guide Guide', () => {

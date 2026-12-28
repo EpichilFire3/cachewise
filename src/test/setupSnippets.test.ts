@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clipboardRefuses, clipboardTakes, noClipboard } from './continueRig';
-import { elOf } from './detailsRig';
+import { elOf, norm, settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
 import { elementsIn, FakeElement, type FakeNode } from './fakePage';
-import { HOOK_SNIPPET, openSetup, POWERSHELL_SNIPPET, type SetupPage, snippetElement, STATUS_LINE_SNIPPET } from './setupRig';
+import { type CodeTabName, HOOK_SNIPPET, openSetup, POWERSHELL_SNIPPET, type SetupPage, snippetElement, STATUS_LINE_SNIPPET, textsIn } from './setupRig';
 import { bothSheets, declared, type El, type Rule, rulesCovering } from './theme';
 
-// Spec e3-landing-and-setup Behaviour 26 and 27 and Failure 44: a snippet on Home and on Settings is shown whole,
-// wraps, and is copied exactly as the server sent it; a refused clipboard leaves it in a text box. The fake page
-// has no layout, so the wrapping is read as the rules that cause it, as phoneLayout.test.ts does.
+// Ticket #94, spec L1 Behaviour 16 and 17 and Failure 3: a snippet on Home and on Settings is shown whole under its
+// tab, never wraps, and is copied exactly as the server sent it; a refused clipboard leaves it selected. The fake
+// page has no layout, so the scrolling is read as the rules that cause it, as phoneLayout.test.ts does.
 
 type Screen = 'home' | 'settings';
 
@@ -29,16 +29,17 @@ afterEach(async () => {
 
 const SCREENS: { screen: Screen }[] = [{ screen: 'home' }, { screen: 'settings' }];
 
-const SNIPPETS: { screen: Screen; what: string; text: string }[] = [
-  { screen: 'home', what: 'status line', text: STATUS_LINE_SNIPPET },
-  { screen: 'home', what: 'hook', text: HOOK_SNIPPET },
-  { screen: 'home', what: 'PowerShell hook', text: POWERSHELL_SNIPPET },
-  { screen: 'settings', what: 'status line', text: STATUS_LINE_SNIPPET },
-  { screen: 'settings', what: 'hook', text: HOOK_SNIPPET },
-  { screen: 'settings', what: 'PowerShell hook', text: POWERSHELL_SNIPPET },
+const SNIPPETS: { screen: Screen; what: string; tab: CodeTabName; text: string }[] = [
+  { screen: 'home', what: 'status line', tab: 'macos / linux', text: STATUS_LINE_SNIPPET },
+  { screen: 'home', what: 'hook', tab: 'macos / linux', text: HOOK_SNIPPET },
+  { screen: 'home', what: 'PowerShell hook', tab: 'windows', text: POWERSHELL_SNIPPET },
+  { screen: 'settings', what: 'status line', tab: 'macos / linux', text: STATUS_LINE_SNIPPET },
+  { screen: 'settings', what: 'hook', tab: 'macos / linux', text: HOOK_SNIPPET },
+  { screen: 'settings', what: 'PowerShell hook', tab: 'windows', text: POWERSHELL_SNIPPET },
 ];
 
-const copiedCount = ({ page }: SetupPage): number => page.text().match(/\bcopied\b/g)?.length ?? 0;
+/** Whether the copy button above the snippet says Copied. */
+const saysCopied = (page: SetupPage, text: string): boolean => /\bcopied\b/.test(page.copyLabel(text));
 
 /** Rules that hold at 390 px: the unconditional ones and those for a window up to some width. */
 const onPhone = (rule: Rule): boolean => rule.media === null || /max-width/.test(rule.media);
@@ -55,52 +56,65 @@ function inherited(from: FakeElement, props: string[], ofBarePre: string[]): str
   return [];
 }
 
+/** The snippet's code block: the innermost element holding both the snippet and the copy button of the header above it. */
+function codeBlockOf({ page }: SetupPage, text: string): FakeElement {
+  const all = elementsIn(page.root);
+  const shown = snippetElement(page, text);
+  const button = all
+    .slice(0, all.indexOf(shown))
+    .filter((e) => e.nodeName === 'BUTTON' && e.getAttribute('role') !== 'tab')
+    .at(-1);
+  for (let node: FakeNode | null = shown; node !== null; node = node.parentNode) {
+    if (node instanceof FakeElement && button !== undefined && node.contains(button)) return node;
+  }
+  throw new Error('no code block holds the snippet and its copy button');
+}
+
 describe('a snippet', () => {
-  it.each(SNIPPETS)('shows the $what snippet whole on $screen', async ({ screen, text }) => {
-    const { page } = await opened(screen);
+  // Behaviour 17: a text with both variants has a tab for each.
+  it.each(SNIPPETS)('shows the $what snippet whole on $screen', async ({ screen, tab, text }) => {
+    const { page, tab: press } = await opened(screen);
+
+    await press(tab);
 
     expect(snippetElement(page, text).textContent.trim()).toBe(text);
   });
 
-  it.each(SCREENS)('wraps a snippet on $screen instead of scrolling it', async ({ screen }) => {
+  // Behaviour 17: "Its body never wraps: lines keep their breaks and the block scrolls sideways."
+  it.each(SCREENS)('keeps the lines of a snippet on $screen and scrolls it sideways', async ({ screen }) => {
     const { page } = await opened(screen);
     const shown = snippetElement(page, STATUS_LINE_SNIPPET);
 
     const space = inherited(shown, ['white-space'], ['pre']);
-    const breaks = inherited(shown, ['overflow-wrap', 'word-wrap', 'word-break', 'line-break'], []);
+    const overflow = inherited(shown, ['overflow', 'overflow-x'], []);
 
-    expect({ wraps: space.some((v) => ['pre-wrap', 'break-spaces'].includes(v)), breaksWords: breaks.some((v) => ['anywhere', 'break-word', 'break-all'].includes(v)) }).toEqual({
-      wraps: true,
-      breaksWords: true,
-    });
+    expect({ space: [...new Set(space)], scrolls: overflow.some((v) => /^(?:auto|scroll)\b/.test(v)) }).toEqual({ space: ['pre'], scrolls: true });
   });
 
-  it.each(SNIPPETS)('copies exactly the $what snippet on $screen', async ({ screen, text }) => {
+  it.each(SNIPPETS)('copies exactly the $what snippet on $screen', async ({ screen, tab, text }) => {
     const written = clipboardTakes();
     const page = await opened(screen);
+    await page.tab(tab);
 
     await page.copy(text);
 
     expect(written).toEqual([text]);
   });
 
-  it.each(SCREENS)('says Copied after a copy on $screen', async ({ screen }) => {
+  // Behaviour 16: "the button shows the check and "Copied", and 2 seconds later shows the copy icon again."
+  it.each(SCREENS)('says Copied for 2 seconds after a copy on $screen', async ({ screen }) => {
     clipboardTakes();
     const page = await opened(screen);
-    const before = copiedCount(page);
+    const before = saysCopied(page, STATUS_LINE_SNIPPET);
 
     await page.copy(STATUS_LINE_SNIPPET);
 
-    expect(copiedCount(page)).toBeGreaterThan(before);
+    const after = saysCopied(page, STATUS_LINE_SNIPPET);
+    await vi.advanceTimersByTimeAsync(2000);
+    await settle();
+    expect({ before, after, later: saysCopied(page, STATUS_LINE_SNIPPET) }).toEqual({ before: false, after: true, later: false });
   });
 });
-
-/** The texts of the text boxes on the page. React writes a box's first text as its default value. */
-function boxes({ page }: SetupPage): string[] {
-  return elementsIn(page.root)
-    .filter((e) => e.nodeName === 'TEXTAREA')
-    .map((e) => e.value || e.defaultValue || e.textContent);
-}
 
 describe('a browser that refuses the clipboard', () => {
   const rows: { screen: Screen; browser: string; setUp: () => void }[] = [
@@ -109,13 +123,20 @@ describe('a browser that refuses the clipboard', () => {
     { screen: 'settings', browser: 'a refused write', setUp: clipboardRefuses },
   ];
 
-  it.each(rows)('shows the text in a box to copy by hand given $browser on $screen', async ({ screen, setUp }) => {
+  // Failure 3: "the block's text is selected and a line says to copy it by hand."
+  it.each(rows)('selects the text to copy by hand and says so given $browser on $screen', async ({ screen, setUp }) => {
     setUp();
     const page = await opened(screen);
-    const before = { box: boxes(page).includes(HOOK_SNIPPET), copied: copiedCount(page) };
+    await page.tab('macos / linux');
+    const saysByHand = (): boolean => /\bby hand\b/.test(norm(textsIn(codeBlockOf(page, HOOK_SNIPPET)).join(' ')));
+    const before = { selected: page.selected(), saysByHand: saysByHand() };
 
     await page.copy(HOOK_SNIPPET);
 
-    expect({ before: before.box, after: boxes(page).includes(HOOK_SNIPPET), copied: copiedCount(page) - before.copied }).toEqual({ before: false, after: true, copied: 0 });
+    expect({ before, after: { selected: page.selected(), saysByHand: saysByHand() }, copied: saysCopied(page, HOOK_SNIPPET) }).toEqual({
+      before: { selected: '', saysByHand: false },
+      after: { selected: HOOK_SNIPPET, saysByHand: true },
+      copied: false,
+    });
   });
 });

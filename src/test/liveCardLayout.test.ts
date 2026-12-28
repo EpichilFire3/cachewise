@@ -4,6 +4,7 @@ import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
 import type { RunTask } from '../core/sessions';
 import type { StatusLineReport } from '../core/statusLine';
 import { LiveCard } from '../ui/components/LiveCard';
+import { withClass } from './continueFixtures';
 import { HOUR, humanPrompt, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, textOf, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
@@ -133,11 +134,14 @@ describe('the lead on a card', () => {
 });
 
 describe('the state chip', () => {
-  // Behaviour 6: the chip too reads as working once a prompt was sent.
-  it('reads agent working after a prompt was sent to an ended turn', () => {
-    const text = said(render(cardOf('end_turn', NOW, {}, [humanPrompt(LAST + 30 * SEC)]), NOW));
+  // Behaviour 6: the chip too reads as working once a prompt was sent. Ticket #94, spec L1 Behaviour 1: its word is
+  // one of Working, Warm and Cold.
+  it('reads Working after a prompt was sent to an ended turn', () => {
+    const markup = render(cardOf('end_turn', NOW, {}, [humanPrompt(LAST + 30 * SEC)]), NOW);
 
-    expect({ working: text.includes('agent working'), waiting: text.includes('waiting for you') }).toEqual({ working: true, waiting: false });
+    const [chip] = withClass(markup, 'badge').map(said).filter((text) => ['working', 'warm', 'cold'].includes(text));
+
+    expect(chip).toBe('working');
   });
 });
 

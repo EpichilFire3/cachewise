@@ -30,9 +30,9 @@ const costCell = (cost: Priced['total'], inputs: CostInputs): string => totalSta
 export function Replay() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <Column title="Replay"><section className="panel"><p role="status">Loading replay...</p></section></Column>;
-  if (error) return <Column title="Replay"><section className="panel"><p role="alert">Could not load the replay: {error.message}</p></section></Column>;
-  if (!data.found) return <Column title="Replay"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
+  if (isPending) return <Column title="What-if"><section className="panel"><p role="status">Loading replay...</p></section></Column>;
+  if (error) return <Column title="What-if"><section className="panel"><p role="alert">Could not load the replay: {error.message}</p></section></Column>;
+  if (!data.found) return <Column title="What-if"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   const { replay } = data;
   const { charts } = replay;
@@ -41,7 +41,7 @@ export function Replay() {
   const isPriced = replay.noCaching.inputs.priced > 0;
 
   return (
-    <Column title="Replay">
+    <Column title="What-if">
       <section className="panel">
         <ReplayVerdict replay={replay} />
       </section>
@@ -72,17 +72,17 @@ export function Replay() {
               {replay.policies.map((p) => {
                 return (
                   <TipRow cols={5} key={p.id}>
-                    <td>{p.label}</td>
-                    <td className="num">
+                    <td data-label="Policy">{p.label}</td>
+                    <td className="num" data-label="Tokens">
                       <Tip tip={`as ${p.label} re-prices them${p.pings > 0 ? ', pings included' : ''}: ${tokensTip(p.inputs.tokens)}`}>{formatTokens(tokenTotal(p.inputs.tokens))}</Tip>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Cost at API prices">
                       <Tip tip={costTip(`${p.label}: requests re-priced under the policy${p.pings > 0 ? ', plus its pings' : ''}`, p.inputs)}>{costCell(p.total, p.inputs)}</Tip>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Against actual">
                       <Tip tip={`${sideTip(p.label, p)}; ${sideTip('actual', actual)}; point figures`}>{p.id === 'actual' ? '-' : <Delta row={p} actual={actual} />}</Tip>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Pings">
                       <Tip tip="pings sent in request gaps longer than 5 minutes, never after a timeline's last request">{p.pings}</Tip>
                     </td>
                   </TipRow>
@@ -91,7 +91,7 @@ export function Replay() {
               {replay.settings.map((row) => {
                 return (
                   <TipRow cols={5} key={row.id}>
-                    <td>
+                    <td data-label="Policy">
                       {row.label}
                       <br />
                       <small>
@@ -99,27 +99,27 @@ export function Replay() {
                         {row.covers && `, covering ${row.covers}`}; Claude Code {row.minVersion} or later
                       </small>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Tokens">
                       <Tip tip={`as ${row.label} re-prices them: ${tokensTip(row.inputs.tokens)}`}>{formatTokens(tokenTotal(row.inputs.tokens))}</Tip>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Cost at API prices">
                       <Tip tip={costTip(`${row.label}: the timelines it covers re-priced on the 1-hour window, the rest as they were`, row.inputs)}>{costCell(row.total, row.inputs)}</Tip>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Against actual">
                       <Tip tip={`${sideTip(row.label, row)}; ${sideTip('actual', actual)}; point figures`}>
                         <Delta row={row} actual={actual} />
                       </Tip>
                     </td>
-                    <td className="num">-</td>
+                    <td className="num" data-label="Pings">-</td>
                   </TipRow>
                 );
               })}
               <TipRow cols={5}>
-                <td>No caching (reference line, not a policy)</td>
-                <td className="num">
+                <td data-label="Policy">No caching (reference line, not a policy)</td>
+                <td className="num" data-label="Tokens">
                   <Tip tip={`every prompt token as uncached input: ${tokensTip(replay.noCaching.inputs.tokens)}`}>{formatTokens(tokenTotal(replay.noCaching.inputs.tokens))}</Tip>
                 </td>
-                <td className="num">
+                <td className="num" data-label="Cost at API prices">
                   <Tip tip={costTip('every prompt token (uncached input, reads and writes) priced as uncached input', replay.noCaching.inputs)}>
                     {costCell(replay.noCaching.total, replay.noCaching.inputs)}
                   </Tip>

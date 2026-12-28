@@ -123,7 +123,7 @@ export async function openTable(response: SessionsResponse, now: number): Promis
     const { Sessions } = await import('../ui/screens/Sessions');
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     cache.clear = () => client.clear();
-    return createElement(QueryClientProvider, { client }, createElement(Sessions, { onOpen: () => undefined }));
+    return createElement(QueryClientProvider, { client }, createElement(Sessions));
   };
   const page = await openMode({ kind: 'working' }, build, now);
   const pass = async (ms: number): Promise<void> => {
@@ -224,6 +224,19 @@ export function focusOn(root: FakeElement): { button: string; card: string | nul
     card: card === undefined ? null : nameOn(card),
     inSight: view !== null && (view.contains(at) || at.contains(view)) && elementsIn(root).includes(view),
   };
+}
+
+/**
+ * The focus on the button that opens a menu: what the menu offers, the card the button is on and whether it was brought
+ * into view. The secondary actions sit in that menu (spec L1 Behaviour 13), so the focus of a closed menu is on its button.
+ * `offers` is empty when the focus is on anything else.
+ */
+export function focusOnMenu(root: FakeElement): { offers: string[]; card: string | null; inSight: boolean } {
+  const at = focused(root);
+  const id = at instanceof FakeElement && at.nodeName === 'BUTTON' ? at.getAttribute('popovertarget') : null;
+  const menu = id === null ? undefined : elementsIn(root).find((e) => e.getAttribute('id') === id && e.hasAttribute('popover'));
+  const { card, inSight } = focusOn(root);
+  return { offers: menu === undefined ? [] : buttonsNamed(menu, /./).map(labelOf), card, inSight };
 }
 
 // What a person does. A browser's defaults the fake page lacks: a click on a form's submit button and Enter in a

@@ -7,8 +7,8 @@ import { HOUR, SEC } from './jsonl';
 import { MIN } from './replayFixtures';
 import { said } from './statementText';
 
-// Ticket #75, spec e5-continue-screen Behaviour 12 (the chip counts down each second and reads cold from the
-// moment the window ends, with no reload) and the ticket's "warm, cold and age follow the clock in the browser".
+// Ticket #75, spec e5-continue-screen Behaviour 12 (the chip reads cold from the moment the window ends, with no
+// reload; ticket #94 takes the countdown out of the chip) and the ticket's "warm, cold and age follow the clock in the browser".
 // The screen is mounted and the clock runs; nothing is fetched meanwhile (Behaviour 30).
 
 const pages: ContinuePage[] = [];
@@ -28,21 +28,15 @@ async function open(session: ContinueSession): Promise<ContinuePage> {
 
 const chip = (page: ContinuePage): string => said(withClass(page.markup(), 'badge')[0] ?? '');
 
-/** The seconds the chip gives the session, NaN when it gives none. */
-function secondsLeft(page: ContinuePage): number {
-  const [, minutes, seconds] = /^warm, (\d+):(\d{2}) left$/.exec(chip(page)) ?? [];
-  return Number(minutes) * 60 + Number(seconds);
-}
-
 describe('the clock', () => {
-  // The screen's once-per-second clock is not aligned to the reading, so ten seconds show as 9 to 11.
-  it('counts the chip down while Continue is open', async () => {
+  // Ticket #94, spec L1 Behaviour 14: the chip of a Warm session says "Warm" and no more, so no countdown runs in it.
+  it('keeps the chip at Warm while the window runs', async () => {
     const page = await open(WARM);
-    const before = secondsLeft(page);
+    const before = chip(page);
 
     await page.pass(10 * SEC);
 
-    expect([9, 10, 11]).toContain(before - secondsLeft(page));
+    expect({ before, after: chip(page) }).toEqual({ before: 'warm', after: 'warm' });
   });
 
   it('turns the card cold when its window ends, with no request', async () => {

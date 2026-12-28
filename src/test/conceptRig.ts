@@ -57,7 +57,7 @@ export const STORY_BEATS: StoryBeat[] = [
 
 export const LABEL = 'Simulation: nothing here is measured or running';
 export const NOTE = 'The names, times and sizes are made up to illustrate it.';
-export const TITLE = 'Where this is going: saves for local models';
+export const TITLE = 'If your agent managed its cache';
 
 /** Where a slider stands as milliseconds into the story, whatever unit it counts in: it covers the whole story. */
 export function storyMs(value: string, min: string | null | undefined, max: string | null | undefined): number {

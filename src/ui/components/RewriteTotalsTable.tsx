@@ -35,24 +35,24 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
               <tbody>
                 {causes.map((c) => (
                   <TipRow cols={4} key={c.cause}>
-                    <td>
+                    <td data-label="Rewrite cause">
                       {causeName(c.cause)}
                       {c.count > 0 && <small className="block">{causeAdvice(c.cause)}</small>}
                       {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
                       {c.cause === 'expiry' && (
                         <>
                           {' '}
-                          - <a href={routeFragment({ name: 'replay' })}>what other cache windows would have cost, in Replay</a>
+                          - <a href={routeFragment({ name: 'replay' })}>what other cache windows would have cost, in What-if</a>
                         </>
                       )}
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Rewrites">
                       <Tip tip="requests of every loaded session and its subagent runs that rewrote what the request before them had cached, for this cause">{c.count}</Tip>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Rewritten tokens">
                       <Tip tip="what the request before had cached that the request did not read, summed">{formatTokens(c.tokens)}</Tip>
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Extra cost at API prices">
                       <Tip tip="rewritten tokens priced at the cache write price less the cache read price, summed; rewrites with no price add nothing">{totalStatement({ cost: c.extra, tokens: c.tokens, pricedTokens: c.pricedTokens }, { form: 'short' })}</Tip>
                     </td>
                   </TipRow>

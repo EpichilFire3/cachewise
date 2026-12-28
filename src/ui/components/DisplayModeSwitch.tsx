@@ -5,7 +5,7 @@ export function DisplayModeSwitch() {
   const isAccessible = useDisplayMode() === 'accessible';
   return (
     <label className="mode-switch">
-      <input type="checkbox" checked={isAccessible} onChange={(e) => setDisplayMode(e.currentTarget.checked ? 'accessible' : 'regular')} /> Accessible mode
+      <input type="checkbox" role="switch" checked={isAccessible} onChange={(e) => setDisplayMode(e.currentTarget.checked ? 'accessible' : 'regular')} /> Accessible mode
     </label>
   );
 }

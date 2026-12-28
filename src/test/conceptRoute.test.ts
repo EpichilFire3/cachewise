@@ -8,8 +8,8 @@ import { NOW } from './shellFixtures';
 import { attrOf, buttonsIn } from './theme';
 
 // Spec e7-concept-walkthrough Behaviour 1 (#/concept opens the screen, its title and the browser's title),
-// 2 (#/concept/<beat> opens it paused on that beat's still), 3 (not in the rail), 4 (the Guide's sentence)
-// and Failure 28 (any other address is "No such page"). The Shell renders from a route value alone, so the
+// 2 (#/concept/<beat> opens it paused on that beat's still), 4 (the Guide's sentence), ticket #94's Behaviour 21
+// and 24 (its place in the rail and its title) and Failure 28 (any other address is "No such page"). The Shell renders from a route value alone, so the
 // screen is read as it first stands.
 
 afterEach(() => {
@@ -68,7 +68,7 @@ describe('the walkthrough address', () => {
   ];
 
   it.each(titled)('titles the browser page of $what', ({ route }) => {
-    expect(routeTitle(route)).toBe('Where this is going: saves for local models - cachewise');
+    expect(routeTitle(route)).toBe('If your agent managed its cache - cachewise');
   });
 
   const wrong: { what: string; fragment: string }[] = [
@@ -91,7 +91,7 @@ describe('the walkthrough address', () => {
 
 describe('the walkthrough as it opens', () => {
   it('has the title as its level-1 heading', () => {
-    expect(heading(at('#/concept'))).toBe('Where this is going: saves for local models');
+    expect(heading(at('#/concept'))).toBe('If your agent managed its cache');
   });
 
   it('stands paused on beat 1 from #/concept', () => {
@@ -116,23 +116,27 @@ describe('the rail on the walkthrough', () => {
   const screenLinks = (markup: string): string[] =>
     links(markup)
       .map((tag) => attrOf(tag, 'href') ?? '')
-      .filter((href) => ['#/live', '#/continue', '#/sessions', '#/replay', '#/settings', '#/guide', '#/concept'].includes(href));
+      .filter((href) => ['#/', '#/live', '#/continue', '#/sessions', '#/replay', '#/settings', '#/guide', '#/concept'].includes(href));
 
-  // Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay, Settings, Guide."
-  it('keeps its five links in order', () => {
-    expect(screenLinks(at('#/concept')).slice(0, 5)).toEqual(['#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
+  // Ticket #94, spec L1 Behaviour 21: "The rail holds seven items in this order ...: Home, Guide, Live, Continue,
+  // What-if, Concept, Settings." Behaviour 24: "No address changes", so What-if stays at #/replay.
+  it('keeps its seven links in order', () => {
+    expect(screenLinks(at('#/concept')).slice(0, 7)).toEqual(['#/', '#/guide', '#/live', '#/continue', '#/replay', '#/concept', '#/settings']);
   });
 
-  it('has no link to the walkthrough on another screen', () => {
-    expect(screenLinks(shell({ name: 'replay' }))).not.toContain('#/concept');
+  // Behaviour 24: "the concept's rail label is "Concept"".
+  it('links to the walkthrough as Concept on another screen', () => {
+    const found = [...shell({ name: 'replay' }).matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].filter((m) => attrOf(m[0], 'href') === '#/concept').map((m) => textIn(m[1] ?? ''));
+
+    expect(found).toEqual(['Concept']);
   });
 
   const addresses: { fragment: string }[] = [{ fragment: '#/concept' }, { fragment: '#/concept/hibernate' }];
 
-  it.each(addresses)('marks no link as current from $fragment', ({ fragment }) => {
-    const markup = at(fragment);
+  it.each(addresses)('marks only Concept as current from $fragment', ({ fragment }) => {
+    const current = links(at(fragment)).filter((tag) => attrOf(tag, 'aria-current') !== undefined);
 
-    expect({ links: links(markup).length >= 5, current: links(markup).filter((tag) => attrOf(tag, 'aria-current') !== undefined) }).toEqual({ links: true, current: [] });
+    expect(current.map((tag) => attrOf(tag, 'href'))).toEqual(['#/concept']);
   });
 });
 

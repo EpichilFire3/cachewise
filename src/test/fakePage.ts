@@ -210,12 +210,14 @@ export class FakeElement extends FakeNode {
     }
   }
   /**
-   * The elements under this one the selector matches, in document order. The fake page knows the selector
-   * forms a chart uses: an attribute present (`[data-tip]`) or holding a value (`[data-tip="k"]`), or a
-   * comma-separated list of them.
+   * The elements under this one the selector matches, in document order. The fake page knows three selector
+   * forms: a tag name (`button`), an attribute present (`[data-tip]`) or holding a value (`[data-tip="k"]`),
+   * or a comma-separated list of them.
    */
   querySelectorAll(selector: string): FakeElement[] {
     const tests = selector.split(',').map((part) => {
+      const tag = part.trim().toLowerCase();
+      if (/^[a-z][a-z0-9-]*$/.test(tag)) return (element: FakeElement): boolean => element.nodeName.toLowerCase() === tag;
       const found = /^\s*\[\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([\w-]+))\s*)?\]\s*$/.exec(part);
       if (found === null) throw new Error(`the fake page does not select ${selector}`);
       const name = found[1] ?? '';

@@ -1,16 +1,17 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../ui/Shell';
+import { chainAt, inheritedAt } from './controlRig';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW as SHELL_NOW } from './shellFixtures';
 import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
-import { buttonInCell, detailMarkup, sessionsMarkup } from './themeScreens';
+import { detailMarkup, nameLinkAt, sessionsMarkup } from './themeScreens';
 
 // Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
 // link that is not in the rail takes the accent colour, the not-found page's "Go to Home" link among
-// them; a session name drawn as a button is left-aligned. Ticket #48 (ui-revision Behaviour 7 and 10)
-// supersedes the rest: a figure cell does not wrap, and Back to Sessions is a link.
+// them; a session name is left-aligned, and since ticket #94 it is a link. Ticket #48 (ui-revision
+// Behaviour 7 and 10) supersedes the rest: a figure cell does not wrap, and Back to Sessions is a link.
 // The theme's stylesheet is read as text and matched against the markup the screens render.
 
 afterEach(() => {
@@ -60,10 +61,19 @@ describe('links', () => {
 });
 
 describe('session names', () => {
-  it('left-aligns a session name button in the Sessions table', () => {
-    const aligns = declared(rulesCovering(buttonInCell(sessionsMarkup(), 'td')), ['text-align']);
+  // Ticket #94, Behaviour 13: "Anything that navigates is a link with an address."
+  it('left-aligns the session name link in the Sessions table', () => {
+    const markup = sessionsMarkup();
+    const at = nameLinkAt(markup);
+    const chain = chainAt(markup, at);
+    const inCell = chain.some((el) => el.tag === 'td');
+    const align = inheritedAt(chain, ['text-align']) ?? 'start';
 
-    expect({ left: aligns.some((v) => v === 'left' || v === 'start'), aligns }).toMatchObject({ left: true });
+    expect({ link: at >= 0, inCell, left: align === 'left' || align === 'start', align }).toMatchObject({
+      link: true,
+      inCell: true,
+      left: true,
+    });
   });
 });
 

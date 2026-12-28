@@ -9,10 +9,10 @@ import { costStatement, formatDayTime, sessionName, WINDOW_LENGTHS, WINDOW_NAMES
 import { useDisplayMode } from '../lib/displayMode';
 import { useNow } from '../lib/useNow';
 import { Capped } from './Capped';
-import { Cue, CUE_OF_STATE } from './Cue';
 import { Fuse } from './Fuse';
 import { RunName } from './RunName';
 import { Sentence } from './Sentence';
+import { StateChip } from './StateChip';
 import { Tip } from './Tip';
 import { TipOn } from './TipOn';
 import { WithWorkings } from './WithWorkings';
@@ -156,7 +156,6 @@ export function LiveCard({ card }: LiveCardProps) {
   const isAccessible = useDisplayMode() === 'accessible';
   const left = card.expiresAt - now;
   const state = isColdAt(card, now) ? 'cold' : card.state;
-  const label = state === 'working' ? 'agent working' : state === 'waiting' ? 'waiting for you' : `cold since ${formatDayTime(card.expiresAt)}`;
   const { wake } = card;
   const name = sessionName(card);
   const lastTokens = (
@@ -201,9 +200,8 @@ export function LiveCard({ card }: LiveCardProps) {
       <WithWorkings>
         <h2>
           {nameTip(card) ? <Tip tip={nameTip(card)}>{name}</Tip> : name} {card.title && <small><Tip tip={projectTip(card)}>{card.project}</Tip></small>}{' '}
-          <span className={`badge state-${state}${isEnding(card, now) ? ' ended' : ''}`}>
-            <Cue kind={CUE_OF_STATE[state]} /> {label}
-          </span>
+          <StateChip state={state} isEnding={isEnding(card, now)} />
+          {isCold && <small> since {formatDayTime(card.expiresAt)}</small>}
         </h2>
       </WithWorkings>
       <Lead card={card} now={now} />
