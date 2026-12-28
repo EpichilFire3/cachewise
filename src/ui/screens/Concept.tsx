@@ -17,7 +17,7 @@ const stillIndex = (ms: number): number => Math.min(STILLS.filter((still) => sti
 export function Concept({ scene: named }: { scene?: SceneId }) {
   const isStills = useStillsOnly();
   const [position, setPosition] = useState(startOf(named));
-  const playback = usePlayback(position, TOTAL_MS, setPosition, { length: TOTAL_MS, stills: STILLS, isStarted: true });
+  const playback = usePlayback(position, TOTAL_MS, setPosition, { length: TOTAL_MS, isPaced: true, isStarted: true });
   if (isStills) {
     // Nothing plays: the position is the still of the step it stands in.
     if (playback.playing) playback.pause();

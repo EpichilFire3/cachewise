@@ -16,13 +16,12 @@ function stillStops(from: number, max: number): number[] {
 }
 
 /**
- * How long a play takes and where its stills are. With no `stills` (the default, the Guide's time away) a play takes `length` from wherever the
- * value stands, and the stills are shares of the range. With `stills`, a story: `length` is the time the whole range takes, a play runs at that
- * pace from wherever it stands, and each still stays up for an equal share of it.
+ * How long a play takes. Unpaced (the default, the Guide's time away) a play takes `length` from where it began. Paced, `length` is the time the
+ * whole range takes and a play runs at that pace from wherever the value stands.
  */
 export interface PlaybackShape {
   length: number;
-  stills?: readonly number[];
+  isPaced?: boolean;
   /** A play that is running when the page opens. */
   isStarted?: boolean;
 }
@@ -45,15 +44,15 @@ export function useStillsOnly(): boolean {
 
 /**
  * Moves a value from where it is to `max` in the shape's time, once. With stills only it steps through the still positions instead.
- * Unless the shape says it is started, nothing starts until `toggle` or `playFrom` is called. Switching between the two while it plays carries on from where the value stands.
+ * Unless the shape says it is started, nothing starts until `toggle` or `playFrom` is called.
  */
 export function usePlayback(value: number, max: number, setValue: (value: number) => void, shape: PlaybackShape = TIME_AWAY): Playback {
   const reduced = useStillsOnly();
   const [playing, setPlaying] = useState(shape.isStarted ?? false);
   // Counts the calls of playFrom, so a play already running starts again from the new value.
   const [run, setRun] = useState(0);
-  const { length, stills } = shape;
-  // Where the value stands, read when a play starts or its kind changes, so the frames that move the value do not restart it.
+  const { length, isPaced } = shape;
+  // Where the value stands, read when a paced play starts, so the frames that move the value do not restart it.
   const standing = useRef(value);
   useEffect(() => {
     standing.current = value;
@@ -63,15 +62,11 @@ export function usePlayback(value: number, max: number, setValue: (value: number
 
   useEffect(() => {
     if (!playing) return;
-    const from = stills ? standing.current : origin.current;
+    const from = isPaced ? standing.current : origin.current;
     const done = () => setPlaying(false);
     if (reduced) {
-      const stops = stills ? stills.filter((stop) => stop > from) : stillStops(from, max);
-      if (stops.length === 0) {
-        done();
-        return;
-      }
-      const stepMs = length / (stills?.length ?? STILL_SHARES.length);
+      const stops = stillStops(from, max);
+      const stepMs = length / STILL_SHARES.length;
       const timers = stops.map((stop, i) =>
         setTimeout(() => {
           setValue(stop);
@@ -80,7 +75,7 @@ export function usePlayback(value: number, max: number, setValue: (value: number
       );
       return () => timers.forEach(clearTimeout);
     }
-    const duration = stills ? (length * (max - from)) / max : length;
+    const duration = isPaced ? (length * (max - from)) / max : length;
     const started = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
       const share = Math.min(1, Math.max(0, (now - started) / duration));
@@ -89,7 +84,7 @@ export function usePlayback(value: number, max: number, setValue: (value: number
       else done();
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, run, max, reduced, setValue, length, stills]);
+  }, [playing, run, max, reduced, setValue, length, isPaced]);
 
   function toggle() {
     if (playing) {
