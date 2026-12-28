@@ -76,7 +76,7 @@ describe('Guide jump links', () => {
 
 describe('Guide sections', () => {
   // Behaviour 21's drafted text, one row per section, each marker a name or term the spec uses.
-  const facts: { what: string; index: number; markers: string[] }[] = [
+  const facts: { what: string; index: number; markers: (string | RegExp)[] }[] = [
     { what: 'Using cachewise', index: 0, markers: ['claude code', 'log', 'home folder', 'settings', 'parse cache'] },
     { what: 'A first visit', index: 1, markers: ['1-hour', 'ping'] },
     // Spec L1 Behaviour 31 (ticket #81): the sentence and its source, the meter and countdown, the details. The fuse and
@@ -90,8 +90,10 @@ describe('Guide sections', () => {
         'countdown',
         'details',
         'warmth',
-        'agent working',
-        'waiting for you',
+        // Ticket #94, spec L1 Behaviour 1: the three words for a session's cache state.
+        /\bworking\b/,
+        /\bwarm\b/,
+        /\bcold\b/,
         'wake cost',
         'penalty',
         'exposure',
@@ -123,15 +125,16 @@ describe('Guide sections', () => {
   it.each(facts)('names $markers in the $what section', ({ index, markers }) => {
     const text = sectionTexts(guide())[index] ?? '';
 
-    expect(markers.filter((marker) => !text.includes(marker))).toEqual([]);
+    expect(markers.filter((marker) => !(typeof marker === 'string' ? text.includes(marker) : marker.test(text)))).toEqual([]);
   });
 
-  // "The screens in order for a first visit: Live, then Sessions, then one session, then Replay."
-  it('puts Live, Sessions and Replay in that order in the first-visit section', () => {
+  // "The screens in order for a first visit: Live, then Sessions, then one session, then Replay." Ticket #94, spec L1
+  // Behaviour 24, labels the Replay screen "What-if".
+  it('puts Live, Sessions and What-if in that order in the first-visit section', () => {
     const text = sectionTexts(guide())[1] ?? '';
     const at = (word: RegExp): number => word.exec(text)?.index ?? -1;
 
-    const positions = [at(/\blive\b/), at(/\bsessions\b/), at(/\breplay\b/)];
+    const positions = [at(/\blive\b/), at(/\bsessions\b/), at(/\bwhat-if\b/)];
 
     expect({ found: positions.every((p) => p >= 0), ordered: [...positions].sort((a, b) => a - b) }).toEqual({ found: true, ordered: positions });
   });

@@ -33,9 +33,9 @@ function RowCost({ total, inputs }: { total: Priced['total']; inputs: CostInputs
 export function Replay() {
   const { data, isPending, error } = useReplay();
 
-  if (isPending) return <Column title="Replay"><section className="panel"><p role="status">Loading replay...</p></section></Column>;
-  if (error) return <Column title="Replay"><section className="panel"><p role="alert">Could not load the replay: {error.message}</p></section></Column>;
-  if (!data.found) return <Column title="Replay"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
+  if (isPending) return <Column title="What-if"><section className="panel"><p role="status">Loading replay...</p></section></Column>;
+  if (error) return <Column title="What-if"><section className="panel"><p role="alert">Could not load the replay: {error.message}</p></section></Column>;
+  if (!data.found) return <Column title="What-if"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   const { replay } = data;
   const { charts } = replay;
@@ -44,7 +44,7 @@ export function Replay() {
   const isPriced = replay.noCaching.inputs.priced > 0;
 
   return (
-    <Column title="Replay">
+    <Column title="What-if">
       {/* With no request at all the Totals table still reads <$0.01. */}
       {(isPriced || unpriced === 0 || hasHookDollars(data.hook)) && <CostsNote />}
       <section className="panel">
@@ -76,20 +76,20 @@ export function Replay() {
             <tbody>
               {replay.policies.map((p) => (
                 <tr key={p.id}>
-                  <td>{p.label}</td>
-                  <td className="num">
+                  <td data-label="Policy">{p.label}</td>
+                  <td className="num" data-label="Tokens">
                     <TokenCell n={tokenTotal(p.inputs.tokens)} />
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="Cost">
                     <RowCost total={p.total} inputs={p.inputs} />
                   </td>
-                  <td className="num">{p.id === 'actual' ? '-' : <Delta row={p} actual={actual} />}</td>
-                  <td className="num">{p.pings}</td>
+                  <td className="num" data-label="Against actual (estimate)">{p.id === 'actual' ? '-' : <Delta row={p} actual={actual} />}</td>
+                  <td className="num" data-label="Pings">{p.pings}</td>
                 </tr>
               ))}
               {replay.settings.map((row) => (
                 <tr key={row.id}>
-                  <td>
+                  <td data-label="Policy">
                     {row.label}
                     <br />
                     <small>
@@ -97,21 +97,21 @@ export function Replay() {
                       {row.covers && `, covering ${row.covers}`}; Claude Code {row.minVersion} or later
                     </small>
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="Tokens">
                     <TokenCell n={tokenTotal(row.inputs.tokens)} />
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="Cost">
                     <RowCost total={row.total} inputs={row.inputs} />
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="Against actual (estimate)">
                     <Delta row={row} actual={actual} />
                   </td>
-                  <td className="num">-</td>
+                  <td className="num" data-label="Pings">-</td>
                 </tr>
               ))}
               <tr>
-                <td>No caching (reference line, not a policy)</td>
-                <td className="num">
+                <td data-label="Policy">No caching (reference line, not a policy)</td>
+                <td className="num" data-label="Tokens">
                   <TokenCell n={tokenTotal(replay.noCaching.inputs.tokens)} />
                 </td>
                 <td className="num">

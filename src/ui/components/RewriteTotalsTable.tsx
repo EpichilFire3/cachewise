@@ -35,22 +35,22 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
               <tbody>
                 {causes.map((c) => (
                   <tr key={c.cause}>
-                    <td>
+                    <td data-label="Rewrite cause">
                       {causeName(c.cause)}
                       {c.count > 0 && <small className="block">{causeAdvice(c.cause)}</small>}
                       {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
                       {c.cause === 'expiry' && (
                         <>
                           {' '}
-                          - <a href={routeFragment({ name: 'replay' })}>what other cache windows would have cost, in Replay</a>
+                          - <a href={routeFragment({ name: 'replay' })}>what other cache windows would have cost, in What-if</a>
                         </>
                       )}
                     </td>
-                    <td className="num">{c.count}</td>
-                    <td className="num">
+                    <td className="num" data-label="Rewrites">{c.count}</td>
+                    <td className="num" data-label="Rewritten tokens">
                       <TokenCell n={c.tokens} />
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Extra cost">
                       <CostCell tokens={c.tokens} cost={priced({ cost: c.extra, tokens: c.tokens, pricedTokens: c.pricedTokens }).cost} />
                     </td>
                   </tr>

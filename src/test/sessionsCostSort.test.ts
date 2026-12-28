@@ -33,7 +33,7 @@ const threeSessions: Files = {
 describe('Sessions cost heading', () => {
   it('sorts by cost when the Cost heading is pressed', async () => {
     const sessions = await getJson<SessionsResponse>((await loadFixture(threeSessions)).app, '/api/sessions');
-    const page = await mount(createElement(Sessions, { onOpen: () => undefined }), T0 + 6 * HOUR, [[['sessions'], sessions]]);
+    const page = await mount(createElement(Sessions), T0 + 6 * HOUR, [[['sessions'], sessions]]);
     pages.push(page);
 
     await page.press('cost');

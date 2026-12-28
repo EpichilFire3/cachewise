@@ -24,7 +24,7 @@ const GONE: ForkSource = { id: 'source-1', session: null };
 
 /** The four places that name a session, each drawing the one session with this fork source. */
 const places: Record<string, (fork: ForkSource | null) => string> = {
-  Sessions: (fork) => renderSeeded([[['sessions'], forkedSessions(fork)]], createElement(Sessions, { onOpen: () => undefined }), NOW),
+  Sessions: (fork) => renderSeeded([[['sessions'], forkedSessions(fork)]], createElement(Sessions), NOW),
   'Session detail': (fork) => {
     const detail: SessionDetailResponse = { ...view, forkedFrom: fork, notifies: [] };
     return renderSeeded(

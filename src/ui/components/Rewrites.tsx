@@ -58,10 +58,11 @@ function adviceLines(rows: RewriteRow[]): { key: string; name: string; advice: s
 
 export function Rewrites({ session }: { session: SessionView }) {
   const rows = rewriteRows(session);
-  if (rows.length === 0) return <p>No rewrites in this session.</p>;
+  if (rows.length === 0) return null;
   const lines = adviceLines(rows);
   return (
-    <>
+    <section className="panel">
+      <h2>Rewrites</h2>
       <div className="scroll">
         <table>
           <thead>
@@ -77,9 +78,9 @@ export function Rewrites({ session }: { session: SessionView }) {
           <tbody>
             {rows.map((row, i) => (
               <tr key={`${row.ts}-${i}`}>
-                <td>{formatDayTime(row.ts)}</td>
-                <td>{row.conversation}</td>
-                <td>
+                <td data-label="Time">{formatDayTime(row.ts)}</td>
+                <td data-label="Conversation">{row.conversation}</td>
+                <td data-label="Rewrite cause">
                   {row.rewrite ? (
                     <CauseCell rewrite={row.rewrite} compaction={<CompactionCallCell call={row.call} />} />
                   ) : (
@@ -89,9 +90,9 @@ export function Rewrites({ session }: { session: SessionView }) {
                     </>
                   )}
                 </td>
-                <td className="num">{row.rewrite ? <TokenCell n={row.rewrite.tokens} /> : '-'}</td>
-                <td className="num">{row.rewrite ? <CostCell tokens={row.rewrite.tokens} cost={row.rewrite.extra} /> : '-'}</td>
-                <td>{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
+                <td className="num" data-label="Rewritten tokens">{row.rewrite ? <TokenCell n={row.rewrite.tokens} /> : '-'}</td>
+                <td className="num" data-label="Extra cost">{row.rewrite ? <CostCell tokens={row.rewrite.tokens} cost={row.rewrite.extra} /> : '-'}</td>
+                <td data-label="Copy">{row.rewrite && row.request && row.before && <CopyRewrite before={row.before} request={row.request} rewrite={row.rewrite} />}</td>
               </tr>
             ))}
           </tbody>
@@ -106,6 +107,6 @@ export function Rewrites({ session }: { session: SessionView }) {
           ))}
         </ul>
       )}
-    </>
+    </section>
   );
 }

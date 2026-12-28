@@ -75,14 +75,14 @@ export function Settings({ section }: { section?: 'prices' }) {
             <tbody>
               {Object.entries(data.prices).map(([model, p]) => (
                 <tr key={model}>
-                  <td>{model}</td>
-                  <td className="num">${p.inputPerM}</td>
-                  <td className="num">${p.outputPerM}</td>
-                  <td className="num">{p.write5mMult}x</td>
-                  <td className="num">{p.write1hMult}x</td>
-                  <td className="num">{p.readMult}x</td>
-                  <td>{p.checked}</td>
-                  <td>{p.verified ? 'verified' : 'unverified'}</td>
+                  <td data-label="Model">{model}</td>
+                  <td className="num" data-label="Input ($ per 1M tokens)">${p.inputPerM}</td>
+                  <td className="num" data-label="Output ($ per 1M tokens)">${p.outputPerM}</td>
+                  <td className="num" data-label="5-min write">{p.write5mMult}x</td>
+                  <td className="num" data-label="1-hour write">{p.write1hMult}x</td>
+                  <td className="num" data-label="Read">{p.readMult}x</td>
+                  <td data-label="Checked">{p.checked}</td>
+                  <td data-label="Verified">{p.verified ? 'verified' : 'unverified'}</td>
                 </tr>
               ))}
             </tbody>

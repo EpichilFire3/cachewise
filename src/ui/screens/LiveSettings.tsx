@@ -6,7 +6,7 @@ import { causeName, formatHourMinute } from '../../core/wording';
 import { useSettings } from '../api/history';
 import { Count } from '../components/Figure';
 import { useLive, useUpdateLiveSettings, useWindowsStatus } from '../api/live';
-import { Snippet } from '../components/Snippet';
+import { CodeBlock, SETTINGS_PATH, SETTINGS_PATH_WINDOWS } from '../components/CodeBlock';
 import { askPermission, currentPermission } from '../lib/notify';
 import { routeFragment } from '../lib/route';
 import { HookLine } from './HookReplay';
@@ -100,7 +100,7 @@ export function LiveSettings() {
       <p>File watching is always on. The settings below are kept by the server and apply to every open tab.</p>
       <p>
         <label>
-          <input type="checkbox" checked={settings.hookRoute} disabled={demo} onChange={(e) => update.mutate({ hookRoute: e.target.checked })} /> Claude Code hook route: a
+          <input type="checkbox" role="switch" checked={settings.hookRoute} disabled={demo} onChange={(e) => update.mutate({ hookRoute: e.target.checked })} /> Claude Code hook route: a
           hook event makes the watcher read early
         </label>
         {demo && <OffInDemo />}
@@ -108,32 +108,41 @@ export function LiveSettings() {
       <ReceiptLine kind="hook" receipt={receipts.hook} startedAt={receipts.startedAt} />
       <p>
         <label>
-          <input type="checkbox" checked={settings.notifyOn} disabled={demo} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook:
-        </label>{' '}
-        <MinutesField saved={settings.notifyBeforeMinutes} save={(minutes) => update.mutateAsync({ notifyBeforeMinutes: minutes })} />{' '}
-        minutes before the cache goes cold, notify with the wake cost
+          <input type="checkbox" role="switch" checked={settings.notifyOn} disabled={demo} onChange={(e) => void setNotify(e.target.checked)} /> Notify hook: notify with the wake cost before
+          the cache goes cold
+        </label>
         {demo && <OffInDemo />}
+      </p>
+      <p>
+        <label className="field">
+          Minutes before the cache goes cold
+          <MinutesField saved={settings.notifyBeforeMinutes} save={(minutes) => update.mutateAsync({ notifyBeforeMinutes: minutes })} />
+        </label>
       </p>
       {hook && <HookLine hook={hook} />}
       <p>
-        <label>
-          Notify channel:{' '}
-          <select
-            value={settings.notifyChannel}
-            onChange={(e) => {
-              const channel = CHANNELS.find((c) => c === e.target.value);
-              if (channel) update.mutate({ notifyChannel: channel });
-            }}
-          >
-            <option value="browser">Browser</option>
-            {windows?.available && <option value="windows">Windows</option>}
-          </select>
-        </label>{' '}
-        A fired notify goes to this channel, and to the other one when this one cannot deliver.
+        {windows?.available ? (
+          <label className="field">
+            Notify channel:
+            <select
+              value={settings.notifyChannel}
+              onChange={(e) => {
+                const channel = CHANNELS.find((c) => c === e.target.value);
+                if (channel) update.mutate({ notifyChannel: channel });
+              }}
+            >
+              <option value="browser">Browser</option>
+              <option value="windows">Windows</option>
+            </select>
+          </label>
+        ) : (
+          'Notify channel: Browser.'
+        )}
       </p>
+      <p>A fired notify goes to this channel, and to the other one when this one cannot deliver.</p>
       <p>
         <label>
-          <input type="checkbox" checked={settings.rewriteAlerts} disabled={demo} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify
+          <input type="checkbox" role="switch" checked={settings.rewriteAlerts} disabled={demo} onChange={(e) => update.mutate({ rewriteAlerts: e.target.checked })} /> Rewrite alerts: notify
           when a new request rewrites <Count n={20_000} /> or more for {causeName('model switch')}, {causeName('early prefix change')} or {causeName('unknown')}
         </label>
         {demo && <OffInDemo />}
@@ -150,7 +159,7 @@ export function LiveSettings() {
             For its Windows notifications cachewise has written the registry entry <code>{windows.entry}</code> and the icon file <code>{windows.iconPath}</code>.
             The next Windows notification registers whichever is missing again. To remove both, run this in Windows PowerShell:
           </p>
-          <pre>{windows.removeCommand}</pre>
+          <CodeBlock label="removal command" file="Windows PowerShell" text={windows.removeCommand} />
         </>
       )}
       {windows?.available && !windows.hasEntry && !windows.hasIcon && <p>Nothing has been written for Windows notifications yet.</p>}
@@ -169,10 +178,13 @@ export function LiveSettings() {
         Paste one of these into Claude Code's settings to make the hook route work, the one for where Claude Code runs. cachewise never writes it there. The
         command gives up after a second and always exits 0, so a stopped server never blocks Claude Code.
       </p>
-      <h4>macOS, Linux, WSL, Git Bash</h4>
-      <Snippet text={data.hookSnippet} label="hook snippet" canCopy={!demo} />
-      <h4>Windows PowerShell</h4>
-      <Snippet text={data.hookSnippetPowerShell} label="Windows PowerShell hook snippet" canCopy={!demo} />
+      <CodeBlock
+        label="hook snippet"
+        file={SETTINGS_PATH}
+        text={data.hookSnippet}
+        windows={{ file: SETTINGS_PATH_WINDOWS, text: data.hookSnippetPowerShell }}
+        canCopy={!demo}
+      />
       <h3>Status line snippet</h3>
       <p>
         Paste this into Claude Code's settings to show Claude Code's own reading of the cache on each live card, beside cachewise's. It prints a short cache
@@ -186,7 +198,7 @@ export function LiveSettings() {
         <li>Checked in the terminal CLI. The VS Code extension's panel has not been checked.</li>
         <li>Claude Code takes one status line per settings file, so pasting this replaces a status line already there.</li>
       </ul>
-      <Snippet text={data.statusLineSnippet} label="status line snippet" canCopy={!demo} />
+      <CodeBlock label="status line snippet" file={SETTINGS_PATH} text={data.statusLineSnippet} canCopy={!demo} />
       <ReceiptLine kind="statusLine" receipt={receipts.statusLine} startedAt={receipts.startedAt} />
     </section>
   );

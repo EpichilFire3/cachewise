@@ -44,7 +44,7 @@ describe('Sessions table', () => {
     const base = sessionsResponse();
     const response: SessionsResponse = { ...base, sessions: base.sessions.map((s) => ({ ...s, startTs: START })) };
 
-    const markup = renderSeeded([[['sessions'], response]], createElement(Sessions, { onOpen: () => undefined }), NOW);
+    const markup = renderSeeded([[['sessions'], response]], createElement(Sessions), NOW);
 
     expect(textOf(markup)).toMatch(text);
   });

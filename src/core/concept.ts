@@ -1,7 +1,7 @@
 // Pure: the concept walkthrough's story as data, and the whole picture at any moment of it (spec Behaviour 7 to 13).
 import { formatCountdown } from './wording';
 
-export const CONCEPT_TITLE = 'Where this is going: saves for local models';
+export const CONCEPT_TITLE = 'If your agent managed its cache';
 export const SIMULATION_LABEL = 'Simulation: nothing here is measured or running';
 export const MADE_UP_NOTE = 'The names, times and sizes are made up to illustrate it.';
 

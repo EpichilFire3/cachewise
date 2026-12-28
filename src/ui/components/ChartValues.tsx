@@ -28,7 +28,7 @@ export function ChartValues({ title, columns, rows }: ChartValuesProps) {
           {rows.map((r) => (
             <tr key={r.key}>
               {columns.map((c, i) => (
-                <td key={c}>{r.cells[i]}</td>
+                <td key={c} data-label={c}>{r.cells[i]}</td>
               ))}
             </tr>
           ))}

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
 import { historyLine } from '../core/liveSentence';
 import { LiveCard } from '../ui/components/LiveCard';
+import { withClass } from './continueFixtures';
 import { humanPrompt, HOUR, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, times } from './replayFixtures';
@@ -42,16 +43,23 @@ function gateOf(counted: number): Gate {
 }
 
 describe('LiveCard markup', () => {
-  const stateRows: { state: string; stop: string; now: number; phrase: string }[] = [
-    { state: 'working', stop: 'tool_use', now: WORKING_NOW, phrase: 'agent working' },
-    { state: 'waiting', stop: 'end_turn', now: WORKING_NOW, phrase: 'waiting for you' },
-    { state: 'cold', stop: 'end_turn', now: T0 + 61 * MIN, phrase: 'cold since' },
+  // Ticket #94, spec L1 Behaviour 1: "The interface names a session's cache state with exactly three words: Working,
+  // Warm, Cold." The chip is read alone, since the card's sentences use the words too.
+  const chipRows: { state: string; stop: string; word: string }[] = [
+    { state: 'working', stop: 'tool_use', word: 'working' },
+    { state: 'waiting', stop: 'end_turn', word: 'warm' },
   ];
 
-  it.each(stateRows)('reads $phrase on a $state card', ({ stop, now, phrase }) => {
-    const card = cardAt(stop, now);
+  it.each(chipRows)('reads $word on the chip of a $state card', ({ stop, word }) => {
+    const [chip] = withClass(render(cardAt(stop, WORKING_NOW), WORKING_NOW), 'badge').map(said);
 
-    expect(textOf(render(card, now))).toContain(phrase);
+    expect(chip).toBe(word);
+  });
+
+  it('reads cold since on a cold card', () => {
+    const now = T0 + 61 * MIN;
+
+    expect(textOf(render(cardAt('end_turn', now), now))).toContain('cold since');
   });
 
   // AC1 with Ruling 1: 58 minutes left reads as minutes and seconds.

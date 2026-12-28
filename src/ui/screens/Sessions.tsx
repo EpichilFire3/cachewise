@@ -35,7 +35,7 @@ function sortValue(s: SessionSummary, key: SortKey): number | string | null {
   return key === 'tokens' ? tokenTotal(s.inputs.tokens) : s[key];
 }
 
-export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
+export function Sessions() {
   const { data, isPending, error } = useSessions();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'cost', desc: true });
 
@@ -73,7 +73,7 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
         <Capped items={rows} cap={ROW_LIMIT}>
           {(shown) => (
             <div className="scroll">
-              <table>
+              <table className="sortable">
                 <thead>
                   <tr>
                     {COLUMNS.map((c) => (
@@ -89,27 +89,27 @@ export function Sessions({ onOpen }: { onOpen: (id: string) => void }) {
                 <tbody>
                   {shown.map((s) => (
                     <tr key={s.id}>
-                      <SessionNameCell session={s} onOpen={onOpen} />
-                      <td>{s.project}</td>
-                      <td className="num">{s.startTs === null ? 'no requests' : formatDayTime(s.startTs)}</td>
-                      <td className="num">{s.requestCount}</td>
-                      <td className="num">
+                      <SessionNameCell session={s} />
+                      <td data-label="Project">{s.project}</td>
+                      <td className="num" data-label="Started">{s.startTs === null ? 'no requests' : formatDayTime(s.startTs)}</td>
+                      <td className="num" data-label="Requests">{s.requestCount}</td>
+                      <td className="num" data-label="Tokens">
                         <TokenCell n={tokenTotal(s.inputs.tokens)} />
                       </td>
-                      <td className="num">
+                      <td className="num" data-label="Cost">
                         <SessionCost session={s} />
                       </td>
-                      <td className="num">{s.subagentCount}</td>
+                      <td className="num" data-label="Subagent runs">{s.subagentCount}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
                     <td colSpan={4}>Total</td>
-                    <td className="num">
+                    <td className="num" data-label="Tokens">
                       <TokenCell n={tokenTotal(data.totals.inputs.tokens)} />
                     </td>
-                    <td className="num">
+                    <td className="num" data-label="Cost">
                       <CostCell tokens={tokenTotal(data.totals.inputs.tokens)} cost={priced(costTotal(data.totals.cost, data.totals.inputs)).cost} />
                       {data.totals.unpriced > 0 && <span className="warn"> - {data.totals.unpriced} requests have no price and are left out</span>}
                     </td>

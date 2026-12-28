@@ -5,7 +5,7 @@ import { markKey, stripMarks, type StripMark } from '../../core/turnStrip';
 import { tokenTotal, type AwayGapView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
 import { useSession, useSessions } from '../api/history';
 import { isNotFound } from '../lib/api';
-import { requestRowId, routeFragment } from '../lib/route';
+import { requestRowId, routeFragment, routeTitle } from '../lib/route';
 import { Capped } from '../components/Capped';
 import { CauseCell } from '../components/CauseCell';
 import { CostCell, Dollars, Statement, TokenCell } from '../components/Figure';
@@ -65,26 +65,26 @@ function Timeline({ timeline, target }: TimelineProps) {
                   tabIndex={target === undefined ? undefined : -1}
                   className={isTargeted && target.key === markKey(timeline.segment, r.logIndex) ? 'row-target' : undefined}
                 >
-                  <td>{formatDayTime(r.ts)}</td>
-                  <td>{r.model}</td>
-                  <td>
+                  <td data-label="Time">{formatDayTime(r.ts)}</td>
+                  <td data-label="Model">{r.model}</td>
+                  <td data-label="Badge">
                     <span className={`badge ${r.badge}`}>
                       <Cue kind={r.badge} /> {r.badge}
                     </span>
                   </td>
-                  <td className="num">{r.gapMs === null ? '-' : formatDuration(r.gapMs)}</td>
-                  <td>{r.stop}</td>
-                  <td>
+                  <td className="num" data-label="Gap">{r.gapMs === null ? '-' : formatDuration(r.gapMs)}</td>
+                  <td data-label="Stop">{r.stop}</td>
+                  <td data-label="Rewrite">
                     {r.rewrite && (
                       <>
                         <CauseCell rewrite={r.rewrite} /> {r.rewrite.extra ? `(${isExact ? fullDollars(r.rewrite.extra) : estimate(r.rewrite.extra.point)} more)` : <span className="warn">no price</span>}
                       </>
                     )}
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="Tokens">
                     <TokenCell n={tokenTotal(r.tokens)} />
                   </td>
-                  <td className="num">
+                  <td className="num" data-label="Cost">
                     <CostCell tokens={tokenTotal(r.tokens)} cost={r.cost} />
                   </td>
                 </tr>
@@ -244,6 +244,11 @@ export function SessionDetail({ id }: { id: string }) {
     row?.scrollIntoView({ block: 'center' });
   }, [target]);
 
+  const title = data ? `${sessionName(data)} - cachewise` : routeTitle({ name: 'session', id });
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+
   if (isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
   const missing = isNotFound(error);
   // The list decides between "no session" and "no logs", so a not-found answer waits for it rather than showing the alert.
@@ -289,44 +294,31 @@ export function SessionDetail({ id }: { id: string }) {
           {data.unpriced > 0 && <span className="warn"> - {data.unpriced} requests have no price and are left out</span>}
         </p>
       </section>
-      <section className="panel">
-        <h2>Rewrites</h2>
-        <Rewrites session={data} />
-      </section>
+      <Rewrites session={data} />
       <section className="panel">
         <h2>Requests</h2>
         <Timelines timelines={data.timelines} target={target} />
       </section>
-      <section className="panel">
-        <h2>Away gaps</h2>
-        {data.awayGaps.length === 0 ? (
-          <p>No away gaps.</p>
-        ) : (
+      {data.awayGaps.length > 0 && (
+        <section className="panel">
+          <h2>Away gaps</h2>
           <ul>{data.awayGaps.map((g) => <Gap key={g.start} gap={g} />)}</ul>
-        )}
-      </section>
-      <section className="panel">
-        <h2>Notifications</h2>
-        {data.notifies.length === 0 ? (
-          <p>No notifications.</p>
-        ) : (
-          <>
-            <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} tokens={inputTokensAt(data, r.at)} />)}</ul>
-          </>
-        )}
-      </section>
-      <section className="panel">
-        <h2>Subagent runs</h2>
-        {data.subagents.length === 0 ? (
-          <p>No subagent runs.</p>
-        ) : (
-          <>
-            <Capped items={byCost} cap={RUN_LIMIT}>
-              {(shown) => shown.map((run) => <Run key={run.id} run={run} />)}
-            </Capped>
-          </>
-        )}
-      </section>
+        </section>
+      )}
+      {data.notifies.length > 0 && (
+        <section className="panel">
+          <h2>Notifications</h2>
+          <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} tokens={inputTokensAt(data, r.at)} />)}</ul>
+        </section>
+      )}
+      {data.subagents.length > 0 && (
+        <section className="panel">
+          <h2>Subagent runs</h2>
+          <Capped items={byCost} cap={RUN_LIMIT}>
+            {(shown) => shown.map((run) => <Run key={run.id} run={run} />)}
+          </Capped>
+        </section>
+      )}
     </section>
   );
 }

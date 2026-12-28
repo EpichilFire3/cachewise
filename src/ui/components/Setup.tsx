@@ -4,15 +4,14 @@ import { formatHourMinute } from '../../core/wording';
 import type { LiveResponse } from '../../server/liveRoutes';
 import { useLive, useUpdateLiveSettings } from '../api/live';
 import { askPermission, currentPermission, type Permission } from '../lib/notify';
-import { useDisplayMode } from '../lib/displayMode';
 import { formatMinutes } from '../lib/format';
 import { routeFragment } from '../lib/route';
-import { Snippet } from './Snippet';
+import { CodeBlock, SETTINGS_PATH, SETTINGS_PATH_WINDOWS } from './CodeBlock';
 
 const SETTINGS = <a href={routeFragment({ name: 'settings' })}>Settings</a>;
 const SETTINGS_FILE = (
   <>
-    <code>~/.claude/settings.json</code> (<code>%USERPROFILE%\.claude\settings.json</code> on Windows)
+    <code>{SETTINGS_PATH}</code> (<code>{SETTINGS_PATH_WINDOWS}</code> on Windows)
   </>
 );
 
@@ -81,7 +80,6 @@ interface StepsProps {
 function Steps({ live, permission, turnOn, saveError, isSaving }: StepsProps) {
   const { receipts, settings, demo } = live;
   const { firstHookAt, firstStatusLineAt } = receipts;
-  const isAccessible = useDisplayMode() === 'accessible';
   const status = (firstAt: number | null) =>
     demo ? 'nothing to connect in the demo' : firstAt === null ? `waiting for the first report since cachewise started at ${formatHourMinute(receipts.startedAt)}` : `connected at ${formatHourMinute(firstAt)}`;
 
@@ -107,7 +105,7 @@ function Steps({ live, permission, turnOn, saveError, isSaving }: StepsProps) {
       <p>
         Paste this into {SETTINGS_FILE}, merged with what is there. cachewise never writes that file. It replaces a status line already there and needs Claude Code 2.1.251 or later.
       </p>
-      <Snippet text={live.statusLineSnippet} label="status line snippet" canCopy={!demo} />
+      <CodeBlock label="status line snippet" file={SETTINGS_PATH} text={live.statusLineSnippet} canCopy={!demo} />
       <p>Status: {status(firstStatusLineAt)}</p>
       <NotInLogs post="status line report" receipt={receipts.statusLine} />
       <h3>2. Get told before the cache goes cold</h3>
@@ -117,12 +115,13 @@ function Steps({ live, permission, turnOn, saveError, isSaving }: StepsProps) {
       <p>
         Paste this into {SETTINGS_FILE}, merged with what is there. cachewise never writes that file.
       </p>
-      <h4>macOS, Linux, WSL, Git Bash</h4>
-      <Snippet text={live.hookSnippet} label="hook snippet" canCopy={!demo} />
-      <details open={isAccessible || undefined}>
-        <summary>Windows PowerShell</summary>
-        <Snippet text={live.hookSnippetPowerShell} label="Windows PowerShell hook snippet" canCopy={!demo} />
-      </details>
+      <CodeBlock
+        label="hook snippet"
+        file={SETTINGS_PATH}
+        text={live.hookSnippet}
+        windows={{ file: SETTINGS_PATH_WINDOWS, text: live.hookSnippetPowerShell }}
+        canCopy={!demo}
+      />
       <p>Status: {status(firstHookAt)}</p>
       <NotInLogs post="hook post" receipt={receipts.hook} />
       {!demo && settings.notifyChannel === 'browser' && <p>The notification goes to this browser, so a cachewise tab has to stay open for it.</p>}

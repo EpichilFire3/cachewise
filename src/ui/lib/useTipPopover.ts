@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 
+/** Puts an open popover's box under its anchor, flush with its start or its end, above it when there is no room below, and always inside the window. */
+export function placeUnder(box: HTMLElement, anchor: DOMRect, align: 'start' | 'end' = 'start') {
+  // No positioning library (spec constraint).
+  const { width, height } = box.getBoundingClientRect();
+  const { innerWidth, innerHeight } = globalThis;
+  const left = align === 'end' ? anchor.right - width : anchor.left;
+  const fitsBelow = anchor.bottom + height <= innerHeight;
+  box.style.setProperty('--tip-x', `${Math.max(8, Math.min(left, innerWidth - width - 8))}px`);
+  box.style.setProperty('--tip-y', `${fitsBelow ? anchor.bottom : Math.max(8, anchor.top - height)}px`);
+}
+
 /** What Tip and ChartTips share of the browser's popover feature: the popover's box placed under an anchor, and the pin with which a tap holds it through a blur. Escape or a press elsewhere closes it however it was opened, and the callers close it when the pointer leaves. `holds` says whether a click lands on the thing the popover belongs to, which is the wrapper unless the caller knows better. */
 export function useTipPopover<Wrap extends HTMLElement>(holds: (wrap: Wrap, node: Node) => boolean = (wrap, node) => wrap.contains(node)) {
   const wrap = useRef<Wrap>(null);
@@ -12,11 +23,7 @@ export function useTipPopover<Wrap extends HTMLElement>(holds: (wrap: Wrap, node
     if (!el) return;
     el.togglePopover(true);
     setShown(true);
-    // No positioning library (spec constraint): the box sits under its anchor and is pulled back inside the window.
-    const { width, height } = el.getBoundingClientRect();
-    const fitsBelow = anchor.bottom + height <= innerHeight;
-    el.style.setProperty('--tip-x', `${Math.max(8, Math.min(anchor.left, innerWidth - width - 8))}px`);
-    el.style.setProperty('--tip-y', `${fitsBelow ? anchor.bottom : Math.max(8, anchor.top - height)}px`);
+    placeUnder(el, anchor);
   }
   const hide = () => {
     pop.current?.togglePopover(false);

@@ -91,7 +91,7 @@ export function renderSeeded(data: [QueryKey, unknown][], screen: ReactElement, 
 /** The Sessions screen over what GET /api/sessions serves for the loaded fixture. */
 export async function sessionsMarkup(loaded: Loaded, now: number): Promise<string> {
   const sessions = await getJson<SessionsResponse>(loaded.app, '/api/sessions');
-  return renderSeeded([[['sessions'], sessions]], createElement(Sessions, { onOpen: () => undefined }), now);
+  return renderSeeded([[['sessions'], sessions]], createElement(Sessions), now);
 }
 
 /** The Session detail screen over what GET /api/sessions and GET /api/sessions/:id serve. */

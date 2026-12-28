@@ -117,7 +117,7 @@ async function sessionsInAccessible(): Promise<ModePage> {
   return inAccessible(
     async () => {
       const { Sessions } = await import('../ui/screens/Sessions');
-      return createElement(Sessions, { onOpen: () => undefined });
+      return createElement(Sessions);
     },
     [[['sessions'], twoSessions()]],
   );
@@ -184,7 +184,7 @@ describe('information in Accessible', () => {
       name: 'Sessions',
       load: async () => {
         const { Sessions } = await import('../ui/screens/Sessions');
-        return createElement(Sessions, { onOpen: () => undefined });
+        return createElement(Sessions);
       },
       data: screenData,
     },

@@ -10,6 +10,7 @@ import {
   cardNamed,
   fieldIn,
   focusOn,
+  focusOnMenu,
   hasField,
   left,
   openMarked,
@@ -52,6 +53,13 @@ const THREE = [left('Alpha', 2 * HOUR), left('Bravo', 3 * HOUR), left('Charlie',
 const many = (count: number): ContinueSession[] => Array.from({ length: count }, (_, i) => left(`Session ${pad(i + 1, 2)}`, 2 * HOUR + (i + 1) * MIN));
 
 const on = (button: string, card: string): object => ({ button: expect.stringMatching(new RegExp(`^${button}\\b`)) as unknown, card, inSight: true });
+
+/** The focus on the button of the card's menu, which offers the action (ticket #94, spec L1 Behaviour 13: secondary actions sit in an overflow menu). */
+const onMenu = (action: string, card: string): object => ({
+  offers: expect.arrayContaining([expect.stringMatching(new RegExp(`^${action}\\b`))]) as unknown,
+  card,
+  inSight: true,
+});
 
 /** Opens the name field of the card. */
 const openName = (page: MarkedPage, card: string): Promise<void> => pressNamed(page, cardNamed(page.root, card), /^name\b/);
@@ -137,14 +145,14 @@ describe("the person's own name", () => {
     { way: 'Escape', act: (page) => pressInField(page, 'Escape'), card: 'lens study' },
   ];
 
-  it.each(closing)('puts the focus back on Name after $way', async ({ act, card }) => {
+  it.each(closing)('puts the focus back on the menu that holds Name after $way', async ({ act, card }) => {
     const page = await open(LENS);
     await openName(page, 'lens study');
     await typeOver(page, 'Dawn optics');
 
     await act(page);
 
-    expect(focusOn(page.root)).toEqual(on('name', card));
+    expect(focusOnMenu(page.root)).toEqual(onMenu('name', card));
   });
 
   it('takes no more than 80 characters in the field', async () => {
@@ -197,20 +205,20 @@ describe('a pin', () => {
     expect(outline(page.root)).toEqual(expected);
   });
 
-  it('moves a pinned card to the top with the focus on Unpin', async () => {
+  it('moves a pinned card to the top with the focus on the menu that holds Unpin', async () => {
     const page = await open(...THREE);
 
     await pressNamed(page, cardNamed(page.root, 'charlie'), /^pin\b/);
 
-    expect({ shown: outline(page.root), focus: focusOn(page.root) }).toEqual({ shown: ['charlie', 'alpha', 'bravo'], focus: on('unpin', 'charlie') });
+    expect({ shown: outline(page.root), focus: focusOnMenu(page.root) }).toEqual({ shown: ['charlie', 'alpha', 'bravo'], focus: onMenu('unpin', 'charlie') });
   });
 
-  it('moves an unpinned card back to its place with the focus on Pin', async () => {
+  it('moves an unpinned card back to its place with the focus on the menu that holds Pin', async () => {
     const page = await open(left('Alpha', 2 * HOUR), left('Bravo', 3 * HOUR), left('Charlie', 4 * HOUR, { marks: { pinned: true } }));
 
     await pressNamed(page, cardNamed(page.root, 'charlie'), /^unpin\b/);
 
-    expect({ shown: outline(page.root), focus: focusOn(page.root) }).toEqual({ shown: ['alpha', 'bravo', 'charlie'], focus: on('pin', 'charlie') });
+    expect({ shown: outline(page.root), focus: focusOnMenu(page.root) }).toEqual({ shown: ['alpha', 'bravo', 'charlie'], focus: onMenu('pin', 'charlie') });
   });
 
   it('sends an unpinned old card to the shelf with the focus on Keep', async () => {
@@ -228,7 +236,7 @@ describe('a pin', () => {
     await pressNamed(page, cardNamed(page.root, 'session 51'), /^unpin\b/);
 
     const shown = outline(page.root);
-    expect({ count: shown.length, last: shown.at(-1), focus: focusOn(page.root) }).toEqual({ count: 51, last: 'session 51', focus: on('pin', 'session 51') });
+    expect({ count: shown.length, last: shown.at(-1), focus: focusOnMenu(page.root) }).toEqual({ count: 51, last: 'session 51', focus: onMenu('pin', 'session 51') });
   });
 
   it('opens the whole shelf when an unpinned card lands past its cut', async () => {
@@ -263,11 +271,11 @@ describe('a drop', () => {
 
     await pressNamed(page, page.root, /^undo\b/);
 
-    expect({ dropped, shown: outline(page.root), kept: page.server.kept(LENS.id), focus: focusOn(page.root) }).toEqual({
+    expect({ dropped, shown: outline(page.root), kept: page.server.kept(LENS.id), focus: focusOnMenu(page.root) }).toEqual({
       dropped: ['dropped dawn optics.', 'alpha'],
       shown: ['dawn optics', 'alpha'],
       kept: { name: 'Dawn optics', pinned: true },
-      focus: on('drop', 'dawn optics'),
+      focus: onMenu('drop', 'dawn optics'),
     });
   });
 

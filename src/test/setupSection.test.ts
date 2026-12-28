@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Channel } from '../core/live';
 import type { LiveResponse } from '../server/liveRoutes';
-import { norm } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
-import { elementsIn } from './fakePage';
 import { SECTIONS, sectionHeadings, sectionMarkup, weekOfHome } from './homeRig';
 import { MIN } from './replayFixtures';
 import { textIn } from './screens';
@@ -83,18 +81,19 @@ describe('Set up in two steps', () => {
     expect(textIn(steps[step])).toContain(marker);
   });
 
-  it('folds away only the Windows PowerShell snippet under its name', async () => {
-    const { page } = await home();
-    const folds = elementsIn(page.root)
-      .filter((e) => e.nodeName === 'DETAILS')
-      .map((fold) => ({
-        named: elementsIn(fold).some((e) => e.nodeName === 'SUMMARY' && norm(e.textContent).includes('windows powershell')),
-        powerShell: fold.textContent.includes(POWERSHELL_SNIPPET),
-        posix: fold.textContent.includes(HOOK_SNIPPET),
-      }))
-      .filter((fold) => fold.powerShell || fold.posix);
+  // Ticket #94, spec L1 Behaviour 17: "the tabs "macOS / Linux" and "Windows" when the text has both variants".
+  it('shows each form of the hook snippet under its own tab', async () => {
+    const opened = await home();
+    const shown = (): { posix: boolean; powerShell: boolean } => {
+      const text = opened.page.root.textContent;
+      return { posix: text.includes(HOOK_SNIPPET), powerShell: text.includes(POWERSHELL_SNIPPET) };
+    };
 
-    expect(folds).toEqual([{ named: true, powerShell: true, posix: false }]);
+    await opened.tab('macos / linux');
+    const posix = shown();
+    await opened.tab('windows');
+
+    expect({ posix, windows: shown() }).toEqual({ posix: { posix: true, powerShell: false }, windows: { posix: false, powerShell: true } });
   });
 
   const facts: { step: 'one' | 'two'; fact: string; marker: RegExp }[] = [

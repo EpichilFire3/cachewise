@@ -18,11 +18,10 @@ import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { cardAt, live, liveResponse, NOW, THREE, WAITING } from './shellFixtures';
 
 // Spec Behaviour 20 (the rail: the name "cachewise", the screens as links, each addressed to its
-// fragment, and a group headed "Live now"; ticket #75 sets the order Live, Continue, Replay, Settings,
-// Guide), 21 (the current screen's link alone carries aria-current="page"; ticket #75 marks Continue on
+// fragment, and a group headed "Live now"; ticket #94 sets the seven items and their order), 21 (the current screen's link alone carries aria-current="page"; ticket #75 marks Continue on
 // All sessions and on a session detail; none on not found), 22 (the group lists at most the first 8 live sessions in the live view's order, each by the
-// name the Live screen shows, linked to "#/sessions/<id>", after a dot marked by its state; the same on
-// every screen), 24 (the shell carries no class name a chart's elements carry),
+// name the Live screen shows, marked by its state; ticket #94 links it to "#/live" with its countdown; the same
+// on every screen), 24 (the shell carries no class name a chart's elements carry),
 // Failure 29 ("No such page." and a link to "#/live"; the rail still shown), 30 (an id not in the
 // history shows the session detail's own not-found message) and 34 (no live session, no live state
 // yet, or a live state that cannot be read: no group, no heading, no loading line, no error).
@@ -66,8 +65,6 @@ function liveMany(n: number): LiveCard[] {
   return Array.from({ length: n }, (_, k) => live(`live-${String(k + 1).padStart(2, '0')}`, `Session ${k + 1}`));
 }
 
-const THREE_LINKS = ['#/sessions/live-a', '#/sessions/live-b', '#/sessions/live-c'];
-
 /** Every link addressed to a session's fragment, in document order. */
 function sessionLinks(markup: string): string[] {
   return [...markup.matchAll(/href="(#\/sessions\/[^"]*)"/g)].map((m) => m[1] ?? '');
@@ -86,13 +83,22 @@ function currentLinks(markup: string): string[] {
     .map((tag) => /href="([^"]*)"/.exec(tag)?.[1] ?? '');
 }
 
-/** Each session link with the text a reader sees inside it. */
-function sessionEntries(markup: string): { href: string; text: string }[] {
-  return [...markup.matchAll(/<a\b[^>]*href="(#\/sessions\/[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
-    href: m[1] ?? '',
-    text: textOf(m[2] ?? '').trim(),
-  }));
+/**
+ * The Live now entries: the links to Live between the group's heading and the main content, each with the text a
+ * reader sees inside it and where it ends. The rail's own Live item is not one.
+ */
+function liveEntries(markup: string): { text: string; end: number }[] {
+  const from = markup.search(/live now/i);
+  const main = markup.search(/<main\b/);
+  if (from < 0) return [];
+  return [...markup.matchAll(/<a\b[^>]*\shref="#\/live"[^>]*>([\s\S]*?)<\/a>/g)]
+    .map((m) => ({ text: textOf(m[1] ?? '').trim(), start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }))
+    .filter(({ text, start }) => start > from && (main < 0 || start < main) && text !== 'live')
+    .map(({ text, end }) => ({ text, end }));
 }
+
+/** The given names each entry holds, entry by entry. */
+const namesShown = (markup: string, name: RegExp): string[] => liveEntries(markup).map(({ text }) => name.exec(text)?.[0] ?? 'no name');
 
 /** Every class name the markup carries. */
 function classNames(markup: string): string[] {
@@ -104,11 +110,10 @@ describe('Shell links', () => {
     expect(shell(new QueryClient(), { name: 'replay' })).toContain('cachewise');
   });
 
-  // Ticket #75, Behaviour 1: "The rail holds five links in this order: Live, Continue, Replay, Settings,
-  // Guide. Continue opens `#/continue`." LPS-01 spec item 2: Home is the first link of the rail, labelled
-  // "Home". Together: Home, Live, Continue, Replay, Settings, Guide.
-  it('links the screens home, live, continue, replay, settings in order, and a sixth link to #/guide', () => {
-    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/', '#/live', '#/continue', '#/replay', '#/settings', '#/guide']);
+  // Ticket #94, spec L1 Behaviour 21: "The rail holds seven items in this order ...: Home, Guide, Live, Continue,
+  // What-if, Concept, Settings." What-if keeps the address #/replay (Behaviour 24).
+  it('links the seven screens home, guide, live, continue, what-if, concept, settings in order', () => {
+    expect(screenLinks(shell(new QueryClient(), { name: 'replay' }))).toEqual(['#/', '#/guide', '#/live', '#/continue', '#/replay', '#/concept', '#/settings']);
   });
 
   // Behaviour 21: the link of the screen being shown, and no other. Ticket #75, Behaviour 3: Continue is the
@@ -144,9 +149,9 @@ describe('Shell screen', () => {
     expect(shell(new QueryClient(), { name: 'notFound' })).toContain('No such page.');
   });
 
-  // LPS-01 spec item 4: "Go to Home" links to "#/" in the main column; the rail's six links (LPS-01 item 2,
-  // ticket #75 Behaviour 1) stay shown.
-  it('keeps the rail six screen links and adds a Go to Home link to #/ from the not-found route', () => {
+  // LPS-01 spec item 4: "Go to Home" links to "#/" in the main column; the rail's seven links (ticket #94,
+  // spec L1 Behaviour 21) stay shown.
+  it('keeps the rail seven screen links and adds a Go to Home link to #/ from the not-found route', () => {
     const markup = shell(new QueryClient(), { name: 'notFound' });
     const links = screenLinks(markup);
     const goHome = [...markup.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]
@@ -154,7 +159,7 @@ describe('Shell screen', () => {
       .map((m) => m[1]);
 
     expect({ links: [...links].sort(), goHome }).toEqual({
-      links: ['#/', '#/', '#/continue', '#/guide', '#/live', '#/replay', '#/settings'],
+      links: ['#/', '#/', '#/concept', '#/continue', '#/guide', '#/live', '#/replay', '#/settings'],
       goHome: ['#/'],
     });
   });
@@ -220,29 +225,19 @@ describe('Live now group', () => {
     expect(textOf(shell(seededLive(THREE), { name: 'replay' }))).toContain('live now');
   });
 
-  // Behaviour 22: at most the first 8, in the order the live view supplies them.
-  const countRows: { what: string; n: number; links: string[] }[] = [
-    { what: '1 live session', n: 1, links: ['#/sessions/live-01'] },
-    { what: '3 live sessions', n: 3, links: ['#/sessions/live-01', '#/sessions/live-02', '#/sessions/live-03'] },
-    {
-      what: '8 live sessions',
-      n: 8,
-      links: ['#/sessions/live-01', '#/sessions/live-02', '#/sessions/live-03', '#/sessions/live-04', '#/sessions/live-05', '#/sessions/live-06', '#/sessions/live-07', '#/sessions/live-08'],
-    },
-    {
-      what: '9 live sessions',
-      n: 9,
-      links: ['#/sessions/live-01', '#/sessions/live-02', '#/sessions/live-03', '#/sessions/live-04', '#/sessions/live-05', '#/sessions/live-06', '#/sessions/live-07', '#/sessions/live-08'],
-    },
-    {
-      what: '11 live sessions',
-      n: 11,
-      links: ['#/sessions/live-01', '#/sessions/live-02', '#/sessions/live-03', '#/sessions/live-04', '#/sessions/live-05', '#/sessions/live-06', '#/sessions/live-07', '#/sessions/live-08'],
-    },
+  // Behaviour 22: at most the first 8, in the order the live view supplies them. Ticket #94, spec L1 Behaviour 23:
+  // each entry links to Live, so the entries are told apart by name.
+  const EIGHT = ['session 1', 'session 2', 'session 3', 'session 4', 'session 5', 'session 6', 'session 7', 'session 8'];
+  const countRows: { what: string; n: number; names: string[] }[] = [
+    { what: '1 live session', n: 1, names: ['session 1'] },
+    { what: '3 live sessions', n: 3, names: ['session 1', 'session 2', 'session 3'] },
+    { what: '8 live sessions', n: 8, names: EIGHT },
+    { what: '9 live sessions', n: 9, names: EIGHT },
+    { what: '11 live sessions', n: 11, names: EIGHT },
   ];
 
-  it.each(countRows)('links $links.length sessions in the live order given $what', ({ n, links }) => {
-    expect(sessionLinks(shell(seededLive(liveMany(n)), { name: 'replay' }))).toEqual(links);
+  it.each(countRows)('links $names.length sessions to Live in the live order given $what', ({ n, names }) => {
+    expect(namesShown(shell(seededLive(liveMany(n)), { name: 'replay' }), /\bsession \d+\b/)).toEqual(names);
   });
 
   // Behaviour 22: the same group on every screen, read from the one live state.
@@ -253,23 +248,27 @@ describe('Live now group', () => {
   ];
 
   it.each(routeRows)('holds the same 3 links from $what', ({ route }) => {
-    expect(sessionLinks(shell(seededLive(THREE), route))).toEqual(THREE_LINKS);
+    expect(namesShown(shell(seededLive(THREE), route), /\b(?:alpha|bravo|charlie)\b/)).toEqual(['alpha', 'bravo', 'charlie']);
   });
 
-  // Behaviour 22 and 52: a title names the session; an untitled session with no start is named by its project.
-  it('shows each session by the name the Live screen shows', () => {
+  // Behaviour 22 and 52: a title names the session; an untitled session with no start is named by its project. Ticket
+  // #94, spec L1 Behaviour 23: the entries "show the session's name and countdown". The sessions wrote a 1-hour cache
+  // 2 minutes before NOW, so 58:00 is left.
+  it('shows each session by the name the Live screen shows, with its countdown', () => {
     const cards = [live('live-a', 'Alpha'), { ...WAITING, sessionId: 'live-z', title: null, startTs: null, project: 'proj-z', projectPath: '/home/u/proj-z' }, live('live-c', 'Charlie')];
 
-    expect(sessionEntries(shell(seededLive(cards), { name: 'replay' }))).toEqual([
-      { href: '#/sessions/live-a', text: expect.stringContaining('alpha') },
-      { href: '#/sessions/live-z', text: expect.stringContaining('proj-z') },
-      { href: '#/sessions/live-c', text: expect.stringContaining('charlie') },
+    expect(liveEntries(shell(seededLive(cards), { name: 'replay' })).map(({ text }) => text)).toEqual([
+      expect.stringMatching(/\balpha\b.*\b58:00\b/),
+      expect.stringMatching(/\bproj-z\b.*\b58:00\b/),
+      expect.stringMatching(/\bcharlie\b.*\b58:00\b/),
     ]);
   });
 
-  // Behaviour 18 and Failure 31: the link is the session's fragment, the id percent-encoded.
-  it('addresses a session whose id holds a space to its percent-encoded fragment', () => {
-    expect(sessionLinks(shell(seededLive([live('a b', 'Alpha')]), { name: 'replay' }))).toEqual(['#/sessions/a%20b']);
+  // Ticket #94, spec L1 Behaviour 23: "Its Live now entries link to Live", whatever the session's id.
+  it("links a session whose id holds a space to Live and not to the session's page", () => {
+    const markup = shell(seededLive([live('a b', 'Alpha')]), { name: 'replay' });
+
+    expect({ entries: namesShown(markup, /\balpha\b/), sessionPages: sessionLinks(markup) }).toEqual({ entries: ['alpha'], sessionPages: [] });
   });
 
   // Behaviour 22: each entry is preceded by a dot marked by its state (Ruling 2): entries of one state are
@@ -277,7 +276,7 @@ describe('Live now group', () => {
   it("marks each entry's dot with its session's state", () => {
     const cards = [live('s-a', 'Alpha', WORKING), live('s-b', 'Bravo', WORKING), live('s-c', 'Charlie', WAITING), live('s-d', 'Delta', COLD), live('s-e', 'Echo', WAITING)];
     const markup = shell(seededLive(cards), { name: 'replay' });
-    const ends = [...markup.matchAll(/<a\b[^>]*href="#\/sessions\/[^"]*"[^>]*>[\s\S]*?<\/a>/g)].map((m) => (m.index ?? 0) + m[0].length);
+    const ends = liveEntries(markup).map(({ end }) => end);
     const entry = (k: number): string => {
       const card = cards[k];
       return markup
