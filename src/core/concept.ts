@@ -135,7 +135,7 @@ const SCRIPT: readonly ScriptScene[] = [
     steps: [
       { seconds: 4, caption: 'Before a break, you press Keep warm.', press: 'keep-warm', countdown: [5 * MINUTE, 4 * MINUTE], shows: { ...keeping, status: status('waiting', '210K tokens') } },
       { seconds: 4, caption: 'You say when you will be back.', shows: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { left: 4 * MINUTE }) } },
-      { seconds: 4, caption: 'The agent shows what staying warm will cost.', shows: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { note: KEEPING_NOTE }) } },
+      { seconds: 4, caption: 'The agent shows what staying warm will cost.', shows: { ...keeping, picker: BACK, status: status('waiting', '210K tokens', { left: 4 * MINUTE, note: KEEPING_NOTE }) } },
       { seconds: 4, caption: 'At 14:15 you reply, and the cache is still warm.', shows: { ...keeping, lines: [...ASKED, you('I am back.'), note('~$0.04 instead of ~$1.06')], status: status('waiting', '210K tokens', { left: 5 * MINUTE }) } },
     ],
   },
@@ -144,8 +144,8 @@ const SCRIPT: readonly ScriptScene[] = [
     title: 'Free your caches',
     today: { text: 'What-if shows the cache your finished sessions left behind.', link: 'replay', label: 'Cache left behind' },
     steps: [
-      { seconds: 4, caption: 'Your quota runs out in the middle of the afternoon.', quota: [80, 100], shows: { ...quotaStage, lines: [OUT_OF_QUOTA], status: status('waiting', '620K tokens') } },
-      { seconds: 6, caption: 'Three chats still hold caches you cannot use.', press: 'flush', shows: { ...quotaStage, lines: [OUT_OF_QUOTA], quota: 100, caches: CACHES, popup: 'You cannot use these until then. Free them for others?', status: status('waiting', '620K tokens') } },
+      { seconds: 4, caption: 'Your quota runs out in the middle of the afternoon.', quota: [80, 100], shows: { ...quotaStage, lines: [OUT_OF_QUOTA], status: status('waiting', '620K tokens', { left: 42 * MINUTE }) } },
+      { seconds: 6, caption: 'Three chats still hold caches you cannot use.', press: 'flush', shows: { ...quotaStage, lines: [OUT_OF_QUOTA], quota: 100, caches: CACHES, popup: 'You cannot use these until then. Free them for others?', status: status('waiting', '620K tokens', { left: 41 * MINUTE }) } },
       { seconds: 4, caption: 'One press hands the memory back.', shows: { ...quotaStage, lines: [OUT_OF_QUOTA, note('Freed 1.1M tokens of provider memory.')], quota: 100, caches: EMPTIED, status: status('cold', '0 tokens') } },
     ],
   },
@@ -164,10 +164,10 @@ const SCRIPT: readonly ScriptScene[] = [
     title: 'Auto mode',
     today: { text: 'What-if finds the best setting from your history. You set it by hand.', link: 'replay', label: 'What-if' },
     steps: [
-      { seconds: 4, caption: 'Instead of choosing a cache window, you pick Auto.', press: 'auto', shows: { ...auto, mode: '5 min', status: status('waiting', '96K tokens') } },
+      { seconds: 4, caption: 'Instead of choosing a cache window, you pick Auto.', press: 'auto', shows: { ...auto, mode: '5 min', status: status('waiting', '96K tokens', { left: 4 * MINUTE }) } },
       { seconds: 4, caption: 'The agent looks at how long you usually step away.', shows: { ...auto, mode: 'Auto', lines: [READS], status: status('working', '96K tokens') } },
-      { seconds: 4, caption: 'It plans a different choice for each part of your day.', shows: { ...auto, mode: 'Auto', lines: [READS], rows: AUTO_ROWS, status: status('waiting', '96K tokens') } },
-      { seconds: 4, caption: 'You never touch the setting again.', shows: { ...auto, mode: 'Auto', lines: [READS, note('12% less re-reading, with nothing to set.')], rows: AUTO_ROWS, status: status('waiting', '96K tokens') } },
+      { seconds: 4, caption: 'It plans a different choice for each part of your day.', shows: { ...auto, mode: 'Auto', lines: [READS], rows: AUTO_ROWS, status: status('waiting', '96K tokens', { left: 55 * MINUTE }) } },
+      { seconds: 4, caption: 'You never touch the setting again.', shows: { ...auto, mode: 'Auto', lines: [READS, note('12% less re-reading, with nothing to set.')], rows: AUTO_ROWS, status: status('waiting', '96K tokens', { left: 54 * MINUTE }) } },
     ],
   },
   {
@@ -175,9 +175,9 @@ const SCRIPT: readonly ScriptScene[] = [
     title: 'Ping-free history',
     today: { text: 'A ping sent today would stay in the conversation for good.', link: 'replay', label: 'What-if' },
     steps: [
-      { seconds: 4, caption: 'Pings kept the cache alive while you were away.', shows: { ...clean, lines: [...TESTS, ...PINGS], status: status('waiting', '88K tokens') } },
-      { seconds: 3, caption: 'You come back and start typing.', shows: { ...clean, lines: [...TESTS, ...PINGS], draft: 'Now update the docs.', status: status('waiting', '88K tokens') } },
-      { seconds: 4, caption: 'The pings fold away.', shows: { ...clean, lines: [...TESTS, REMOVED], draft: 'Now update the docs.', status: status('waiting', '88K tokens') } },
+      { seconds: 4, caption: 'Pings kept the cache alive while you were away.', shows: { ...clean, lines: [...TESTS, ...PINGS], status: status('waiting', '88K tokens', { left: 3 * MINUTE }) } },
+      { seconds: 3, caption: 'You come back and start typing.', shows: { ...clean, lines: [...TESTS, ...PINGS], draft: 'Now update the docs.', status: status('waiting', '88K tokens', { left: 3 * MINUTE }) } },
+      { seconds: 4, caption: 'The pings fold away.', shows: { ...clean, lines: [...TESTS, REMOVED], draft: 'Now update the docs.', status: status('waiting', '88K tokens', { left: 3 * MINUTE }) } },
       { seconds: 5, caption: 'Your conversation reads as if they were never sent.', shows: { ...clean, lines: [...TESTS, REMOVED, note('Pings kept the cache alive and never enter your history. The cached part still matches.'), you('Now update the docs.')], status: status('working', '88K tokens') } },
     ],
   },
