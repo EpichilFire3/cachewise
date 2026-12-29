@@ -428,9 +428,13 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
 }
 /* All sessions. Its headers look alike, sortable or not; "Sort by" stands in for them where they are not drawn. */
 .sessions th button.quiet { color: inherit; font-size: inherit; }
+.sessions th button.quiet:active { background: var(--line); }
+/* The note on unpriced requests wraps, so it never makes the table wider than the window. */
+.sessions td.num .warn { white-space: normal; }
 .sort-by { display: none; }
 @media (min-width: 40.01rem) and (max-width: 59.99rem) {
   .sessions tr > :nth-child(2), .sessions tr > :nth-child(5) { display: none; }
+  .sessions th, .sessions td { padding-inline: var(--space-2); }
 }
 /* At 40rem and below a session is three lines: name, state and Reopen; project and last activity; requests, tokens and cost. No label words. */
 @media (max-width: 40rem) {
@@ -440,8 +444,16 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   .sessions td:empty { display: none; }
   .sessions td[data-label]::before { content: none; }
   .sessions tbody tr::before, .sessions tbody tr::after { content: ''; flex-basis: 100%; }
-  .sessions tbody td:nth-child(1) { order: 1; flex: 1 1 0; min-inline-size: 0; }
-  .sessions tbody td:nth-child(1) a { display: inline-block; max-inline-size: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: bottom; }
+  /* Each line stays one line: what can be long starts from no width, takes what is left and is cut with an ellipsis. */
+  /* An archived session's "Archived" stands under its name and Restore beside both, within the height of the line's controls. */
+  .sessions tbody td:nth-child(1) { order: 1; flex: 1 1 0; min-inline-size: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-1); }
+  .sessions tbody td:nth-child(1) > * { grid-column: 1; }
+  .sessions tbody td:nth-child(1) > a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sessions tbody td:nth-child(1) > button { grid-column: 2; grid-row: 1 / span 2; }
+  .sessions tbody td:nth-child(1) > .warn { grid-column: 1 / -1; }
+  .sessions tbody td:nth-child(2), .sessions tbody td:nth-child(7) { flex: 1 1 0; max-inline-size: max-content; min-inline-size: 0; overflow: clip; overflow-clip-margin: var(--space-1); white-space: nowrap; text-overflow: ellipsis; }
+  .sessions tbody td.num { white-space: nowrap; }
+  .sessions tbody td.num .warn { white-space: nowrap; font-size: var(--text-small); }
   .sessions tbody td:nth-child(3) { order: 2; }
   .sessions tbody td:nth-child(8) { order: 3; margin-inline-start: auto; }
   .sessions tbody tr::before { order: 4; }

@@ -516,6 +516,20 @@ export function deliverNotices(): boolean {
   return waiting.length > 0;
 }
 
+/** Gives the window matchMedia, as a wide window with a mouse and no motion preference answers: no max-width query holds. A rig calls it once its page is open. */
+export function stubMatchMedia(): void {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    media,
+    matches: /prefers-reduced-motion\s*:\s*no-preference|hover\s*:\s*hover|pointer\s*:\s*fine/.test(media),
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => true,
+  }));
+}
+
 /**
  * A fresh page, made the global window and document, with React and React Query loaded once it is in
  * place: React looks for a page once, when it loads. A rig fakes its clock and its server first, and takes its

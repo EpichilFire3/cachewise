@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon';
 import { RowReopen } from '../components/Reopen';
 import { StateChip } from '../components/StateChip';
 import { useClient } from '../lib/client';
+import { useIsNarrow } from '../lib/useIsNarrow';
 import { useNow } from '../lib/useNow';
 import { NoLogs } from '../components/NoLogs';
 import { RewriteTotalsTable } from '../components/RewriteTotalsTable';
@@ -91,6 +92,7 @@ export function Sessions() {
   const [client] = useClient(continued.data ? firstClient(continued.data.sessions) : null);
   const live = useLive();
   const now = useNow();
+  const isNarrow = useIsNarrow();
 
   if (isPending) return <section className="panel"><p role="status">Loading sessions...</p></section>;
   if (error) return <section className="panel"><p role="alert">Could not load sessions: {error.message}</p></section>;
@@ -107,13 +109,15 @@ export function Sessions() {
   }
 
   const cardOf = (id: string): LiveCard | undefined => live.data?.cards.find((c) => c.sessionId === id);
+  // "Sort by" shows only the column, so where it stands in for the headers the direction is that column's own.
+  const isDesc = isNarrow ? isDescFirst(sort.key) : sort.desc;
   const rows = [...data.sessions].sort((a, b) => {
     const [x, y] = [sortValue(a, sort.key, cardOf(a.id)), sortValue(b, sort.key, cardOf(b.id))];
     if (x === y) return 0;
     if (x === null) return 1;
     if (y === null) return -1;
     const order = typeof x === 'string' && typeof y === 'string' ? x.localeCompare(y) : x < y ? -1 : 1;
-    return order * (sort.desc ? -1 : 1);
+    return order * (isDesc ? -1 : 1);
   });
 
   return (
