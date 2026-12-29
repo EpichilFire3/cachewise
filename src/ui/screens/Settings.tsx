@@ -23,8 +23,6 @@ function DisplayPanel() {
   );
 }
 
-/** The heading the "How costs are estimated" line on every screen points at. */
-
 function Prices({ prices }: { prices: SettingsResponse['prices'] }) {
   const entries = Object.entries(prices);
   // ISO dates, so the latest sorts last.

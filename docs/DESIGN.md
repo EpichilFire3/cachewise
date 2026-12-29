@@ -69,7 +69,7 @@ A button, a text or number input and a select are `--control` (2rem, 32px) tall 
 ### Layout
 
 The rail shows at 60rem (960px) and above; below that it is a strip across the top whose seven items are one row that scrolls sideways. At 40rem (640px) and below every table is one block of labelled values per row. At 40rem (640px) and below the
-Guide's glossary is one column instead of two. The content column is at most 70rem wide. A line chart is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
+Guide's glossary is one column instead of two. The content column is at most 70rem wide. The request timeline in the Guide's Advanced section is at least 50rem (800px) wide, so its labels stay readable, and scrolls inside its panel where
 the panel is narrower; a table scrolls the same way. The ranked bars of What-if ("Which setting is cheapest?") are one drawing per row, as wide as
 the panel with positions as shares of its width, so they fit at any width with text at its normal size and never scroll sideways. A
 bar's direction carries cheaper or dearer (left of the centre line, an arrow cue) and the series colour is only the mark's fill. The
@@ -111,7 +111,7 @@ silence:
 - Setup after a first report: a chip reading "Connected HH:MM", and the warning for a post from a session the log folder does not hold. The audit's demo server takes no post. The demo's own screen, with "Sample data" chips and the Copy buttons, is the default state and the audit renders it.
 - Setup on a server that has had no report and is not the demo: both chips read "Not connected" and each snippet has its Copy button. The audit runs on `--demo`.
 - Setup's snippet whose clipboard is refused: the text selected in its block, with a line that says to copy it by hand. The audit presses nothing.
-- Home with the live state failing: the closing button to Setup stays.
+- Home with the live state failing: a line in place of the closing button to Setup says the live state could not be loaded, and the rest shows.
 - Home with the replay or the week failing: that section says what could not be loaded and the rest shows.
 - Live with no logs: a "No logs were found" panel. The audit's `[]` is a shape the server never sends, and the
   rail's Live now list fails on it, so the page goes blank.
