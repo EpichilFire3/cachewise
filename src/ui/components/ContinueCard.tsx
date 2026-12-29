@@ -15,11 +15,11 @@ import { Reopen } from './Reopen';
 import { StateChip } from './StateChip';
 
 /**
- * The button the keyboard focus goes to once a card has moved or come back. `pinned` is the pin the card must show before it takes the focus: until the fetched marks
+ * Where on a card the keyboard focus goes once a card has moved or come back (a button), or once its neighbour has left the list (its name). `pinned` is the pin the card must show before it takes the focus: until the fetched marks
  * say so, the card is still where it was and a move is yet to come; null when the card is new on the screen.
  */
 export interface CardFocus {
-  button: 'pin' | 'archive';
+  on: 'pin' | 'archive' | 'name';
   pinned: boolean | null;
 }
 
@@ -66,14 +66,16 @@ export function ContinueCard({ session, client, isWorking, focus, onFocused, onM
   const pinButton = useRef<HTMLButtonElement>(null);
   const archiveButton = useRef<HTMLButtonElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
+  const nameLink = useRef<HTMLAnchorElement>(null);
   const isNameClosed = useRef(false);
   const isWarm = isWarmAt(session, now);
   const isArchived = isDropped(session);
 
-  const target = focus && (focus.pinned === null || focus.pinned === isPinned(session)) ? focus.button : null;
+  const target = focus && (focus.pinned === null || focus.pinned === isPinned(session)) ? focus.on : null;
   useEffect(() => {
     if (target === null) return;
-    (menuButton.current ?? (target === 'pin' ? pinButton : archiveButton).current)?.focus();
+    const button = menuButton.current ?? (target === 'pin' ? pinButton : archiveButton).current;
+    (target === 'name' ? nameLink.current : button)?.focus();
     onFocused();
   }, [target, onFocused]);
 
@@ -128,7 +130,9 @@ export function ContinueCard({ session, client, isWorking, focus, onFocused, onM
     <article className="card continue-card">
       <div className="continue-head">
         <h3>
-          <a href={routeFragment({ name: 'session', id: session.id })}>{markedName(session)}</a>
+          <a ref={nameLink} href={routeFragment({ name: 'session', id: session.id })}>
+            {markedName(session)}
+          </a>
         </h3>
         <StateChip state={isWorking ? 'working' : isWarm ? 'waiting' : 'cold'} />
         {!isWorking && isWarm && <small>{formatCountdown(session.expiresAt - now)}</small>}
@@ -156,7 +160,7 @@ export function ContinueCard({ session, client, isWorking, focus, onFocused, onM
         </p>
       ) : (
         <>
-          {!isWorking && <Reopen id={session.id} name={sessionName(session)} projectPath={session.projectPath} client={client} />}
+          {!isWorking && <Reopen id={session.id} name={sessionName(session)} ownName={session.marks?.name} projectPath={session.projectPath} client={client} />}
           {(isArchived || isAccessible) && (
             <div className="card-actions">
               {isArchived && (

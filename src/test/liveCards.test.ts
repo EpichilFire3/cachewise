@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildLiveCards, type Gate } from '../core/live';
-import { HOUR, humanPrompt, SEC, T0, type Usage } from './jsonl';
-import { ctxAt, liveReq, liveSession, NO_ADVICE, WAKE_1H, WAKE_5M } from './liveFixtures';
-import { MIN, times } from './replayFixtures';
+import { buildLiveCards } from '../core/live';
+import { humanPrompt, SEC, T0 } from './jsonl';
+import { ctxAt, liveReq, liveSession, WAKE_1H } from './liveFixtures';
+import { MIN } from './replayFixtures';
 
-// Spec Behaviour 23, 24 and 33, and spec L1 Behaviour 6 and 10, through buildLiveCards. Requirement 9: a request's window is the
+// Spec Behaviour 23 and 24, and spec L1 Behaviour 6, through buildLiveCards. Requirement 9: a request's window is the
 // TTL of its cache writes, the shorter when both, inherited from the latest earlier writer when it
 // wrote nothing, 1 hour with none.
 
@@ -138,72 +138,8 @@ describe('buildLiveCards', () => {
   it.each(notifyRows)('carries the pending notify due time: $name', ({ notifyDue, expected }) => {
     const view = liveSession([humanPrompt(T0 - MIN), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
 
-    const [card] = buildLiveCards([view], { 'sess-1': T0 }, ctxAt(T0 + 2 * MIN, NO_ADVICE, notifyDue));
+    const [card] = buildLiveCards([view], { 'sess-1': T0 }, ctxAt(T0 + 2 * MIN, notifyDue));
 
     expect(card?.notifyDue).toBe(expected);
-  });
-});
-
-// Behaviour 33. P = probability of a human prompt before expiry given away for t, from the gate's
-// non-busy history. Threshold = read / (window write - read): 1h 0.1/1.9, 5m 0.1/1.15.
-// 1h rows: away for 2 minutes, expiry 58 minutes on; k gaps of 10 minutes end before it, 40 - k of 10 hours do not.
-// 5m rows: away for 1 minute, expiry 4 minutes on; k gaps of 3 minutes end before it.
-function history(k: number, shortMs: number): number[] {
-  return [...times(k, shortMs), ...times(40 - k, 10 * HOUR)];
-}
-
-function gateOf(hist: number[]): Gate {
-  return { history: hist, closed: hist.length };
-}
-
-const TH_1H = 0.0526315789;
-const TH_5M = 0.0869565217;
-
-function waitingCard(usage: Usage, awayMs: number, gate: Gate) {
-  const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, usage, 'end_turn')]);
-  return buildLiveCards([view], { 'sess-1': T0 }, ctxAt(T0 + awayMs, gate))[0];
-}
-
-describe('buildLiveCards recommendation', () => {
-  const recRows: { name: string; usage: Usage; awayMs: number; hist: number[]; worth: boolean; p: number; th: number }[] = [
-    { name: '3 of 40 past gaps end before a 1-hour expiry', usage: WAKE_1H, awayMs: 2 * MIN, hist: history(3, 10 * MIN), worth: true, p: 0.075, th: TH_1H },
-    { name: '2 of 40 past gaps end before a 1-hour expiry', usage: WAKE_1H, awayMs: 2 * MIN, hist: history(2, 10 * MIN), worth: false, p: 0.05, th: TH_1H },
-    { name: '3 of 40 past gaps end before a 5-minute expiry', usage: WAKE_5M, awayMs: MIN, hist: history(3, 3 * MIN), worth: false, p: 0.075, th: TH_5M },
-    { name: '4 of 40 past gaps end before a 5-minute expiry', usage: WAKE_5M, awayMs: MIN, hist: history(4, 3 * MIN), worth: true, p: 0.1, th: TH_5M },
-  ];
-
-  it.each(recRows)('recommends returning $worth when $name', ({ usage, awayMs, hist, worth, p, th }) => {
-    const card = waitingCard(usage, awayMs, gateOf(hist));
-
-    const rec = card?.recommendation;
-    expect({ worthReturning: rec?.worthReturning, probability: rec?.probability, threshold: rec?.threshold }).toEqual({
-      worthReturning: worth,
-      probability: expect.closeTo(p, 9),
-      threshold: expect.closeTo(th, 9),
-    });
-  });
-
-  // Spec L1 Behaviour 10 (ticket #81): the card carries the number of counted breaks, and how many of them lasted
-  // longer than the time away so far. Away for 2 minutes: 5 breaks were shorter, 1 as long, 34 longer.
-  it('counts the breaks and those that lasted longer than the time away so far', () => {
-    const hist = [...times(5, MIN), 2 * MIN, ...times(34, 10 * HOUR)];
-
-    const card = waitingCard(WAKE_1H, 2 * MIN, gateOf(hist));
-
-    expect({ counted: card?.recommendation?.counted, outlasted: card?.recommendation?.outlasted }).toEqual({ counted: 40, outlasted: 34 });
-  });
-
-  // Behaviour 33: only a card in "waiting for you" shows a recommendation.
-  const noRecRows: { state: string; stop: string; awayMs: number }[] = [
-    { state: 'working', stop: 'tool_use', awayMs: 2 * MIN },
-    { state: 'cold', stop: 'end_turn', awayMs: 61 * MIN },
-  ];
-
-  it.each(noRecRows)('gives no recommendation to a card that is $state', ({ state, stop, awayMs }) => {
-    const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, stop)]);
-
-    const [card] = buildLiveCards([view], { 'sess-1': T0 + awayMs - MIN }, ctxAt(T0 + awayMs, gateOf(history(3, 10 * MIN))));
-
-    expect({ state: card?.state, recommendation: card?.recommendation }).toEqual({ state, recommendation: null });
   });
 });

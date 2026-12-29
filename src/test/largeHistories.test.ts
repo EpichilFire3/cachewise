@@ -7,13 +7,12 @@ import { buildSession, type RequestView, type SessionView } from '../core/sessio
 import { PARSER_VERSION, type ParsedFile, type RawRequest } from '../core/transcript';
 import type { ReplayResponse } from '../server/app';
 import { BreakBars } from '../ui/components/BreakBars';
-import { LineChart } from '../ui/components/LineChart';
 import { assistant, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN, policy, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 
 afterEach(removeTempDirs);
 
-// Ticket #8: the replay, a session's start time and a line chart's x range on histories of any
+// Ticket #8: the replay, a session's start time and the histogram of breaks on histories of any
 // size. Inputs of 200,000 to 300,000 items, built without passing a large array as call arguments,
 // so only the code under test can overflow the stack. PRICE: input 1 and output 5 per million,
 // write 5m x1.25, write 1h x2, read x0.1, verified, checked 2026-11-30.
@@ -219,24 +218,4 @@ describe('buildSession on a large history', () => {
 
     expect(view.startTs).toBe(T0 + 7 * SEC);
   });
-});
-
-describe('LineChart on a large series', () => {
-  it(
-    'draws a line chart of 200,000 points without error',
-    () => {
-      const series = [
-        {
-          id: 's1',
-          label: 'Series one',
-          points: Array.from({ length: 200_000 }, (_, k) => ({ x: k, y: k % 7, tip: `tip ${k}` })),
-        },
-      ];
-      const formatX = (x: number) => `${x} min`;
-      const formatY = (y: number) => `${y} usd`;
-
-      expect(() => renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY }))).not.toThrow();
-    },
-    SCALE_MS,
-  );
 });

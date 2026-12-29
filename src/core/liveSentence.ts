@@ -15,7 +15,7 @@ interface Pieces<Figure> {
 export interface Amount {
   tokens: number;
   cost: Money | null;
-  /** The sentence names a day, which leaves no room for the longer "no price" form within its 14 words. */
+  /** The sentence has no room for the longer "no price" form within its 14 words. */
   brief?: boolean;
 }
 
@@ -33,7 +33,7 @@ const leadCost = (card: LiveCard): Amount => ({ tokens: inputTotal(card.lastToke
 /** The card's one sentence, chosen by its state at `now`. */
 export function leadSentence(card: LiveCard, now: number): Pieces<Amount | null> {
   if (isColdAt(card, now)) {
-    const figure = { ...leadCost(card), brief: isDayForm(card.expiresAt, now) };
+    const figure = { ...leadCost(card), brief: true };
     return { before: `Cold since ${sentenceTime(card.expiresAt, now)}. The next message re-reads `, figure, after: '.' };
   }
   if (card.state === 'working') return { before: 'Claude is working. Nothing to do.', figure: null, after: '' };

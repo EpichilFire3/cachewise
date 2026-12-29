@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
+import { buildLiveCards, type LiveCard as Card } from '../core/live';
 import { leadSentence } from '../core/liveSentence';
 import type { SessionView } from '../core/sessions';
 import { costStatement } from '../core/wording';
 import { HOUR, humanPrompt, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, NO_ADVICE, WAKE_1H } from './liveFixtures';
-import { MIN, times } from './replayFixtures';
+import { ctxAt, liveReq, liveSession, WAKE_1H } from './liveFixtures';
+import { MIN } from './replayFixtures';
 import { wideSession } from './wideCostFixtures';
 
 // Spec Behaviour 36 (ticket #98) and spec e6-live-card Failure 32 and 36: the words of a Live card, from the pure
@@ -24,10 +24,8 @@ const NOW = T0 + 2 * MIN;
 const EXPIRY = T0 + HOUR;
 const UNPRICED_MODEL = 'model-none';
 
-const gateOf = (history: number[]): Gate => ({ history, closed: history.length });
-
-function cardOf(view: SessionView, builtAt: number, gate: Gate = NO_ADVICE): Card {
-  const [card] = buildLiveCards([view], { [view.id]: builtAt - MIN }, ctxAt(builtAt, gate));
+function cardOf(view: SessionView, builtAt: number): Card {
+  const [card] = buildLiveCards([view], { [view.id]: builtAt - MIN }, ctxAt(builtAt));
   if (card === undefined) throw new Error('the fixture session is not live');
   return card;
 }
@@ -123,18 +121,5 @@ describe('leadSentence', () => {
 
   it.each(unpriced)('says there is no price on a $state session of a model with none', ({ now, text }) => {
     expect(lead(cardOf(sessionOf('end_turn', [], UNPRICED_MODEL), now), now)).toMatch(text);
-  });
-
-  // Behaviour 36: "The card has no sentence about the person's history of breaks." Two minutes away, 58 left: breaks of
-  // 1 minute did not last this long, those of 10 minutes end before 11:00 and those of 10 hours after it.
-  const histories: { name: string; history: number[] }[] = [
-    { name: 'a return is likely', history: [...times(5, MIN), ...times(5, 10 * MIN), ...times(40, 10 * HOUR)] },
-    { name: 'a return is unlikely', history: [...times(2, 10 * MIN), ...times(38, 10 * HOUR)] },
-    { name: 'no break lasted this long', history: times(31, MIN) },
-    { name: '29 breaks are counted', history: times(29, 10 * MIN) },
-  ];
-
-  it.each(histories)('words the same sentence when $name', ({ history }) => {
-    expect(lead(cardOf(sessionOf('end_turn'), NOW, gateOf(history)), NOW)).toBe(WARM);
   });
 });

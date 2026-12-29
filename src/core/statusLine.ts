@@ -72,7 +72,7 @@ export function missesLine(report: StatusLineReport): string | null {
   const { misses, lastMissAt, lastMissCause } = report;
   if (misses === null) return null;
   if (misses === 0) return 'no misses';
-  const total = `${misses} misses`;
+  const total = `${misses} ${misses === 1 ? 'miss' : 'misses'}`;
   if (lastMissAt === null) return lastMissCause === null ? `${total}, time and cause not named` : `${total}; last miss, time not named: ${lastMissCause}`;
   const time = `last miss ${formatHourMinute(lastMissAt)}`;
   return lastMissCause === null ? `${total}; ${time}, cause not named` : `${total}; ${time}: ${lastMissCause}`;

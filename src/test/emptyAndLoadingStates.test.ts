@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
-import { LineChart } from '../ui/components/LineChart';
+import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { Live } from '../ui/screens/Live';
 import { LiveSettings } from '../ui/screens/LiveSettings';
 import { SessionDetail } from '../ui/screens/SessionDetail';
@@ -19,7 +19,7 @@ import { renderSeeded } from './screens';
 // in the bundle, Ruling 13; Replay and Settings props are not in the bundle, Ruling 15). Failure 35:
 // with the history found and zero sessions, the Sessions screen shows "No sessions in the log folder
 // yet." in place of the table. Failure 36: a chart given nothing to draw shows "Nothing to draw yet."
-// and draws no chart; the example is the line chart given no series. Screens are rendered with an empty query cache (loading) or with ['sessions']
+// and draws no chart; the example is the request timeline given one request. Screens are rendered with an empty query cache (loading) or with ['sessions']
 // seeded, the clock pinned.
 
 afterEach(() => {
@@ -70,17 +70,17 @@ describe('Sessions zero state', () => {
   });
 });
 
-/** A line chart given no series: the state in which a chart has nothing to draw. */
+/** A request timeline of one request, which has no gap: the state in which a chart has nothing to draw. */
 function emptyChartMarkup(): string {
-  return renderToStaticMarkup(createElement(LineChart, { title: 'Empty', series: [], formatX: (x: number) => `${x}`, formatY: (y: number) => `${y}` }));
+  return renderToStaticMarkup(createElement(RequestTimeline, { requests: [{ ts: T0, window: '1h' }] }));
 }
 
 describe('a chart with nothing to draw', () => {
-  it('shows Nothing to draw yet. for a chart with no series', () => {
+  it('shows Nothing to draw yet. for a timeline with no gap', () => {
     expect(textOf(emptyChartMarkup())).toContain('nothing to draw yet.');
   });
 
-  it('draws no chart for no series', () => {
+  it('draws no chart for a timeline with no gap', () => {
     expect(emptyChartMarkup()).not.toContain('<svg');
   });
 });

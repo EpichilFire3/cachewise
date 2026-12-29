@@ -164,10 +164,12 @@ export function formatCountdown(ms: number): string {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** A price file's checked date, "2026-12-11", as "11 Dec 2026"; read as text, so no time zone moves the day. */
+/** A price file's checked date, "2026-12-11", as "11 Dec 2026", read in UTC so no time zone moves the day; anything that is no calendar date stays as given. */
 export function formatPriceDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  return `${day} ${MONTHS[(month ?? 1) - 1]} ${year}`;
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  // A day past its month's end parses as one of the next month, so the date has to read back as it came.
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) return isoDate;
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
 /** The 24-hour clock time in the local time zone: 14:05. */

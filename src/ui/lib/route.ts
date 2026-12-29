@@ -19,6 +19,9 @@ export const guideHeadingId = (section: GuideSection): string => `guide-${sectio
 /** The id of Home's "Warm or cold" title, which its address moves focus to. */
 export const COMPARE_ID = 'warm-or-cold';
 
+/** The id of Settings' prices title, which its address moves focus to. */
+export const PRICES_ID = 'settings-prices';
+
 /** The id of a request's row in the session page's Requests table, which a press on its mark in the turn strip moves focus to; the key is the mark's (core/turnStrip markKey). */
 export const requestRowId = (key: string): string => `request-${key}`;
 
@@ -95,6 +98,19 @@ export function routeFragment(page: Page): string {
   if (page.name === 'concept') return page.scene ? `#/concept/${page.scene}` : '#/concept';
   if (page.name === 'settings' && page.section) return `${FRAGMENTS.settings}/${page.section}`;
   return FRAGMENTS[page.name];
+}
+
+/** The screen an address is on: Continue's two tabs are one screen, and each session's page is its own. */
+export function screenOf(route: Route): string {
+  if (route.name === 'sessions') return 'continue';
+  return route.name === 'session' ? `session/${route.id}` : route.name;
+}
+
+/** The id of the title of the section an address names; null: it names none. A concept scene is not a section. */
+export function sectionIdOf(route: Route): string | null {
+  if (route.name === 'home') return route.section ?? null;
+  if (route.name === 'guide') return route.section ? guideHeadingId(route.section) : null;
+  return route.name === 'settings' && route.section ? PRICES_ID : null;
 }
 
 export const routeTitle = (route: Route): string => `${TITLES[route.name]} - cachewise`;

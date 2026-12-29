@@ -13,11 +13,16 @@
 .shell-live-title { margin: 0 0 var(--space); color: var(--muted); }
 .shell-live ul { margin: 0; padding: 0; list-style: none; }
 .shell-live li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.25rem; }
-.shell-live a { flex: 1 1 0; min-width: 0; display: block; padding: 0.25rem 0; color: var(--fg); text-decoration: none; overflow-wrap: anywhere; }
+.shell-live a { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: 0.25rem; padding: 0.25rem 0; color: var(--fg); text-decoration: none; }
+.shell-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .shell-live a:hover { text-decoration: underline; }
 .shell-live a:active { color: var(--accent); }
-.shell-countdown { font-variant-numeric: tabular-nums; }
+.shell-countdown { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .shell-live .icon-label > span:not(.icon) { color: var(--fg); }
+
+@media (max-width: 40rem) {
+  .shell-nav nav a { box-sizing: border-box; min-block-size: 2.75rem; }
+}
 
 @media (min-width: 60rem) {
   .shell { display: grid; grid-template-columns: 15rem minmax(0, 1fr); align-items: start; min-height: 100vh; }

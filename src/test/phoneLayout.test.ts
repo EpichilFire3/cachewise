@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BreakBars } from '../ui/components/BreakBars';
-import { LineChart } from '../ui/components/LineChart';
+import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { chainAt, elementsNamed, valueAt } from './controlRig';
 import { homeOver } from './homeMarkup';
 import { axisStart } from './timeAxisRig';
@@ -15,11 +15,18 @@ import { bothSheets, declared, type El, elementOf, firstOpenTag, openAncestors, 
 
 const SCROLL = elementOf('<div class="scroll">');
 const BADGE = elementOf('<span class="badge">');
-const CHART = elementOf('<svg class="chart">');
 
 afterEach(() => {
   vi.useRealTimers();
 });
+
+/** The request timeline the Guide shows: its drawing's opening tag, and the elements around that drawing. */
+function timelineDrawing(): { tag: string; around: El[] } {
+  const markup = renderToStaticMarkup(createElement(RequestTimeline, { requests: [{ ts: 0, window: '5m' }, { ts: 60_000, window: '5m' }] }));
+  const found = /<svg\b[^>]*\sclass="(?:[^"]* )?timeline(?: [^"]*)?"[^>]*>/.exec(markup);
+  if (found === null) throw new Error('the request timeline draws no svg.timeline');
+  return { tag: found[0], around: openAncestors(markup, found.index) };
+}
 
 /** The innermost element of Home that holds both columns of "Warm or cold", with the elements around it. */
 function warmOrColdChain(): El[] {
@@ -43,6 +50,18 @@ describe('layout on a narrow screen', () => {
     expect(declared(ownRules(SCROLL, 'scroll'), ['position'])).toContain('relative');
   });
 
+  it('draws the request timeline as a chart inside the scrolling wrapper', () => {
+    const { tag, around } = timelineDrawing();
+
+    expect({ chart: elementOf(tag).classes.includes('chart'), scrolls: around.some((e) => e.classes.includes('scroll')) }).toEqual({ chart: true, scrolls: true });
+  });
+
+  it('gives a chart a least width', () => {
+    const rulesOnDrawing = rulesCovering(elementOf(timelineDrawing().tag), undefined, undefined, bothSheets);
+
+    expect(declared(rulesOnDrawing, ['min-width', 'min-inline-size']).at(-1)).toBe('50rem');
+  });
+
   it('keeps a badge on one line', () => {
     expect(declared(ownRules(BADGE, 'badge'), ['white-space'])).toEqual(['nowrap']);
   });
@@ -52,16 +71,6 @@ describe('layout on a narrow screen', () => {
     const chain = warmOrColdChain();
 
     expect({ wide: columnsAt(chain, 1440), above: columnsAt(chain, 641), at: columnsAt(chain, 640), phone: columnsAt(chain, 390) }).toEqual({ wide: 2, above: 2, at: 1, phone: 1 });
-  });
-
-  it('gives a chart a least width', () => {
-    expect(declared(ownRules(CHART, 'chart'), ['min-width'])).toEqual(['50rem']);
-  });
-
-  it('draws the line chart in the scrolling wrapper', () => {
-    const chart = createElement(LineChart, { title: 'Line', series: [{ id: 's', label: 'S', points: [{ x: 0, y: 1, tip: 'p' }] }], formatX: String, formatY: String });
-
-    expect(renderToStaticMarkup(chart)).toMatch(/<div class="scroll"><svg\b[^>]*class="chart"/);
   });
 
   // Spec Behaviour 59: the histogram stands "on the existing time axis".

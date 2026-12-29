@@ -1,13 +1,13 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
+import { buildLiveCards, type LiveCard as Card } from '../core/live';
 import type { RunTask } from '../core/sessions';
 import type { StatusLineReport } from '../core/statusLine';
 import { LiveCard } from '../ui/components/LiveCard';
 import { withClass } from './continueFixtures';
 import { HOUR, humanPrompt, SEC, T0 } from './jsonl';
 import { ctxAt, liveReq, liveSession, textOf, WAKE_1H, WAKE_5M } from './liveFixtures';
-import { MIN, times } from './replayFixtures';
+import { MIN } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 import { said, tableHeaded } from './statementText';
 import { elementAt, firstOpenTag } from './theme';
@@ -38,15 +38,12 @@ const TASKS: Record<string, RunTask> = {
   'agent-1': { description: 'Index the docs', agentType: 'explorer' },
 };
 
-const HISTORY = times(30, 10 * HOUR);
-const THIRTY: Gate = { history: HISTORY, closed: HISTORY.length };
-
 function cardOf(stop: string, now: number, patch: Partial<Card> = {}, after: string[] = [], model?: string): Card {
   const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', LAST, WAKE_1H, stop, model), ...after], 'sess-1', [
     [liveReq('msg_a', T0, WAKE_5M, 'end_turn')],
     [liveReq('msg_b', LAST - 30 * SEC, WAKE_5M, 'end_turn')],
   ]);
-  const [card] = buildLiveCards([view], { 'sess-1': now - MIN }, ctxAt(now, THIRTY));
+  const [card] = buildLiveCards([view], { 'sess-1': now - MIN }, ctxAt(now));
   if (card === undefined) throw new Error('the fixture session is not live');
   return { ...card, runs: card.runs.map((run) => ({ ...run, task: TASKS[run.id] ?? null })), ...patch };
 }
@@ -138,7 +135,7 @@ describe('the state chip', () => {
   });
 });
 
-// Behaviour 36: "The card has no sentence about the person's history of breaks." The gate holds 30 breaks of 10 hours.
+// Behaviour 36: "The card has no sentence about the person's history of breaks."
 describe('the history of breaks on a card', () => {
   const rows: { name: string; stop: string; now: number; model?: string }[] = [
     { name: 'waiting and warm', stop: 'end_turn', now: NOW },

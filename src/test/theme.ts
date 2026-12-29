@@ -392,12 +392,6 @@ export function openAncestors(markup: string, index: number, read: (openTag: str
   return stack.map((e) => e.el);
 }
 
-/** The first element in the markup carrying the class token chart, the drawing itself and not its wrapper. */
-export function chartElement(markup: string): El {
-  const tags = markup.match(/<[a-zA-Z][\w-]*\b[^>]*>/g) ?? [];
-  return tags.map(elementOf).find((e) => e.classes.includes('chart')) ?? elementOf('');
-}
-
 /** Every class named in the markup. */
 export function classesIn(markup: string): string[] {
   return [...markup.matchAll(/\sclass="([^"]*)"/g)].flatMap((m) => (m[1] ?? '').split(/\s+/)).filter((c) => c !== '');

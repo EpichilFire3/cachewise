@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanUsage } from '../core/planUsage';
 import { CheckPlanUsage } from '../ui/components/CheckPlanUsage';
 import { Live } from '../ui/screens/Live';
-import { norm } from './detailsRig';
+import { closeTree, norm } from './detailsRig';
 import { elementsIn, type FakeElement, openPage } from './fakePage';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
@@ -24,11 +24,10 @@ beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
 });
 
-const closers: (() => void)[] = [];
+const closers: (() => Promise<void>)[] = [];
 
 afterEach(async () => {
-  for (const close of closers.splice(0)) close();
-  await new Promise((resolve) => setImmediate(resolve));
+  for (const close of closers.splice(0)) await close();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.useRealTimers();
@@ -94,10 +93,7 @@ async function mountButton(answer: PlanUsage | 'held'): Promise<ButtonPage> {
     return root;
   };
   let root = draw();
-  closers.push(() => {
-    root.unmount();
-    client.clear();
-  });
+  closers.push(() => closeTree(() => root.unmount(), client));
   await settle();
 
   const button = (): FakeElement => {

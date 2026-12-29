@@ -6,7 +6,7 @@ import { createServer as createNetServer, type Server as NetServer, type Socket 
 import { join } from 'node:path';
 import type { Hono } from 'hono';
 import { vi } from 'vitest';
-import type { Gate, HookRecord } from '../core/live';
+import type { HookRecord } from '../core/live';
 import type { ModelPrice, PriceFile } from '../core/pricing';
 import { buildSession, type SessionView } from '../core/sessions';
 import { parseTranscript } from '../core/transcript';
@@ -32,7 +32,7 @@ import {
   type Usage,
 } from './jsonl';
 
-// Builders for the live view, notify hook and recommendation tests (spec Behaviour 23 to 34).
+// Builders for the live view and notify hook tests (spec Behaviour 23 to 34).
 // Pure tests build a SessionView from synthetic transcript text with the price below; server
 // tests start the real app over a temporary log folder and home folder.
 
@@ -71,11 +71,9 @@ export function liveSession(lines: string[], id = 'sess-1', subagents: string[][
   ).view;
 }
 
-/** A gate with no counted break. */
-export const NO_ADVICE: Gate = { history: [], closed: 0 };
-
-export function ctxAt(now: number, gate: Gate = NO_ADVICE, notifyDue: Record<string, number> = {}) {
-  return { now, gate: () => gate, notifyDue };
+/** What the live cards are built from besides the sessions; `notifyDue` holds the pending notify of each session id. */
+export function ctxAt(now: number, notifyDue: Record<string, number> = {}) {
+  return { now, notifyDue };
 }
 
 /** The text a reader sees: React's text-node comments dropped, tags as spaces, "&lt;" and "&gt;" decoded ("<$0.01"), whitespace collapsed, lower case. */

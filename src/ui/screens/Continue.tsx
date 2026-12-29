@@ -21,16 +21,16 @@ export function Continue() {
   const [archived, setArchived] = useState<ReadonlySet<string>>(new Set());
   const [landed, setLanded] = useState<Landed | null>(null);
   const [client, setClient] = useClient(firstClient(data?.sessions ?? []));
-  const archivedChip = useRef<HTMLButtonElement>(null);
+  const landedButton = useRef<HTMLButtonElement>(null);
   const now = useNow();
 
-  const isChipLanded = landed !== null && 'chip' in landed;
+  const landedChip = landed !== null && 'chip' in landed ? landed.chip : null;
   // The focus is the DOM's, which only an effect can reach once the card it was on has left.
   useEffect(() => {
-    if (!isChipLanded) return;
-    archivedChip.current?.focus();
+    if (landedChip === null) return;
+    landedButton.current?.focus();
     setLanded(null);
-  }, [isChipLanded]);
+  }, [landedChip]);
 
   if (isPending) return <section className="panel"><p role="status">Loading sessions...</p></section>;
   if (error) return <section className="panel"><p role="alert">Could not load sessions: {error.message}</p></section>;
@@ -75,7 +75,7 @@ export function Continue() {
         </fieldset>
         <div className="chips" role="group" aria-label="Show sessions">
           {CHIPS.map(({ id, label }) => (
-            <button key={id} type="button" ref={id === 'archived' ? archivedChip : undefined} aria-pressed={chipsOn.has(id)} onClick={() => toggle(id)}>
+            <button key={id} type="button" ref={id === landedChip ? landedButton : undefined} aria-pressed={chipsOn.has(id)} onClick={() => toggle(id)}>
               {label} {sorted.filter((s) => chipFor(s) === id).length}
             </button>
           ))}

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { vi } from 'vitest';
 import type { LiveResponse } from '../server/liveRoutes';
 import { parsePatch } from '../server/liveSettings';
-import { norm } from './detailsRig';
+import { closeTree, norm } from './detailsRig';
 import { elementsIn, type FakeDocument, FakeElement, openPage } from './fakePage';
 import { liveResponse, NOW } from './shellFixtures';
 
@@ -33,7 +33,8 @@ export interface MinutesField {
   answerAll: () => Promise<void>;
   /** Closes the screen and nothing else: the page, the server and the clock go on. */
   close: () => Promise<void>;
-  unmount: () => void;
+  /** Unmounts the screen, drops its queries and resolves once nothing is left to run. */
+  unmount: () => Promise<void>;
 }
 
 const optionsOf = (select: FakeElement): FakeElement[] => elementsIn(select).filter((element) => element.nodeName === 'OPTION');
@@ -162,9 +163,6 @@ export async function mountMinutesField(minutes: number, holdsAnswers = false): 
       root.unmount();
       await run(ACT_GAP);
     },
-    unmount: () => {
-      root.unmount();
-      client.clear();
-    },
+    unmount: () => closeTree(() => root.unmount(), client),
   };
 }

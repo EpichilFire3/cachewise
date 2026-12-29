@@ -85,7 +85,7 @@ export function LiveCard({ card }: LiveCardProps) {
           </button>
         </Fuse>
       )}
-      {state !== 'working' && client && <Reopen id={card.sessionId} name={sessionName(card)} projectPath={card.projectPath} client={client} isPrimary={state === 'cold'} />}
+      {state !== 'working' && client && <Reopen id={card.sessionId} name={sessionName(card)} ownName={data?.sessions.find((s) => s.id === card.sessionId)?.marks?.name} projectPath={card.projectPath} client={client} isPrimary={state === 'cold'} />}
       {state !== 'working' && !client && error && <p role="alert">Could not load sessions: {error.message}</p>}
       <CostBreakdown card={card} state={state} now={now} />
     </article>

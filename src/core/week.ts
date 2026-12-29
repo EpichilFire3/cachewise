@@ -2,7 +2,7 @@
 import { above, MINUTE } from './keepWarm';
 import { addMoney, NO_MONEY, type Money } from './pricing';
 import type { Rewrite } from './rewrites';
-import { sessionRequests, type SessionView } from './sessions';
+import type { SessionView } from './sessions';
 
 const WEEK_MS = 7 * 24 * 60 * MINUTE;
 
@@ -24,8 +24,6 @@ export interface Costliest {
 export interface Week {
   from: number;
   to: number;
-  /** Sessions that made a request or had a return in the period. */
-  sessions: number;
   returns: number;
   cold: number;
   /** The tokens read from scratch by every cold return, and by the priced ones alone, which `extra` prices. */
@@ -61,10 +59,9 @@ export function returnsOf(session: SessionView, from = -Infinity, to = Infinity)
 /** The week before `now`, both ends included, over the sessions' own conversations: subagent runs have no returns. */
 export function weekOf(sessions: SessionView[], now: number): Week {
   const [from, to] = [now - WEEK_MS, now];
-  const week: Week = { from, to, sessions: 0, returns: 0, cold: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY, unpriced: 0, costliest: null };
+  const week: Week = { from, to, returns: 0, cold: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY, unpriced: 0, costliest: null };
   for (const session of sessions) {
     const returns = returnsOf(session, from, to);
-    if (returns.length > 0 || sessionRequests(session).some((r) => r.ts >= from && r.ts <= to)) week.sessions++;
     week.returns += returns.length;
     for (const { at, awayMs, rewrite } of returns) {
       if (rewrite?.cause !== 'expiry') continue;
