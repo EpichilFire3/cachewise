@@ -50,7 +50,7 @@ interface Contents {
   mode: string | null;
   rows: string[] | null;
   /** The composer holds the mock "Keep warm" button. */
-  keepWarm?: boolean;
+  hasKeepWarmButton: boolean;
 }
 
 export interface Stage extends Omit<Contents, 'status'> {
@@ -79,7 +79,7 @@ interface ScriptScene {
   steps: ScriptStep[];
 }
 
-const BARE: Omit<Contents, 'session' | 'lines' | 'status'> = { draft: null, popup: null, slot: null, picker: null, quota: null, caches: null, mode: null, rows: null };
+const BARE: Omit<Contents, 'session' | 'lines' | 'status'> = { draft: null, popup: null, slot: null, picker: null, quota: null, caches: null, mode: null, rows: null, hasKeepWarmButton: false };
 
 const you = (text: string): Line => ({ who: 'you', text });
 const agent = (text: string): Line => ({ who: 'agent', text });
@@ -94,7 +94,7 @@ const save = { ...BARE, session: 'refactor-auth', lines: WORK };
 
 const ASKED = [you('Split the report job in two.'), agent('Done. Both halves run.')];
 const BACK = "I'll be back at 14:15";
-const keeping = { ...BARE, session: 'report-job', lines: ASKED, keepWarm: true };
+const keeping = { ...BARE, session: 'report-job', lines: ASKED, hasKeepWarmButton: true };
 const KEEPING_NOTE = 'Keeping warm until 14:15, 9 pings, ~$0.19';
 
 const CACHES = [

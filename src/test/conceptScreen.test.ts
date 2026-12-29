@@ -39,6 +39,7 @@ const STAGE: Stage = {
   caches: null,
   mode: null,
   rows: null,
+  hasKeepWarmButton: false,
   pointer: null,
 };
 
