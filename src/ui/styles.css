@@ -183,6 +183,8 @@ pre { margin: 0; padding: var(--space); }
 .code-block { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .code-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); background: var(--head); border-bottom: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
 .code-file { flex: 1 1 8rem; min-width: 0; font-size: var(--text-small); overflow-wrap: anywhere; }
+.command-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+.code-folder { direction: rtl; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .code-copy { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-inline-size: 6rem; margin-inline-start: auto; }
 .with-icon { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); }
 /* Holds the room of words not shown, so showing them moves nothing. */
@@ -360,6 +362,12 @@ a.button:active:where(:not(.primary)) { background: var(--line); }
 .swatch-bar { vertical-align: middle; }
 /* Home: the cache drawn left to right, the two stakes, the two ways back and the week's tiles. */
 .flow { grid-template-columns: auto var(--gap) auto minmax(12rem, 1fr) auto; align-items: center; gap: var(--space-2); padding: var(--pad); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: center; }
+/* The captions take the first row; the boundary runs beside both rows, so its line is as tall as the drawing. */
+.flow > * { grid-row: 2; }
+.flow > .flow-side { grid-row: 1; font-size: var(--text-small); font-weight: 600; }
+.flow > .yours { grid-column: 1 / 4; }
+.flow > .theirs { grid-column: 5; }
+.flow > .flow-boundary { grid-row: 1 / span 2; grid-column: 4; align-self: stretch; align-content: center; }
 .flow-box { display: grid; align-content: center; padding: var(--space-2) var(--space); border: var(--stroke) solid var(--fg); border-radius: var(--radius); }
 /* Model is as tall as the boundary so that both arrows end on it, and a line ties the cache to it. */
 .flow-model { display: flex; align-self: stretch; }
@@ -389,6 +397,7 @@ a.button:active:where(:not(.primary)) { background: var(--line); }
 ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
 @media (max-width: 40rem) {
   .versus, .flow { grid-template-columns: minmax(0, 1fr); }
+  .flow > *, .flow > .flow-side, .flow > .flow-boundary { grid-row: auto; grid-column: auto; }
   .flow-step { justify-self: center; inline-size: var(--gap); rotate: 90deg; }
   .flow-boundary { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
   .flow-boundary::before { inset-block: auto; inset-block-end: var(--gap); inset-inline: 0; border-inline-start: 0; border-block-start: var(--stroke) dashed var(--muted); }

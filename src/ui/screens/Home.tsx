@@ -28,7 +28,10 @@ function Stakes({ replay }: { replay: ReplayResponse }) {
   const percent = replay.found && paid ? savedPercent(paid, uncached) : null;
   return (
     <div className="stakes">
-      <p className="panel lead">A late reply costs {coldTimes(how).times}x more</p>
+      <div className="panel">
+        <p className="lead">A late reply costs {coldTimes(how).times}x more</p>
+        <p>The same message, after the cache ran out.</p>
+      </div>
       {paid && percent !== null && (
         <div className="panel">
           <p className="lead">The cache saved you {percent}%</p>
@@ -64,7 +67,7 @@ function Compare({ replay }: { replay: ReplayResponse }) {
             re-reads <Count n={how.tokens} />
           </p>
           <p className="context">
-            <Dollars cost={prefixCost(how, Infinity)} /> ({coldTimes(how).times}x)
+            <Dollars cost={prefixCost(how, Infinity)} />
           </p>
         </div>
       </div>
@@ -145,12 +148,13 @@ function LastWeek() {
   );
 }
 
-/** Home's last word: connect, or that both steps are done, or that this is the demo. It shows the button while the live state loads and after it fails. */
+/** Home's last word: connect, or that both steps are done, or that this is the demo; nothing while the live state is not there to say which. */
 function Connect() {
   const { data, isError } = useLive();
   const live = isError ? undefined : data;
-  if (live?.demo) return <p>This is sample data. Run cachewise without --demo to connect.</p>;
-  if (live && live.receipts.firstHookAt !== null && live.receipts.firstStatusLineAt !== null) {
+  if (!live) return null;
+  if (live.demo) return <p>This is sample data. Run cachewise without --demo to connect.</p>;
+  if (live.receipts.firstHookAt !== null && live.receipts.firstStatusLineAt !== null) {
     return (
       <p className="card-actions">
         <span className="badge chip connection">

@@ -15,10 +15,12 @@ cachewise is an independent project, not affiliated with or endorsed by Anthropi
 
 ```mermaid
 flowchart LR
-    you[You] --> code["Claude Code (on your computer)"]
-    code -- "warm: only what is new is read" --> model
-    code == "cold: the whole conversation is read again" ==> model
-    subgraph api["API boundary"]
+    subgraph yours["Your computer"]
+        you[You] --> code[Claude Code]
+    end
+    code -- "API, warm: only what is new is read" --> model
+    code == "API, cold: the whole conversation is read again" ==> model
+    subgraph theirs["Anthropic's servers"]
         model[Model] --- cache["Cache (5 minutes or 1 hour)"]
     end
 ```
