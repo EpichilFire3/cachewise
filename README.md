@@ -7,11 +7,13 @@ A local dashboard for Claude Code's prompt cache. It reads your Claude Code tran
 cachewise is an independent project, not affiliated with or endorsed by Anthropic.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/live-dark.png">
-  <img src="docs/images/live-light.png" alt="The Live screen on demo data, as it looked before each card opened with a sentence: a card for each running session with a bar for how much of its cache window is left, the time left, and what the next prompt costs warm and cold.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/site/live-dark.png">
+  <img src="docs/images/site/live-light.png" alt="The Live screen on demo data: two warm sessions, each with a countdown, a bar of the time left, a sentence such as Warm until 13:45, a late reply re-reads 157K tokens, and the command that reopens it; a third session says Claude is working, nothing to do.">
 </picture>
 
-*The Live screen, on the demo data that ships with cachewise. The picture is from before each card led with a sentence.*
+*The Live screen, on the demo data that ships with cachewise.*
+
+Why the project exists, on one page: [epichilfire3.github.io/cachewise](https://epichilfire3.github.io/cachewise/).
 
 ```mermaid
 flowchart LR
@@ -56,16 +58,16 @@ The interface has six screens, and opens on Home.
 - **Live** (the live view): one card for each session running now, with its project and state, and one sentence: nothing to do while Claude works, the clock time the cache is warm until, or the time it went cold, with what a late reply or the next message re-reads. A warm card adds a countdown and a meter. Warm and cold cards carry Reopen. A Cost breakdown fold holds a table of what replying now, replying late and switching model cost, and a table of the helper runs. A pending notification shows as a row reading "Warning at" and the time, with a thin fuse line burning down and a Cancel button. Cards with something to do come first. A session whose cache went cold stays on the screen for 30 minutes, under "Just went cold" (it survives a reload and a restart; the state fades once as it goes). With no live card the screen says "No live session" and links to Continue and Home. The last panel, Across your sessions, says what a tools or plugin change would re-read and holds Check plan usage, drawn as labelled bars.
 - **Continue**: two tabs, Pick up and All sessions. Pick up has one card for each past session that made a request of its own, with what it costs to re-read, how long ago you left it and one way to reopen it, shaped by where you use Claude: the `claude --resume` command for the terminal, a link for VS Code, or the session's name for the Claude app. cachewise never runs the command. The cards are filtered by the chips Warm, Cold, Idle (48 hours or more since the last request, and not pinned) and Archived. A card can be renamed, pinned or archived, and an archived one restored. The names, pins and archived marks are kept in the marks file in cachewise's home folder (`marks.json`), never in Claude Code's folder; in the demo they are kept in memory only.
 - **All sessions** (the history dashboard, the second tab of Continue): every past session with its state and cost, and for each one its re-reads, breaks and requests, 25 to a page. It shows the names you gave, and marks each archived session with Restore.
-- **What-if**: every session priced again under each keep-warm policy, against what you actually paid: a sentence naming a cheaper setting with the setting to copy (or saying nothing needs changing), ranked bars and a table of each setting's difference, how long your breaks are and what to do for each length, and the cache left behind by finished sessions and compactions.
+- **What-if**: every session priced again under each keep-warm policy, against what you actually paid: a sentence naming a cheaper setting with the setting to copy (or saying nothing needs changing), ranked bars of each setting's difference, how long your breaks are and what to do for each length, and the cache left behind by finished sessions and compactions.
 - **Settings**: notifications, the state of the two connections, prices, Accessible mode, and diagnostics (the home folder and the parse report).
 - **Guide**: the three states, what you can do, the screens, a short glossary and, under Advanced, why the start of a conversation matters.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/replay-dark.png">
-  <img src="docs/images/replay-light.png" alt="The top of the Replay screen on demo data: the rail on the left, the verdict sentence that smart keep-warm would have been cheapest, and under it the ranked bars of each keep-warm policy against what you did.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/site/whatif-dark.png">
+  <img src="docs/images/site/whatif-light.png" alt="The What-if screen on demo data: a sentence saying a 1-hour cache for the main chat would have saved about 2 dollars 56, the setting to copy, the settings ranked as bars against what you did, a chart of how long the breaks were, and the cache left behind.">
 </picture>
 
-*Replay, on demo data: the verdict and the policies ranked by how much cheaper or dearer each would have been than what you did. The picture is from before the screen became What-if.*
+*What-if, on demo data: the cheaper setting with the line to copy, the settings ranked against what you did, your breaks by length, and the cache left behind.*
 
 The notify hook is the part that works while you are away. When a session's turn ends, a hook tells cachewise at once, and cachewise can send a notification a few minutes before that session's cache goes cold, with what waking it would cost. See [Paste the hook snippet](#paste-the-hook-snippet).
 
