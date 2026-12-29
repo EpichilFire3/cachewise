@@ -10,7 +10,7 @@ import { renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 import { said } from './statementText';
 import { declared, elementOf, resolve, rootVars, rulesCovering, unconditional } from './theme';
-import { fillsAt, withBreaks } from './timeAxisRig';
+import { fillsAt, spansIn, withBreaks } from './timeAxisRig';
 import { costing, responseOf, sectionUnder } from './verdictFixtures';
 
 // The bars of "Which setting is cheapest?" on What-if: spec ui-declutter-and-cache-actions Behaviour 96. A bar's place is
@@ -32,21 +32,6 @@ interface Bar {
   fills: string;
 }
 
-/** The value of the property in the tag, as an attribute or in its style, when it is a share of the width. */
-function share(tag: string, name: string): number | null {
-  const found = new RegExp(`(?:\\s${name}="|[";\\s]${name}:\\s*)(-?[\\d.]+)%`).exec(tag);
-  return found === null ? null : Number(found[1]);
-}
-
-/** The horizontal span a tag draws; null for none, for a line up and down, and for one as wide as the chart. */
-function spanOf(tag: string): { from: number; to: number } | null {
-  const [x1, x2] = [share(tag, 'x1'), share(tag, 'x2')];
-  const [x, width] = [share(tag, 'x') ?? share(tag, 'left'), share(tag, 'width')];
-  const ends = x1 !== null && x2 !== null ? [Math.min(x1, x2), Math.max(x1, x2)] : x !== null && width !== null ? [x, x + width] : [];
-  const [from, to] = ends;
-  return from === undefined || to === undefined || to <= from || to - from >= 99 ? null : { from, to };
-}
-
 /** The bar of an option on the screen: the longest span drawn between its name and the next option's. */
 function barOf(answer: ReplayResponse, now: number, option: keyof typeof OPTION_NAMES): Bar {
   const screen = renderSeeded([[['replay'], answer]], createElement(Replay), now);
@@ -57,14 +42,9 @@ function barOf(answer: ReplayResponse, now: number, option: keyof typeof OPTION_
   const own = bars.toLowerCase().indexOf(OPTION_NAMES[option]);
   if (own < 0) throw new Error(`no bar is named ${OPTION_NAMES[option]}`);
   const part = bars.slice(own, Math.min(bars.length, ...starts.filter((at) => at > own)));
-  const [bar] = [...part.matchAll(/<[a-zA-Z][\w-]*\b[^>]*>/g)]
-    .flatMap((m) => {
-      const span = spanOf(m[0]);
-      return span === null ? [] : [{ ...span, at: start + own + (m.index ?? 0) }];
-    })
-    .sort((a, b) => b.to - b.from - (a.to - a.from));
+  const [bar] = spansIn(part);
   if (bar === undefined) throw new Error(`${OPTION_NAMES[option]} draws no bar`);
-  return { part, from: bar.from, to: bar.to, fills: fillsAt(page, bar.at) };
+  return { part, from: bar.from, to: bar.to, fills: fillsAt(page, start + own + bar.at) };
 }
 
 /** What was done cost $100: everything on the 1-hour cache saves $10, the main chat $5, and the helpers cost $4 more. */
