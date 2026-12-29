@@ -148,10 +148,10 @@ function LastWeek() {
   );
 }
 
-/** Home's last word: connect, or that both steps are done, or that this is the demo; nothing while the live state is not there to say which. */
+/** Home's last word: connect, or that both steps are done, or that this is the demo. Nothing while the live state loads; a load that failed leaves only the line saying so. */
 function Connect() {
-  const { data, isError } = useLive();
-  const live = isError ? undefined : data;
+  const { data: live, error } = useLive();
+  if (error) return <p role="alert">Could not load the live state: {error.message}</p>;
   if (!live) return null;
   if (live.demo) return <p>This is sample data. Run cachewise without --demo to connect.</p>;
   if (live.receipts.firstHookAt !== null && live.receipts.firstStatusLineAt !== null) {
