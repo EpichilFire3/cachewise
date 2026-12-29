@@ -444,7 +444,7 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   .sessions td:empty { display: none; }
   .sessions td[data-label]::before { content: none; }
   .sessions tbody tr::before, .sessions tbody tr::after { content: ''; flex-basis: 100%; }
-  /* Each line stays one line: what can be long starts from no width, takes what is left and is cut with an ellipsis. */
+  /* The name and the project keep their lines: each starts from no width, takes what is left and is cut with an ellipsis. */
   /* An archived session's "Archived" stands under its name and Restore beside both, within the height of the line's controls. */
   .sessions tbody td:nth-child(1) { order: 1; flex: 1 1 0; min-inline-size: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-1); }
   .sessions tbody td:nth-child(1) > * { grid-column: 1; }
@@ -452,12 +452,11 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   .sessions tbody td:nth-child(1) > button { grid-column: 2; grid-row: 1 / span 2; }
   .sessions tbody td:nth-child(1) > .warn { grid-column: 1 / -1; }
   .sessions tbody td:nth-child(2) { flex: 1 1 0; max-inline-size: max-content; min-inline-size: 0; overflow: clip; overflow-clip-margin: var(--space-1); white-space: nowrap; text-overflow: ellipsis; }
+  /* Line three cuts and hides nothing: a value that does not fit wraps whole, the note on unpriced requests after the cost.
+     "pre" keeps the spaces round each dash. */
   .sessions tbody td.num { white-space: nowrap; }
-  .sessions tbody td.num .warn { white-space: nowrap; font-size: var(--text-small); }
-  /* The cost is never cut: its cell is at least as wide as the figure, and wraps under the line when that does not fit. The note
-     on unpriced requests takes only what is left, so it counts for none of that width. "pre" keeps the spaces round each dash. */
-  .sessions tbody td:nth-child(7) { display: flex; align-items: baseline; flex: 1 1 0; white-space: pre; }
-  .sessions tbody td:nth-child(7) > .unpriced { flex: 1 1 0; inline-size: 0; min-inline-size: 0; overflow: clip; text-overflow: ellipsis; white-space: pre; }
+  .sessions tbody td.num .warn { white-space: pre; font-size: var(--text-small); }
+  .sessions tbody td:nth-child(7) { display: flex; flex-wrap: wrap; align-items: baseline; white-space: pre; }
   .sessions tbody td:nth-child(3) { order: 2; }
   .sessions tbody td:nth-child(8) { order: 3; margin-inline-start: auto; }
   .sessions tbody tr::before { order: 4; }
