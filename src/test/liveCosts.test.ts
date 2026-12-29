@@ -15,7 +15,8 @@ import { wideSession } from './wideCostFixtures';
 // spec ui-declutter Behaviour 2, 3 and 8 (ticket #93): rounded tokens and the point of the cost. Every card's last
 // request is at T0 with 100,000 input-side tokens and 5,000 output, written for 1 hour, read at NOW = T0 + 2 min, so it
 // expires at 11:00 UTC. model-w: $0.03 now, $0.60 to re-read. The wide price of wideCostFixtures.ts has the points
-// $0.04 and $0.80. No spec line gives the amount of the row "Switch model now", so only its form is read. Text is lower case.
+// $0.04 and $0.80. The row "Switch model now" is the extra over a reply now (the owner's ruling of 2026-12-29): $0.60 - $0.03 =
+// $0.57. Text is lower case.
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
@@ -52,7 +53,7 @@ describe('LiveCard costs', () => {
     expect(tableHeaded(cardMarkup(cardOf(sessionOf('end_turn'))), /^when$/).rows).toEqual([
       ['reply now', tokens, '~$0.03'],
       ['reply after 11:00', tokens, '~$0.60'],
-      ['switch model now', tokens, expect.stringMatching(/^~\$\d+\.\d{2}(?!\d)/)],
+      ['switch model now', tokens, '~$0.57 extra'],
     ]);
   });
 
