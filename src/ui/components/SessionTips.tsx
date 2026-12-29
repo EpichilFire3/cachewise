@@ -8,7 +8,7 @@ export function SessionCost({ session: s }: { session: SessionSummary }) {
   return (
     <>
       <CostCell tokens={total.tokens} cost={priced(total).cost} />
-      {s.unpriced > 0 && <span className="warn"> - {s.unpriced} no price</span>}
+      {s.unpriced > 0 && <span className="warn unpriced"> - {s.unpriced} no price</span>}
     </>
   );
 }

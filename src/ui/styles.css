@@ -451,9 +451,13 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   .sessions tbody td:nth-child(1) > a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .sessions tbody td:nth-child(1) > button { grid-column: 2; grid-row: 1 / span 2; }
   .sessions tbody td:nth-child(1) > .warn { grid-column: 1 / -1; }
-  .sessions tbody td:nth-child(2), .sessions tbody td:nth-child(7) { flex: 1 1 0; max-inline-size: max-content; min-inline-size: 0; overflow: clip; overflow-clip-margin: var(--space-1); white-space: nowrap; text-overflow: ellipsis; }
+  .sessions tbody td:nth-child(2) { flex: 1 1 0; max-inline-size: max-content; min-inline-size: 0; overflow: clip; overflow-clip-margin: var(--space-1); white-space: nowrap; text-overflow: ellipsis; }
   .sessions tbody td.num { white-space: nowrap; }
   .sessions tbody td.num .warn { white-space: nowrap; font-size: var(--text-small); }
+  /* The cost is never cut: its cell is at least as wide as the figure, and wraps under the line when that does not fit. The note
+     on unpriced requests takes only what is left, so it counts for none of that width. "pre" keeps the spaces round each dash. */
+  .sessions tbody td:nth-child(7) { display: flex; align-items: baseline; flex: 1 1 0; white-space: pre; }
+  .sessions tbody td:nth-child(7) > .unpriced { flex: 1 1 0; inline-size: 0; min-inline-size: 0; overflow: clip; text-overflow: ellipsis; white-space: pre; }
   .sessions tbody td:nth-child(3) { order: 2; }
   .sessions tbody td:nth-child(8) { order: 3; margin-inline-start: auto; }
   .sessions tbody tr::before { order: 4; }
