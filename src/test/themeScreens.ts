@@ -7,7 +7,7 @@ import { routeFragment } from '../ui/lib/route';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { Sessions } from '../ui/screens/Sessions';
 import { humanPrompt, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, NO_ADVICE, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
+import { ctxAt, liveReq, liveSession, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
@@ -75,7 +75,7 @@ export function detailMarkup(): string {
 
 /** The live card of the one session, waiting, with a notify due in 3:40, so it shows the Cancel notify button. */
 export function liveCard(): LiveCard {
-  const [card] = buildLiveCards([view], { [SESSION_ID]: NOW - MIN }, ctxAt(NOW, NO_ADVICE, { [SESSION_ID]: NOW + 3 * MIN + 40 * SEC }));
+  const [card] = buildLiveCards([view], { [SESSION_ID]: NOW - MIN }, ctxAt(NOW, { [SESSION_ID]: NOW + 3 * MIN + 40 * SEC }));
   if (card === undefined) throw new Error('the fixture session is not live');
   return card;
 }

@@ -185,8 +185,9 @@ export async function openContinue(
       await drain();
     },
     close: async () => {
-      await page.unmount();
+      // The screen's own client is cleared first, so the unmount waits out what that leaves behind.
       cache.clear();
+      await page.unmount();
     },
   };
 }

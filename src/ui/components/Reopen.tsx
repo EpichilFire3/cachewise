@@ -10,6 +10,8 @@ interface ReopenProps {
   id: string;
   /** The name Claude Code itself lists the session under. */
   name: string;
+  /** The person's own name for the session in cachewise, where they gave one. */
+  ownName?: string;
   /** The folder the resume command is run in; null: the log records none. */
   projectPath: string | null;
   client: Client;
@@ -19,7 +21,10 @@ interface ReopenProps {
 
 const UNSAFE_NOTE = 'There is no resume command: this id holds characters a terminal could act on.';
 
-function CopyName({ name, isPrimary }: { name: string; isPrimary: boolean }) {
+/** What follows a quoted title so the person knows the session they named themselves. */
+const aka = (name: string, ownName: string | undefined): string => (ownName === undefined || ownName === name ? '' : ` (named '${ownName}' here)`);
+
+function CopyName({ name, ownName, isPrimary }: { name: string; ownName: string | undefined; isPrimary: boolean }) {
   const [copy, press] = useCopy();
   const button = useRef<HTMLButtonElement>(null);
   return (
@@ -28,7 +33,9 @@ function CopyName({ name, isPrimary }: { name: string; isPrimary: boolean }) {
         <CopyLabel idle="Copy session name" isCopied={copy.kind === 'copied' && copy.isFresh} />
       </button>
       <p>
-        <small>Open the conversation named &apos;{name}&apos; (phone: needs Remote Control on)</small>
+        <small>
+          Open the conversation named &apos;{name}&apos;{aka(name, ownName)} (phone: needs Remote Control on)
+        </small>
       </p>
       {copy.kind === 'refused' && <CopyByHand key={copy.attempt} text={copy.text} rows={2} anchor={button} />}
     </>
@@ -36,7 +43,7 @@ function CopyName({ name, isPrimary }: { name: string; isPrimary: boolean }) {
 }
 
 /** Reopen in a table row: one icon button that does the client's action in one press. */
-export function RowReopen({ id, name, client }: Pick<ReopenProps, 'id' | 'name' | 'client'>) {
+export function RowReopen({ id, name, ownName, client }: Pick<ReopenProps, 'id' | 'name' | 'ownName' | 'client'>) {
   const [copy, press] = useCopy();
   const button = useRef<HTMLButtonElement>(null);
   const note = useId();
@@ -52,7 +59,7 @@ export function RowReopen({ id, name, client }: Pick<ReopenProps, 'id' | 'name' 
           <Icon name="rotate-ccw" label="Reopen" />
         </a>
         <span id={note} className="sr-only">
-          or: Session history, then &apos;{name}&apos;
+          or: Session history, then &apos;{name}&apos;{aka(name, ownName)}
         </span>
       </>
     );
@@ -77,13 +84,21 @@ export function RowReopen({ id, name, client }: Pick<ReopenProps, 'id' | 'name' 
 }
 
 /** The one control that takes a person back into a session, shaped by where they use Claude. */
-export function Reopen({ id, name, projectPath, client, isPrimary = true }: ReopenProps) {
+export function Reopen({ id, name, ownName, projectPath, client, isPrimary = true }: ReopenProps) {
   const command = resumeCommandOf(id);
   const address = vsCodeAddressOf(id);
   return (
     <div className="reopen">
-      {client === 'app' && <CopyName name={name} isPrimary={isPrimary} />}
-      {client === 'terminal' && command !== null && <CodeBlock label={`resume command of ${name}`} file={projectPath ?? 'Folder not recorded'} text={command} isPrimary={isPrimary} />}
+      {client === 'app' && <CopyName name={name} ownName={ownName} isPrimary={isPrimary} />}
+      {client === 'terminal' && command !== null && (
+        <CodeBlock
+          label={`resume command of ${name}`}
+          file={projectPath ?? 'Folder not recorded'}
+          text={command}
+          button={{ words: 'Copy command', name: `Copy command to resume ${name}` }}
+          isPrimary={isPrimary}
+        />
+      )}
       {client === 'vscode' && (
         <>
           {address !== null && (
@@ -92,7 +107,9 @@ export function Reopen({ id, name, projectPath, client, isPrimary = true }: Reop
             </a>
           )}
           <p>
-            <small>or: Session history, then &apos;{name}&apos;</small>
+            <small>
+              or: Session history, then &apos;{name}&apos;{aka(name, ownName)}
+            </small>
           </p>
         </>
       )}

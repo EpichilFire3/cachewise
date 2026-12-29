@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { coldTimes, prefixCost, typicalOf } from '../../core/howItWorks';
 import { WINDOW_MS } from '../../core/keepWarm';
 import { savedPercent } from '../../core/replay';
@@ -28,7 +28,10 @@ function Stakes({ replay }: { replay: ReplayResponse }) {
   const percent = replay.found && paid ? savedPercent(paid, uncached) : null;
   return (
     <div className="stakes">
-      <p className="panel lead">A late reply costs {coldTimes(how).times}x more</p>
+      <div className="panel">
+        <p className="lead">A late reply costs {coldTimes(how).times}x more</p>
+        <p>The same message, after the cache ran out.</p>
+      </div>
       {paid && percent !== null && (
         <div className="panel">
           <p className="lead">The cache saved you {percent}%</p>
@@ -64,7 +67,7 @@ function Compare({ replay }: { replay: ReplayResponse }) {
             re-reads <Count n={how.tokens} />
           </p>
           <p className="context">
-            <Dollars cost={prefixCost(how, Infinity)} /> ({coldTimes(how).times}x)
+            <Dollars cost={prefixCost(how, Infinity)} />
           </p>
         </div>
       </div>
@@ -145,12 +148,13 @@ function LastWeek() {
   );
 }
 
-/** Home's last word: connect, or that both steps are done, or that this is the demo. It shows the button while the live state loads and after it fails. */
+/** Home's last word: connect, or that both steps are done, or that this is the demo. Nothing while the live state loads; a load that failed leaves only the line saying so. */
 function Connect() {
-  const { data, isError } = useLive();
-  const live = isError ? undefined : data;
-  if (live?.demo) return <p>This is sample data. Run cachewise without --demo to connect.</p>;
-  if (live && live.receipts.firstHookAt !== null && live.receipts.firstStatusLineAt !== null) {
+  const { data: live, error } = useLive();
+  if (error) return <p role="alert">Could not load the live state: {error.message}</p>;
+  if (!live) return null;
+  if (live.demo) return <p>This is sample data. Run cachewise without --demo to connect.</p>;
+  if (live.receipts.firstHookAt !== null && live.receipts.firstStatusLineAt !== null) {
     return (
       <p className="card-actions">
         <span className="badge chip connection">
@@ -169,30 +173,13 @@ function Connect() {
   );
 }
 
-/** What a person scrolls or moves about with; pointerdown includes a press on the scrollbar. */
-const ACTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
-
 /** The first screen, and the one that explains the cache: why, what it is, the drawing, what is at stake, and the last 7 days. Each section loads on its own. */
 export function Home({ section }: { section?: 'warm-or-cold' }) {
   const { data, isPending, error } = useReplay();
-  const hasActed = useRef(false);
+  // The address scrolls the panel to the top (lib/useScroll); the keyboard goes there with it.
   useEffect(() => {
-    if (!section) return;
-    document.getElementById(COMPARE_ID)?.focus();
-    hasActed.current = false;
-    const act = () => {
-      hasActed.current = true;
-    };
-    for (const type of ACTS) document.addEventListener(type, act, { passive: true });
-    return () => {
-      for (const type of ACTS) document.removeEventListener(type, act);
-    };
+    if (section) document.getElementById(COMPARE_ID)?.focus({ preventScroll: true });
   }, [section]);
-  // What the numbers add above the panel moves it. Follow it only if the person has done nothing since arriving: a touch or wheel scroll leaves the focus on the heading, and the scroll position also moves by itself as the browser anchors the page.
-  useEffect(() => {
-    const heading = section && document.getElementById(COMPARE_ID);
-    if (heading && heading === document.activeElement && !hasActed.current) heading.scrollIntoView({ block: 'nearest' });
-  }, [section, isPending]);
 
   return (
     <Column title="Keep your agent's memory warm">

@@ -10,7 +10,7 @@ import {
   cardNamed,
   chipCounts,
   fieldIn,
-  focusOn,
+  focused,
   focusOnMenu,
   hasField,
   left,
@@ -28,7 +28,8 @@ import { hovers, popovers } from './screens';
 
 // Ticket #76 on the mounted Continue screen: spec e5-continue-screen Behaviour 6 and 19 (pins), 9 and 18 (the
 // person's own name), 16 (the actions), 20 and 21 (an archived session and its undo line), and Failure 40 (80
-// characters), in the words of spec L1 Behaviour 46 (the chips) and 48 (Archive, "Archived. Undo", renaming).
+// characters), in the words of spec L1 Behaviour 46 (the chips), 48 (Archive, "Archived. Undo", renaming) and 91 (the
+// focus after a card leaves the list).
 // Names are read in lower case, as marksRig.ts gives them.
 
 const pages: MarkedPage[] = [];
@@ -62,7 +63,13 @@ const onMenu = (action: string, card: string): object => ({
   inSight: true,
 });
 
-/** Opens the name field of the card: the action is named with the verb of spec L1 Behaviour 48, "while a session is being renamed". */
+/** The text of what has the focus, and whether it is on the card of that name. */
+function focusOnName(page: MarkedPage, card: string): { text: string; onCard: boolean } {
+  const at = focused(page.root);
+  return { text: norm(at.textContent), onCard: cardNamed(page.root, card).contains(at) };
+}
+
+/** Opens the name field of the card:the action is named with the verb of spec L1 Behaviour 48, "while a session is being renamed". */
 const openName = (page: MarkedPage, card: string): Promise<void> => pressNamed(page, cardNamed(page.root, card), /^rename\b/);
 
 describe("the person's own name", () => {
@@ -223,17 +230,18 @@ describe('a pin', () => {
     expect({ shown: outline(page.root), focus: focusOnMenu(page.root) }).toEqual({ shown: ['alpha', 'bravo', 'charlie'], focus: onMenu('pin', 'charlie') });
   });
 
-  // Spec L1 Behaviour 46: a session is Idle when idle for 2 days or more and not pinned, and Idle is off at first. Where
-  // the focus goes when the card leaves the list is not in the quoted line.
-  it('sends an unpinned old card to Idle, which is off', async () => {
+  // Spec L1 Behaviour 46: a session is Idle when idle for 2 days or more and not pinned, and Idle is off at first.
+  // Addendum 1, Behaviour 91: when Unpin removes a card from the list, the focus "moves to the name of the next card".
+  it('sends an unpinned old card to Idle, which is off, with the focus on the name of the next card', async () => {
     const page = await open(left('Alpha', 2 * HOUR), left('Old', 72 * HOUR, { marks: { pinned: true } }));
     const before = { shown: outline(page.root), idle: chipCounts(page.root).idle };
 
     await pressNamed(page, cardNamed(page.root, 'old'), /^unpin\b/);
 
-    expect({ before, after: { shown: outline(page.root), idle: chipCounts(page.root).idle } }).toEqual({
+    expect({ before, after: { shown: outline(page.root), idle: chipCounts(page.root).idle }, focus: focusOnName(page, 'alpha') }).toEqual({
       before: { shown: ['old', 'alpha'], idle: 0 },
       after: { shown: ['alpha'], idle: 1 },
+      focus: { text: 'alpha', onCard: true },
     });
   });
 
@@ -258,14 +266,15 @@ describe('a pin', () => {
 });
 
 describe('an archived session', () => {
-  it('leaves a line "Archived. Undo" with a focused Undo in the place of its card', async () => {
+  // Addendum 1, Behaviour 91: after Archive "keyboard focus moves to the name of the next card".
+  it('leaves a line "Archived. Undo" in the place of its card, with the focus on the name of the next card', async () => {
     const page = await open(...THREE);
 
     await pressNamed(page, cardNamed(page.root, 'bravo'), /^archive\b/);
 
-    expect({ shown: outline(page.root), focus: focusOn(page.root) }).toEqual({
+    expect({ shown: outline(page.root), focus: focusOnName(page, 'charlie') }).toEqual({
       shown: ['alpha', 'archived.', 'charlie'],
-      focus: { button: expect.stringMatching(/^undo\b/) as unknown, card: null, inSight: true },
+      focus: { text: 'charlie', onCard: true },
     });
   });
 

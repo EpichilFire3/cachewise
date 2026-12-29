@@ -55,7 +55,6 @@ describe('a cold return', () => {
     expect(weekOf([session], NOW)).toEqual({
       from: NOW - 604_800_000,
       to: NOW,
-      sessions: 1,
       returns: 1,
       cold: 1,
       tokens: 100_000,
@@ -169,7 +168,6 @@ describe('the sums', () => {
     expect(weekOf([], NOW)).toEqual({
       from: NOW - 604_800_000,
       to: NOW,
-      sessions: 0,
       returns: 0,
       cold: 0,
       tokens: 0,
@@ -205,17 +203,5 @@ describe('the costliest', () => {
 
   it('has no extra cost when its model has no price', () => {
     expect(weekOf([unpriced('large', 90_000)], NOW).costliest).toMatchObject({ tokens: 90_000, extra: null });
-  });
-});
-
-describe('the sessions of the period', () => {
-  const rows: { what: string; lines: string[]; now: number; sessions: number }[] = [
-    { what: 'a request in the period and no return', lines: leaving(), now: NOW, sessions: 1 },
-    { what: 'requests only before the period', lines: leaving(), now: T0 + WEEK + HOUR, sessions: 0 },
-    { what: 'a return in the period whose requests were all before it', lines: [...leaving(), humanPrompt(BACK)], now: BACK + WEEK, sessions: 1 },
-  ];
-
-  it.each(rows)('counts $sessions given $what', ({ lines, now, sessions }) => {
-    expect(weekOf([weekSession(lines)], now).sessions).toBe(sessions);
   });
 });

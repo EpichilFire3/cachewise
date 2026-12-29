@@ -60,16 +60,12 @@ describe('the group Just went cold', () => {
     expect(headed(liveMarkup([KILO], [JULIET], AT, AT), 'just went cold')).toBe(true);
   });
 
-  it('says the line under its heading', () => {
-    expect(said(fromGroup(liveMarkup([KILO], [JULIET], AT, AT)))).toContain(
-      'the cache window of these sessions has ended. continue has the command that reopens each one.',
-    );
-  });
+  // Spec ui-declutter-and-cache-actions Addendum 1, Behaviour 90: "its heading and its cards, with no sentence between them".
+  it('has no text between its heading and its first card', () => {
+    const card = said(renderSeeded([[['live'], { ...liveResponse([KILO], [JULIET]), now: AT }]], createElement(LiveCard, { card: JULIET }), AT));
+    const group = said(fromGroup(liveMarkup([KILO], [JULIET], AT, AT)));
 
-  it('links Continue to the Continue screen', () => {
-    const link = /<a\b[^>]*\shref="#\/continue"[^>]*>([\s\S]*?)<\/a>/.exec(fromGroup(liveMarkup([KILO], [JULIET], AT, AT)));
-
-    expect(said(link?.[1] ?? '')).toBe('continue');
+    expect({ card: card.includes('juliet'), between: group.slice(0, group.indexOf(card)).trim() }).toEqual({ card: true, between: 'just went cold' });
   });
 
   it('is absent with no card in it', () => {

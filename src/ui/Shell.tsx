@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLive } from './api/live';
 import { Column } from './components/Column';
 import { Cue, CUE_OF_STATE } from './components/Cue';
@@ -58,7 +58,7 @@ function RailEntry({ card, now }: { card: LiveCard; now: number }) {
   const state = isColdAt(card, now) ? 'cold' : card.state;
   return (
     <a href={routeFragment({ name: 'live' })}>
-      <Cue kind={CUE_OF_STATE[state]} /> {sessionName(card)}
+      <Cue kind={CUE_OF_STATE[state]} /> <span className="shell-name">{sessionName(card)}</span>
       {state === 'waiting' && <span className="shell-countdown"> {formatCountdown(card.expiresAt - now)}</span>}
     </a>
   );
@@ -114,6 +114,17 @@ function Screen({ route }: { route: Route }) {
 export function Shell({ route }: { route: Route }) {
   const main = useRef<HTMLElement>(null);
   const mode = useDisplayMode();
+  const rail = useRef<HTMLElement>(null);
+  const current = useRef<HTMLAnchorElement>(null);
+
+  // Narrow, the rail scrolls sideways, and only it moves: scrollIntoView would move the page too.
+  useEffect(() => {
+    const item = current.current?.getBoundingClientRect();
+    const nav = rail.current;
+    if (!item || !nav) return;
+    const box = nav.getBoundingClientRect();
+    nav.scrollLeft += Math.min(0, item.left - box.left) + Math.max(0, item.right - box.right);
+  }, [route.name]);
 
   return (
     <div className="shell" data-mode={mode}>
@@ -131,13 +142,16 @@ export function Shell({ route }: { route: Route }) {
       <header className="shell-nav">
         <strong>cachewise</strong>
         <DemoLabel />
-        <nav aria-label="Screens">
-          {LINKS.map(({ name, label, icon }) => (
-            <a key={name} href={routeFragment({ name })} aria-current={(SCREENS_OF[name] ?? [name]).includes(route.name) ? 'page' : undefined}>
-              <Icon name={icon} />
-              {label}
-            </a>
-          ))}
+        <nav aria-label="Screens" ref={rail}>
+          {LINKS.map(({ name, label, icon }) => {
+            const isCurrent = (SCREENS_OF[name] ?? [name]).includes(route.name);
+            return (
+              <a key={name} ref={isCurrent ? current : undefined} href={routeFragment({ name })} aria-current={isCurrent ? 'page' : undefined}>
+                <Icon name={icon} />
+                {label}
+              </a>
+            );
+          })}
         </nav>
         <LiveNow />
       </header>

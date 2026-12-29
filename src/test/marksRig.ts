@@ -140,8 +140,9 @@ export async function openTable(response: SessionsResponse, now: number): Promis
     server,
     pass,
     close: async () => {
-      await page.unmount();
+      // The screen's own client is cleared first, so the unmount waits out what that leaves behind.
       cache.clear();
+      await page.unmount();
     },
   };
 }
@@ -220,7 +221,7 @@ function pageOf(root: FakeElement): FakeDocument {
 export const focused = (root: FakeElement): FakeNode => pageOf(root).activeElement;
 
 /** The button that has the focus, the card it is on (null: on none), and whether that button was brought into view. */
-export function focusOn(root: FakeElement): { button: string; card: string | null; inSight: boolean } {
+function focusOn(root: FakeElement): { button: string; card: string | null; inSight: boolean } {
   const at = focused(root);
   const card = around(at).find(isCard);
   const view = pageOf(root).inView;

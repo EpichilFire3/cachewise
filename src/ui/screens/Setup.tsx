@@ -34,7 +34,7 @@ function Steps({ live }: { live: LiveResponse }) {
         <h2>1. Show the cache clock in your status line</h2>
         <p>Shows the cache clock in Claude Code&apos;s status line and on Live cards. Sends only the session id and cache reading to this machine. Replaces an existing status line.</p>
         <StepStatus version="2.1.251" demo={demo} at={receipts.firstStatusLineAt} />
-        <CodeBlock label="status line snippet" file={SETTINGS_PATH} text={live.statusLineSnippet} canCopy={!demo} />
+        <CodeBlock label="status line snippet" file={SETTINGS_PATH} text={live.statusLineSnippet} />
         <NotInLogs post="status line report" receipt={receipts.statusLine} />
       </section>
       <section className="panel">
@@ -48,7 +48,6 @@ function Steps({ live }: { live: LiveResponse }) {
           file={SETTINGS_PATH}
           text={live.hookSnippet}
           windows={{ file: SETTINGS_PATH_WINDOWS, text: live.hookSnippetPowerShell }}
-          canCopy={!demo}
         />
         <NotInLogs post="hook post" receipt={receipts.hook} />
       </section>

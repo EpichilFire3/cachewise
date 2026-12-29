@@ -1,7 +1,7 @@
-// Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
-import { MINUTE, returnProbability, WINDOW_MS } from './keepWarm';
+// Pure: the live card of a session from its view and the clock (spec Behaviour 23 to 25, 33, 34).
+import { MINUTE, WINDOW_MS } from './keepWarm';
 import { addMoney, NO_MONEY, priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
-import { priceWriteOverRead, type ClosedAway } from './replayCharts';
+import { priceWriteOverRead } from './replayCharts';
 import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
 import type { StatusLineReport } from './statusLine';
 
@@ -16,17 +16,6 @@ export interface WakeCosts {
   now: Money;
   cold: Money;
   penalty: Money;
-}
-
-export interface Recommendation {
-  worthReturning: boolean;
-  /** P of a human prompt before expiry, given the time away so far. */
-  probability: number;
-  threshold: number;
-  /** The breaks counted: away gaps that have ended with no background task running. */
-  counted: number;
-  /** How many of them lasted longer than the time away so far. */
-  outlasted: number;
 }
 
 interface LiveRun {
@@ -56,8 +45,6 @@ export interface LiveCard {
   expiresAt: number;
   /** null: the last request's model has no price-file entry. */
   wake: WakeCosts | null;
-  /** Only on a card that is waiting for the user. */
-  recommendation: Recommendation | null;
   /** When the pending notify is due; null: none pending. */
   notifyDue: number | null;
   /** What Claude Code's status line last reported for this session; null: none kept. */
@@ -117,22 +104,8 @@ export interface HookRecord {
 /** A record before the server stamps it with its time and the wake costs. */
 export type NewRecord = Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>;
 
-/** The breaks the advice is read from: recomputed when an away gap finishes. */
-export interface Gate {
-  /** Closed non-busy away-gap durations, ascending. */
-  history: number[];
-  /** Closed away gaps seen when the gate was built, to tell when one has finished since. */
-  closed: number;
-}
-
-export function buildGate(closed: ClosedAway[]): Gate {
-  return { history: closed.filter((g) => !g.busy).map((g) => g.durationMs).sort((a, b) => a - b), closed: closed.length };
-}
-
 interface LiveContext {
   now: number;
-  /** Called only for a card waiting for the user. */
-  gate: () => Gate;
   /** Due time of each session's pending notify, by session id. */
   notifyDue: Record<string, number>;
   /** The status line report kept for each session, by session id; none when left out. */
@@ -246,16 +219,6 @@ export function wakeCostsOf(session: SessionView): WakeCosts | null {
   return last ? wakeCostsOfRequest(last, session.prices) : null;
 }
 
-function recommend(last: RequestView, wake: WakeCosts, awayStart: number, ctx: LiveContext): Recommendation {
-  const { history } = ctx.gate();
-  const awayMs = ctx.now - awayStart;
-  const probability = returnProbability(history, awayMs, windowEnd(last) - ctx.now);
-  const { price } = wake;
-  const writeMult = last.window === '5m' ? price.write5mMult : price.write1hMult;
-  const threshold = price.readMult / (writeMult - price.readMult);
-  return { worthReturning: probability >= threshold, probability, threshold, counted: history.length, outlasted: history.filter((d) => d > awayMs).length };
-}
-
 /** The card of a session with at least one request; liveness is the caller's. */
 function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
   const last = lastOf(session.timelines);
@@ -279,7 +242,6 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     window: last.window,
     expiresAt,
     wake,
-    recommendation: state === 'waiting' && wake && openGap ? recommend(last, wake, openGap.start, ctx) : null,
     notifyDue: openGap ? (ctx.notifyDue[session.id] ?? null) : null,
     statusLine: ctx.reports?.get(session.id) ?? null,
     runs: session.subagents.flatMap((run) => {
@@ -344,7 +306,13 @@ const powerShellHookCommand = (port: number): string =>
   `if ($id -match '^[A-Za-z0-9_-]+\\z') { $t = [Net.Sockets.TcpClient]::new(); if ($t.ConnectAsync('127.0.0.1', ${port}).Wait(250)) { $t.Dispose(); ` +
   `Invoke-RestMethod -Method Post -Uri http://127.0.0.1:${port}/api/hook -ContentType application/json -Body ('{"session_id":"' + $id + '"}') -TimeoutSec 1 -ErrorAction Stop | Out-Null } } } catch {}; exit 0`;
 
-const snippetOf = (entry: object): string => JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
+/** The settings to paste, one line for each top-level one, so a snippet stands in three lines. */
+const settingsOf = (settings: object): string =>
+  `{\n${Object.entries(settings)
+    .map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
+    .join(',\n')}\n}`;
+
+const snippetOf = (entry: object): string => settingsOf({ hooks: { Stop: entry, UserPromptSubmit: entry } });
 
 /** The snippet to paste into Claude Code's settings; the tool never writes it there. */
 export const hookSnippet = (port: number): string => snippetOf([{ hooks: [{ type: 'command', command: hookCommand(port) }] }]);
@@ -377,4 +345,4 @@ const statusLineProgram = (port: number): string =>
 
 /** The `statusLine` entry to paste into Claude Code's settings; the tool never writes it there. */
 export const statusLineSnippet = (port: number): string =>
-  JSON.stringify({ statusLine: { type: 'command', command: `node -e "${statusLineProgram(port)}"` } }, null, 2);
+  settingsOf({ statusLine: { type: 'command', command: `node -e "${statusLineProgram(port)}"` } });

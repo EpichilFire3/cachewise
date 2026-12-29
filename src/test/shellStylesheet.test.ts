@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveCard } from '../core/live';
 import { BreakBars } from '../ui/components/BreakBars';
-import { LineChart } from '../ui/components/LineChart';
 import { Shell } from '../ui/Shell';
 import { renderSeeded } from './screens';
 import { liveResponse, NOW, THREE } from './shellFixtures';
@@ -156,22 +155,7 @@ describe('shell stylesheet', () => {
 
   // Behaviour 24: no shell selector uses a class name a chart element carries.
   it('selects through no class name a chart element carries', () => {
-    const series = [
-      {
-        id: 's1',
-        label: 'Series one',
-        points: [
-          { x: 0, y: -1, tip: 'p1' },
-          { x: 10, y: 2, tip: 'p2' },
-        ],
-      },
-    ];
-    const formatX = (x: number) => `${x} min`;
-    const formatY = (y: number) => `${y} usd`;
-    const chart = new Set([
-      ...classNames(renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }))),
-      ...classNames(renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY }))),
-    ]);
+    const chart = new Set(classNames(renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }))));
 
     expect(selectorClasses(shellCss).filter((c) => chart.has(c))).toEqual([]);
   });

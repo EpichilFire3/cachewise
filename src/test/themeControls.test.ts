@@ -5,21 +5,19 @@ import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
 import { BreakBars } from '../ui/components/BreakBars';
-import { LineChart } from '../ui/components/LineChart';
 import { LiveCard } from '../ui/components/LiveCard';
 import { Sessions } from '../ui/screens/Sessions';
 import { chainAt, fillAt, mainChain } from './controlRig';
 import { textOf } from './liveFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { drawingStart } from './timeAxisRig';
 import { buttonsIn, compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
 import { buttonInCell, detailMarkup, liveCard, nameLinkAt, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
 // accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). The breadcrumb's All sessions is a link
 // (ui-declutter-and-cache-actions Behaviour 51); the session names in the Sessions table, links since ticket #94, and its
-// sorting column headers, buttons, take no fill (Ruling 6, observed on each as drawn). Cards, tables, charts and empty
+// sorting column headers, buttons, take no fill (Ruling 6, observed on each as drawn). Cards, tables and empty
 // states have a 1px border in the line colour, and nothing has a shadow (Ruling 7). Charts take their
 // colours from the stylesheet, so their markup carries no colour literal. Elements are found in the
 // rendered markup and matched against the theme's rules by tag, class and attribute.
@@ -38,28 +36,8 @@ function cardMarkup(): string {
   return renderSeeded([], createElement(LiveCard, { card: liveCard() }), NOW);
 }
 
-const SERIES = [
-  {
-    id: 's1',
-    label: 'Series one',
-    points: [
-      { x: 0, y: 1, tip: 'POINT-A' },
-      { x: 10, y: 2, tip: 'POINT-B' },
-    ],
-  },
-];
-
 function breakBarsMarkup(): string {
   return renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }));
-}
-
-/** The chart's drawing: the outermost svg that holds a mark (the rig's drawingStart), so a shape of the legend is not read as it. */
-const drawingOf = (markup: string): El => elementOf(firstOpenTag(markup.slice(drawingStart(markup))));
-
-function lineChartMarkup(): string {
-  return renderToStaticMarkup(
-    createElement(LineChart, { title: 'Line', series: SERIES, formatX: (x: number) => `${x} min`, formatY: (y: number) => `${y} usd` }),
-  );
 }
 
 /** The innermost element holding the text: the last opening tag before it. */
@@ -137,7 +115,6 @@ describe('panels', () => {
   const panels: { name: string; el: () => El }[] = [
     { name: 'live card', el: () => elementOf(firstOpenTag(cardMarkup())) },
     { name: 'Sessions table', el: () => elementOf(/<table\b[^>]*>/.exec(sessionsMarkup())?.[0] ?? '') },
-    { name: 'line chart', el: () => drawingOf(lineChartMarkup()) },
     { name: 'empty state', el: () => elementHolding(zeroSessionsMarkup(), 'No sessions in the log folder yet.') },
   ];
 
@@ -153,12 +130,7 @@ describe('panels', () => {
 });
 
 describe('charts', () => {
-  const charts: { name: string; markup: () => string }[] = [
-    { name: 'break bars', markup: breakBarsMarkup },
-    { name: 'line chart', markup: lineChartMarkup },
-  ];
-
-  it.each(charts)('writes no colour literal into the $name markup', ({ markup }) => {
-    expect(markup().match(/\s(fill|stroke|stop-color|color)="#[0-9a-fA-F]+"/g) ?? []).toEqual([]);
+  it('writes no colour literal into the break bars markup', () => {
+    expect(breakBarsMarkup().match(/\s(fill|stroke|stop-color|color)="#[0-9a-fA-F]+"/g) ?? []).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LengthBin } from '../core/breaks';
 import type { TimelineRequest } from '../core/howItWorks';
-import { around, countOf, inMode, tableText, unread, unshown, workingsIn } from './chartTipsRig';
+import { around, countOf, inMode, tableText, unread, workingsIn } from './chartTipsRig';
 import { type ModePage, restoreStorage } from './displayModeRig';
 import { removeTempDirs, T0 } from './jsonl';
 import { MIN } from './replayFixtures';
@@ -40,40 +40,7 @@ type Build = () => Promise<ReactElement>;
 /** The tree in Accessible: what its tables read out. */
 const accessibleTables = (build: Build, texts: string[]): Promise<string[]> => inMode('accessible', build, (page) => unread(page.root, texts));
 
-/** The tree in Regular: the texts no hover of its triggers opens in a popover. */
-const regularUnshown = (build: Build, texts: string[]): Promise<string[]> =>
-  inMode('regular', build, async (page) => unshown(await workingsIn(page.root), texts));
-
-// The chart primitives, with inputs no other text on the page holds.
-
-const formatX = (x: number): string => `${x} qxmin`;
-const formatY = (y: number): string => `${y} qyusd`;
-
-const POINT_VALUES = ['point in full qa1', 'point in full qa2', 'point in full qa3'];
-const MARKER_TIP = 'marker inputs qc1';
-const MARKER_VALUE = 'marker in full qc1';
-
-/** Two series, the second of one point; one marker. `values`: what each point reads as in full, in order; formatY's text without them. */
-async function line(values: string[] = []): Promise<ReactElement> {
-  const { LineChart } = await import('../ui/components/LineChart');
-  return createElement(LineChart, {
-    title: 'Line qx',
-    series: [
-      {
-        id: 's1',
-        label: 'Series one',
-        points: [
-          { x: 0, y: -1, tip: 'point inputs qa1', value: values[0] },
-          { x: 10, y: 2, tip: 'point inputs qa2', value: values[1] },
-        ],
-      },
-      { id: 's2', label: 'Series two', points: [{ x: 20, y: 7, tip: 'point inputs qa3', value: values[2] }] },
-    ],
-    formatX,
-    formatY,
-    marker: { x: 10, y: 2, label: 'Marker qx', tip: MARKER_TIP, value: MARKER_VALUE },
-  });
-}
+// The charts, with inputs no other text on the page holds.
 
 /** Bars of counts no axis label holds; a count under 1,000 is exact, so no bar has a tip. */
 const BINS: LengthBin[] = [
@@ -108,35 +75,6 @@ function accessibleTabled(page: ModePage): { hovers: string[]; tabled: boolean }
   return { hovers: svgHovers(page.markup()), tabled: tableText(page.root).length > 0 };
 }
 
-describe('line chart', () => {
-  const rows: { what: string; values: string[] }[] = [
-    { what: "every point's figure in full, in each series", values: POINT_VALUES },
-    { what: "the marker's figure in full", values: [MARKER_VALUE] },
-  ];
-
-  it.each(rows)('reads $what in a table with no button pressed', async ({ values }) => {
-    expect(await accessibleTables(() => line(POINT_VALUES), values)).toEqual([]);
-  });
-
-  // Demo: "hear each point's value and its inputs" (Ruling in the ledger: the value is formatY(y)).
-  it("reads each point's value as the chart formats it in a table", async () => {
-    expect(await accessibleTables(() => line(), ['-1 qyusd', '2 qyusd', '7 qyusd'])).toEqual([]);
-  });
-
-  it('reads a point tip and a value holding markup characters as text', async () => {
-    const tip = `a < b & "c" 'd' <i>qf1</i>`;
-    const chart = async (): Promise<ReactElement> => {
-      const { LineChart } = await import('../ui/components/LineChart');
-      return createElement(LineChart, { title: 'Line qx', series: [{ id: 's1', label: 'Series one', points: [{ x: 0, y: 1, tip, value: tip }] }], formatX, formatY });
-    };
-
-    const tabled = await accessibleTables(chart, [tip]);
-    const shown = await regularUnshown(chart, [tip]);
-
-    expect({ tabled, shown }).toEqual({ tabled: [], shown: [] });
-  });
-});
-
 // Spec Behaviour 59: "each bar split Warm and Cold".
 describe('break bars', () => {
   it('reads the warm and the cold count of every bar in a table', async () => {
@@ -147,16 +85,15 @@ describe('break bars', () => {
 describe('every chart', () => {
   // Whether a hover opens a tooltip: "A tooltip exists only on a rounded figure" (ticket #93 Behaviour 6). A bar of
   // breaks shows an exact count, and a length or a single dollar estimate has none either.
-  const charts: { name: string; chart: Build; opens: boolean }[] = [
-    { name: 'line chart', chart: () => line(), opens: true },
-    { name: 'break bars', chart: breakBars, opens: false },
-    { name: 'request timeline of 3 requests', chart: () => timeline(3), opens: false },
-    { name: 'request timeline of 100 requests', chart: () => timeline(100), opens: false },
+  const charts: { name: string; chart: Build }[] = [
+    { name: 'break bars', chart: breakBars },
+    { name: 'request timeline of 3 requests', chart: () => timeline(3) },
+    { name: 'request timeline of 100 requests', chart: () => timeline(100) },
   ];
 
-  // In Regular: no values table and no disclosure, and no hover opens an empty tooltip; in Accessible: the values
-  // table, read with no press.
-  it.each(charts)('gives the $name no SVG hover and a table of values', async ({ chart, opens }) => {
+  // In Regular: no values table and no disclosure, and no hover opens a tooltip; in Accessible: the values table, read
+  // with no press.
+  it.each(charts)('gives the $name no SVG hover and a table of values', async ({ chart }) => {
     const regular = await inMode('regular', chart, async (page) => ({
       ...(await regularHovers(page)),
       tables: countOf(page.root, 'TABLE'),
@@ -165,7 +102,7 @@ describe('every chart', () => {
     const accessible = await inMode('accessible', chart, accessibleTabled);
 
     expect({ regular, accessible }).toEqual({
-      regular: { hovers: [], opens, empty: 0, tables: 0, disclosures: 0 },
+      regular: { hovers: [], opens: false, empty: 0, tables: 0, disclosures: 0 },
       accessible: { hovers: [], tabled: true },
     });
   });
@@ -209,13 +146,13 @@ describe('on a screen', () => {
 describe('ChartValues', () => {
   const COLUMNS = ['Minutes qg', 'Cost qg', 'Inputs qg'];
 
-  async function values(): Promise<ReactElement> {
+  async function values(inputs = 'row one inputs qg1'): Promise<ReactElement> {
     const { ChartValues } = await import('../ui/components/ChartValues');
     return createElement(ChartValues, {
       title: 'Values qg',
       columns: COLUMNS,
       rows: [
-        { key: 'r1', cells: ['5 qgmin', '$0.11 qg', 'row one inputs qg1'] },
+        { key: 'r1', cells: ['5 qgmin', '$0.11 qg', inputs] },
         { key: 'r2', cells: ['10 qgmin', '$0.22 qg', 'row two inputs qg2'] },
       ],
     });
@@ -224,29 +161,22 @@ describe('ChartValues', () => {
   const CELLS = ['5 qgmin', '$0.11 qg', 'row one inputs qg1', '10 qgmin', '$0.22 qg', 'row two inputs qg2'];
 
   it('reads every cell of its rows in a table', async () => {
-    expect(await accessibleTables(values, CELLS)).toEqual([]);
+    expect(await accessibleTables(() => values(), CELLS)).toEqual([]);
+  });
+
+  it('reads a cell holding markup characters as text', async () => {
+    const inputs = `a < b & "c" 'd' <i>qf1</i>`;
+
+    expect(await accessibleTables(() => values(inputs), [inputs])).toEqual([]);
   });
 
   it('reads its column names in the table', async () => {
-    expect(await accessibleTables(values, COLUMNS)).toEqual([]);
+    expect(await accessibleTables(() => values(), COLUMNS)).toEqual([]);
   });
 
   it('keeps its shown values out of hidden or visually hidden elements', async () => {
-    const path = await inMode('accessible', values, (page) => around(page.root, 'row one inputs qg1'));
+    const path = await inMode('accessible', () => values(), (page) => around(page.root, 'row one inputs qg1'));
 
     expect({ found: path.length > 0, hiding: path.filter(hides) }).toEqual({ found: true, hiding: [] });
-  });
-});
-
-describe('no native hover', () => {
-  async function inRegular(build: Build, tip: string): Promise<{ hovers: string[]; text: boolean }> {
-    return inMode('regular', build, async (page) => ({
-      hovers: svgHovers(page.markup()),
-      text: (await workingsIn(page.root)).some((working) => working?.includes(tip) === true),
-    }));
-  }
-
-  it("keeps the marker's inputs out of an SVG hover and in the page's text", async () => {
-    expect(await inRegular(() => line(), MARKER_TIP)).toEqual({ hovers: [], text: true });
   });
 });

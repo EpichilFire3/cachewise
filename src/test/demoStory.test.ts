@@ -418,7 +418,7 @@ describe('subagent runs', () => {
 });
 
 describe('away gaps at startup', () => {
-  it("closes at least the app's minimum for advice of non-busy away gaps", async () => {
+  it("closes at least smart keep-warm's minimum history of non-busy away gaps", async () => {
     const rig = await demoApp(start);
 
     const closed = closedAwayGaps(rig.live.history().sessions);
@@ -499,37 +499,6 @@ describe('Live at startup', () => {
     const tokens = inputTotal(cardOf(body, id).lastTokens);
     expect(tokens).toBeGreaterThanOrEqual(150_000);
     expect(tokens).toBeLessThanOrEqual(200_000);
-  });
-
-  // Behaviour 14: two waiting cards with opposite advice.
-  const advice: { key: string; id: string; says: string; worthReturning: boolean }[] = [
-    { key: 'S1', id: S1, says: 'it is worth returning', worthReturning: true },
-    { key: 'S2', id: S2, says: 'it is fine to let it cool', worthReturning: false },
-  ];
-
-  it.each(advice)('advises $key that $says at startup', async ({ id, worthReturning }) => {
-    const rig = await demoApp(start);
-
-    const body = await liveOf(rig.app);
-
-    expect(cardOf(body, id).recommendation?.worthReturning).toBe(worthReturning);
-  });
-
-  // Spec L1 Behaviour 10 (ticket #81): the number of counted breaks alone decides what a waiting card says. The
-  // count is compared with the demo's own closed away gaps that had no background task running.
-  it('gives each waiting card the number of counted breaks at startup', async () => {
-    const rig = await demoApp(start);
-
-    const body = await liveOf(rig.app);
-
-    const counted = closedAwayGaps(rig.live.history().sessions).filter((g) => !g.busy).length;
-    const waiting = body.cards.filter((card) => card.state === 'waiting').map((card) => ({ id: card.sessionId, counted: card.recommendation?.counted }));
-    expect(byId(waiting)).toEqual(
-      byId([
-        { id: S1, counted },
-        { id: S2, counted },
-      ]),
-    );
   });
 });
 

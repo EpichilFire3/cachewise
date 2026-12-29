@@ -11,9 +11,9 @@ import { attrOf, buttonsIn, classesIn } from './theme';
 
 // Spec ui-declutter-and-cache-actions Behaviour 30, Home's "Warm or cold" panel: the worked example as two columns of
 // one token count. The typical conversation is 100,000 tokens. At $1 per million on the 1-hour window, its price not
-// verified, it is read for 0.01 and written for 0.20, 20 times as much; at $8 on the 5-minute window (homeRig.ts) for
-// 0.08 and 1.00, 12.5 times. The example shown with no logs reads for $0.05 and writes for $1.00, 20 times. Text is
-// lower case (statementText.ts).
+// verified, it is read for 0.01 and written for 0.20; at $8 on the 5-minute window (homeRig.ts) for 0.08 and 1.00. The
+// example shown with no logs reads for $0.05 and writes for $1.00. How many times as much that is, Home states once, on
+// its tile (Addendum 1, Behaviour 85). Text is lower case (statementText.ts).
 
 afterEach(() => {
   vi.useRealTimers();
@@ -35,19 +35,26 @@ function columnsOf(replay: ReplayResponse): { left: string; right: string } {
 }
 
 describe('Warm or cold', () => {
-  const rows: { what: string; replay: () => ReplayResponse; read: string; written: string; times: string }[] = [
-    { what: 'a 1-hour history', replay: oneWrite, read: '~$0.01', written: '~$0.20', times: '(20x)' },
-    { what: 'a 5-minute history', replay: () => replayOf(), read: '~$0.08', written: '~$1.00', times: '(12.5x)' },
-    { what: 'no logs', replay: noLogsReplay, read: '~$0.05', written: '~$1.00', times: '(20x)' },
+  const rows: { what: string; replay: () => ReplayResponse; read: string; written: string }[] = [
+    { what: 'a 1-hour history', replay: oneWrite, read: '~$0.01', written: '~$0.20' },
+    { what: 'a 5-minute history', replay: () => replayOf(), read: '~$0.08', written: '~$1.00' },
+    { what: 'no logs', replay: noLogsReplay, read: '~$0.05', written: '~$1.00' },
   ];
 
-  it.each(rows)('states $read in time and $written $times late over $what, for the same tokens', ({ replay, read, written, times }) => {
+  it.each(rows)('states $read in time and $written late over $what, for the same tokens', ({ replay, read, written }) => {
     const { left, right } = columnsOf(replay());
 
     expect({
       left: [/\bwarm\b/.test(left), left.includes('reuses 100k tokens'), left.includes(read)],
-      right: [/\bcold\b/.test(right), right.includes('re-reads 100k tokens'), right.includes(written), right.includes(times)],
-    }).toEqual({ left: [true, true, true], right: [true, true, true, true] });
+      right: [/\bcold\b/.test(right), right.includes('re-reads 100k tokens'), right.includes(written)],
+    }).toEqual({ left: [true, true, true], right: [true, true, true] });
+  });
+
+  // Addendum 1, Behaviour 85: 'The Cold column of the "Warm or cold" panel does not print "(<N>x)"'.
+  it.each(rows)('prints no multiplier over $what', ({ replay }) => {
+    const { left, right } = columnsOf(replay());
+
+    expect(`${left} ${right}`.match(/\b\d[\d.]*x\b/g) ?? []).toEqual([]);
   });
 
   it('draws the Warm icon and then the Cold one', () => {

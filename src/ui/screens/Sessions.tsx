@@ -75,7 +75,7 @@ function Row({ session: s, client, card, now }: RowProps) {
       <td className="num" data-label="Cost">
         <SessionCost session={s} />
       </td>
-      <td data-label="Reopen">{!isWorking && client && <RowReopen id={s.id} name={sessionName(s)} client={client} />}</td>
+      <td data-label="Reopen">{!isWorking && client && <RowReopen id={s.id} name={sessionName(s)} ownName={s.marks?.name} client={client} />}</td>
     </tr>
   );
 }

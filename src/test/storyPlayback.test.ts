@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mountPlayback, type Rig } from './playbackRig';
 
 // Spec e7-concept-walkthrough Behaviour 14 (one press runs the story from where it stands to the end, 39 to
-// 41 seconds from the first moment) and 15 (Play at the end starts again). The Guide's default is
-// playback.test.ts. The clock is faked; the shape here is a paced play of 40 seconds.
+// 41 seconds from the first moment) and 15 (Play at the end starts again). Pausing, holding still and stopping at the
+// end are in playback.test.ts. The clock is faked; the shape here is a play of 40 seconds.
 
-const STORY = { max: 40_000, shape: { length: 40_000, isPaced: true } };
+const STORY = { max: 40_000, shape: { length: 40_000 } };
 
 const mounted: Rig[] = [];
 

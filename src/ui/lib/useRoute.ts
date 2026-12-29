@@ -6,5 +6,8 @@ function subscribe(onChange: () => void): () => void {
   return () => window.removeEventListener('hashchange', onChange);
 }
 
-/** The screen the URL fragment names, current after a link, the address bar, Back or Forward. */
-export const useRoute = (): Route => parseRoute(useSyncExternalStore(subscribe, () => window.location.hash, () => ''));
+/** The URL fragment, current after a link, the address bar, Back or Forward. */
+export const useFragment = (): string => useSyncExternalStore(subscribe, () => window.location.hash, () => '');
+
+/** The screen the URL fragment names. */
+export const useRoute = (): Route => parseRoute(useFragment());

@@ -13,7 +13,8 @@ import { textOf } from './liveFixtures';
 import { firstOpenTag } from './theme';
 
 // Ticket #22: a session detail opened for an id that is not in the history shows "No session with
-// this id." with "Back to Sessions" (a link since ticket #48, ui-revision Behaviour 10), and the server's not-found answer is not tried again;
+// this id." under the title "Session not found" with one link, "All sessions" (spec ui-declutter-and-cache-actions
+// Addendum 1, Behaviour 83), and the server's not-found answer is not tried again;
 // the no-logs message stays for a log folder that was not found; other failures are still retried.
 // The browser fetch is the only fake: for the not-found cases it forwards to the real app. The query
 // client retries without delay and keeps a failed query failed on the screen's server render.
@@ -87,14 +88,21 @@ describe('Session detail for an id not in the history', () => {
     expect(textOf(markup)).toContain('no session with this id.');
   });
 
-  // ui-revision Behaviour 10: Back to Sessions is a link.
-  it('shows the Back to Sessions link', async () => {
+  // Spec ui-declutter-and-cache-actions Addendum 1, Behaviour 83.
+  it('is titled Session not found', async () => {
+    const markup = await detailAfterAnswer(await historyWithOneSession(), UNKNOWN_ID);
+
+    expect([...markup.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => textOf(m[1] ?? '').trim())).toEqual(['session not found']);
+  });
+
+  // Behaviour 83: 'and one link, "All sessions"'.
+  it('shows one link, All sessions', async () => {
     const markup = await detailAfterAnswer(await historyWithOneSession(), UNKNOWN_ID);
 
     const links = [...markup.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)]
       .filter((m) => /\shref="[^"]*"/.test(firstOpenTag(m[0])))
       .map((m) => textOf(m[1] ?? '').trim());
-    expect(links).toEqual(expect.arrayContaining([expect.stringContaining('back to sessions')]));
+    expect(links).toEqual(['all sessions']);
   });
 
   it('does not show No logs were found', async () => {

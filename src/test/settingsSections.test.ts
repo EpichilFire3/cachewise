@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveResponse } from '../server/liveRoutes';
 import type { LiveSettings } from '../server/liveSettings';
 import { elementsNamed, shapeIn, shapeOf } from './controlRig';
-import { settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
 import { removeTempDirs } from './jsonl';
 import { type MinutesField, mountMinutesField } from './minutesFieldRig';
@@ -20,9 +19,7 @@ const fields: MinutesField[] = [];
 
 afterEach(async () => {
   for (const { page } of pages.splice(0)) await page.unmount();
-  fields.splice(0).forEach((field) => field.unmount());
-  // React finishes an unmount on a later tick, with the page still in place.
-  await settle();
+  for (const field of fields.splice(0)) await field.unmount();
   restoreStorage();
   vi.unstubAllGlobals();
   vi.useRealTimers();

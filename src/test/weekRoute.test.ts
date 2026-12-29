@@ -43,7 +43,6 @@ describe('GET /api/week', () => {
       week: {
         from: NOW - 604_800_000,
         to: NOW,
-        sessions: 1,
         returns: 1,
         cold: 1,
         tokens: 100_000,
@@ -63,6 +62,6 @@ describe('GET /api/week', () => {
 
     const body = await getJson<WeekResponse>(loaded.app, '/api/week');
 
-    expect(body).toMatchObject({ logDir, found: false, week: { sessions: 0, returns: 0, cold: 0, tokens: 0, costliest: null } });
+    expect(body).toMatchObject({ logDir, found: false, week: { returns: 0, cold: 0, tokens: 0, costliest: null } });
   });
 });
