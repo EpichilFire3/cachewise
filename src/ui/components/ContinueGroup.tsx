@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { isDropped, isPinned, type Chip, type Client, type ContinueSession } from '../../core/continue';
+import { CHIPS, isDropped, isPinned, type Chip, type Client, type ContinueSession } from '../../core/continue';
 import { Capped } from './Capped';
 import { ContinueCard, type CardFocus } from './ContinueCard';
 import { MarkButton } from './MarkButton';
 
-/** Where the keyboard focus goes once the screen has the fetched marks: a card's button, the Undo of a line just drawn, or the Archived chip. */
-export type Landed = { id: string; focus: CardFocus } | { lineKey: string } | { chip: 'archived' };
+/** Where the keyboard focus goes once the screen has the fetched marks: a card, the Undo of a line just drawn, or a filter chip. */
+export type Landed = { id: string; focus: CardFocus } | { lineKey: string } | { chip: Chip };
 
 interface UndoLineProps {
   id: string;
@@ -52,7 +52,8 @@ interface ContinueGroupProps {
 
 /** The cards of the list: the first `cap` cards then "Show all N", with the undo lines of archived sessions in the places of their cards. */
 export function ContinueGroup({ sessions, cap, client, chipsOn, chipFor, working, archived, landed, setLanded, setArchived }: ContinueGroupProps) {
-  const landedId = landed && 'id' in landed ? landed.id : null;
+  // A neighbour's name waits for the fetched marks to slide it into the cut, so it opens nothing.
+  const landedId = landed && 'id' in landed && landed.focus.on !== 'name' ? landed.id : null;
   const cards = sessions.filter((s) => chipsOn.has(chipFor(s)));
   // A card that lands past the cut opens the group in full, so it is never out of sight.
   const isLandedPastCut = cards.slice(cap).some((s) => s.id === landedId);
@@ -61,7 +62,20 @@ export function ContinueGroup({ sessions, cap, client, chipsOn, chipFor, working
   const restore = (s: ContinueSession) => {
     setArchived(new Set([...archived].filter((id) => id !== s.id)));
     const { droppedAt: _, ...marks } = s.marks ?? {};
-    setLanded(chipsOn.has(chipFor({ ...s, marks })) ? { id: s.id, focus: { button: 'archive', pinned: null } } : { chip: 'archived' });
+    setLanded(chipsOn.has(chipFor({ ...s, marks })) ? { id: s.id, focus: { on: 'archive', pinned: null } } : { chip: 'archived' });
+  };
+
+  /** `s` is leaving the list: the focus goes to the name of the card after it, else the one before it, else the first chip. */
+  const leave = (s: ContinueSession) => {
+    const at = cards.indexOf(s);
+    const next = cards[at + 1] ?? cards[at - 1];
+    setLanded(next ? { id: next.id, focus: { on: 'name', pinned: null } } : { chip: CHIPS[0].id });
+  };
+
+  const move = (s: ContinueSession) => {
+    const pinned = !isPinned(s);
+    if (chipsOn.has(chipFor({ ...s, marks: { ...s.marks, pinned } }))) setLanded({ id: s.id, focus: { on: 'pin', pinned } });
+    else leave(s);
   };
 
   return (
@@ -91,10 +105,12 @@ export function ContinueGroup({ sessions, cap, client, chipsOn, chipFor, working
               isWorking={working.has(s.id)}
               focus={landed && 'id' in landed && landed.id === s.id ? landed.focus : null}
               onFocused={() => setLanded(null)}
-              onMoved={() => setLanded({ id: s.id, focus: { button: 'pin', pinned: !isPinned(s) } })}
+              onMoved={() => move(s)}
               onArchived={() => {
                 setArchived(new Set([...archived, s.id]));
-                setLanded({ lineKey: s.id });
+                // With the Archived chip on the card stays, and Undo takes the focus its button had.
+                if (chipsOn.has('archived')) setLanded({ lineKey: s.id });
+                else leave(s);
               }}
               onRestored={() => restore(s)}
             />,

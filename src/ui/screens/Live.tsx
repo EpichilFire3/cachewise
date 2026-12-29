@@ -55,14 +55,7 @@ export function Live() {
       {/* One keyed list, so a card that moves into or out of the group is the same element and keeps its open fold. */}
       {[
         ...above.map((card) => <LiveCard key={card.sessionId} card={card} />),
-        ...(group.length > 0
-          ? [
-              <h2 key="just-cold">Just went cold</h2>,
-              <p key="just-cold-note" className="group-note">
-                The cache window of these sessions has ended. <a href={routeFragment({ name: 'continue' })}>Continue</a> has the command that reopens each one.
-              </p>,
-            ]
-          : []),
+        ...(group.length > 0 ? [<h2 key="just-cold">Just went cold</h2>] : []),
         ...group.map((card) => <LiveCard key={card.sessionId} card={card} />),
       ]}
       <section className="panel">
