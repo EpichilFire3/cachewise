@@ -104,16 +104,16 @@ describe('the rail on the walkthrough', () => {
     expect(screenLinks(at('#/concept')).slice(0, 7)).toEqual(['#/', '#/guide', '#/live', '#/continue', '#/replay', '#/concept', '#/settings']);
   });
 
-  // Behaviour 24: "the concept's rail label is "Concept"".
-  it('links to the walkthrough as Concept on another screen', () => {
+  // The owner's ruling of 2026-12-29 over Behaviour 24: the concept's rail label is "Reimagined agents".
+  it('links to the walkthrough as Reimagined agents on another screen', () => {
     const found = [...shell({ name: 'replay' }).matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].filter((m) => attrOf(m[0], 'href') === '#/concept').map((m) => textIn(m[1] ?? ''));
 
-    expect(found).toEqual(['Concept']);
+    expect(found).toEqual(['Reimagined agents']);
   });
 
   const addresses: { fragment: string }[] = [{ fragment: '#/concept' }, { fragment: '#/concept/hibernate' }];
 
-  it.each(addresses)('marks only Concept as current from $fragment', ({ fragment }) => {
+  it.each(addresses)('marks only Reimagined agents as current from $fragment', ({ fragment }) => {
     const current = links(at(fragment)).filter((tag) => attrOf(tag, 'aria-current') !== undefined);
 
     expect(current.map((tag) => attrOf(tag, 'href'))).toEqual(['#/concept']);

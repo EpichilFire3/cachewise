@@ -24,7 +24,7 @@ const LINKS = [
   { name: 'live', label: 'Live', icon: 'radio' },
   { name: 'continue', label: 'Continue', icon: 'rotate-ccw' },
   { name: 'replay', label: 'What-if', icon: 'split' },
-  { name: 'concept', label: 'Concept', icon: 'lightbulb' },
+  { name: 'concept', label: 'Reimagined agents', icon: 'lightbulb' },
   { name: 'settings', label: 'Settings', icon: 'settings' },
 ] as const;
 const RAIL_LIVE_LIMIT = 8;

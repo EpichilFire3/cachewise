@@ -31,7 +31,7 @@ const SCREENS: [name: 'live' | 'continue' | 'replay' | 'concept' | 'settings', i
   ['live', 'radio', 'Live', 'Running sessions and their countdowns.'],
   ['continue', 'rotate-ccw', 'Continue', 'Past sessions, ready to reopen.'],
   ['replay', 'split', 'What-if', 'Cheaper cache settings for your own history.'],
-  ['concept', 'lightbulb', 'Concept', 'What an agent managing its cache could look like.'],
+  ['concept', 'lightbulb', 'Reimagined agents', 'What an agent managing its cache could look like.'],
   ['settings', 'settings', 'Settings', 'Warnings, connections and prices.'],
 ];
 

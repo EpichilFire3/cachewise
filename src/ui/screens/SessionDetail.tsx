@@ -108,11 +108,12 @@ function HeaderReopen({ session }: { session: SessionView }) {
   return <Reopen id={session.id} name={sessionName(session)} ownName={ownName} projectPath={session.projectPath} client={client} />;
 }
 
-function Overview({ session, marks }: { session: SessionView; marks: StripMark[] }) {
+function Overview({ session, marks, ownName }: { session: SessionView; marks: StripMark[]; ownName: string | undefined }) {
   const isExact = useDisplayMode() === 'accessible';
   const total = costTotal(session.cost, session.inputs);
   const { cost } = priced(total);
   const models = [...new Set(marks.map((m) => m.request.model))];
+  const fork = session.forkedFrom;
   return (
     <section className="panel">
       <Values
@@ -122,6 +123,8 @@ function Overview({ session, marks }: { session: SessionView; marks: StripMark[]
           ['Tokens', <CountCell n={total.tokens} />],
           ['Cost', cost ? <Dollars cost={cost} /> : <span className="warn">no price</span>],
           ['Model', models.join(', ') || '-'],
+          ...(ownName !== undefined && session.title !== null && session.title !== ownName ? [['Original title', session.title] satisfies [string, ReactNode]] : []),
+          ...(fork ? [['Forked from', fork.session ? <a href={routeFragment({ name: 'session', id: fork.id })}>{sessionName(fork.session)}</a> : 'a session no longer in the log folder'] satisfies [string, ReactNode]] : []),
         ]}
       />
       {unpricedTokens(total, isExact) && <p>{(isExact ? exactTokens : formatTokens)(total.tokens - total.pricedTokens)} have no price and are not in the cost.</p>}
@@ -160,7 +163,9 @@ export function SessionDetail({ id }: { id: string }) {
   }, [target]);
 
   const missing = isNotFound(error);
-  const title = data ? `${sessionName(data)} - cachewise` : missing && listing.data?.found ? 'Session not found - cachewise' : routeTitle({ name: 'session', id });
+  // The person's own name for the session, which the list carries and the session's own payload does not.
+  const ownName = listing.data?.sessions.find((s) => s.id === id)?.marks?.name;
+  const title = data ? `${ownName ?? sessionName(data)} - cachewise` : missing && listing.data?.found ? 'Session not found - cachewise' : routeTitle({ name: 'session', id });
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -195,7 +200,7 @@ export function SessionDetail({ id }: { id: string }) {
 
   const byCost = [...data.subagents].sort((a, b) => b.cost.point - a.cost.point);
   const marks = stripMarks(data);
-  const name = sessionName(data);
+  const name = ownName ?? sessionName(data);
 
   return (
     <section>
@@ -204,7 +209,7 @@ export function SessionDetail({ id }: { id: string }) {
       </nav>
       <h1>{name}</h1>
       <CostsNote />
-      <Overview session={data} marks={marks} />
+      <Overview session={data} marks={marks} ownName={ownName} />
       {marks.length > 0 && (
         <section className="panel">
           <Lead marks={marks} />

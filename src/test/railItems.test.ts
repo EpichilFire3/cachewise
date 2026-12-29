@@ -34,7 +34,7 @@ const itemsIn = (markup: string): Placed[] => elementsNamed(frameOf(markup), ['a
 
 describe('the items of the rail', () => {
   it('names the seven items in order', () => {
-    expect(itemsIn(shell({ name: 'live' })).map(({ whole }) => textIn(whole))).toEqual(['Home', 'Guide', 'Live', 'Continue', 'What-if', 'Concept', 'Settings']);
+    expect(itemsIn(shell({ name: 'live' })).map(({ whole }) => textIn(whole))).toEqual(['Home', 'Guide', 'Live', 'Continue', 'What-if', 'Reimagined agents', 'Settings']);
   });
 
   it('draws a different icon on each of the seven items', () => {

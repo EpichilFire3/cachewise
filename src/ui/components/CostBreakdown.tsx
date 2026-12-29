@@ -15,7 +15,7 @@ interface CostBreakdownProps {
 /** How many helper runs show before "Show all". */
 const HELPERS_SHOWN = 3;
 
-/** A card's cost arithmetic, one case per row, and its helper runs; absent when there is neither. Accessible opens it. */
+/** A card's cost arithmetic, one case per row (a model switch priced as the extra over a reply now), and its helper runs; absent when there is neither. Accessible opens it. */
 export function CostBreakdown({ card, state, now }: CostBreakdownProps) {
   const isExact = useDisplayMode() === 'accessible';
   const { wake, statusLine } = card;
@@ -28,7 +28,7 @@ export function CostBreakdown({ card, state, now }: CostBreakdownProps) {
           ...(state === 'waiting'
             ? [
                 { when: `Reply after ${formatHourMinute(card.expiresAt)}`, cost: wake?.cold ?? null },
-                { when: 'Switch model now', cost: wake?.cold ?? null },
+                { when: 'Switch model now', cost: wake?.penalty ?? null, isExtra: true },
               ]
             : []),
         ];
@@ -63,6 +63,7 @@ export function CostBreakdown({ card, state, now }: CostBreakdownProps) {
                     </td>
                     <td className="num" data-label="Cost">
                       <CostCell tokens={tokens} cost={row.cost} />
+                      {'isExtra' in row && row.cost && ' extra'}
                     </td>
                   </tr>
                 ))}

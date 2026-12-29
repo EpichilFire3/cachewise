@@ -71,7 +71,7 @@ The notify hook is the part that works while you are away. When a session's turn
 
 ## Where this is going
 
-The idea behind cachewise is that an agent could manage its own cache: save it while you are away, keep it warm until you are back and free what it no longer needs. The Concept screen plays six scenes of that as a simulation: nothing in it is measured or running, and nothing is saved or restored. Open it from the rail or at `#/concept`, with Back and Next to step through the scenes still by still.
+The idea behind cachewise is that an agent could manage its own cache: save it while you are away, keep it warm until you are back and free what it no longer needs. The Reimagined agents screen plays six scenes of that as a simulation: nothing in it is measured or running, and nothing is saved or restored. Open it from the rail or at `#/concept`, with Back and Next to step through the scenes still by still.
 
 ## What it reads and writes
 

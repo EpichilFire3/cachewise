@@ -102,7 +102,7 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Keep warm.** In the concept only: send small requests (pings) while the person is away so the cache does not run out. What-if prices what pings would have cost; cachewise sends none.
 
-**Concept.** The screen that plays six scenes of a mock agent window, as if cache management were built into the agent. Nothing in it is measured or running.
+**Concept.** The screen, labelled "Reimagined agents" in the rail, that plays six scenes of a mock agent window, as if cache management were built into the agent. Nothing in it is measured or running.
 
 **Scene.** One of the concept's six flows, with its own title and address. A **step** is one captioned moment of a scene.
 
