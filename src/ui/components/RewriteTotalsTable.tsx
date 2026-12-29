@@ -5,39 +5,39 @@ import { COMPACTION_NOTE } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { CostCell, Count, Statement, TokenCell } from './Figure';
 
-/** The rewrites of every loaded session, per rewrite cause, over the period the loaded logs cover (Behaviours 15 to 17, Failures 19 and 20). */
+/** The re-reads of every loaded session, per cause, over the period the loaded logs cover (Behaviours 15 to 17, Failures 19 and 20). */
 export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
   const { causes, period, unpriced, compactionCalls } = totals;
   const isExact = useDisplayMode() === 'accessible';
   const callsTotal: CostTotal = { cost: compactionCalls.cost, tokens: compactionCalls.tokens, pricedTokens: compactionCalls.pricedTokens };
   return (
     <section className="panel">
-      <h2>Rewrites by cause</h2>
+      <h2>Why the cache was re-read</h2>
       {period && (
         <p>
           From {formatDayTime(period.from)} to {formatDayTime(period.to)}. Claude Code deletes old transcripts, so this period can be shorter than you expect.
         </p>
       )}
       {causes.every((c) => c.count === 0) ? (
-        <p>No rewrites in these logs.</p>
+        <p>No re-reads in these logs.</p>
       ) : (
         <>
           <div className="scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Rewrite cause</th>
-                  <th className="num">Rewrites</th>
-                  <th className="num">Rewritten tokens</th>
-                  <th className="num">Extra cost</th>
+                  <th>Cause</th>
+                  <th className="num">Times</th>
+                  <th className="num">Tokens</th>
+                  <th className="num">Cost</th>
+                  <th>What to do</th>
                 </tr>
               </thead>
               <tbody>
                 {causes.map((c) => (
                   <tr key={c.cause}>
-                    <td data-label="Rewrite cause">
+                    <td data-label="Cause">
                       {causeName(c.cause)}
-                      {c.count > 0 && <small className="block">{causeAdvice(c.cause)}</small>}
                       {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
                       {c.cause === 'expiry' && (
                         <>
@@ -46,19 +46,20 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
                         </>
                       )}
                     </td>
-                    <td className="num" data-label="Rewrites">{c.count}</td>
-                    <td className="num" data-label="Rewritten tokens">
+                    <td className="num" data-label="Times">{c.count}</td>
+                    <td className="num" data-label="Tokens">
                       <TokenCell n={c.tokens} />
                     </td>
-                    <td className="num" data-label="Extra cost">
+                    <td className="num" data-label="Cost">
                       <CostCell tokens={c.tokens} cost={priced({ cost: c.extra, tokens: c.tokens, pricedTokens: c.pricedTokens }).cost} />
                     </td>
+                    <td data-label="What to do">{c.count > 0 ? causeAdvice(c.cause) : '-'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {unpriced > 0 && <p className="warn">{unpriced} rewrites have no price and add nothing to the extra cost</p>}
+          {unpriced > 0 && <p className="warn">{unpriced} re-reads have no price and add nothing to the cost</p>}
         </>
       )}
       {compactionCalls.count > 0 && (

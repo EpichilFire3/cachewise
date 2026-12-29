@@ -177,9 +177,18 @@ function railMarkup(loaded: Loaded): string {
   return renderSeeded([[['live'], liveResponse(liveCards(loaded))]], createElement(Shell, { route: { name: 'replay' } }), NOW);
 }
 
-const screens: { screen: string; markup: (loaded: Loaded) => Promise<string>; names: string[] }[] = [
+interface NamedScreen {
+  screen: string;
+  markup: (loaded: Loaded) => Promise<string>;
+  names: string[];
+  /** The resume command the screen's Reopen holds, the one place for the id (spec L1 Behaviour 42). */
+  command?: string;
+}
+
+// A session's page has Reopen in its header (spec ui-declutter-and-cache-actions Behaviour 51).
+const screens: NamedScreen[] = [
   { screen: 'Sessions', markup: (loaded) => sessionsMarkup(loaded, NOW), names: ['work/app', 'oss/app', 'jsonrag'] },
-  { screen: 'the session page', markup: (loaded) => detailMarkup(loaded, 'sess-oss', NOW), names: ['oss/app'] },
+  { screen: 'the session page', markup: (loaded) => detailMarkup(loaded, 'sess-oss', NOW), names: ['oss/app'], command: 'claude --resume sess-oss' },
   { screen: 'the Live cards', markup: (loaded) => Promise.resolve(cardsMarkup(loaded)), names: ['work/app', 'oss/app', 'jsonrag'] },
   { screen: 'the rail', markup: (loaded) => Promise.resolve(railMarkup(loaded)), names: ['work/app', 'oss/app', 'jsonrag'] },
 ];
@@ -206,15 +215,18 @@ describe('project names on the screens', () => {
     expect(FOLDERS.filter((folder) => drawn.includes(folder))).toEqual([]);
   });
 
-  // Behaviour 12: the id stays in the session's URL. Behaviour 38 and 42 (ticket #98) put Reopen on a Live card, and under
-  // Terminal its code block holds the resume command, which names the session by its id; the id is nowhere else on the card.
-  it.each(screens)('shows no session id in the text or hovers of $screen', async ({ screen, markup }) => {
+  // Behaviour 12: the id stays in the session's URL, and in the resume command where the screen has Reopen. Tags are taken
+  // out with no space left, so a command drawn in several elements reads whole. Behaviour 38 and 42 (ticket #98) put Reopen
+  // on a Live card, and under Terminal its code block holds the resume command, which names the session by its id; the id is
+  // nowhere else on the card.
+  it.each(screens)('shows no session id in the text or hovers of $screen, but for its resume command', async ({ screen, markup, command }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
 
     const whole = await markup(loaded);
     const drawn = screen === 'the Live cards' ? withoutResumeCommands(whole) : whole;
 
-    const seen = `${textOf(drawn)} ${hovers(drawn).join(' ')}`;
+    const text = drawn.replace(/<[^>]*>/g, '');
+    const seen = [...(command === undefined ? [text] : text.split(command)), ...hovers(drawn)].join(' ').toLowerCase();
     expect(IDS.filter((id) => seen.includes(id))).toEqual([]);
   });
 

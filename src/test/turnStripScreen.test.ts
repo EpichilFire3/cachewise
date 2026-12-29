@@ -13,13 +13,14 @@ import { assistant, detailPath, getJson, HOUR, humanPrompt, jsonl, loadFixture, 
 import { MIN, req, session, times, workingSession } from './replayFixtures';
 import { PRICED, requestLine } from './rewriteTotalsFixtures';
 import { detailMarkup, renderSeeded } from './screens';
+import { unlabelled } from './sessionPageRig';
 import { said } from './statementText';
 import { attrOf, bothSheets, declared, elementOf, rulesCovering, unconditional } from './theme';
 import { customTitle } from './titles';
 import { openingRow } from './turnStripRig';
 
-// Spec e4-replay-and-session-pages Behaviour 25, 27 to 30, 34 and 35 and Failure 44, on the strip's markup and on
-// the session page, in both display modes. A mark is an element with data-tip, what ChartTips spreads onto each
+// Spec e4-replay-and-session-pages Behaviour 27 to 30, 34 and 35 and Failure 44, and spec ui-declutter-and-cache-actions
+// Behaviour 51 and 52, on the strip's markup and on the session page, in both display modes. A mark is an element with data-tip, what ChartTips spreads onto each
 // mark (ledger Ruling S1). Pages are mounted on the fake page of displayModeRig.ts. That page has no
 // scrollIntoView and no animation frame, which a browser has, so both are added here (Ruling S2).
 
@@ -105,9 +106,18 @@ describe('the drawn strip', () => {
     expect(said(stripMarkup(openingRow(25 * MIN)))).toMatch(/\b25[ -]?min/);
   });
 
-  // Round 3 item 6: the first mark is cold and the session sentence does not count it.
+  // Round 3 item 6: the first mark is cold and the lead's Re-reads does not count it.
   it('says in its caption that the first request starts cold', () => {
     expect(said(stripMarkup(threeMarks()))).toMatch(/\bfirst request\b[^.]*\bcold\b/);
+  });
+
+  // Spec ui-declutter-and-cache-actions Behaviour 51: "the turn strip with a caption of at most 25 words". The bundle gives
+  // no hook for the caption, so every paragraph and figcaption of the strip is held to the bound.
+  it('has a caption of at most 25 words', () => {
+    const captions = [...stripMarkup(threeMarks()).matchAll(/<(p|figcaption)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => said(m[2] ?? ''));
+
+    const words = captions.map((text) => text.split(/\s+/).filter((word) => word !== '').length);
+    expect({ drawn: captions.length > 0, over: words.filter((count) => count > 25) }).toEqual({ drawn: true, over: [] });
   });
 
   // Behaviour 35, as far as markup and stylesheet show it: no scrolling wrapper, no least width, no wide drawing.
@@ -250,21 +260,26 @@ describe('the session page', () => {
 
   // 38,355 tokens at a 5-minute write price of 2.5 less a read price of 0.1 per million: 0.092. The shipped price is not
   // confirmed, and Regular prints no range (spec ui-declutter-and-cache-actions Behaviour 3).
-  it('says when the session went cold, what it re-read and what it cost', async () => {
-    expect(said(await markupOf(coldOnce()))).toContain('this session went cold once, after a 7 min break, and re-read 38k tokens from scratch (~$0.09 more).');
+  it('says in its lead how often the session re-read, after which break, how much and at what cost', async () => {
+    expect(unlabelled(await markupOf(coldOnce()), { 're-reads': '1', 'costliest break': '7 min', 'tokens re-read': '38k', 'extra cost': '~$0.09' })).toEqual([]);
   });
 
-  it('opens under its title with the sentence, then the strip, then its tables', async () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 51 gives the order: the breadcrumb "All sessions / <name>", the header,
+  // the lead, the turn strip; the Requests table (Behaviour 52) follows.
+  it('opens with the breadcrumb, then the lead, then the strip, then its tables', async () => {
     const markup = await markupOf(coldOnce());
 
-    const places = [/<h[1-6]\b[^>]*>(?:(?!<\/h[1-6]>)[\s\S])*Cold study qx/, /This session went cold/, /\sdata-tip="/, /<table\b/].map((marker) => markup.search(marker));
+    const crumb = markup.search(/All sessions/);
+    const after = [/Cold study qx/, /Costliest break/, /\sdata-tip="/, /<table\b/].map((marker) => {
+      const at = markup.slice(Math.max(crumb, 0)).search(marker);
+      return at < 0 ? at : at + crumb;
+    });
+    const places = [crumb, ...after];
     expect({ found: places.every((place) => place >= 0), ordered: [...places].sort((a, b) => a - b) }).toEqual({ found: true, ordered: places });
   });
 
-  it('draws no strip and no sentence for a session with no request', async () => {
-    const markup = await markupOf(pageFiles('Notes only', humanPrompt(T0)));
-
-    expect({ marks: markCount(markup), sentence: /this session (?:never )?went cold/.test(said(markup)) }).toEqual({ marks: 0, sentence: false });
+  it('draws no strip for a session with no request', async () => {
+    expect(markCount(await markupOf(pageFiles('Notes only', humanPrompt(T0))))).toBe(0);
   });
 });
 
@@ -342,8 +357,9 @@ describe('a pressed mark', () => {
     { how: 'Space', press: byKey(' ') },
   ];
 
-  // 210 requests 10 minutes apart are more than 8 rows, so the strip is opened first; request 204 is the 205th.
-  it.each(presses)('opens the Requests list past the 200th and focuses the row on $how', async ({ press }) => {
+  // 210 requests 10 minutes apart are more than 8 rows, so the strip is opened first; request 204 is the 205th, past the
+  // first page of 25 rows (spec ui-declutter-and-cache-actions Behaviour 52).
+  it.each(presses)('turns the Requests table to the page of the 205th request and focuses its row on $how', async ({ press }) => {
     const seen = await onPage(working(210), 'regular', async (page) => {
       await page.pressSaying('show all');
       const before = tableText(page.root).includes(squash(totalOf(204)));

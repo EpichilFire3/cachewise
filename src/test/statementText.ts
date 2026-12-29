@@ -72,9 +72,8 @@ export function costOfRow(table: Table, label: string): CostCells {
   return found;
 }
 
-/** The Sessions list's and the requests table's cost heading, not the "Extra cost" one; "at API prices" is in no heading (spec ui-declutter Behaviour 8). */
+/** The Sessions list's and the requests table's cost heading, not an "Extra cost" one; "at API prices" is in no heading (spec ui-declutter Behaviour 8). */
 export const COST_HEADING = /(?<!extra )\bcost\b/;
-export const EXTRA_HEADING = /\bextra cost\b/;
 
 /**
  * Whether a panel's text says "at API prices" as e2-tokens-first Behaviour 7 asks: how often, and whether it says it before its

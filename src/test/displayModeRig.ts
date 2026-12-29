@@ -171,7 +171,7 @@ function textOfIds(elements: FakeElement[], ids: string): string {
 }
 
 /** The names a control is given: its text, aria-label, aria-labelledby, a label around it and a label for its id. */
-function namesOf(control: FakeElement, elements: FakeElement[]): string[] {
+export function namesOf(control: FakeElement, elements: FakeElement[]): string[] {
   const id = control.getAttribute('id');
   const around: string[] = [];
   for (let node = control.parentNode; node !== null; node = node.parentNode) {

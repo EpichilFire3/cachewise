@@ -17,8 +17,8 @@ import { buttonsIn, compoundCovers, declared, elementOf, firstOpenTag, lastCompo
 import { buttonInCell, detailMarkup, liveCard, nameLinkAt, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
-// accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). Back to Sessions is a link
-// (ui-revision Behaviour 10); the session names in the Sessions table, links since ticket #94, and its
+// accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). The breadcrumb's All sessions is a link
+// (ui-declutter-and-cache-actions Behaviour 51); the session names in the Sessions table, links since ticket #94, and its
 // sorting column headers, buttons, take no fill (Ruling 6, observed on each as drawn). Cards, tables, charts and empty
 // states have a 1px border in the line colour, and nothing has a shadow (Ruling 7). Charts take their
 // colours from the stylesheet, so their markup carries no colour literal. Elements are found in the
@@ -102,12 +102,13 @@ describe('focus', () => {
 });
 
 describe('buttons', () => {
-  // ui-revision Behaviour 10: Back to Sessions is a link, so no button on the session detail reads it.
-  it('draws Back to Sessions as a link, not a button', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 51: a session's page shows a breadcrumb "All sessions / <name>", whose
+  // first part opens the All sessions tab, so it is a link and no button reads it.
+  it("draws the breadcrumb's All sessions as a link, not a button", () => {
     const markup = detailMarkup();
-    const buttons = buttonsIn(markup).filter((b) => textOf(b.inner).includes('back to sessions'));
+    const buttons = buttonsIn(markup).filter((b) => textOf(b.inner).includes('all sessions'));
     const links = [...markup.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].filter(
-      (m) => textOf(m[1] ?? '').includes('back to sessions') && elementOf(firstOpenTag(m[0])).attrs.includes('href'),
+      (m) => textOf(m[1] ?? '').includes('all sessions') && elementOf(firstOpenTag(m[0])).attrs.includes('href'),
     );
 
     expect({ buttons: buttons.length, links: links.length > 0 }).toEqual({ buttons: 0, links: true });

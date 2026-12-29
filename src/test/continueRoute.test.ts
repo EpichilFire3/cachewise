@@ -9,10 +9,10 @@ import { liveResponse } from './shellFixtures';
 import { attrOf, elementAt } from './theme';
 import { sessionsResponse } from './themeScreens';
 
-// Ticket #75, spec e5-continue-screen Behaviour 1 ("Continue opens `#/continue`") and 2 (the table links back to
-// Continue), and spec L1 Behaviour 45 (All sessions is a tab of the Continue screen). The rail's own link
-// to Continue is on every screen, so the link back is looked for in the main column, <main>. The rail's order,
-// its current link and the tab titles are in shellMarkup.test.ts and routeCodec.test.ts.
+// Ticket #75, spec e5-continue-screen Behaviour 1 ("Continue opens `#/continue`"), and spec L1 Behaviour 45 (All
+// sessions is a tab of the Continue screen) and 49 (its subtitle). The rail is on every screen, so what the
+// screen shows is read in the main column, <main>. The rail's order, its current link and the tab titles are in
+// shellMarkup.test.ts and routeCodec.test.ts.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -61,9 +61,8 @@ describe('the All sessions route', () => {
     });
   });
 
-  it('links back to Continue from the main column', () => {
-    const links = [...mainOf({ name: 'sessions' }).matchAll(/<a\b[^>]*>/g)].map((m) => attrOf(m[0], 'href'));
-
-    expect(links).toContain('#/continue');
+  // Spec ui-declutter-and-cache-actions Behaviour 49: the tab "shows the subtitle "All past sessions."".
+  it('shows the subtitle All past sessions. in the main column', () => {
+    expect(textOf(mainOf({ name: 'sessions' }))).toContain('all past sessions.');
   });
 });

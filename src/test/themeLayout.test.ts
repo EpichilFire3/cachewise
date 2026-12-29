@@ -5,13 +5,14 @@ import { chainAt, inheritedAt } from './controlRig';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW as SHELL_NOW } from './shellFixtures';
-import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
+import { attrOf, declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
 import { detailMarkup, nameLinkAt, sessionsMarkup } from './themeScreens';
 
 // Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
 // link that is not in the rail takes the accent colour, the not-found page's "Go to Home" link among
 // them; a session name is left-aligned, and since ticket #94 it is a link. Ticket #48 (ui-revision
-// Behaviour 7 and 10) supersedes the rest: a figure cell does not wrap, and Back to Sessions is a link.
+// Behaviour 7) supersedes the rest: a figure cell does not wrap. The way back is the breadcrumb's All sessions, a link
+// (spec ui-declutter-and-cache-actions Behaviour 51).
 // The theme's stylesheet is read as text and matched against the markup the screens render.
 
 afterEach(() => {
@@ -98,11 +99,12 @@ describe('figure cells', () => {
   });
 });
 
-describe('back link', () => {
-  // ui-revision Behaviour 10: Back to Sessions is a link.
-  it('draws Back to Sessions as a link with an href', () => {
-    const el = linkWith(detailMarkup(), 'back to sessions');
+describe('breadcrumb', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 51: "when the breadcrumb's first part is pressed, then the All sessions
+  // tab is shown"; the tab's address is #/sessions.
+  it('links its All sessions to the address of the All sessions tab', () => {
+    const links = [...detailMarkup().matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].filter((m) => textOf(m[1] ?? '').includes('all sessions'));
 
-    expect({ link: el.tag === 'a', href: el.attrs.includes('href') }).toEqual({ link: true, href: true });
+    expect([...new Set(links.map((m) => attrOf(firstOpenTag(m[0]), 'href')))]).toEqual(['#/sessions']);
   });
 });
