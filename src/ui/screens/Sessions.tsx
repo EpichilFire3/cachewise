@@ -25,7 +25,7 @@ const ROW_LIMIT = 50;
 
 type SortKey = 'name' | 'project' | 'lastTs' | 'requestCount' | 'cost' | 'tokens';
 
-/** A column with no key is not sortable. */
+/** A column with no key is not sortable. The narrow layout in styles.css finds the cells by their place here. */
 const COLUMNS: { key?: SortKey; label: string; numeric?: boolean }[] = [
   { key: 'name', label: 'Session' },
   { key: 'project', label: 'Project' },
@@ -36,6 +36,9 @@ const COLUMNS: { key?: SortKey; label: string; numeric?: boolean }[] = [
   { key: 'cost', label: 'Cost', numeric: true },
   { label: 'Reopen' },
 ];
+
+/** The order each column takes from "Sort by": names A to Z, the newest and the largest first (Behaviour 92). */
+const isDescFirst = (key: SortKey): boolean => key !== 'name' && key !== 'project';
 
 /** A running session's live card is newer than the list: the cell shows this time and the column sorts by it. */
 const lastTsOf = (s: SessionSummary, card: LiveCard | undefined): number | undefined => card?.lastTs ?? s.lastTs;
@@ -68,7 +71,7 @@ function Row({ session: s, client, card, now }: RowProps) {
       <td data-label="Project">{s.project}</td>
       <td data-label="State">{expiresAt === null ? '-' : <StateChip state={isWorking ? 'working' : isWarmAt({ expiresAt }, now) ? 'waiting' : 'cold'} />}</td>
       <td className="num" data-label="Last active">{lastTs === undefined ? 'no requests' : formatDayTime(lastTs)}</td>
-      <td className="num" data-label="Requests">{s.requestCount}</td>
+      <td className="num" data-label="Requests" data-unit={s.requestCount === 1 ? 'request' : 'requests'}>{s.requestCount}</td>
       <td className="num" data-label="Tokens">
         <TokenCell n={tokenTotal(s.inputs.tokens)} />
       </td>
@@ -109,7 +112,8 @@ export function Sessions() {
     if (x === y) return 0;
     if (x === null) return 1;
     if (y === null) return -1;
-    return (x < y ? -1 : 1) * (sort.desc ? -1 : 1);
+    const order = typeof x === 'string' && typeof y === 'string' ? x.localeCompare(y) : x < y ? -1 : 1;
+    return order * (sort.desc ? -1 : 1);
   });
 
   return (
@@ -118,10 +122,16 @@ export function Sessions() {
       <section className="panel">
         <p>All past sessions.</p>
         {!client && continued.error && <p role="alert">Could not load sessions: {continued.error.message}</p>}
+        <label className="sort-by">
+          Sort by
+          <select value={sort.key} onChange={(e) => setSort({ key: e.target.value as SortKey, desc: isDescFirst(e.target.value as SortKey) })}>
+            {COLUMNS.map(({ key, label }) => key && <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
         <Capped items={rows} cap={ROW_LIMIT}>
           {(shown) => (
             <div className="scroll">
-              <table className="sortable">
+              <table className="sessions">
                 <thead>
                   <tr>
                     {COLUMNS.map(({ key, label, numeric }) => (
@@ -150,7 +160,11 @@ export function Sessions() {
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colSpan={5}>Total</td>
+                    <td>Total</td>
+                    <td />
+                    <td />
+                    <td />
+                    <td />
                     <td className="num" data-label="Tokens">
                       <TokenCell n={tokenTotal(data.totals.inputs.tokens)} />
                     </td>

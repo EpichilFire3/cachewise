@@ -425,7 +425,7 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   .flow-arrow { display: grid; justify-items: center; }
   .flow-arrow::after { inline-size: var(--gap); margin-block: var(--space); rotate: 90deg; }
 }
-/* At 40rem and below every table is one block of labelled values per row; a sortable table keeps its headers, as a row of controls. */
+/* At 40rem and below every table is one block of labelled values per row. */
 @media (max-width: 40rem) {
   .setting { grid-template-columns: minmax(0, 1fr) auto; }
   .setting > small { grid-column: 1 / -1; }
@@ -435,9 +435,35 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
   td, td.num { border-bottom: 0; padding-block: var(--space-1); text-align: start; white-space: normal; overflow-wrap: anywhere; }
   td[data-label]::before { content: attr(data-label); display: block; font-weight: 600; }
-  table.sortable thead, .sortable thead tr { display: flex; flex-wrap: wrap; }
-  .sortable thead tr { padding: 0; }
-  .sortable th, .sortable th.num { border-bottom: 0; }
-  .sortable th:not([aria-sort]) { display: none; }
   .requests-scroll { max-block-size: none; }
+}
+/* All sessions. Its headers look alike, sortable or not; "Sort by" stands in for them where they are not drawn. */
+.sessions th button.quiet { color: inherit; font-size: inherit; }
+.sort-by { display: none; }
+@media (min-width: 40.01rem) and (max-width: 59.99rem) {
+  .sessions tr > :nth-child(2), .sessions tr > :nth-child(5) { display: none; }
+}
+/* At 40rem and below a session is three lines: name, state and Reopen; project and last activity; requests, tokens and cost. No label words. */
+@media (max-width: 40rem) {
+  .sort-by { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-small); }
+  .sessions tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1); padding-inline: var(--space); }
+  .sessions td, .sessions td.num { padding: 0; }
+  .sessions td:empty { display: none; }
+  .sessions td[data-label]::before { content: none; }
+  .sessions tbody tr::before, .sessions tbody tr::after { content: ''; flex-basis: 100%; }
+  .sessions tbody td:nth-child(1) { order: 1; flex: 1 1 0; min-inline-size: 0; }
+  .sessions tbody td:nth-child(1) a { display: inline-block; max-inline-size: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: bottom; }
+  .sessions tbody td:nth-child(3) { order: 2; }
+  .sessions tbody td:nth-child(8) { order: 3; margin-inline-start: auto; }
+  .sessions tbody tr::before { order: 4; }
+  .sessions tbody td:nth-child(2) { order: 5; }
+  .sessions tbody td:nth-child(4) { order: 6; }
+  .sessions tbody tr::after { order: 7; }
+  .sessions tbody td:nth-child(n + 5):nth-child(-n + 7) { order: 8; }
+  .sessions tbody td:nth-child(4)::before, .sessions tbody td:nth-child(6)::before, .sessions td:nth-child(7)::before { content: '- '; display: inline; font-weight: 400; }
+  .sessions tbody td:nth-child(5)::after { content: ' ' attr(data-unit); }
+  .sessions td:nth-child(6)::after { content: ' tokens'; }
+  .sessions tfoot tr { background: var(--head); }
+  .sessions tfoot td { background: none; border: 0; }
+  .sessions tfoot td:first-child { flex-basis: 100%; }
 }

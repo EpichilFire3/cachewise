@@ -46,7 +46,7 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Rewrite cause.** Why a rewrite happened: compaction, expiry, model switch, early prefix change, or unknown (each with a plain name, below). It is recorded when Claude Code's log names it, and worked out otherwise. Not the cause of a wakeup.
 
-**Plain cause name.** What a rewrite cause is called wherever a person reads it: Conversation compacted (compaction), Cache timed out (expiry), Model changed (model switch), Start of the prompt changed (early prefix change), Cause not found (unknown). The glossary's term stays in stored data and in the copied Markdown table.
+**Plain cause name.** What a rewrite cause is called wherever a person reads it: Conversation summarised (compaction), Cache timed out (expiry), Model changed (model switch), Start of the prompt changed (early prefix change), Cause not found (unknown). The glossary's term stays in stored data and in the copied Markdown table.
 
 **Turn strip.** The row of marks at the top of a session's page, one for each request of its own conversation in log order, warm, cold or uncached, with the gaps between them to scale from 1 to 10 minutes.
 
