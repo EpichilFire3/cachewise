@@ -23,7 +23,7 @@ interface CodeBlockProps {
   windows?: { file: string; text: string };
   /**
    * The copy button stands beside the block, in words, with the name a screen reader gives it. The header then holds the file alone,
-   * which is a folder: one line, cut from its left end, and the block keeps no room for a note.
+   * which is a folder: one line, cut from its left end. The block keeps no room for a note, so a refused clipboard is said on the button.
    */
   button?: { words: string; name: string };
   /** The copy button is the screen's or card's primary control. */
@@ -38,6 +38,7 @@ export function CodeBlock({ label, file, text, windows, button, isPrimary = fals
   const id = useId();
   const shown = windows && tab === 'windows' ? windows : { file, text };
   const isCopied = copy.kind === 'copied' && copy.isFresh;
+  const isRefused = copy.kind === 'refused';
 
   // Selecting is the DOM's, which only an effect can reach.
   useEffect(() => {
@@ -66,8 +67,8 @@ export function CodeBlock({ label, file, text, windows, button, isPrimary = fals
       <pre ref={code} id={id} tabIndex={0}>
         {shown.text}
       </pre>
-      <p className={button && copy.kind !== 'refused' ? 'sr-only' : 'code-note'} role="status">
-        {copy.kind === 'refused' && 'Copy it by hand: it is selected.'}
+      <p className={button ? 'sr-only' : 'code-note'} role="status">
+        {isRefused && 'Copy it by hand: it is selected.'}
         {isCopied && <span className="sr-only">Copied</span>}
       </p>
     </div>
@@ -76,8 +77,8 @@ export function CodeBlock({ label, file, text, windows, button, isPrimary = fals
   return (
     <div className="command-row">
       {block}
-      <button type="button" className={isPrimary ? 'with-icon primary' : 'with-icon'} aria-label={isCopied ? undefined : button.name} onClick={() => void press(shown.text)}>
-        <CopyLabel idle={button.words} isCopied={isCopied} />
+      <button type="button" className={isPrimary ? 'with-icon primary' : 'with-icon'} aria-label={isCopied || isRefused ? undefined : button.name} onClick={() => void press(shown.text)}>
+        <CopyLabel idle={button.words} isCopied={isCopied} isRefused={isRefused} />
       </button>
     </div>
   );
