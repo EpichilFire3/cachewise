@@ -127,6 +127,8 @@ summary { list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary::before { content: ''; display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-end: var(--space-1); vertical-align: -0.125em; background: currentcolor; mask: url('./icons/chevron-right.svg') center / contain no-repeat; }
 details[open] > summary::before { transform: rotate(90deg); }
+/* A figure in a fold's own line is a target as tall as a control needs to be at least. */
+summary .tip { padding-block: var(--space-1); }
 .popover { position: fixed; inset: auto; left: var(--tip-x, 0); top: var(--tip-y, 0); margin: 0; box-sizing: border-box; max-width: min(var(--tip-max), calc(100vw - 1rem)); padding: var(--space); color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--text-small); font-weight: 400; white-space: pre-line; text-align: left; overflow-wrap: anywhere; }
 .icon svg { width: 1em; height: 1em; vertical-align: -0.125em; }
 .icon-label { position: relative; }
@@ -298,7 +300,6 @@ small.hold { display: grid; }
 .mark.uncached { fill: none; stroke: var(--muted); stroke-width: var(--stroke); }
 .strip-key { vertical-align: middle; }
 tr.row-target { outline: var(--stroke) solid var(--accent); outline-offset: calc(var(--stroke) * -1); }
-.advice-lines { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
 small.block { display: block; }
 .verdict, .lead { font-size: var(--text-h3); font-weight: 600; }
 .details { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); }
@@ -349,6 +350,18 @@ a.button.primary:hover { opacity: 0.85; }
 a.button.primary:active { color: var(--panel); opacity: 0.7; }
 a.button:hover:where(:not(.primary)) { background: var(--head); }
 a.button:active:where(:not(.primary)) { background: var(--line); }
+/* Figures each under its own name. */
+.values { display: flex; flex-wrap: wrap; gap: var(--space) var(--gap); margin: 0; }
+.values dt { font-size: var(--text-small); color: var(--muted); }
+.values dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.breadcrumb { font-size: var(--text-small); }
+/* The Requests table scrolls in its own box, so its header stays in view. */
+.requests-scroll { max-block-size: 32rem; overflow: auto; }
+.requests-scroll th { position: sticky; inset-block-start: 0; z-index: 1; }
+.requests-scroll td { vertical-align: top; }
+.requests-scroll .block { display: block; margin-block-start: var(--space-1); }
+.toggle { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--control); font-size: var(--text-small); cursor: pointer; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space); font-size: var(--text-small); }
 /* A label with its control on a row of its own under it. */
 .field { display: grid; justify-items: start; gap: var(--space-1); }
 .continue-card input[type='text'] { inline-size: 100%; }
@@ -420,4 +433,6 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   table.sortable thead, .sortable thead tr { display: flex; flex-wrap: wrap; }
   .sortable thead tr { padding: 0; }
   .sortable th, .sortable th.num { border-bottom: 0; }
+  .sortable th:not([aria-sort]) { display: none; }
+  .requests-scroll { max-block-size: none; }
 }

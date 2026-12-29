@@ -1,8 +1,7 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Rewrite, RewriteCause, RewriteTotals } from '../core/rewrites';
-import type { SessionView } from '../core/sessions';
-import { causeAdvice, causeLabel, causeName } from '../core/wording';
+import { causeLabel, causeName } from '../core/wording';
 import type { WindowsStatus } from '../server/windowsNotify';
 import { rewriteTable } from '../ui/lib/rewriteTable';
 import { inMode, type Mode } from './chartTipsRig';
@@ -13,14 +12,14 @@ import { fakeNotification, textOf } from './liveFixtures';
 import { MIN, REPLAY_MODEL, req, session } from './replayFixtures';
 import { recordedLines } from './requestRecords';
 import { NO_REWRITES, SWITCHED_MODEL } from './rewriteTotalsFixtures';
-import { withoutPopovers } from './screens';
+import { requestColumn, viewMarkup } from './sessionPageRig';
 import { liveResponse } from './shellFixtures';
-import { said } from './statementText';
+import { said, tableHeaded } from './statementText';
 import { readRepoFile } from './theme';
 
-// Spec e4-replay-and-session-pages Behaviour 32, 33 and 36: each rewrite cause's plain name and the line saying
-// what to do about it, where each is printed, and the glossary's term kept in the copied table. Both names and
-// lines are the spec's own words. Alerts are proved by rewriteAlerts.test.ts and rewriteAlertLive.test.ts.
+// Spec e4-replay-and-session-pages Behaviour 32 and 36 and spec ui-declutter-and-cache-actions Behaviour 50 and 52: each
+// re-read cause's plain name, the spec's own words, where it is printed, what to do about it, and the glossary's term
+// kept in the copied table. Alerts are proved by rewriteAlerts.test.ts and rewriteAlertLive.test.ts.
 
 afterEach(() => {
   restoreStorage();
@@ -36,15 +35,7 @@ const NAMES: { cause: RewriteCause; name: string }[] = [
   { cause: 'unknown', name: 'Cause not found' },
 ];
 
-const COMPACTION_LINE =
-  'Nothing to fix: a summary is a new start. Compacting just before a break, while the cache is warm, costs less than compacting after it.';
-const EXPIRY_LINE = 'Come back inside the cache window, or use the 1-hour window. Notify before cold, in Settings, can call you back in time.';
-const MODEL_LINE = 'Pick the model at the start: each model keeps a cache of its own.';
-const PREFIX_LINE = 'Change tools, MCP servers, the system prompt and settings between sessions, not during one.';
-
 const MODES: { mode: Mode }[] = [{ mode: 'regular' }, { mode: 'accessible' }];
-
-const occurrences = (text: string, part: string): number => text.split(part.toLowerCase()).length - 1;
 
 describe('the plain name of a cause', () => {
   it.each(NAMES)('is "$name" for $cause', ({ cause, name }) => {
@@ -58,26 +49,6 @@ describe('the plain name of a cause', () => {
   });
 });
 
-describe('the line saying what to do', () => {
-  const lines: { cause: RewriteCause; line: string }[] = [
-    { cause: 'compaction', line: COMPACTION_LINE },
-    { cause: 'expiry', line: EXPIRY_LINE },
-    { cause: 'model switch', line: MODEL_LINE },
-    { cause: 'early prefix change', line: PREFIX_LINE },
-  ];
-
-  it.each(lines)('is the line of the spec for $cause', ({ cause, line }) => {
-    expect(causeAdvice(cause)).toBe(line);
-  });
-
-  // The explanations are today's and the ticket does not quote them: each reason has its own.
-  it('says nothing to do for each reason an unknown cause has, with its explanation', () => {
-    const [missing, same] = [causeAdvice('unknown', true), causeAdvice('unknown', false)];
-
-    expect({ missing, same, differ: missing !== same }).toEqual({ missing: expect.stringMatching(/^Nothing to do: \S/), same: expect.stringMatching(/^Nothing to do: \S/), differ: true });
-  });
-});
-
 const write = (id: string, at: number, tokens = 40_000): string => req(id, at, { write5m: tokens });
 const switched = (id: string, at: number): string => assistant({ id, at, model: SWITCHED_MODEL, usage: { write5m: 40_000 } });
 
@@ -88,27 +59,10 @@ const toolsChanged = (): string[] =>
     { id: 'msg_2', at: T0 + 65 * SEC, startAt: T0 + 60 * SEC, usage: { write5m: 40_000 }, model: REPLAY_MODEL, shape: 'more tools' },
   ]);
 
-/**
- * The Rewrites section of the session in the mode: what is printed, no popover opened, lower case. With `belowTable`,
- * only what is printed after the first table closes: the working a cause cell's tip prints inside the rows is left out.
- */
-const rewritesText = (view: SessionView, mode: Mode, belowTable = false): Promise<string> =>
-  inMode(
-    mode,
-    async () => {
-      const { Rewrites } = await import('../ui/components/Rewrites');
-      return createElement(Rewrites, { session: view });
-    },
-    (page) => {
-      const markup = page.markup();
-      if (!belowTable) return said(markup);
-      const end = markup.indexOf('</table>');
-      if (end < 0) throw new Error('the Rewrites section prints no table');
-      return said(markup.slice(end + '</table>'.length));
-    },
-  );
+/** The Why re-read cells of the rows the session's Requests table opens on, its re-reads (Behaviour 52). */
+const whyCells = (lines: string[]): string[] => requestColumn(viewMarkup(session(lines)), 'why re-read');
 
-describe("a session's Rewrites section", () => {
+describe("the Why re-read column of a session's page", () => {
   const shown: { cause: RewriteCause; name: string; lines: string[] }[] = [
     { cause: 'compaction', name: 'conversation compacted', lines: [write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)] },
     { cause: 'expiry', name: 'cache timed out', lines: [write('msg_1', T0), write('msg_2', T0 + 6 * MIN)] },
@@ -116,22 +70,9 @@ describe("a session's Rewrites section", () => {
     { cause: 'early prefix change', name: 'start of the prompt changed: tools', lines: toolsChanged() },
   ];
 
-  it.each(shown)('reads "$name" for $cause', async ({ name, lines }) => {
-    expect(await rewritesText(session(lines), 'regular')).toContain(name);
-  });
-
-  // Two expiry rewrites and one compaction: one line for each cause, none for a cause that is absent.
-  it.each(MODES)('prints one line for each cause present in $mode', async ({ mode }) => {
-    const view = session([write('msg_1', T0), write('msg_2', T0 + 6 * MIN), write('msg_3', T0 + 12 * MIN), compaction(T0 + 13 * MIN), write('msg_4', T0 + 14 * MIN, 30_000)]);
-
-    const text = await rewritesText(view, mode, true);
-
-    expect({
-      expiry: occurrences(text, EXPIRY_LINE),
-      compaction: occurrences(text, COMPACTION_LINE),
-      model: occurrences(text, MODEL_LINE),
-      prefix: occurrences(text, PREFIX_LINE),
-    }).toEqual({ expiry: 1, compaction: 1, model: 0, prefix: 0 });
+  // The session's first request is no re-read, so each table opens on one row.
+  it.each(shown)('reads "$name" for $cause', ({ name, lines }) => {
+    expect(whyCells(lines)).toEqual([expect.stringContaining(name)]);
   });
 
   // Round 3 item 2: one unknown rewrite keeps its own reason. With no request record the detail is missing; two
@@ -141,83 +82,43 @@ describe("a session's Rewrites section", () => {
       { id: 'msg_1', at: T0 + 5 * SEC, startAt: T0, usage: { write5m: 40_000 }, model: REPLAY_MODEL },
       { id: 'msg_2', at: T0 + 65 * SEC, startAt: T0 + 60 * SEC, usage: { write5m: 40_000 }, model: REPLAY_MODEL },
     ]);
-  const reasons: { reason: string; lines: string[]; isDetailMissing: boolean }[] = [
-    { reason: 'the log lacks the detail', lines: [write('msg_1', T0), write('msg_2', T0 + MIN)], isDetailMissing: true },
-    { reason: 'nothing in the request changed', lines: unchanged(), isDetailMissing: false },
+  const reasons: { reason: string; lines: string[] }[] = [
+    { reason: 'the log lacks the detail', lines: [write('msg_1', T0), write('msg_2', T0 + MIN)] },
+    { reason: 'nothing in the request changed', lines: unchanged() },
   ];
 
-  it.each(reasons)('names the cause of one unknown rewrite with its reason, $reason', async ({ reason, lines }) => {
-    expect(await rewritesText(session(lines), 'regular')).toContain(`cause not found: ${reason}`);
-  });
-
-  // The line of each reason is today's explanation, which the spec does not quote: it is told from the other
-  // reason's line and from the totals' line of both by causeAdvice, whose own lines are tested above.
-  it.each(reasons.flatMap((row) => MODES.map(({ mode }) => ({ ...row, mode }))))('prints the line of that reason alone for "$reason" in $mode', async ({ lines, isDetailMissing, mode }) => {
-    const text = await rewritesText(session(lines), mode, true);
-
-    const has = (line: string): boolean => text.includes(line.toLowerCase());
-    expect({ own: has(causeAdvice('unknown', isDetailMissing)), other: has(causeAdvice('unknown', !isDetailMissing)), both: has(causeAdvice('unknown')) }).toEqual({
-      own: true,
-      other: false,
-      both: false,
-    });
+  it.each(reasons)('names the cause of one unknown rewrite with its reason, $reason', ({ reason, lines }) => {
+    expect(whyCells(lines)).toEqual([expect.stringContaining(`cause not found: ${reason}`)]);
   });
 });
 
-describe('the Sessions totals', () => {
-  /** By default two expiry rewrites and one model switch; no rewrite of any other cause. */
-  const totals = (counts: Partial<Record<RewriteCause, number>> = { expiry: 2, 'model switch': 1 }): RewriteTotals => {
-    return {
-      ...NO_REWRITES,
-      causes: NO_REWRITES.causes.map((row) => {
-        const count = counts[row.cause] ?? 0;
-        return { ...row, count, tokens: count * 30_000, pricedTokens: count * 30_000 };
-      }),
-      period: { from: T0, to: T0 + MIN },
-    };
+// Spec ui-declutter-and-cache-actions Behaviour 50: "Why the cache was re-read" is a table with the columns Cause,
+// Times, Tokens, Cost and What to do, "the last at most 8 words per cell". The advice itself is not quoted.
+describe('the What to do column of the totals', () => {
+  /** Two re-reads of every cause. */
+  const totals: RewriteTotals = {
+    ...NO_REWRITES,
+    causes: NO_REWRITES.causes.map((row) => ({ ...row, count: 2, tokens: 60_000, pricedTokens: 60_000 })),
+    period: { from: T0, to: T0 + MIN },
   };
 
-  it.each(MODES)('print the line in the row of each cause with a rewrite, and in no other, in $mode', async ({ mode }) => {
+  it.each(MODES)('says what to do about each cause in 1 to 8 words in $mode', async ({ mode }) => {
     const markup = await inMode(
       mode,
       async () => {
         const { RewriteTotalsTable } = await import('../ui/components/RewriteTotalsTable');
-        return createElement(RewriteTotalsTable, { totals: totals() });
+        return createElement(RewriteTotalsTable, { totals });
       },
-      (page) => withoutPopovers(page.markup()),
+      (page) => page.markup(),
     );
 
-    const rows = [...markup.matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => said(m[0]));
-    const has = (name: string, line: string): boolean | undefined => rows.find((row) => row.startsWith(name))?.includes(line.toLowerCase());
-    expect({
-      expiry: has('cache timed out', EXPIRY_LINE),
-      model: has('model changed', MODEL_LINE),
-      compaction: has('conversation compacted', COMPACTION_LINE),
-      prefix: has('start of the prompt changed', PREFIX_LINE),
-      unknown: has('cause not found', 'nothing to do:'),
-    }).toEqual({ expiry: true, model: true, compaction: false, prefix: false, unknown: false });
-  });
-
-  // Round 3 item 2: a total can hold rewrites of both reasons, so its one line gives them as alternatives. The
-  // ruling words the line only as an example; the facts are read by the words it uses for them.
-  it.each(MODES)('give the two reasons of an unknown cause as alternatives in one line in $mode', async ({ mode }) => {
-    const markup = await inMode(
-      mode,
-      async () => {
-        const { RewriteTotalsTable } = await import('../ui/components/RewriteTotalsTable');
-        return createElement(RewriteTotalsTable, { totals: totals({ unknown: 2 }) });
-      },
-      (page) => withoutPopovers(page.markup()),
-    );
-
-    const row = [...markup.matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => said(m[0])).find((text) => text.startsWith('cause not found')) ?? '';
-    const [, line = '', ...more] = row.split('nothing to do:');
-    expect({
-      more: more.length,
-      missing: /\brecord\b.*\bmissing\b|\bmissing\b.*\brecord\b/.test(line),
-      unchanged: /\bno change\b/.test(line),
-      alternatives: /\bor\b/.test(line),
-    }).toEqual({ more: 0, missing: true, unchanged: true, alternatives: true });
+    const table = tableHeaded(markup, /what to do/);
+    const at = table.headings.findIndex((heading) => heading.includes('what to do'));
+    const counts = NAMES.map(({ name }) => {
+      const cell = table.rows.find((row) => (row[0] ?? '').startsWith(name.toLowerCase()))?.[at] ?? '';
+      return { name, words: cell.split(/\s+/).filter((word) => word !== '').length };
+    });
+    expect(counts.filter(({ words }) => words < 1 || words > 8)).toEqual([]);
   });
 });
 

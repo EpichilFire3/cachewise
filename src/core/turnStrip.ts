@@ -17,7 +17,7 @@ export interface StripMark {
   isAfterCompaction: boolean;
   /** How many compactions came between the request before it in log order and this one: more than one when compactions followed each other with no request between. */
   compactionsBefore: number;
-  /** Compactions logged after the last request, none on any other mark. Only the calls that recorded numbers are known, as in the Rewrites table. */
+  /** Compactions logged after the last request, none on any other mark. Only the calls that recorded numbers are known, as in the technical columns. */
   compactionsAfter: number;
 }
 
@@ -65,7 +65,7 @@ export function markFacts(mark: StripMark): string {
   lines.push(mark.gapMs === null ? 'the first request' : `${formatDuration(mark.gapMs)} since the request before it`);
   if (mark.breakGap?.end != null) lines.push(`the first request after a ${formatDuration(mark.breakGap.end - mark.breakGap.start)} break`);
   if (mark.isAfterCompaction) lines.push('the first request after a compaction');
-  if (r.rewrite) lines.push(`${causeLabel(r.rewrite)}, rewrote ${exactTokens(r.rewrite.tokens)}`);
+  if (r.rewrite) lines.push(`${causeLabel(r.rewrite)}, re-read ${exactTokens(r.rewrite.tokens)}`);
   return lines.join('\n');
 }
 

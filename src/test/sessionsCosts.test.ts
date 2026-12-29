@@ -5,10 +5,10 @@ import { HOUR, loadFixture, removeTempDirs, T0, type Files } from './jsonl';
 import { sessionWithRun, twoSessions, unpricedSession } from './pricedMixFixtures';
 import { oneRewrite, threeUnpriced } from './rewriteTotalsFixtures';
 import { sessionsMarkup } from './screens';
-import { COST_HEADING, costBeside, costOfRow, EXTRA_HEADING, headingPair, said, tableHeaded, tips } from './statementText';
+import { COST_HEADING, costBeside, costOfRow, headingPair, said, tableHeaded, tips } from './statementText';
 
 // Spec e2-tokens-first Behaviour 15 and 17, Failure 25, 26 and 28 on the Sessions screen, in the number format of
-// spec ui-declutter-and-cache-actions Behaviour 2, 3, 5, 6 and 8, through the static-markup harness. Exact figures
+// spec ui-declutter-and-cache-actions Behaviour 2, 3, 5, 6, 8 and 50, through the static-markup harness. Exact figures
 // are hand-derived in the fixture files and rounded here; text is lower case (statementText.ts), so "81k" is 81K.
 
 beforeEach(() => {
@@ -78,11 +78,18 @@ describe('session cost popover', () => {
   });
 });
 
-describe('rewrites by cause', () => {
-  it('heads the rewrites by cause with rewritten tokens, then Extra cost', async () => {
-    const pair = headingPair(tableHeaded(await screenOf(threeUnpriced), EXTRA_HEADING), EXTRA_HEADING);
+// Spec ui-declutter-and-cache-actions Behaviour 50: "Why the cache was re-read" is a table with the columns Cause, Times,
+// Tokens, Cost and What to do.
+describe('why the cache was re-read', () => {
+  const WHAT_TO_DO = /what to do/;
 
-    expect({ before: pair.before, api: pair.heading.includes('at api prices') }).toEqual({ before: expect.stringContaining('rewritten tokens'), api: false });
+  it('is a table with the columns Cause, Times, Tokens, Cost and What to do', async () => {
+    const screen = await screenOf(threeUnpriced);
+
+    expect({ named: said(screen).includes('why the cache was re-read'), headings: tableHeaded(screen, WHAT_TO_DO).headings }).toEqual({
+      named: true,
+      headings: ['cause', 'times', 'tokens', 'cost', 'what to do'],
+    });
   });
 
   // threeUnpriced: 179,000 unknown of which 100,000 priced at 0.39; 30,000 by expiry, none priced.
@@ -92,13 +99,13 @@ describe('rewrites by cause', () => {
     { cause: 'expiry', label: 'cache timed out', before: '30k', cost: 'no price' },
   ];
 
-  it.each(rows)('states the extra cost of the $cause rewrites for their priced tokens', async ({ label, before, cost }) => {
-    expect(costOfRow(tableHeaded(await screenOf(threeUnpriced), EXTRA_HEADING), label)).toEqual({ before, cost });
+  it.each(rows)('states the cost of the $cause re-reads for their priced tokens', async ({ label, before, cost }) => {
+    expect(costOfRow(tableHeaded(await screenOf(threeUnpriced), WHAT_TO_DO), label)).toEqual({ before, cost });
   });
 
   // Behaviour 3 gives no form of its own for nothing at all: $0.00, or "<$0.01" as any cost under a cent (Ruling, #93 findings C).
-  it('writes the row of a cause with no rewrite as zero tokens and a zero cost', async () => {
-    const cells = costOfRow(tableHeaded(await screenOf(oneRewrite), EXTRA_HEADING), 'cache timed out');
+  it('writes the row of a cause with no re-read as zero tokens and a zero cost', async () => {
+    const cells = costOfRow(tableHeaded(await screenOf(oneRewrite), WHAT_TO_DO), 'cache timed out');
 
     expect(cells).toEqual({ before: '0', cost: expect.stringMatching(/^(?:~?\$0\.00|<\$0\.01)$/) });
   });

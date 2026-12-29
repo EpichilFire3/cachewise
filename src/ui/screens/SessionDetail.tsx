@@ -1,175 +1,32 @@
-import { Fragment, useEffect, useState } from 'react';
-import { inputTokensAt, type HookRecord } from '../../core/live';
-import { sessionSentences } from '../../core/sessionSentence';
-import { markKey, stripMarks, type StripMark } from '../../core/turnStrip';
-import { tokenTotal, type AwayGapView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
-import { useSession, useSessions } from '../api/history';
+import { useEffect, useState, type ReactNode } from 'react';
+import { firstClient } from '../../core/continue';
+import { inputTokensAt, isColdAt, type HookRecord } from '../../core/live';
+import { sessionLead } from '../../core/sessionLead';
+import { stripMarks, type StripMark } from '../../core/turnStrip';
+import type { RunView, SessionView } from '../../core/sessions';
+import { useContinue, useSession, useSessions } from '../api/history';
+import { useLive } from '../api/live';
 import { isNotFound } from '../lib/api';
+import { useClient } from '../lib/client';
 import { requestRowId, routeFragment, routeTitle } from '../lib/route';
+import { useNow } from '../lib/useNow';
 import { Capped } from '../components/Capped';
-import { CauseCell } from '../components/CauseCell';
-import { CostCell, Dollars, Statement, TokenCell } from '../components/Figure';
+import { CountCell, Dollars, Statement } from '../components/Figure';
 import { CostsNote } from '../components/CostsNote';
 import { NoLogs } from '../components/NoLogs';
-import { Rewrites } from '../components/Rewrites';
 import { Column } from '../components/Column';
+import { Reopen } from '../components/Reopen';
+import { RequestsTable } from '../components/RequestsTable';
 import { RunName } from '../components/RunName';
-import { SessionSentences } from '../components/SessionSentences';
 import { TurnStrip } from '../components/TurnStrip';
-import { Cue } from '../components/Cue';
 import { useDisplayMode } from '../lib/displayMode';
-import { costTotal, estimate, formatDayTime, fullDollars, formatDuration, formatHourMinute, priced, sessionName, unpricedTokens, windowHeading } from '../../core/wording';
+import { costTotal, exactTokens, formatDayTime, formatDuration, formatTokens, priced, sessionName, unpricedTokens, usd } from '../../core/wording';
 
-const ROW_LIMIT = 200;
 const RUN_LIMIT = 10;
-/** From this many consecutive wakeups of one cause, an away gap shows them as one line. */
-const FOLD_FROM = 3;
 
 /** The request a press on the turn strip named; each press makes a new one, so the same mark pressed twice moves the focus twice. */
 interface Target {
   key: string;
-  segment: number;
-}
-
-interface TimelineProps {
-  timeline: TimelineView;
-  /** Given for the session's own conversation, whose rows the turn strip reaches and which alone carry ids; a subagent run's rows would repeat them. */
-  target?: Target | null;
-}
-
-function Timeline({ timeline, target }: TimelineProps) {
-  const isExact = useDisplayMode() === 'accessible';
-  const isTargeted = target?.segment === timeline.segment;
-  return (
-    <Capped items={timeline.requests} cap={ROW_LIMIT} isForcedOpen={isTargeted}>
-      {(shown) => (
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Model</th>
-                <th>Badge</th>
-                <th>Gap</th>
-                <th>Stop</th>
-                <th>Rewrite</th>
-                <th className="num">Tokens</th>
-                <th className="num">Cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r, i) => (
-                <tr
-                  key={`${r.ts}-${i}`}
-                  id={target === undefined ? undefined : requestRowId(markKey(timeline.segment, r.logIndex))}
-                  tabIndex={target === undefined ? undefined : -1}
-                  className={isTargeted && target.key === markKey(timeline.segment, r.logIndex) ? 'row-target' : undefined}
-                >
-                  <td data-label="Time">{formatDayTime(r.ts)}</td>
-                  <td data-label="Model">{r.model}</td>
-                  <td data-label="Badge">
-                    <span className={`badge ${r.badge}`}>
-                      <Cue kind={r.badge} /> {r.badge}
-                    </span>
-                  </td>
-                  <td className="num" data-label="Gap">{r.gapMs === null ? '-' : formatDuration(r.gapMs)}</td>
-                  <td data-label="Stop">{r.stop}</td>
-                  <td data-label="Rewrite">
-                    {r.rewrite && (
-                      <>
-                        <CauseCell rewrite={r.rewrite} /> {r.rewrite.extra ? `(${isExact ? fullDollars(r.rewrite.extra) : estimate(r.rewrite.extra.point)} more)` : <span className="warn">no price</span>}
-                      </>
-                    )}
-                  </td>
-                  <td className="num" data-label="Tokens">
-                    <TokenCell n={tokenTotal(r.tokens)} />
-                  </td>
-                  <td className="num" data-label="Cost">
-                    <CostCell tokens={tokenTotal(r.tokens)} cost={r.cost} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Capped>
-  );
-}
-
-function Timelines({ timelines, target }: { timelines: TimelineView[]; target?: Target | null }) {
-  return (
-    <>
-      {timelines.map((t) => (
-        <Fragment key={t.segment}>
-          <h3>
-            Segment {t.segment + 1}, {windowHeading(t)} <small>{t.requests.length} requests, cache timeline starts cold</small>
-          </h3>
-          <Timeline timeline={t} target={target} />
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
-/** Stretches of at least FOLD_FROM consecutive wakeups with one cause become one array; the others stay single. */
-function foldWakeups(wakeups: WakeupView[]): (WakeupView | WakeupView[])[] {
-  const out: (WakeupView | WakeupView[])[] = [];
-  for (let i = 0; i < wakeups.length; ) {
-    let end = i + 1;
-    while (wakeups[end]?.cause === wakeups[i]?.cause) end++;
-    const stretch = wakeups.slice(i, end);
-    if (stretch.length >= FOLD_FROM) out.push(stretch);
-    else out.push(...stretch);
-    i = end;
-  }
-  return out;
-}
-
-function Wakeup({ wakeup }: { wakeup: WakeupView }) {
-  return (
-    <li>
-      wakeup at {formatDayTime(wakeup.ts)}: {wakeup.cause}
-    </li>
-  );
-}
-
-function FoldedWakeups({ wakeups }: { wakeups: WakeupView[] }) {
-  return (
-    <li>
-      {wakeups.length} {wakeups[0]?.cause}, {formatHourMinute(wakeups[0]?.ts ?? 0)}-{formatHourMinute(wakeups.at(-1)?.ts ?? 0)}
-      <Capped items={wakeups} cap={0}>
-        {(shown) => shown.length > 0 && <ul>{shown.map((w, i) => <Wakeup key={`${w.ts}-${i}`} wakeup={w} />)}</ul>}
-      </Capped>
-    </li>
-  );
-}
-
-function Gap({ gap }: { gap: AwayGapView }) {
-  return (
-    <li>
-      {formatDayTime(gap.start)}, {gap.end ? formatDuration(gap.end - gap.start) : 'open, no human prompt yet'}
-      {gap.busy && (
-        <>
-          {' '}
-          <span className="badge busy">
-            <Cue kind="busy" /> {formatDuration(gap.overlapMs)}
-          </span>
-        </>
-      )}
-      {gap.wakeups.length > 0 && (
-        <ul>
-          {foldWakeups(gap.wakeups).map((w, i) =>
-            Array.isArray(w) ? (
-              <FoldedWakeups key={`${w[0]?.ts}-${i}`} wakeups={w} />
-            ) : (
-              <Wakeup key={`${w.ts}-${i}`} wakeup={w} />
-            ),
-          )}
-        </ul>
-      )}
-    </li>
-  );
 }
 
 const CHANNEL_NAMES = { browser: 'the browser', windows: 'Windows' } as const;
@@ -189,13 +46,13 @@ function WakeLine({ record: { wakeNow, wakeCold }, tokens }: { record: HookRecor
   if (tokens === null) {
     return (
       <>
-        , token count not in the log: wake cost now <Dollars cost={wakeNow} />, after expiry <Dollars cost={wakeCold} />
+        , token count not in the log: replying then cost <Dollars cost={wakeNow} />, after expiry <Dollars cost={wakeCold} />
       </>
     );
   }
   return (
     <>
-      , wake cost now: re-reads <Statement tokens={tokens} cost={wakeNow} />, after expiry: rewrites it for <Dollars cost={wakeCold} />
+      , replying then reuses <Statement tokens={tokens} cost={wakeNow} />, after expiry re-reads them for <Dollars cost={wakeCold} />
     </>
   );
 }
@@ -220,7 +77,7 @@ function Run({ run }: { run: RunView }) {
         {unpricedTokens(total, isExact)}
         {run.unpriced > 0 && <span className="warn"> - {run.unpriced} no price</span>}
       </summary>
-      <Timelines timelines={run.timelines} />
+      <RequestsTable marks={stripMarks({ timelines: run.timelines, awayGaps: [], compactionCalls: run.compactionCalls })} calls={run.compactionCalls} />
     </details>
   );
 }
@@ -230,11 +87,73 @@ function BackLink() {
   return <a href={routeFragment({ name: 'sessions' })}>Back to Sessions</a>;
 }
 
+/** Figures each under its own name. */
+function Values({ values }: { values: [string, ReactNode][] }) {
+  return (
+    <dl className="values">
+      {values.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The Reopen of the page's header, in the client's form; a Working session has none. */
+function HeaderReopen({ session }: { session: SessionView }) {
+  const { data, error } = useContinue();
+  const [client] = useClient(data ? firstClient(data.sessions) : null);
+  const card = useLive().data?.cards.find((c) => c.sessionId === session.id);
+  const now = useNow();
+  if (card?.state === 'working' && !isColdAt(card, now)) return null;
+  if (!client) return error ? <p role="alert">Could not load sessions: {error.message}</p> : null;
+  return <Reopen id={session.id} name={sessionName(session)} projectPath={session.projectPath} client={client} />;
+}
+
+function Overview({ session, marks }: { session: SessionView; marks: StripMark[] }) {
+  const isExact = useDisplayMode() === 'accessible';
+  const total = costTotal(session.cost, session.inputs);
+  const { cost } = priced(total);
+  const models = [...new Set(marks.map((m) => m.request.model))];
+  return (
+    <section className="panel">
+      {models.length > 0 && <p>{models.join(', ')}</p>}
+      <Values
+        values={[
+          ['Project', session.project],
+          ['Requests', session.requestCount],
+          ['Tokens', <CountCell n={total.tokens} />],
+          ['Cost', cost ? <Dollars cost={cost} /> : <span className="warn">no price</span>],
+        ]}
+      />
+      {unpricedTokens(total, isExact) && <p>{(isExact ? exactTokens : formatTokens)(total.tokens - total.pricedTokens)} have no price and are not in the cost.</p>}
+      {session.unpriced > 0 && <p className="warn">{session.unpriced} requests have no price and are left out</p>}
+      <HeaderReopen session={session} />
+    </section>
+  );
+}
+
+function Lead({ marks }: { marks: StripMark[] }) {
+  const { count, tokens, extra, costliest } = sessionLead(marks);
+  const gap = costliest?.breakGap;
+  return (
+    <Values
+      values={[
+        ['Re-reads', count],
+        ['Costliest break', costliest && gap?.end != null ? `${formatDuration(gap.end - gap.start)}, ${formatDayTime(costliest.request.ts)}` : '-'],
+        ['Tokens re-read', <CountCell n={tokens} />],
+        ['Extra cost', count === 0 ? usd(0) : extra ? <Dollars cost={extra} /> : <span className="warn">no price</span>],
+      ]}
+    />
+  );
+}
+
 export function SessionDetail({ id }: { id: string }) {
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
   const [target, setTarget] = useState<Target | null>(null);
-  const isExact = useDisplayMode() === 'accessible';
 
   // The row exists once the press has rendered the list open; focus and scrolling are the DOM's, which only an effect can reach.
   useEffect(() => {
@@ -271,38 +190,28 @@ export function SessionDetail({ id }: { id: string }) {
   }
   if (error) return <Column title="Session"><section className="panel"><p role="alert">Could not load session: {error.message}</p></section></Column>;
 
-  const total = costTotal(data.cost, data.inputs);
   const byCost = [...data.subagents].sort((a, b) => b.cost.point - a.cost.point);
-  const sentences = sessionSentences(data);
   const marks = stripMarks(data);
+  const name = sessionName(data);
 
   return (
     <section>
-      <h1>{sessionName(data)}</h1>
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <a href={routeFragment({ name: 'sessions' })}>All sessions</a> / <span aria-current="page">{name}</span>
+      </nav>
+      <h1>{name}</h1>
       <CostsNote />
-      {sentences.length > 0 && (
+      <Overview session={data} marks={marks} />
+      {marks.length > 0 && (
         <section className="panel">
-          <SessionSentences sentences={sentences} />
-          <TurnStrip marks={marks} onPress={(mark: StripMark) => setTarget({ key: mark.key, segment: mark.segment })} />
+          <Lead marks={marks} />
+          <TurnStrip marks={marks} onPress={(mark: StripMark) => setTarget({ key: mark.key })} />
         </section>
       )}
-      <section className="panel">
-        <BackLink />
-        <p>
-          project {data.project}, {data.requestCount} requests, <Statement {...priced(total)} />
-          {unpricedTokens(total, isExact)}
-          {data.unpriced > 0 && <span className="warn"> - {data.unpriced} requests have no price and are left out</span>}
-        </p>
-      </section>
-      <Rewrites session={data} />
-      <section className="panel">
-        <h2>Requests</h2>
-        <Timelines timelines={data.timelines} target={target} />
-      </section>
-      {data.awayGaps.length > 0 && (
+      {(marks.length > 0 || data.compactionCalls.length > 0) && (
         <section className="panel">
-          <h2>Away gaps</h2>
-          <ul>{data.awayGaps.map((g) => <Gap key={g.start} gap={g} />)}</ul>
+          <h2>Requests</h2>
+          <RequestsTable key={data.id} marks={marks} calls={data.compactionCalls} target={target} />
         </section>
       )}
       {data.notifies.length > 0 && (
