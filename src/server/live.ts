@@ -1,9 +1,8 @@
 // The live side of the server: reads the transcripts again when they change, keeps each session's notify timer,
 // and pushes state to the open tabs. Parsing and card building are the same functions the history uses (spec 26).
 import { watch, type FSWatcher } from 'node:fs';
-import { buildGate, buildJustColdCards, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
+import { buildJustColdCards, buildLiveCards, buildNotice, wakeCostsOf, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
 import { awayGapRequests, dueTime } from '../core/hook';
-import { closedAwayGaps } from '../core/replay';
 import type { HookOutcome, Receipts, StatusLineReport } from '../core/statusLine';
 import { findAlertRewrites } from '../core/rewrites';
 import { alertText, sessionName } from '../core/wording';
@@ -93,7 +92,6 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   const listeners = new Set<(event: LiveEvent) => void>();
   let signature = await scanSignature(logDir);
   let history = await loadHistory(logDir, homeDir);
-  let gate: Gate | null = null;
   let chain: Promise<unknown> = Promise.resolve();
   // What is in the logs at the start sends no alert; a request seen again by a later read sends none a second time, whether or not alerts are on.
   const alerted = new Set(findAlertRewrites(history.sessions).map((a) => a.key));
@@ -136,17 +134,11 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   });
   delivery.restore(records, (sessionId, awayStart) => findGap(sessionId, awayStart)?.end === null);
 
-  function currentGate(): Gate {
-    const closed = closedAwayGaps(history.sessions);
-    if (!gate || closed.length !== gate.closed) gate = buildGate(closed);
-    return gate;
-  }
-
   const notifyDue = (): Record<string, number> => Object.fromEntries([...pending.values()].map((p) => [p.sessionId, p.dueAt]));
 
   /** The live cards with their status line reports; a report whose card is no longer live is dropped here. */
   function liveCards(): LiveCard[] {
-    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue: notifyDue(), reports: receipts.reports() });
+    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), notifyDue: notifyDue(), reports: receipts.reports() });
     receipts.prune(cards);
     return cards;
   }
@@ -154,7 +146,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   function snapshot(): LiveSnapshot {
     const cards = liveCards();
     // No reports: a report lives with the live list (Behaviour 38), so a card in the group carries none.
-    const justCold = buildJustColdCards(history.sessions, cards, { now: Date.now(), gate: currentGate, notifyDue: notifyDue() });
+    const justCold = buildJustColdCards(history.sessions, cards, { now: Date.now(), notifyDue: notifyDue() });
     return { logDir, demo: demo || undefined, found: history.found, now: Date.now(), cards, justCold, settings, receipts: receipts.current() };
   }
 

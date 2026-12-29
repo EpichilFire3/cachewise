@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDisplayMode } from './displayMode';
 import { useReducedMotion } from './useReducedMotion';
 
-const PLAY_MS = 8000;
-/** Reduced motion visits these shares of the slider's range, which is twice the window: so from 0 one stop is before the cache goes cold and one after. */
+/** Reduced motion visits these shares of the range. */
 const STILL_SHARES = [0.25, 0.5, 0.75, 1];
 /** Fewest still positions a reduced-motion play visits. */
 const MIN_STOPS = 3;
@@ -15,18 +14,12 @@ function stillStops(from: number, max: number): number[] {
   return [...new Set(Array.from({ length: MIN_STOPS }, (_, i) => Math.round(from + ((max - from) * (i + 1)) / MIN_STOPS)))];
 }
 
-/**
- * How long a play takes. Unpaced (the default) a play takes `length` from where it began. Paced, `length` is the time the
- * whole range takes and a play runs at that pace from wherever the value stands.
- */
 export interface PlaybackShape {
+  /** The time the whole range takes; a play runs at that pace from wherever the value stands. */
   length: number;
-  isPaced?: boolean;
   /** A play that is running when the page opens. */
   isStarted?: boolean;
 }
-
-const TIME_AWAY: PlaybackShape = { length: PLAY_MS };
 
 interface Playback {
   playing: boolean;
@@ -43,26 +36,24 @@ export function useStillsOnly(): boolean {
 }
 
 /**
- * Moves a value from where it is to `max` in the shape's time, once. With stills only it steps through the still positions instead.
+ * Moves a value from where it is to `max` at the shape's pace, once. With stills only it steps through the still positions instead.
  * Unless the shape says it is started, nothing starts until `toggle` or `playFrom` is called.
  */
-export function usePlayback(value: number, max: number, setValue: (value: number) => void, shape: PlaybackShape = TIME_AWAY): Playback {
+export function usePlayback(value: number, max: number, setValue: (value: number) => void, shape: PlaybackShape): Playback {
   const reduced = useStillsOnly();
   const [playing, setPlaying] = useState(shape.isStarted ?? false);
   // Counts the calls of playFrom, so a play already running starts again from the new value.
   const [run, setRun] = useState(0);
-  const { length, isPaced } = shape;
-  // Where the value stands, read when a paced play starts, so the frames that move the value do not restart it.
+  const { length } = shape;
+  // Where the value stands, read when a play starts, so the frames that move the value do not restart it.
   const standing = useRef(value);
   useEffect(() => {
     standing.current = value;
   });
-  // Where the play began: the default shape starts over from here when the effect reruns, as it always did.
-  const origin = useRef(value);
 
   useEffect(() => {
     if (!playing) return;
-    const from = isPaced ? standing.current : origin.current;
+    const from = standing.current;
     const done = () => setPlaying(false);
     if (reduced) {
       const stops = stillStops(from, max);
@@ -75,7 +66,7 @@ export function usePlayback(value: number, max: number, setValue: (value: number
       );
       return () => timers.forEach(clearTimeout);
     }
-    const duration = isPaced ? (length * (max - from)) / max : length;
+    const duration = (length * (max - from)) / max;
     const started = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
       const share = Math.min(1, Math.max(0, (now - started) / duration));
@@ -84,20 +75,18 @@ export function usePlayback(value: number, max: number, setValue: (value: number
       else done();
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, run, max, reduced, setValue, length, isPaced]);
+  }, [playing, run, max, reduced, setValue, length]);
 
   function toggle() {
     if (playing) {
       setPlaying(false);
       return;
     }
-    origin.current = value >= max ? 0 : value;
     if (value >= max) setValue(0);
     setPlaying(true);
   }
 
   function playFrom(next: number) {
-    origin.current = next;
     setValue(next);
     setRun((n) => n + 1);
     setPlaying(true);

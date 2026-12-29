@@ -136,10 +136,6 @@ summary .tip { padding-block: var(--space-1); }
 .cue-more { color: var(--warn); }
 .cue-warm { color: var(--warm); }
 .cue-cold { color: var(--cold); }
-.reveal { opacity: 0; }
-tr:hover .reveal, tr:focus-within .reveal, .reveal:focus-visible { opacity: 1; }
-@media (hover: none) { .reveal { opacity: 1; } }
-[data-mode='accessible'] .reveal { opacity: 1; }
 [data-mode='accessible'] .early-played { display: inline; }
 [data-mode='accessible'], [data-mode='accessible'] *, [data-mode='accessible'] *::before, [data-mode='accessible'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 [data-mode='accessible'] :is(a, button, summary, select, input, textarea) { min-width: 2.75rem; min-height: 2.75rem; box-sizing: border-box; }
@@ -161,7 +157,6 @@ input[role='switch']:checked::before { background: var(--panel); clip-path: none
 .badge.warm { color: var(--warm); }
 .badge.cold { color: var(--cold); }
 .badge.uncached { color: var(--uncached); }
-.badge.busy { color: var(--uncached); }
 .report { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--gap); }
 .report dd { margin: 0; }
 .report .row { display: contents; }
@@ -172,20 +167,9 @@ input[role='switch']:checked::before { background: var(--panel); clip-path: none
 }
 small, figcaption { font-size: var(--text-small); color: var(--muted); font-weight: 400; }
 .chart { display: block; width: 100%; min-width: 50rem; height: auto; box-sizing: border-box; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-.chart .grid { stroke: var(--line); stroke-width: var(--grid-weight); }
 .chart .axis { fill: var(--muted); font-size: var(--text-small); }
-.chart .line { fill: none; stroke: currentcolor; stroke-width: var(--stroke); }
-.chart .hit { fill: transparent; }
-.chart .hit:hover, .chart .hit:focus { fill: currentcolor; }
-.series-0 { --series: var(--s0); color: var(--series); }
-.series-1 { --series: var(--s1); color: var(--series); }
-.series-2 { --series: var(--s2); color: var(--series); }
-.series-3 { --series: var(--s3); color: var(--series); }
-.series-4 { --series: var(--s4); color: var(--series); }
-.series-5 { --series: var(--s5); color: var(--series); }
 .legend { display: flex; flex-wrap: wrap; gap: var(--space); list-style: none; padding: 0; margin: 0; }
 .legend li { color: var(--fg); }
-.legend .swatch { display: inline-block; width: 0.8rem; height: 0.8rem; background: var(--series); vertical-align: middle; }
 .badge.state-working { color: var(--uncached); }
 .badge.state-waiting { color: var(--warm); }
 .badge.state-cold { color: var(--cold); }
@@ -267,8 +251,6 @@ small.hold { display: grid; }
 .scenes button[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .early { margin: 0; padding: var(--space); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .blocks { display: block; width: 100%; height: auto; }
-.block.read { fill: var(--heat, var(--heat-4)); }
-.block.written { fill: var(--heat-0); stroke: var(--fg); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
 .block.kept { fill: var(--heat-4); }
 .block.changed, .block.after { fill: var(--heat-4); stroke: var(--fg); stroke-width: var(--stroke); stroke-dasharray: 4 3; stroke-opacity: 0; transition: fill 0.4s, stroke-opacity 0.4s; }
 .early:hover .block.changed, .early:hover .block.after, .early:focus .block.changed, .early:focus .block.after { fill: var(--heat-0); stroke-opacity: 1; }
@@ -283,9 +265,6 @@ small.hold { display: grid; }
 .timeline .track { fill: var(--head); stroke: var(--line); }
 .timeline .span { fill: var(--heat); }
 .timeline .span.cold { fill: var(--heat-0); stroke: var(--fg); stroke-dasharray: 4 3; }
-.chart .marker { stroke: var(--accent); stroke-width: var(--stroke); stroke-dasharray: 4 3; }
-.chart .marker-dot { fill: var(--accent); }
-.chart .marker-label { fill: var(--fg); }
 .strip-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .strip { display: block; overflow: visible; }
 .strip text { fill: var(--muted); font-size: var(--text-small); }
