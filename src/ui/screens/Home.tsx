@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { coldTimes, prefixCost, typicalOf } from '../../core/howItWorks';
 import { WINDOW_MS } from '../../core/keepWarm';
 import { savedPercent } from '../../core/replay';
@@ -172,13 +172,16 @@ function Connect() {
 /** The first screen, and the one that explains the cache: why, what it is, the drawing, what is at stake, and the last 7 days. Each section loads on its own. */
 export function Home({ section }: { section?: 'warm-or-cold' }) {
   const { data, isPending, error } = useReplay();
+  const arrivedAt = useRef(0);
   useEffect(() => {
-    if (section) document.getElementById(COMPARE_ID)?.focus();
+    if (!section) return;
+    document.getElementById(COMPARE_ID)?.focus();
+    arrivedAt.current = window.scrollY;
   }, [section]);
-  // What the numbers add above the panel moves it. Follow it only while the focus is still on its heading.
+  // What the numbers add above the panel moves it. Follow it only if the person has not scrolled since arriving, which focus alone does not tell, nor moved the focus.
   useEffect(() => {
     const heading = section && document.getElementById(COMPARE_ID);
-    if (heading && heading === document.activeElement) heading.scrollIntoView({ block: 'nearest' });
+    if (heading && heading === document.activeElement && window.scrollY === arrivedAt.current) heading.scrollIntoView({ block: 'nearest' });
   }, [section, isPending]);
 
   return (
