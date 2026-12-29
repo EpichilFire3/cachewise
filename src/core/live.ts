@@ -306,7 +306,13 @@ const powerShellHookCommand = (port: number): string =>
   `if ($id -match '^[A-Za-z0-9_-]+\\z') { $t = [Net.Sockets.TcpClient]::new(); if ($t.ConnectAsync('127.0.0.1', ${port}).Wait(250)) { $t.Dispose(); ` +
   `Invoke-RestMethod -Method Post -Uri http://127.0.0.1:${port}/api/hook -ContentType application/json -Body ('{"session_id":"' + $id + '"}') -TimeoutSec 1 -ErrorAction Stop | Out-Null } } } catch {}; exit 0`;
 
-const snippetOf = (entry: object): string => JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
+/** The settings to paste, one line for each top-level one, so a snippet stands in three lines. */
+const settingsOf = (settings: object): string =>
+  `{\n${Object.entries(settings)
+    .map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
+    .join(',\n')}\n}`;
+
+const snippetOf = (entry: object): string => settingsOf({ hooks: { Stop: entry, UserPromptSubmit: entry } });
 
 /** The snippet to paste into Claude Code's settings; the tool never writes it there. */
 export const hookSnippet = (port: number): string => snippetOf([{ hooks: [{ type: 'command', command: hookCommand(port) }] }]);
@@ -339,4 +345,4 @@ const statusLineProgram = (port: number): string =>
 
 /** The `statusLine` entry to paste into Claude Code's settings; the tool never writes it there. */
 export const statusLineSnippet = (port: number): string =>
-  JSON.stringify({ statusLine: { type: 'command', command: `node -e "${statusLineProgram(port)}"` } }, null, 2);
+  settingsOf({ statusLine: { type: 'command', command: `node -e "${statusLineProgram(port)}"` } });

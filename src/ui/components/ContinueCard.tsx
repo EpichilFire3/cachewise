@@ -156,7 +156,7 @@ export function ContinueCard({ session, client, isWorking, focus, onFocused, onM
         </p>
       ) : (
         <>
-          {!isWorking && <Reopen id={session.id} name={sessionName(session)} projectPath={session.projectPath} client={client} />}
+          {!isWorking && <Reopen id={session.id} name={sessionName(session)} ownName={session.marks?.name} projectPath={session.projectPath} client={client} />}
           {(isArchived || isAccessible) && (
             <div className="card-actions">
               {isArchived && (

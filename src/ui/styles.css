@@ -324,7 +324,7 @@ details > .details { margin-top: var(--space-2); }
 .continue-head .icon-button { margin-inline-start: auto; align-self: center; }
 .reopen { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-2); }
 .reopen > * { margin: 0; }
-.reopen > .code-block { justify-self: stretch; }
+.reopen > .command-row { justify-self: stretch; }
 a.button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); box-sizing: border-box; min-block-size: var(--control); padding: 0 var(--space); font-size: var(--text-small); text-decoration: none; border: 1px solid var(--muted); border-radius: var(--radius); }
 a.button.primary { background: var(--fg); color: var(--panel); border-color: var(--fg); }
 a.button.primary:hover { opacity: 0.85; }

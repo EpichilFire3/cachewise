@@ -104,7 +104,8 @@ function HeaderReopen({ session }: { session: SessionView }) {
   const now = useNow();
   if (card?.state === 'working' && !isColdAt(card, now)) return null;
   if (!client) return error ? <p role="alert">Could not load sessions: {error.message}</p> : null;
-  return <Reopen id={session.id} name={sessionName(session)} projectPath={session.projectPath} client={client} />;
+  const ownName = data?.sessions.find((s) => s.id === session.id)?.marks?.name;
+  return <Reopen id={session.id} name={sessionName(session)} ownName={ownName} projectPath={session.projectPath} client={client} />;
 }
 
 function Overview({ session, marks }: { session: SessionView; marks: StripMark[] }) {
