@@ -141,7 +141,7 @@ export function Settings({ section }: { section?: 'prices' }) {
   const { data, isPending, error } = useSettings();
   const isLoaded = data !== undefined;
   useEffect(() => {
-    if (section === 'prices' && isLoaded) document.getElementById(PRICES_ID)?.focus();
+    if (section === 'prices' && isLoaded) document.getElementById(PRICES_ID)?.focus({ preventScroll: true });
   }, [section, isLoaded]);
 
   return (

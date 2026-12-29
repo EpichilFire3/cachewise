@@ -75,7 +75,7 @@ function createScroller() {
   };
 }
 
-/** A screen opened by a link, the rail or a typed address is shown from its top, one naming a section with the section there, and Back and Forward restore where the entry was left. */
+/** A screen opened by a link, the rail or a typed address is shown from its top, one naming a section with the section there, and Back and Forward restore where the entry was left. A screen that focuses its section's title passes preventScroll, or the focus would undo the restoring. */
 export function useScroll(): void {
   const fragment = useFragment();
   const [scroller] = useState(createScroller);

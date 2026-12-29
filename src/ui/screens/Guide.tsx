@@ -88,7 +88,7 @@ function Advanced() {
 export function Guide({ section }: { section?: GuideSection }) {
   const isExact = useDisplayMode() === 'accessible';
   useEffect(() => {
-    if (section) document.getElementById(guideHeadingId(section))?.focus();
+    if (section) document.getElementById(guideHeadingId(section))?.focus({ preventScroll: true });
   }, [section]);
 
   return (

@@ -178,7 +178,7 @@ export function Home({ section }: { section?: 'warm-or-cold' }) {
   const { data, isPending, error } = useReplay();
   // The address scrolls the panel to the top (lib/useScroll); the keyboard goes there with it.
   useEffect(() => {
-    if (section) document.getElementById(COMPARE_ID)?.focus();
+    if (section) document.getElementById(COMPARE_ID)?.focus({ preventScroll: true });
   }, [section]);
 
   return (
