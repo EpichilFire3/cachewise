@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BreakBars } from '../ui/components/BreakBars';
+import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { chainAt, elementsNamed, valueAt } from './controlRig';
 import { homeOver } from './homeMarkup';
 import { axisStart } from './timeAxisRig';
@@ -18,6 +19,14 @@ const BADGE = elementOf('<span class="badge">');
 afterEach(() => {
   vi.useRealTimers();
 });
+
+/** The request timeline the Guide shows: its drawing's opening tag, and the elements around that drawing. */
+function timelineDrawing(): { tag: string; around: El[] } {
+  const markup = renderToStaticMarkup(createElement(RequestTimeline, { requests: [{ ts: 0, window: '5m' }, { ts: 60_000, window: '5m' }] }));
+  const found = /<svg\b[^>]*\sclass="(?:[^"]* )?timeline(?: [^"]*)?"[^>]*>/.exec(markup);
+  if (found === null) throw new Error('the request timeline draws no svg.timeline');
+  return { tag: found[0], around: openAncestors(markup, found.index) };
+}
 
 /** The innermost element of Home that holds both columns of "Warm or cold", with the elements around it. */
 function warmOrColdChain(): El[] {
@@ -39,6 +48,18 @@ function columnsAt(chain: El[], width: number): number {
 describe('layout on a narrow screen', () => {
   it('positions the scrolling wrapper, so hidden text inside it cannot widen the page', () => {
     expect(declared(ownRules(SCROLL, 'scroll'), ['position'])).toContain('relative');
+  });
+
+  it('draws the request timeline as a chart inside the scrolling wrapper', () => {
+    const { tag, around } = timelineDrawing();
+
+    expect({ chart: elementOf(tag).classes.includes('chart'), scrolls: around.some((e) => e.classes.includes('scroll')) }).toEqual({ chart: true, scrolls: true });
+  });
+
+  it('gives a chart a least width', () => {
+    const rulesOnDrawing = rulesCovering(elementOf(timelineDrawing().tag), undefined, undefined, bothSheets);
+
+    expect(declared(rulesOnDrawing, ['min-width', 'min-inline-size']).at(-1)).toBe('50rem');
   });
 
   it('keeps a badge on one line', () => {
