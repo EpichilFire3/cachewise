@@ -83,7 +83,7 @@ function Options({ options, actual }: { options: Option[]; actual: Priced | unde
               <tr key={option.id}>
                 <td data-label="Setting">{option.name}</td>
                 <td className="num" data-label="Cost">
-                  <CostCell tokens={tokenTotal(option.inputs.tokens)} cost={priced(costTotal(option.total, option.inputs)).cost} />
+                  <CostCell tokens={tokenTotal(option.inputs.tokens)} cost={priced(costTotal(option.total, option.inputs)).cost} isAlone />
                 </td>
                 <td className="num" data-label="vs you">
                   <Delta row={option} actual={actual} />
