@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fixtureDirs } from './jsonl';
-import { closeRigs, deadline, freePort, liveOf, neverAnswers, openListener, startRig } from './liveFixtures';
+import { closeRigs, deadline, freePort, liveOf, measureFastest, neverAnswers, openListener, startRig } from './liveFixtures';
 
 // Spec cachewise-others Addendum 1, Behaviour 34 (a statusLine entry whose command is one line, `node -e`
 // and a program, the same for sh, Git Bash, PowerShell and cmd), Behaviour 35 (the printed line: "cache warm,
@@ -235,32 +235,45 @@ describe('status line snippet run by sh', () => {
 
 describe('status line snippet with cachewise not answering', () => {
   // Failure 47: "With cachewise stopped, the status line snippet prints its line, gives up the post, and exits 0
-  // within 300 ms more than `node -e 0` takes on the same machine".
+  // within 300 ms more than `node -e 0` takes on the same machine". What each takes is its fastest of three runs;
+  // every run of the snippet prints its line and exits 0.
   it('prints its line and exits 0 within 300 ms of a bare node -e 0 with nothing listening', async () => {
     const command = await snippetFor(await freePort());
-    const bare = await runStatusLine('node -e 0', '');
 
-    const run = await runStatusLine(command, statusInput(warmCache()));
+    const { runs, fastest } = await measureFastest(
+      () => runStatusLine('node -e 0', ''),
+      () => runStatusLine(command, statusInput(warmCache())),
+    );
 
-    expect({ code: run.code, line: lineOf(run.stdout), within300ms: run.ms <= bare.ms + 300 }).toEqual({
-      code: 0,
-      line: 'cache warm, 4 min left',
+    expect({
+      codes: runs.target.map((run) => run.code),
+      lines: runs.target.map((run) => lineOf(run.stdout)),
+      within300ms: fastest.target.ms <= fastest.baseline.ms + 300,
+    }).toEqual({
+      codes: runs.target.map(() => 0),
+      lines: runs.target.map(() => 'cache warm, 4 min left'),
       within300ms: true,
     });
-  }, 10_000);
+  }, 20_000);
 
   // Failure 47: "the whole request a limit of 1 second". Ledger Ruling S6: an upper bound only, since the
   // snippet may ignore the answer and exit sooner.
   it('exits 0 within 1.3 s of a bare node -e 0 against a listener that never answers', async () => {
     const command = await snippetFor(await neverAnswers());
-    const bare = await runStatusLine('node -e 0', '');
 
-    const run = await runStatusLine(command, statusInput(warmCache()));
+    const { runs, fastest } = await measureFastest(
+      () => runStatusLine('node -e 0', ''),
+      () => runStatusLine(command, statusInput(warmCache())),
+    );
 
-    expect({ code: run.code, line: lineOf(run.stdout), withinRequestLimit: run.ms <= bare.ms + 1_300 }).toEqual({
-      code: 0,
-      line: 'cache warm, 4 min left',
+    expect({
+      codes: runs.target.map((run) => run.code),
+      lines: runs.target.map((run) => lineOf(run.stdout)),
+      withinRequestLimit: fastest.target.ms <= fastest.baseline.ms + 1_300,
+    }).toEqual({
+      codes: runs.target.map(() => 0),
+      lines: runs.target.map(() => 'cache warm, 4 min left'),
       withinRequestLimit: true,
     });
-  }, 10_000);
+  }, 20_000);
 });

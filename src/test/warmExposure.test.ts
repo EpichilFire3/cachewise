@@ -12,16 +12,19 @@ import { humanPrompt, jsonl, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
+import { costOfRow, tableHeaded } from './statementText';
 
-// Spec Behaviour 19 to 22, Failure 27 and 28: the exposure of warm sessions on Live. The top line reads
-// "a tools or plugin change now would re-cache N tokens across K warm sessions, about $X" over the cards
-// that are not cold; each such card reads "switching model here now: N tokens, about $X". N is the last
-// request's input, read and written tokens; $X is those tokens at the write price of the card's window
-// less their read price. Price model-w (liveFixtures): $3 per million, 5m x1.25, 1h x2, read x0.1, verified.
-//   100,000 tokens, 1h: 0.30 x (2 - 0.1) = $0.57.   200,000 tokens, 5m: 0.60 x (1.25 - 0.1) = $0.69.
+// Behaviour 39 and 40 (ticket #98), Failure 27 and 28 and spec e2-tokens-first Failure 26: the closing panel's sentence
+// reads "Changing tools or plugins now re-reads <T> tokens (<estimate>)." over the cards that are not cold, T counting
+// the priced cards, its caveat under it and nowhere else; a Warm card's cost table has the row "Switch model now". The
+// figures are in the format of spec ui-declutter Behaviour 2 and 3 (ticket #93). A card's T is the last request's input,
+// read and written tokens; the estimate is those tokens at the write price of the card's window. No spec line gives the
+// amount of the row "Switch model now", so its tokens alone are read. Price model-w (liveFixtures): $3 per million, 5m
+// x1.25, 1h x2, read x0.1, verified.
+//   100,000 tokens, 1h: 0.30 x 2 = $0.60.   200,000 tokens, 5m: 0.60 x 1.25 = $0.75.
 // Price model-u below, unverified: $2 per million, 1h x2.1, read x0.1:
-//   100,000 tokens, 1h: 0.20 x (2.1 - 0.1) = $0.40, band 0.8x to 1.25x = $0.32 to $0.50 (Behaviour 11).
-// Ruling 1: whitespace before "," and ":" is dropped and money is read at two or four decimals.
+//   100,000 tokens, 1h: 0.20 x 2.1 = $0.42, band 0.8x to 1.25x = $0.336 to $0.525.
+// Ruling 1: whitespace before "," ":" and "." is dropped.
 
 afterEach(() => {
   vi.useRealTimers();
@@ -85,8 +88,9 @@ function liveResponse(cards: Card[], now: number): LiveResponse {
     found: true,
     now,
     cards,
+    justCold: [],
     settings: SETTINGS,
-    receipts: { startedAt: T0, hook: null, statusLine: null },
+    receipts: { startedAt: T0, hook: null, statusLine: null, firstHookAt: null, firstStatusLineAt: null },
     hookSnippet: SNIPPET,
     hookSnippetPowerShell: SNIPPET_POWERSHELL,
     statusLineSnippet: STATUS_LINE_SNIPPET,
@@ -95,10 +99,10 @@ function liveResponse(cards: Card[], now: number): LiveResponse {
 
 /**
  * The text a reader sees before any popover opens (Behaviour 16, ticket #49: in Regular a figure's working
- * is in a popover, which is not part of the line), with whitespace before "," and ":" dropped (Ruling 1).
+ * is in a popover, which is not part of the line), with whitespace before "," ":" and "." dropped (Ruling 1).
  */
 function said(markup: string): string {
-  return textOf(withoutPopovers(markup)).replace(/\s+([,:])/g, '$1');
+  return textOf(withoutPopovers(markup)).replace(/\s+([,:.])/g, '$1');
 }
 
 function liveMarkup(cards: Card[], serverNow: number, tabNow: number = serverNow): string {
@@ -109,27 +113,31 @@ function cardMarkup(card: Card, now: number): string {
   return renderSeeded([], createElement(LiveCard, { card }), now);
 }
 
-const SWITCH = 'switching model here now';
-const LINE = 'a tools or plugin change now would re-cache';
+const SWITCH = 'switch model now';
+const LINE = 'changing tools or plugins now re-reads';
 
 function switchFigures(text: string): number {
   return text.split(SWITCH).length - 1;
 }
 
-/** The Live line's text: from its opening words to the first card's switch figure. */
-function lineOf(text: string): string {
-  const start = text.indexOf(LINE);
-  const end = text.indexOf(SWITCH);
-  if (start < 0 || end < start) throw new Error('the Live line is not above the first switch figure');
-  return text.slice(start, end);
+/**
+ * The markup of the closing panel from its heading on, lower case. It is the last panel of Live (spec L1
+ * Behaviour 30, ticket #81), so it runs to the end of the screen, and it stands below every card.
+ */
+function closingPanel(markup: string): string {
+  const lower = markup.toLowerCase();
+  const start = lower.lastIndexOf('across your sessions');
+  if (start < 0) throw new Error('Live has no panel headed "Across your sessions"');
+  if (withoutPopovers(lower.slice(start)).includes(SWITCH)) throw new Error('the closing panel is not below the cards');
+  return lower.slice(start);
 }
 
-/** The markup above the first card's switch figure, lower case: the top of Live. */
-function markupAboveCards(markup: string): string {
-  const lower = markup.toLowerCase();
-  const end = lower.indexOf(SWITCH);
-  if (end < 0) throw new Error('Live shows no switch figure');
-  return lower.slice(0, end);
+/** The Live line's text: from its opening words to the end of the closing panel. */
+function lineOf(markup: string): string {
+  const text = said(closingPanel(markup));
+  const start = text.indexOf(LINE);
+  if (start < 0) throw new Error('the Live line is not in the closing panel');
+  return text.slice(start);
 }
 
 // Two warm cards and one cold one, at NOW = T0 + 61 minutes. The cold card's 1-hour write was at T0.
@@ -149,37 +157,48 @@ const unpricedCards = cardsAt(
 
 const allColdCards = cardsAt([sessionAt('sess-cold-a', T0, WAKE_1H, 'end_turn'), sessionAt('sess-cold-b', T0, WAKE_1H, 'end_turn')], NOW);
 
-describe('LiveCard switch figure', () => {
-  // Behaviour 20 and 21: 1,000 + 90,000 + 9,000 = 100,000 tokens (output left out), $0.57 on the 1-hour window.
-  it('shows 100,000 tokens about $0.57 on a working card with a 1-hour window', () => {
+/** The cells of the row "Switch model now" in the card's cost table. */
+function switchRow(card: Card): string[] {
+  const row = tableHeaded(cardMarkup(card, CARD_NOW), /^when$/).rows.find(([when]) => when === SWITCH);
+  if (row === undefined) throw new Error('the cost table has no row "Switch model now"');
+  return row;
+}
+
+describe('LiveCard switch row', () => {
+  // 1,000 + 90,000 + 9,000 = 100,000 tokens and 2,000 + 180,000 + 18,000 = 200,000, output left out.
+  const windows: { name: string; usage: Usage; tokens: RegExp }[] = [
+    { name: '100K tokens on a card with a 1-hour window', usage: WAKE_1H, tokens: /^100k\b/ },
+    { name: '200K tokens on a card with a 5-minute window', usage: WIDE_5M, tokens: /^200k\b/ },
+  ];
+
+  it.each(windows)('shows $name', ({ usage, tokens }) => {
+    expect(switchRow(cardOf(sessionAt('sess-1', T0, usage, 'end_turn'), CARD_NOW))[1]).toMatch(tokens);
+  });
+
+  // Spec ui-declutter Behaviour 3: the point and no range, though the unverified entry's band is $0.336 to $0.525. Read on
+  // the row "Reply after <HH:MM>", whose cost is the re-read (Behaviour 36).
+  it('shows the point ~$0.42 of a late reply on a card priced from an unverified entry', () => {
+    const table = tableHeaded(cardMarkup(cardOf(unverifiedAt('sess-1', T0), CARD_NOW), CARD_NOW), /^when$/);
+
+    expect(costOfRow(table, 'reply after').cost).toBe('~$0.42');
+  });
+
+  // Failure 27, and spec ui-declutter Failure 4: "no price" and no dollar figure; what follows it is not quoted.
+  it('shows 100K tokens and no price on a card whose model has no price entry', () => {
+    const [, tokens, cost] = switchRow(cardOf(sessionAt('sess-1', T0, WAKE_1H, 'end_turn', UNPRICED_MODEL), CARD_NOW));
+
+    expect({ tokens, cost }).toEqual({ tokens: expect.stringMatching(/^100k\b/), cost: expect.stringMatching(/^no price[^$]*$/) });
+  });
+
+  // Behaviour 39: "Working: none."
+  it('shows no switch row on a working card', () => {
     const card = cardOf(sessionAt('sess-1', T0, WAKE_1H, 'tool_use'), CARD_NOW);
 
-    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: 100,000 tokens, about \$0\.57(?:00)?(?!\d)/);
+    expect(said(cardMarkup(card, CARD_NOW))).not.toContain(SWITCH);
   });
 
-  // Behaviour 21: the write price of the card's own window.
-  it('shows 200,000 tokens about $0.69 on a waiting card with a 5-minute window', () => {
-    const card = cardOf(sessionAt('sess-1', T0, WIDE_5M, 'end_turn'), CARD_NOW);
-
-    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: 200,000 tokens, about \$0\.69(?:00)?(?!\d)/);
-  });
-
-  // Behaviour 21: the band when the price entry is unverified.
-  it('shows the band $0.32 to $0.50 on a card priced from an unverified entry', () => {
-    const card = cardOf(unverifiedAt('sess-1', T0), CARD_NOW);
-
-    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: 100,000 tokens, about \$0\.32(?:00)?(?!\d)\D{1,12}0\.50(?:00)?(?!\d)/);
-  });
-
-  // Failure 27: tokens and "no price" instead of money.
-  it('shows 100,000 tokens and no price on a card whose model has no price entry', () => {
-    const card = cardOf(sessionAt('sess-1', T0, WAKE_1H, 'end_turn', UNPRICED_MODEL), CARD_NOW);
-
-    expect(said(cardMarkup(card, CARD_NOW))).toMatch(/switching model here now: 100,000 tokens\W{0,3}(?:about )?no price/);
-  });
-
-  // Failure 28: a cold card shows no switch figure.
-  it('shows no switch figure on a cold card', () => {
+  // Behaviour 39: 'Cold: "Reply now" only.'
+  it('shows no switch row on a cold card', () => {
     const card = cardOf(coldView, NOW);
 
     expect(said(cardMarkup(card, NOW))).not.toContain(SWITCH);
@@ -187,32 +206,31 @@ describe('LiveCard switch figure', () => {
 });
 
 describe('Live exposure line', () => {
-  // AC1 and Behaviour 19: K = 2; N = 100,000 + 200,000; $X = 0.57 + 0.69. With the cold card: 400,000, 3, $1.83.
-  it('counts the two warm sessions and sums their tokens and cost, leaving the cold card out', () => {
-    const text = said(liveMarkup(mixedCards, NOW));
-
-    expect(text).toMatch(/a tools or plugin change now would re-cache 300,000 tokens across 2 warm sessions, about \$1\.26(?:00)?(?!\d)/);
+  // Behaviour 40: T = 100,000 + 200,000; the estimate = 0.60 + 0.75. With the cold card: 400,000 and $1.95.
+  it('sums the tokens and cost of the two sessions that are not cold, leaving the cold card out', () => {
+    expect(lineOf(liveMarkup(mixedCards, NOW))).toMatch(/^changing tools or plugins now re-reads 300k tokens \(~\$1\.35\)\./);
   });
 
-  // AC1 and Behaviour 20: each card that is not cold shows the figure; the cold card does not.
-  it('shows a switch figure on each of the two warm cards and none on the cold one', () => {
+  // Behaviour 39: a Warm card has the row, a Working one and a Cold one do not.
+  it('shows one switch row over a warm card, a working one and a cold one', () => {
     const text = said(liveMarkup(mixedCards, NOW));
 
-    expect(switchFigures(text)).toBe(2);
+    expect(switchFigures(text)).toBe(1);
   });
 
-  // Failure 27: the line sums the tokens of all three warm cards and prices only the one with a price.
+  // Spec e2-tokens-first Failure 26: the statement covers the one priced card's 100,000 tokens, and the sentence adds the
+  // 2 x 100,000 with no price.
   it('sums the tokens of unpriced cards and prices only the priced card', () => {
-    const text = said(liveMarkup(unpricedCards, CARD_NOW));
+    const line = lineOf(liveMarkup(unpricedCards, CARD_NOW));
 
-    expect(text).toMatch(/a tools or plugin change now would re-cache 300,000 tokens across 3 warm sessions, about \$0\.57(?:00)?(?!\d)/);
+    expect({ priced: line.startsWith(`${LINE} 100k tokens (~$0.60)`), unpriced: line.includes('200k tokens with no price') }).toEqual({ priced: true, unpriced: true });
   });
 
-  // Failure 27: "saying how many it could not price"; two of the three (Ruling 2).
+  // Spec e2-tokens-first Failure 26 quotes ", and <N tokens> with no price": how much it could not price is said in tokens.
   it('says how many warm cards it could not price', () => {
-    const line = lineOf(said(liveMarkup(unpricedCards, CARD_NOW)));
+    const line = lineOf(liveMarkup(unpricedCards, CARD_NOW));
 
-    expect(line).toMatch(/(?<![\d,.])2(?![\d,.])/);
+    expect(line).toContain(', and 200k tokens with no price');
   });
 
   // Failure 28 quotes "no warm sessions".
@@ -228,7 +246,7 @@ describe('Live exposure line', () => {
     expect(text).toContain('no warm sessions');
   });
 
-  it('shows no switch figure when every card is cold', () => {
+  it('shows no switch row when every card is cold', () => {
     const text = said(liveMarkup(allColdCards, NOW));
 
     expect(switchFigures(text)).toBe(0);
@@ -251,19 +269,22 @@ describe('Live exposure line', () => {
 });
 
 describe('Exposure note', () => {
-  // Behaviour 22, Ruling 5: the note's wording is not quoted; its stems are matched in text or hover.
-  const STEMS = ['rewrit', 'deferred', 'mcp'];
+  // Behaviour 40: "its caveat as one footnote line under that sentence, printed nowhere else on the screen". Its wording is
+  // not quoted; it is told by the deferred MCP tools it is about (Ruling 5).
+  it('stands under the sentence of the closing panel', () => {
+    const line = lineOf(liveMarkup(mixedCards, NOW));
 
-  it('says on the Live line that the figure holds only on a rewrite and not for deferred MCP tools', () => {
-    const top = markupAboveCards(liveMarkup(mixedCards, NOW));
-
-    expect(STEMS.filter((stem) => !top.includes(stem))).toEqual([]);
+    expect(['deferred', 'mcp'].filter((stem) => !line.includes(stem))).toEqual([]);
   });
 
-  it('says on the card figure that it holds only on a rewrite and not for deferred MCP tools', () => {
-    const markup = cardMarkup(cardOf(sessionAt('sess-1', T0, WAKE_1H, 'tool_use'), CARD_NOW), CARD_NOW).toLowerCase();
+  it('is on the screen once, popovers read too', () => {
+    expect(textOf(liveMarkup(mixedCards, NOW)).split('deferred').length - 1).toBe(1);
+  });
 
-    expect(STEMS.filter((stem) => !markup.includes(stem))).toEqual([]);
+  it('is not on a card', () => {
+    const text = textOf(cardMarkup(cardOf(pricedView, CARD_NOW), CARD_NOW));
+
+    expect(['deferred', 'mcp'].filter((stem) => text.includes(stem))).toEqual([]);
   });
 });
 
@@ -272,26 +293,26 @@ describe('sumExposure', () => {
     expect(sumExposure(mixedCards, NOW)).toEqual({
       warm: 2,
       tokens: 300_000,
-      extra: { point: expect.closeTo(1.26, 9), low: expect.closeTo(1.26, 9), high: expect.closeTo(1.26, 9) },
-      unpriced: 0,
+      pricedTokens: 300_000,
+      cost: { point: expect.closeTo(1.35, 9), low: expect.closeTo(1.35, 9), high: expect.closeTo(1.35, 9) },
     });
   });
 
-  // Failure 27: their tokens are in `tokens`, their cost is not in `extra`.
+  // Failure 27: their tokens are in `tokens`, their cost is not in `cost`.
   it('counts the warm cards with no price entry as unpriced and keeps their tokens', () => {
     expect(sumExposure(unpricedCards, CARD_NOW)).toEqual({
       warm: 3,
       tokens: 300_000,
-      extra: { point: expect.closeTo(0.57, 9), low: expect.closeTo(0.57, 9), high: expect.closeTo(0.57, 9) },
-      unpriced: 2,
+      pricedTokens: 100_000,
+      cost: { point: expect.closeTo(0.6, 9), low: expect.closeTo(0.6, 9), high: expect.closeTo(0.6, 9) },
     });
   });
 
-  // Behaviour 21 and Ruling 3: 0.57 verified plus 0.40 unverified (0.32 to 0.50) = 0.97, 0.89 to 1.07.
-  it('sums the band ends of an unverified card into the extra cost', () => {
+  // Ruling 3: 0.60 verified plus 0.42 unverified (0.336 to 0.525) = 1.02, 0.936 to 1.125.
+  it('sums the band ends of an unverified card into the cost', () => {
     const cards = cardsAt([pricedView, unverifiedAt('sess-u', T0)], CARD_NOW);
 
-    expect(sumExposure(cards, CARD_NOW).extra).toEqual({ point: expect.closeTo(0.97, 9), low: expect.closeTo(0.89, 9), high: expect.closeTo(1.07, 9) });
+    expect(sumExposure(cards, CARD_NOW).cost).toEqual({ point: expect.closeTo(1.02, 9), low: expect.closeTo(0.936, 9), high: expect.closeTo(1.125, 9) });
   });
 
   // Failure 28: with no cards, or every card cold, nothing is exposed.
@@ -304,8 +325,8 @@ describe('sumExposure', () => {
     expect(sumExposure(cards, NOW)).toEqual({
       warm: 0,
       tokens: 0,
-      extra: { point: expect.closeTo(0, 9), low: expect.closeTo(0, 9), high: expect.closeTo(0, 9) },
-      unpriced: 0,
+      pricedTokens: 0,
+      cost: { point: expect.closeTo(0, 9), low: expect.closeTo(0, 9), high: expect.closeTo(0, 9) },
     });
   });
 });

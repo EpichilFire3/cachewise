@@ -57,10 +57,10 @@ describe('rewrite totals per cause', () => {
     const totals = await totalsOf(oneRewrite);
 
     expect(totals.causes.filter((c) => c.cause !== 'unknown').sort(byCause)).toEqual([
-      { cause: 'compaction', count: 0, tokens: 0, extra: NO_MONEY },
-      { cause: 'early prefix change', count: 0, tokens: 0, extra: NO_MONEY },
-      { cause: 'expiry', count: 0, tokens: 0, extra: NO_MONEY },
-      { cause: 'model switch', count: 0, tokens: 0, extra: NO_MONEY },
+      { cause: 'compaction', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
+      { cause: 'early prefix change', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
+      { cause: 'expiry', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
+      { cause: 'model switch', count: 0, tokens: 0, pricedTokens: 0, extra: NO_MONEY },
     ]);
   });
 

@@ -2,13 +2,13 @@ import { createElement, Fragment } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settle } from './detailsRig';
 import { type ModePage, openMode, restoreStorage } from './displayModeRig';
-import { clickOn, elementsIn, type FakeElement, focusOnto, pointerOff, pointerOnto, pressKey } from './fakePage';
+import { clickOn, elementsIn, type FakeElement, focusOnto, pointerOff, pointerOnto, pressKey, tapOn } from './fakePage';
 import { NOW } from './shellFixtures';
 
-// Spec Behaviour 16: "A popover opens on pointer hover and on keyboard focus of its trigger; a click or
-// tap pins it open until Escape or a click elsewhere. Every trigger is focusable and tied to its popover
-// for assistive technology." A Tip is mounted in Regular (the stored mode "regular") on the fake page of
-// displayModeRig.ts beside a plain button, the elsewhere a click lands on. Its popover is the element with
+// Ticket #93 Behaviour 7: a figure's tooltip opens on hover, on keyboard focus and on a touch tap, and "It closes on
+// Escape, when the pointer leaves, and on a tap outside." A mouse click pins nothing. A Tip is mounted in
+// Regular (the stored mode "regular") on the fake page of
+// displayModeRig.ts beside a plain button, the outside a tap lands on. Its popover is the element with
 // the `popover` attribute; its trigger the element whose `aria-describedby` names that popover's id. Open
 // means the browser's `:popover-open` state, which the fake page keeps for the browser's popover feature.
 
@@ -78,50 +78,42 @@ describe("a Tip's popover in Regular", () => {
     expect({ before, focused: tip.open() }).toEqual({ before: false, focused: true });
   });
 
-  it('stays open after a click on its trigger once the pointer leaves', async () => {
+  it('closes when the pointer leaves, after a mouse click on its trigger too', async () => {
     const tip = await tipInRegular();
 
     pointerOnto(tip.trigger);
     await settle();
-    // The click leaves the focus where it was, so only the pin can keep the popover open.
+    const hovered = tip.open();
+    // The click leaves the focus where it was, so only a pin could keep the popover open.
     clickOn(tip.trigger, false);
     await settle();
     pointerOff(tip.trigger);
     await settle();
 
-    expect(tip.open()).toBe(true);
+    expect({ hovered, left: tip.open() }).toEqual({ hovered: true, left: false });
   });
 
-  it('closes a pinned popover on Escape', async () => {
+  it('closes on Escape while the pointer is still on its trigger', async () => {
     const tip = await tipInRegular();
 
     pointerOnto(tip.trigger);
     await settle();
-    clickOn(tip.trigger);
-    await settle();
-    pointerOff(tip.trigger);
-    await settle();
-    const pinned = tip.open();
+    const hovered = tip.open();
     tip.escape();
     await settle();
 
-    expect({ pinned, escaped: tip.open() }).toEqual({ pinned: true, escaped: false });
+    expect({ hovered, escaped: tip.open() }).toEqual({ hovered: true, escaped: false });
   });
 
-  it('closes a pinned popover on a click elsewhere', async () => {
+  it('opens on a tap of its trigger and closes on a tap outside', async () => {
     const tip = await tipInRegular();
 
-    pointerOnto(tip.trigger);
+    tapOn(tip.trigger);
     await settle();
-    clickOn(tip.trigger);
-    await settle();
-    pointerOff(tip.trigger);
-    await settle();
-    const pinned = tip.open();
-    pointerOnto(tip.elsewhere);
-    clickOn(tip.elsewhere);
+    const tapped = tip.open();
+    tapOn(tip.elsewhere);
     await settle();
 
-    expect({ pinned, clickedElsewhere: tip.open() }).toEqual({ pinned: true, clickedElsewhere: false });
+    expect({ tapped, tappedOutside: tip.open() }).toEqual({ tapped: true, tappedOutside: false });
   });
 });

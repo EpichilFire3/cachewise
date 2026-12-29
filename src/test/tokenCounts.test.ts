@@ -1,22 +1,26 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveCards, type LiveCard as Card } from '../core/live';
+import type { Money } from '../core/pricing';
 import { replayHistory, type PolicyId } from '../core/replay';
 import { tokenTotal, type RequestView } from '../core/sessions';
+import { figureTip } from '../core/wording';
 import type { ReplayResponse } from '../server/app';
 import { LiveCard } from '../ui/components/LiveCard';
-import { formatTokens, tokensTip } from '../ui/lib/format';
+import { formatTokens } from '../ui/lib/format';
 import { Replay } from '../ui/screens/Replay';
 import { assistant, HOUR, humanPrompt, jsonl, loadFixture, onlyId, removeTempDirs, SEC, T0, type Usage } from './jsonl';
-import { liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
+import { ctxAt, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, policy, PREFIX, PRICES, req, session } from './replayFixtures';
 import { detailMarkup, popovers, renderSeeded, sessionsMarkup } from './screens';
+import { tableHeaded } from './statementText';
+import { served } from './servedReplay';
 import { runPaths } from './titles';
 
 // Spec Behaviour 51 (Addendum 2): wherever a cost is shown for a session, a subagent run, a request or
 // a policy, its token count is shown beside it: uncached input + cache read + cache write + output,
-// the four kinds in its hover. Sessions rolls subagent runs in; Replay shows each policy's tokens as it
-// re-prices them, pings included; each live card shows its last request's count.
+// rounded, the exact count in its tooltip (spec ui-declutter Behaviour 2 and 6, ticket #93). Sessions rolls subagent runs in; Replay shows each policy's tokens as it
+// re-prices them, pings included; each live card shows the tokens of every row of its cost table (Behaviour 39, ticket #98).
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -42,9 +46,9 @@ describe('tokenTotal', () => {
 });
 
 describe('formatTokens', () => {
-  // Behaviour 51 quotes "100,503 tokens"; Failure 55 quotes "0 tokens".
+  // Spec ui-declutter Behaviour 2 (ticket #93): 10,000 to 999,999 as whole K; Failure 55 quotes "0 tokens".
   const rows: { n: number; text: string }[] = [
-    { n: 100_503, text: '100,503 tokens' },
+    { n: 100_503, text: '101K tokens' },
     { n: 0, text: '0 tokens' },
   ];
 
@@ -53,12 +57,16 @@ describe('formatTokens', () => {
   });
 });
 
-describe('tokensTip', () => {
-  // Ruling 4: the kinds by their stems, the counts with grouping commas removed.
-  it('lists uncached input, cache read, cache write and output with their counts', () => {
-    const tip = tokensTip({ input: 3, read: 90_000, write5m: 0, write1h: 10_000, writeUnsplit: 0, output: 500 }).toLowerCase().replaceAll(',', '');
+// Spec ui-declutter Behaviour 6 and Failure 4: a tooltip holds the exact count of a rounded figure and the dollar range
+// when low and high differ, and nothing else.
+describe('figureTip', () => {
+  const rows: { name: string; tokens: number; cost: Money; tip: string }[] = [
+    { name: 'the exact count and the range', tokens: 423_152, cost: { point: 1.058, low: 0.85, high: 1.32 }, tip: '423,152 tokens. $0.85 to $1.32.' },
+    { name: 'the exact count alone at a confirmed price', tokens: 423_152, cost: { point: 1.058, low: 1.058, high: 1.058 }, tip: '423,152 tokens.' },
+  ];
 
-    expect(['input', 'read', 'writ', 'output', '90000', '10000', '500'].filter((part) => !tip.includes(part))).toEqual([]);
+  it.each(rows)('holds $name', ({ tokens, cost, tip }) => {
+    expect(figureTip(tokens, cost)).toBe(tip);
   });
 });
 
@@ -142,36 +150,42 @@ describe('replayHistory token totals', () => {
 });
 
 describe('Replay screen tokens', () => {
-  it('shows the fixed pings token total with its pings', () => {
-    const response: ReplayResponse = { logDir: '/logs', found: true, replay: twelveMinuteGap(), hook: { gaps: 0, unpricedGaps: 0, rows: [], inputs: { prices: {}, days: 1 } } };
+  // Spec Behaviour 56: the table holds the options a person can turn on, so the pings' 400,020 is not on the screen.
+  it("shows an option's token total and not the fixed pings'", () => {
+    const response: ReplayResponse = { logDir: '/logs', found: true, replay: served(twelveMinuteGap()) };
 
     const markup = renderSeeded([[['replay'], response]], createElement(Replay), SCREEN_NOW);
 
-    expect(textOf(markup)).toContain('400,020');
+    const text = textOf(markup);
+    expect({ option: text.includes('200,000 tokens'), pings: text.includes('400,020') }).toEqual({ option: true, pings: false });
   });
 });
 
-// WAKE_1H: 1,000 uncached + 90,000 read + 9,000 written + 5,000 output = 105,000; the wake costs use 100,000 of them.
+// WAKE_1H: 1,000 uncached + 90,000 read + 9,000 written = 100,000 tokens a reply carries; the 5,000 output are not among them.
 const WORKING_NOW = T0 + 2 * MIN;
 
 function waitingCard(): Card {
   const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
-  const [card] = buildLiveCards([view], { 'sess-1': WORKING_NOW - MIN }, { now: WORKING_NOW, gate: () => ({ advised: false, history: [], closed: 0 }), notifyDue: {} });
+  const [card] = buildLiveCards([view], { 'sess-1': WORKING_NOW - MIN }, ctxAt(WORKING_NOW));
   if (card === undefined) throw new Error('the fixture session is not live');
   return card;
 }
 
 describe('LiveCard tokens', () => {
-  it("shows the last request's 105,000 tokens beside the wake costs", () => {
+  // Behaviour 39: the rows Reply now, Reply after and Switch model now each have a cell in the column Tokens.
+  it('shows 100K tokens in each row of the cost table', () => {
     const markup = renderSeeded([], createElement(LiveCard, { card: waitingCard() }), WORKING_NOW);
 
-    expect(textOf(markup)).toContain('105,000');
+    const { headings, rows } = tableHeaded(markup, /^when$/);
+    const at = headings.indexOf('tokens');
+    expect(rows.map((row) => /^100k\b/.test(row[at] ?? ''))).toEqual([true, true, true]);
   });
 
-  it("lists the four kinds of the last request's tokens in a hover", () => {
+  // Spec ui-declutter Behaviour 6 (ticket #93): the exact count and nothing else, so no kind of token is named.
+  it('holds the exact count of the tokens, and no kind of them, in a tooltip', () => {
     const markup = renderSeeded([], createElement(LiveCard, { card: waitingCard() }), WORKING_NOW);
 
-    const tips = popovers(markup).map((h) => h.toLowerCase().replaceAll(',', ''));
-    expect(tips.some((h) => ['input', 'read', 'writ', 'output', '90000', '5000'].every((part) => h.includes(part)))).toBe(true);
+    const tips = popovers(markup);
+    expect({ exact: tips.includes('100,000 tokens.'), kinds: tips.filter((tip) => /input|read|writ|output/i.test(tip)) }).toEqual({ exact: true, kinds: [] });
   });
 });

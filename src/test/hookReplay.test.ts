@@ -130,15 +130,15 @@ describe('hook replay stakes', () => {
     const row = rowOf(replayHook([near, late], 10, LATER), 10);
 
     expect({ nearMisses: row.nearMisses, ceiling: row.ceiling }).toEqual({
-      nearMisses: { count: 1, money: money(0.57), tokens: 100_000 },
-      ceiling: { count: 2, money: money(1.14), tokens: 200_000 },
+      nearMisses: { count: 1, money: money(0.57), tokens: 100_000, pricedTokens: 100_000 },
+      ceiling: { count: 2, money: money(1.14), tokens: 200_000, pricedTokens: 200_000 },
     });
   });
 
   it('prices a near miss on the 5-minute window with the 5-minute write multiplier', () => {
     const row = rowOf(replayHook([gapSession({ prompt: 8 * MIN, usage: WAKE_5M })], 10, LATER), 10);
 
-    expect(row.nearMisses).toEqual({ count: 1, money: money(0.345), tokens: 100_000 });
+    expect(row.nearMisses).toEqual({ count: 1, money: money(0.345), tokens: 100_000, pricedTokens: 100_000 });
   });
 
   // The wakeup at 13:20 carries 200,000 input tokens: 0.6 x 1.9 = 1.14.
@@ -153,7 +153,7 @@ describe('hook replay stakes', () => {
 
     const row = rowOf(replayHook([view], 10, LATER), 10);
 
-    expect(row.nearMisses).toEqual({ count: 1, money: money(1.14), tokens: 200_000 });
+    expect(row.nearMisses).toEqual({ count: 1, money: money(1.14), tokens: 200_000, pricedTokens: 200_000 });
   });
 
   // $1 per million, unverified: 0.1 x 1.9 = 0.19, from 0.8 x (0.152) to 1.25 x (0.2375).
@@ -174,7 +174,7 @@ describe('hook replay stakes', () => {
 
     expect({ unpricedGaps: hook.unpricedGaps, nearMisses: rowOf(hook, 10).nearMisses }).toEqual({
       unpricedGaps: 1,
-      nearMisses: { count: 2, money: money(0.57), tokens: 200_000 },
+      nearMisses: { count: 2, money: money(0.57), tokens: 200_000, pricedTokens: 100_000 },
     });
   });
 });

@@ -161,6 +161,41 @@ export function lastCompound(selector: string): string {
   return selector;
 }
 
+/** A selector's specificity: ids, classes with attributes and pseudo-classes, and tags with pseudo-elements. */
+export type Weight = [number, number, number];
+
+const FUNCTIONAL = /:(where|is|not|has)\(((?:[^()]|\([^()]*\))*)\)/g;
+
+export const heavier = (a: Weight, b: Weight): number => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/** The weight a browser gives the selector: :where() none, :is(), :not() and :has() that of their heaviest argument. */
+export function weightOf(selector: string): Weight {
+  let ids = 0;
+  let classes = 0;
+  let tags = 0;
+  const rest = selector.replace(FUNCTIONAL, (_match, name: string, args: string) => {
+    if (name !== 'where') {
+      const widest: Weight = splitTop(args, ',').map(weightOf).sort(heavier).at(-1) ?? [0, 0, 0];
+      ids += widest[0];
+      classes += widest[1];
+      tags += widest[2];
+    }
+    return '';
+  });
+  const count = (text: string, pattern: RegExp): number => (text.match(pattern) ?? []).length;
+  const noAttrs = rest.replace(/\[[^\]]*\]/g, '');
+  const noElements = noAttrs.replace(/::[\w-]+(\([^)]*\))?/g, '');
+  const noPseudo = noElements.replace(/:[\w-]+(\([^)]*\))?/g, '');
+  ids += count(noPseudo, /#[\w-]+/g);
+  classes += count(rest, /\[[^\]]*\]/g) + count(noElements, /:[\w-]+(\([^)]*\))?/g) + count(noPseudo, /\.[\w-]+/g);
+  tags += count(noAttrs, /::[\w-]+/g);
+  tags += noPseudo
+    .replace(/[#.][\w-]+/g, '')
+    .split(/[\s>+~]+/)
+    .filter((part) => /^[a-zA-Z]/.test(part)).length;
+  return [ids, classes, tags];
+}
+
 /** An element as markup shows it: tag, classes and attribute names. */
 export interface El {
   tag: string;
@@ -355,12 +390,6 @@ export function openAncestors(markup: string, index: number, read: (openTag: str
     }
   }
   return stack.map((e) => e.el);
-}
-
-/** The first element in the markup carrying the class token chart, the drawing itself and not its wrapper. */
-export function chartElement(markup: string): El {
-  const tags = markup.match(/<[a-zA-Z][\w-]*\b[^>]*>/g) ?? [];
-  return tags.map(elementOf).find((e) => e.classes.includes('chart')) ?? elementOf('');
 }
 
 /** Every class named in the markup. */

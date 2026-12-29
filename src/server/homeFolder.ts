@@ -5,7 +5,7 @@ import { join } from 'node:path';
 export const DIR_MODE = 0o700;
 export const FILE_MODE = 0o600;
 
-export const HOME_FILES = { parseCache: 'parse-cache.json', settings: 'settings.json', hookLog: 'hook-log.jsonl' } as const;
+export const HOME_FILES = { parseCache: 'parse-cache.json', settings: 'settings.json', hookLog: 'hook-log.jsonl', marks: 'marks.json' } as const;
 
 /**
  * Narrows a folder and files an earlier version created with the default mask. Only the files the server writes are touched, because

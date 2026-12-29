@@ -1,14 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ModelPrice, Window } from '../core/pricing';
 import type { PrefixPart } from '../core/requestRecords';
 import { rewriteOf, type Rewrite, type RewriteCause } from '../core/rewrites';
 import type { RawRequest } from '../core/transcript';
-import { causeLabel, rewriteTip } from '../ui/lib/format';
-import { SEC, T0 } from './jsonl';
-import { MIN, PRICE, REPLAY_MODEL } from './replayFixtures';
+import { causeLabel } from '../ui/lib/format';
+import { assistant, compaction, SEC, T0 } from './jsonl';
+import { MIN, PRICE, REPLAY_MODEL, req, session } from './replayFixtures';
+import { recordedLines } from './requestRecords';
+import { SWITCHED_MODEL } from './rewriteTotalsFixtures';
+import { hovers, popovers, textIn } from './screens';
+import { COPY, fromRequests, viewMarkup } from './sessionPageRig';
+import { tableHeaded } from './statementText';
 
-// Spec m4 Behaviour 1 to 10, Failure 21 and 24, over the pure function rewriteOf and the wording of
-// causeLabel and rewriteTip. Rewritten tokens = what the request before it cached (reads plus writes)
+// viewMarkup pins the clock.
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+// Spec m4 Behaviour 1 to 10, Failure 21 and 24, over the pure function rewriteOf, the wording of
+// causeLabel and the table cell that shows it. Rewritten tokens = what the request before it cached (reads plus writes)
 // minus what this one read, never below 0 and never above what this one wrote; a rewrite is more than
 // 5% of that cache and at least 2,000 tokens. PRICE: 1 per million input, write 5m x1.25, 1h x2, read x0.1.
 
@@ -292,10 +302,10 @@ const rw = (fields: Partial<Rewrite>): Rewrite => ({
 });
 
 describe('causeLabel', () => {
-  // Behaviour 10 quotes both wordings.
+  // Behaviour 10 quotes both reasons; ticket #73, Behaviour 32 puts "Cause not found: " before them.
   const rows: { name: string; rewrite: Rewrite; label: string }[] = [
-    { name: 'an unknown cause with a record missing', rewrite: rw({ isDetailMissing: true }), label: 'unknown: the log lacks the detail' },
-    { name: 'an unknown cause with both records and no change', rewrite: rw({ isDetailMissing: false }), label: 'unknown: nothing in the request changed' },
+    { name: 'an unknown cause with a record missing', rewrite: rw({ isDetailMissing: true }), label: 'cause not found: the log lacks the detail' },
+    { name: 'an unknown cause with both records and no change', rewrite: rw({ isDetailMissing: false }), label: 'cause not found: nothing in the request changed' },
   ];
 
   it.each(rows)('reads "$label" for $name', ({ rewrite: r, label }) => {
@@ -303,38 +313,44 @@ describe('causeLabel', () => {
   });
 });
 
-describe('rewriteTip', () => {
-  // Behaviour 9 quotes "the model also changed" on an expiry; who found the cause is matched by the
-  // names Claude Code and cachewise (Ruling 2 and 3 of the ledger for the rest).
-  it('says the model also changed on an expiry with a model switch', () => {
-    expect(rewriteTip(rw({ cause: 'expiry', also: ['model switch'] })).toLowerCase()).toContain('the model also changed');
-  });
+// Ticket #93 Behaviour 6: "A tooltip exists only on a rounded figure", and every cell of a table but its one figure is
+// plain text, so a cause has none. Spec ui-declutter-and-cache-actions Behaviour 52: the cause is read in the column
+// "Why re-read" of the page's one Requests table, which opens on the re-reads. Each cause's own words are proved by
+// plainCauseNames.test.ts.
+describe('the Why re-read cell', () => {
+  const write = (id: string, at: number, tokens = 40_000): string => req(id, at, { write5m: tokens });
+  /** Two requests a minute apart, the second with more tools. */
+  const toolsChanged = (): string[] =>
+    recordedLines([
+      { id: 'msg_1', at: T0 + 5 * SEC, startAt: T0, usage: { write5m: 40_000 }, model: REPLAY_MODEL },
+      { id: 'msg_2', at: T0 + 65 * SEC, startAt: T0 + 60 * SEC, usage: { write5m: 40_000 }, model: REPLAY_MODEL, shape: 'more tools' },
+    ]);
 
-  it('says Claude Code recorded a recorded cause', () => {
-    const tip = rewriteTip(rw({ cause: 'model switch', isRecorded: true })).toLowerCase();
-
-    expect({ claudeCode: tip.includes('claude code'), recorded: tip.includes('recorded') }).toEqual({ claudeCode: true, recorded: true });
-  });
-
-  it('says cachewise worked out a worked-out cause', () => {
-    const tip = rewriteTip(rw({ cause: 'early prefix change', changed: ['tools'] })).toLowerCase();
-
-    expect({ cachewise: tip.includes('cachewise'), worked: tip.includes('worked') }).toEqual({ cachewise: true, worked: true });
-  });
-
-  const causes: { cause: RewriteCause; rewrite: Rewrite }[] = [
-    { cause: 'compaction', rewrite: rw({ cause: 'compaction' }) },
-    { cause: 'expiry', rewrite: rw({ cause: 'expiry' }) },
-    { cause: 'model switch', rewrite: rw({ cause: 'model switch' }) },
-    { cause: 'early prefix change', rewrite: rw({ cause: 'early prefix change', changed: ['tools'] }) },
-    { cause: 'unknown', rewrite: rw({ cause: 'unknown' }) },
+  // The second request of each session is its one re-read.
+  const causes: { cause: RewriteCause; name: string; lines: string[] }[] = [
+    { cause: 'compaction', name: 'Conversation summarised', lines: [write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)] },
+    { cause: 'expiry', name: 'Cache timed out', lines: [write('msg_1', T0), write('msg_2', T0 + 6 * MIN)] },
+    { cause: 'model switch', name: 'Model changed', lines: [write('msg_1', T0), assistant({ id: 'msg_2', at: T0 + MIN, model: SWITCHED_MODEL, usage: { write5m: 40_000 } })] },
+    { cause: 'early prefix change', name: 'Start of the prompt changed', lines: toolsChanged() },
+    { cause: 'unknown', name: 'Cause not found', lines: [write('msg_1', T0), write('msg_2', T0 + MIN)] },
   ];
 
-  it.each(causes)('names cachewise in the hover of a worked-out $cause', ({ rewrite: r }) => {
-    expect(rewriteTip(r).toLowerCase()).toContain('cachewise');
-  });
+  /** The markup of the cell in the one row the session's Requests table opens on, its popovers kept. */
+  function whyCell(lines: string[]): string {
+    const markup = viewMarkup(session(lines));
+    const at = tableHeaded(markup, /why re-read/).headings.findIndex((heading) => heading.startsWith('why re-read'));
+    const [table = ''] = fromRequests(markup).split('</table>');
+    const rows = [...table.matchAll(/<tr\b[\s\S]*?<\/tr>/g)].slice(1);
+    if (rows.length !== 1) throw new Error(`the Requests table opens on ${rows.length} rows, not on the one re-read`);
+    return [...(rows[0]?.[0] ?? '').matchAll(/<(td|th)\b[^>]*>([\s\S]*?)<\/\1>/g)][at]?.[2] ?? '';
+  }
 
-  it('gives each of the five causes its own hover', () => {
-    expect(new Set(causes.map(({ rewrite: r }) => rewriteTip(r))).size).toBe(5);
+  /** The texts that are not the label of the re-read's copy button (Behaviour 53), which may stand in any cell. */
+  const besideCopy = (texts: string[]): string[] => texts.filter((text) => !COPY.test(text.toLowerCase()));
+
+  it.each(causes)('gives $cause no tooltip', ({ name, lines }) => {
+    const cell = whyCell(lines);
+
+    expect({ isNamed: textIn(cell).includes(name), tooltips: besideCopy(popovers(cell)), hovers: besideCopy(hovers(cell)) }).toEqual({ isNamed: true, tooltips: [], hovers: [] });
   });
 });

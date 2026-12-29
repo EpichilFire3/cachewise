@@ -1,30 +1,14 @@
-import { formatMoney, sessionName, type Named } from '../../core/wording';
+import { costTotal, priced } from '../../core/wording';
 import type { SessionSummary } from '../../server/app';
-import { costTip, nameTip } from '../lib/format';
-import { Icon } from './Icon';
-import { Tip } from './Tip';
+import { CostCell } from './Figure';
 
-/** The info icon whose popover says where a session's name came from; nothing when the name needs no explaining. */
-export function NameTip({ session }: { session: Named & Parameters<typeof nameTip>[0] }) {
-  const tip = nameTip(session);
-  return tip ? (
-    <Tip tip={tip} of={sessionName(session)}>
-      <Icon name="info" label="about this session's name" />
-    </Tip>
-  ) : null;
-}
-
-/** A session's cost with its roll-up in a popover, and a warning after it when some requests had no price. */
+/** A session's cost in a table cell, with a warning after it when some requests had no price. */
 export function SessionCost({ session: s }: { session: SessionSummary }) {
+  const total = costTotal(s.cost, s.inputs);
   return (
     <>
-      <Tip tip={costTip(`session ${formatMoney(s.ownCost)} plus ${s.subagentCount} subagent runs`, s.inputs)}>{formatMoney(s.cost)}</Tip>
-      {s.unpriced > 0 && (
-        <span className="warn">
-          {' '}
-          - <Tip tip="requests whose model has no price-file entry, left out of the cost">{s.unpriced}</Tip> no price
-        </span>
-      )}
+      <CostCell tokens={total.tokens} cost={priced(total).cost} />
+      {s.unpriced > 0 && <span className="warn"> - {s.unpriced} no price</span>}
     </>
   );
 }

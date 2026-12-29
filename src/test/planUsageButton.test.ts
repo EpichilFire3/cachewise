@@ -3,14 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanUsage } from '../core/planUsage';
 import { CheckPlanUsage } from '../ui/components/CheckPlanUsage';
 import { Live } from '../ui/screens/Live';
-import { norm } from './detailsRig';
+import { closeTree, norm } from './detailsRig';
 import { elementsIn, type FakeElement, openPage } from './fakePage';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { liveResponse, NOW as SHELL_NOW } from './shellFixtures';
 
-// Ticket #46, spec Behaviour 42 and criteria 1 to 3 on the page: Live shows each line as "<label>: <n>%
-// used, resets <reset text>", under "Plan usage as of <HH:MM:SS>", until the person leaves the page; while
+// Ticket #46, spec Behaviour 42 and criteria 1 to 3 on the page, and Behaviour 40 of ticket #98: Live shows two labelled
+// bars, "Session 42%, resets 17:00" and "All models 18%, resets Fri 09:00", under "Plan usage as of <HH:MM>" (spec
+// ui-declutter Behaviour 4, ticket #93), until the person leaves the page; while
 // a run is going the button reads "Checking plan usage..." with the elapsed seconds (ui-revision
 // Behaviour 10, ticket #48) and is disabled. The suite has no browser: the
 // button is mounted on the fake page of fakePage.ts and pressed as a person does; the browser's fetch, the
@@ -23,11 +24,10 @@ beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
 });
 
-const closers: (() => void)[] = [];
+const closers: (() => Promise<void>)[] = [];
 
 afterEach(async () => {
-  for (const close of closers.splice(0)) close();
-  await new Promise((resolve) => setImmediate(resolve));
+  for (const close of closers.splice(0)) await close();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.useRealTimers();
@@ -93,10 +93,7 @@ async function mountButton(answer: PlanUsage | 'held'): Promise<ButtonPage> {
     return root;
   };
   let root = draw();
-  closers.push(() => {
-    root.unmount();
-    client.clear();
-  });
+  closers.push(() => closeTree(() => root.unmount(), client));
   await settle();
 
   const button = (): FakeElement => {
@@ -123,11 +120,11 @@ async function mountButton(answer: PlanUsage | 'held'): Promise<ButtonPage> {
 }
 
 describe('Live', () => {
-  it('shows a Check plan usage button on Live', () => {
+  it('shows a Plan usage button on Live', () => {
     const markup = renderSeeded([[['live'], liveResponse([])]], createElement(Live), SHELL_NOW);
 
     const buttons = [...markup.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)].map((m) => textOf(m[1] ?? '').trim());
-    expect(buttons).toContain('check plan usage');
+    expect(buttons.filter((text) => text.includes('plan usage'))).toHaveLength(1);
   });
 });
 
@@ -137,21 +134,32 @@ describe('Check plan usage', () => {
 
     await page.press();
 
-    expect(page.shown()).toContain('plan usage as of 14:05:09');
+    expect(page.shown()).toMatch(/plan usage as of 14:05(?!:?\d)/);
   });
 
-  it('shows each line as label, percent used and reset text', async () => {
+  // Behaviour 40 quotes "Session 42%, resets 17:00". How Claude Code's own reset text becomes that time is not said, so
+  // what follows "resets" is not read. The page's text joins neighbouring elements with no space.
+  const bars: { label: string; reading: RegExp }[] = [
+    { label: 'Session', reading: /session\s*11%,\s*resets\s*\S/ },
+    { label: 'All models', reading: /all models\s*36%,\s*resets\s*\S/ },
+  ];
+
+  it.each(bars)('shows the $label bar with its percent and its reset', async ({ reading }) => {
+    const page = await mountButton(ANSWERED);
+
+    await page.press();
+
+    expect(page.shown()).toMatch(reading);
+  });
+
+  // Behaviour 40: "its result is two labelled bars"; the answer's third line is one model's own limit.
+  it('shows no third bar', async () => {
     const page = await mountButton(ANSWERED);
 
     await page.press();
 
     const shown = page.shown();
-    const lines = [
-      'session: 11% used, resets dec 16, 7:30pm (asia/kolkata)',
-      'all models: 36% used, resets dec 18, 7:30pm (asia/kolkata)',
-      'fable: 0% used, resets dec 18, 7:30pm (asia/kolkata)',
-    ];
-    expect(lines.filter((line) => !shown.includes(line))).toEqual([]);
+    expect({ answered: shown.includes('11%'), third: shown.includes('fable') }).toEqual({ answered: true, third: false });
   });
 
   // ui-revision Behaviour 10: while Check plan usage runs, its label counts the elapsed seconds. The count is
@@ -189,7 +197,7 @@ describe('Check plan usage', () => {
     await page.press();
 
     const shown = page.shown();
-    expect({ line: shown.includes('session: 11% used'), notRead: shown.includes('reset time not read') }).toEqual({ line: true, notRead: true });
+    expect({ line: /session\s*11%/.test(shown), notRead: shown.includes('reset time not read') }).toEqual({ line: true, notRead: true });
   });
 
   // Failure 48: Live says the message.
@@ -204,10 +212,10 @@ describe('Check plan usage', () => {
   it('shows no plan usage after the person leaves the page and comes back', async () => {
     const page = await mountButton(ANSWERED);
     await page.press();
-    const before = page.shown().includes('plan usage as of');
+    const before = page.shown().includes('11%');
 
     await page.leaveAndReturn();
 
-    expect({ before, after: page.shown().includes('plan usage as of') }).toEqual({ before: true, after: false });
+    expect({ before, after: page.shown().includes('11%') }).toEqual({ before: true, after: false });
   });
 });

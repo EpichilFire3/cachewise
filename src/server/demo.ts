@@ -24,8 +24,8 @@ interface TickerSession {
 
 /** The two sessions the ticker alternates between, first one first. buildDemoLogs.ts writes their history. */
 export const TICKER_SESSIONS: readonly [TickerSession, TickerSession] = [
-  { file: '-home-demo-work-orchard-api/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01.jsonl', cwd: '/home/demo/work/orchard-api', model: 'claude-sonnet-5-5', context: 80_000 },
-  { file: '-home-demo-work-app/7a42d0c6-18e3-4f5b-b2c9-6e91a0d35f02.jsonl', cwd: '/home/demo/work/app', model: 'claude-sonnet-5-5', context: 60_000 },
+  { file: '-home-demo-work-orchard-api/3f1c9a7e-5b2d-4c8e-9a11-0d7e6b4a2c01.jsonl', cwd: '/home/demo/work/orchard-api', model: 'claude-sonnet-5-5', context: 177_000 },
+  { file: '-home-demo-work-app/7a42d0c6-18e3-4f5b-b2c9-6e91a0d35f02.jsonl', cwd: '/home/demo/work/app', model: 'claude-sonnet-5-5', context: 157_000 },
 ];
 
 const PROMPTS = ['Next, cover the empty case with a test.', 'Looks right, now tidy the naming.', 'Can you run it once more and show the output?', 'Good, add a short note to the changelog.'];
@@ -40,7 +40,8 @@ export class DemoFolderError extends Error {
 export interface Demo {
   logDir: string;
   homeDir: string;
-  stopTicker: () => void;
+  /** Resolves once every ticker write already started has finished, so the log folder can then be removed. */
+  stopTicker: () => Promise<void>;
 }
 
 async function makeFolder(name: string): Promise<string> {
@@ -71,10 +72,11 @@ function shiftLines(text: string, offset: number): { text: string; newest: numbe
 }
 
 /** Writes one request to the next ticking session, a prompt then its reply, built by the builders the sample is built with. */
-function startTicker(logDir: string): Promise<() => void> {
+function startTicker(logDir: string): Promise<() => Promise<void>> {
   let count = 0;
   let timer: NodeJS.Timeout | undefined;
   let isStopped = false;
+  const writing = new Set<Promise<void>>();
   const stop = (): void => {
     isStopped = true;
     clearInterval(timer);
@@ -98,10 +100,17 @@ function startTicker(logDir: string): Promise<() => void> {
   }
   return tick().then(() => {
     if (!isStopped) {
-      timer = setInterval(() => void tick(), TICK_MS);
+      timer = setInterval(() => {
+        const write = tick();
+        writing.add(write);
+        void write.finally(() => writing.delete(write));
+      }, TICK_MS);
       timer.unref();
     }
-    return stop;
+    return async () => {
+      stop();
+      await Promise.all(writing);
+    };
   });
 }
 

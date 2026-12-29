@@ -1,7 +1,10 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Money } from '../core/pricing';
 import type { SessionsResponse } from '../server/app';
+import { squash, triggersIn } from './chartTipsRig';
+import { norm } from './detailsRig';
 import { listsIn, type ModePage, openMode, restoreStorage } from './displayModeRig';
 import { elementsIn, FakeElement } from './fakePage';
 import { removeTempDirs } from './jsonl';
@@ -12,14 +15,12 @@ import { screenData } from './shellScreens';
 import { sessionsResponse } from './themeScreens';
 
 // Spec Behaviour 18: "In Accessible, the same information is shown with nothing behind hover, icon or
-// colour alone: an icon carries its text label; ... a colour cue carries its word (warm, cold, more, less);
-// a popover's working is printed under its figure, as a definition list, and a table row's working is
-// printed in an expanded row under that row, not inside the cell ... Given Accessible on, when the Sessions
-// table renders, then each row's working appears in a full-width row beneath it, no cell is wider than in
-// Regular, and no element carries information only in a popover." Behaviour 19: no item of behaviour 18
-// is left out on any screen. The mode is set through setDisplayMode before the tree mounts on the fake page
-// of displayModeRig.ts (ledger Ruling E). WorkingList (bundle): "the figure is the term and each line of
-// its working a definition"; a line ends at a newline.
+// colour alone: an icon carries its text label; ... a colour cue carries its word (warm, cold, more, less)
+// ... and no element carries information only in a popover." Behaviour 19: no item of behaviour 18
+// is left out on any screen. Its printed workings are replaced by spec ui-declutter-and-cache-actions Behaviour 10:
+// "In Accessible mode every rounded figure is printed in full instead (exact tokens, and the dollar range when low
+// and high differ) and has no tooltip". The mode is set through setDisplayMode before the tree mounts on the fake
+// page of displayModeRig.ts (ledger Ruling E).
 
 const pages: ModePage[] = [];
 
@@ -47,24 +48,28 @@ afterEach(async () => {
   await removeTempDirs();
 });
 
-function figure(tip: string, value: string): () => Promise<ReactElement> {
+/** The spec's example cost, whose ends differ, and the same with a confirmed price. */
+const RANGED: Money = { point: 1.058, low: 0.85, high: 1.32 };
+const CONFIRMED: Money = { point: 1.058, low: 1.058, high: 1.058 };
+
+function figure(cost: Money): () => Promise<ReactElement> {
   return async () => {
-    const { Tip } = await import('../ui/components/Tip');
-    return createElement(Tip, { tip, children: value });
+    const { Statement } = await import('../ui/components/Figure');
+    return createElement(Statement, { tokens: 423_152, cost });
   };
 }
 
 describe('a figure in Accessible', () => {
-  it('prints its working under it as a definition list', async () => {
-    const page = await inAccessible(figure('alpha inputs qx1', '12'));
+  // Behaviour 10 and, for the confirmed price, Failure 4: "in Accessible mode one dollar figure is printed".
+  const figures: { what: string; cost: Money; full: string }[] = [
+    { what: 'its exact count and range', cost: RANGED, full: '423,152 tokens ($0.85 to $1.32)' },
+    { what: 'its exact count and one dollar figure given a confirmed price', cost: CONFIRMED, full: '423,152 tokens (~$1.06)' },
+  ];
 
-    expect(listsIn(page.root)).toEqual([{ terms: ['12'], definitions: ['alpha inputs qx1'] }]);
-  });
+  it.each(figures)('prints $what in its place, with no tooltip and no list', async ({ cost, full }) => {
+    const page = await inAccessible(figure(cost));
 
-  it('prints each line of a two-line working as its own definition', async () => {
-    const page = await inAccessible(figure('line one qx2\nline two qx3', '34'));
-
-    expect(listsIn(page.root)).toEqual([{ terms: ['34'], definitions: ['line one qx2', 'line two qx3'] }]);
+    expect({ text: squash(page.text()), triggers: triggersIn(page.root).length, lists: listsIn(page.root).length }).toEqual({ text: squash(full), triggers: 0, lists: 0 });
   });
 });
 
@@ -97,11 +102,14 @@ describe('a colour cue in Accessible', () => {
   });
 });
 
-/** What GET /api/sessions serves for two sessions: the theme fixture's session and a copy with its own id. */
+/** What GET /api/sessions serves for two sessions: the theme fixture's session, given the spec's example cost, and a copy with its own id. */
 function twoSessions(): SessionsResponse {
   const one = sessionsResponse();
-  const [first] = one.sessions;
-  if (first === undefined) throw new Error('the fixture has no session');
+  const [fixture] = one.sessions;
+  if (fixture === undefined) throw new Error('the fixture has no session');
+  const tokens = { input: 0, read: 0, write5m: 0, write1h: 423_152, writeUnsplit: 0, output: 0 };
+  const sums = { tokens, pricedTokens: tokens };
+  const first = { ...fixture, cost: RANGED, ownCost: RANGED, unpriced: 0, inputs: { ...fixture.inputs, ...sums, own: sums, priced: 1 } };
   return { ...one, sessions: [first, { ...first, id: 'sess-2' }] };
 }
 
@@ -109,7 +117,7 @@ async function sessionsInAccessible(): Promise<ModePage> {
   return inAccessible(
     async () => {
       const { Sessions } = await import('../ui/screens/Sessions');
-      return createElement(Sessions, { onOpen: () => undefined });
+      return createElement(Sessions);
     },
     [[['sessions'], twoSessions()]],
   );
@@ -139,11 +147,13 @@ function kindOf(row: FakeElement, columns: number): 'working' | 'session' {
 }
 
 describe('the Sessions table in Accessible', () => {
-  it("puts each row's working in a full-width row beneath it", async () => {
+  it("prints each row's exact count and range in the row itself, with no row beneath it", async () => {
     const page = await sessionsInAccessible();
     const { columns, rows } = sessionsTable(page);
+    const read = rows.slice(0, 2).map((row) => ({ kind: kindOf(row, columns), missing: ['423,152', '$0.85 to $1.32'].filter((shown) => !norm(row.textContent).includes(shown)) }));
 
-    expect(rows.slice(0, 4).map((row) => kindOf(row, columns))).toEqual(['session', 'working', 'session', 'working']);
+    const full = { kind: 'session', missing: [] };
+    expect(read).toEqual([full, full]);
   });
 
   it("prints no working and no popover inside a session row's cells", async () => {
@@ -161,7 +171,7 @@ describe('the Sessions table in Accessible', () => {
 describe('information in Accessible', () => {
   const none = (): Promise<[QueryKey, unknown][]> => Promise.resolve([]);
   const screens: { name: string; load: () => Promise<ReactElement>; data: () => Promise<[QueryKey, unknown][]> }[] = [
-    { name: 'a figure', load: figure('alpha inputs qx1', '12'), data: none },
+    { name: 'a figure', load: figure(RANGED), data: none },
     {
       name: 'a live card',
       load: async () => {
@@ -174,7 +184,7 @@ describe('information in Accessible', () => {
       name: 'Sessions',
       load: async () => {
         const { Sessions } = await import('../ui/screens/Sessions');
-        return createElement(Sessions, { onOpen: () => undefined });
+        return createElement(Sessions);
       },
       data: screenData,
     },

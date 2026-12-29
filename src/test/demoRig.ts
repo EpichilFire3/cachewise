@@ -39,9 +39,8 @@ export async function demoApp(startedAt: number, runPowerShell?: RunPowerShell):
 
 export async function closeDemos(): Promise<void> {
   watchers.splice(0).forEach((watcher) => watcher.close());
-  lives.splice(0).forEach((live) => live.close());
   const all = demos.splice(0);
-  all.forEach((demo) => demo.stopTicker());
+  await Promise.all([...lives.splice(0).map((live) => live.close()), ...all.map((demo) => demo.stopTicker())]);
   await Promise.all(all.flatMap((demo) => [rm(demo.logDir, { recursive: true, force: true }), rm(demo.homeDir, { recursive: true, force: true })]));
 }
 

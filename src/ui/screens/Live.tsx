@@ -1,95 +1,68 @@
-import { sumExposure, type LiveCard as Card } from '../../core/live';
-import { formatDayTime, formatMoney, formatTokens, sessionName } from '../../core/wording';
-import { useSessions } from '../api/history';
+import { groupCards, sumExposure, type LiveCard as Card } from '../../core/live';
+import { priced, unpricedTokens } from '../../core/wording';
 import { useLive } from '../api/live';
 import { CheckPlanUsage } from '../components/CheckPlanUsage';
 import { LiveCard } from '../components/LiveCard';
 import { NoLogs } from '../components/NoLogs';
 import { Column } from '../components/Column';
-import { NameTip, SessionCost } from '../components/SessionTips';
-import { Tip } from '../components/Tip';
-import { EXPOSURE_NOTE, projectTip } from '../lib/format';
+import { CostsNote } from '../components/CostsNote';
+import { Statement } from '../components/Figure';
+import { useDisplayMode } from '../lib/displayMode';
+import { EXPOSURE_NOTE } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { useNow } from '../lib/useNow';
 
-/** The open sessions' exposure to a change that rewrites every cache; the cards that are cold have nothing left to rewrite. */
+/** What a tools or plugin change would re-read across the warm sessions; the cards that are cold have nothing left to lose. */
 function ExposureLine({ cards }: { cards: Card[] }) {
-  const { warm, tokens, extra, unpriced } = sumExposure(cards, useNow());
-  if (warm === 0) {
-    return (
+  const { warm, tokens, pricedTokens, cost } = sumExposure(cards, useNow());
+  const isExact = useDisplayMode() === 'accessible';
+  if (warm === 0) return <p>Changing tools or plugins now costs nothing: there are no warm sessions.</p>;
+  const total = { cost, tokens, pricedTokens };
+  return (
+    <>
       <p>
-        Exposure: no warm sessions, so a change that rewrites the cache would cost nothing now. The <a href={routeFragment({ name: 'guide', section: 'live-card' })}>Guide</a> explains exposure.
+        Changing tools or plugins now re-reads <Statement {...priced(total)} />
+        {unpricedTokens(total, isExact)}.
       </p>
-    );
-  }
-  const priced = warm - unpriced;
-  const tip = `${formatTokens(tokens)}: the last request's uncached input, reads and writes of each warm session; the extra cost is those tokens at the write price of each session's cache window less their read price, for the ${priced} priced`;
-  return (
-    <p>
-      Exposure: a tools or plugin change now would re-cache <Tip tip={tip}>{formatTokens(tokens)}</Tip> across {warm} warm {warm === 1 ? 'session' : 'sessions'}
-      {priced > 0 && <>, about <Tip tip={tip}>{formatMoney(extra, 2)}</Tip></>}
-      {unpriced > 0 && <span className="warn"> ({unpriced} could not be priced: no price for its model)</span>}. <small>This {EXPOSURE_NOTE}.</small>
-    </p>
-  );
-}
-
-const RECENT_LIMIT = 5;
-
-/** With no session live, the sessions that went cold most recently, so the first screen is never blank. */
-function RecentSessions() {
-  const { data, isPending, error } = useSessions();
-
-  if (isPending) return <section className="panel"><p role="status">Loading recent sessions...</p></section>;
-  if (error) return <section className="panel"><p role="alert">Could not load recent sessions: {error.message}</p></section>;
-  const recent = [...data.sessions].sort((a, b) => (b.coldSince ?? b.startTs ?? 0) - (a.coldSince ?? a.startTs ?? 0)).slice(0, RECENT_LIMIT);
-
-  return (
-    <section className="panel">
-      <ul>
-        {recent.map((s) => (
-          <li key={s.id}>
-            <a href={routeFragment({ name: 'session', id: s.id })}>{sessionName(s)}</a>
-            {' '}
-            <NameTip session={s} />{' '}
-            <small>
-              <Tip tip={projectTip(s)}>{s.project}</Tip>
-            </small>
-            {', '}
-            <SessionCost session={s} />
-            {s.coldSince !== null && <>, cold since {formatDayTime(s.coldSince)}</>}
-          </li>
-        ))}
-      </ul>
-    </section>
+      <small>This {EXPOSURE_NOTE}.</small>
+    </>
   );
 }
 
 export function Live() {
   const { data, isPending, error } = useLive();
+  const now = useNow();
 
   if (isPending) return <Column title="Live"><section className="panel"><p role="status">Loading live view...</p></section></Column>;
-  if (error) return <Column title="Live"><section className="panel"><p role="alert">Could not load the live view: {error.message}</p></section></Column>;
+  // With the cards held, a failed refetch leaves them to move and leave by the tab's clock (Failure 34).
+  if (error && !data) return <Column title="Live"><section className="panel"><p role="alert">Could not load the live view: {error.message}</p></section></Column>;
   if (!data.found) return <Column title="Live"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
+  const { above, group } = groupCards(data, now);
+
   return (
-    <Column title="Live">
-      <section className="panel">
-        <CheckPlanUsage />
-        <ExposureLine cards={data.cards} />
-      </section>
-      {data.cards.length === 0 ? (
-        <>
-          <section className="panel">
-            <h2>No live session</h2>
-            <p role="status">
-              Nothing is running now, so below are your most recent sessions. A card appears here while a Claude Code session is working or its cache is warm. The <a href={routeFragment({ name: 'guide', section: 'live-card' })}>Guide</a> shows how to read it.
-            </p>
-          </section>
-          <RecentSessions />
-        </>
-      ) : (
-        data.cards.map((card) => <LiveCard key={card.sessionId} card={card} />)
+    <Column title="Live" isPaired>
+      {above.length + group.length > 0 && <CostsNote />}
+      <p>Sessions with a running clock. Reply before it reaches zero.</p>
+      {above.length === 0 && (
+        <section className="panel">
+          <h2>No live session</h2>
+          <p>
+            Nothing is running now. Pick up a past session on <a href={routeFragment({ name: 'continue' })}>Continue</a>, or see what your breaks cost on <a href={routeFragment({ name: 'home' })}>Home</a>. A card appears here while a Claude Code session is working or its cache is warm.
+          </p>
+        </section>
       )}
+      {/* One keyed list, so a card that moves into or out of the group is the same element and keeps its open fold. */}
+      {[
+        ...above.map((card) => <LiveCard key={card.sessionId} card={card} />),
+        ...(group.length > 0 ? [<h2 key="just-cold">Just went cold</h2>] : []),
+        ...group.map((card) => <LiveCard key={card.sessionId} card={card} />),
+      ]}
+      <section className="panel">
+        <h2>Across your sessions</h2>
+        <ExposureLine cards={data.cards} />
+        <CheckPlanUsage />
+      </section>
     </Column>
   );
 }

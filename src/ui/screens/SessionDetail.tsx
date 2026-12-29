@@ -1,175 +1,32 @@
-import { Fragment } from 'react';
-import { TipRow } from '../components/TipRow';
-import type { HookRecord } from '../../core/live';
-import { priceOf, type ModelPrice } from '../../core/pricing';
-import { costInputs, sessionRequests, tokenTotal, type AwayGapView, type RequestView, type RunView, type TimelineView, type WakeupView } from '../../core/sessions';
-import { useSession, useSessions } from '../api/history';
+import { useEffect, useState, type ReactNode } from 'react';
+import { firstClient } from '../../core/continue';
+import { inputTokensAt, isColdAt, type HookRecord } from '../../core/live';
+import { sessionLead } from '../../core/sessionLead';
+import { stripMarks, type StripMark } from '../../core/turnStrip';
+import type { RunView, SessionView } from '../../core/sessions';
+import { useContinue, useSession, useSessions } from '../api/history';
+import { useLive } from '../api/live';
 import { isNotFound } from '../lib/api';
-import { routeFragment } from '../lib/route';
+import { useClient } from '../lib/client';
+import { requestRowId, routeFragment, routeTitle } from '../lib/route';
+import { useNow } from '../lib/useNow';
 import { Capped } from '../components/Capped';
-import { CauseCell } from '../components/CauseCell';
-import { ExtraCostCell } from '../components/ExtraCostCell';
+import { CountCell, Dollars, Statement } from '../components/Figure';
+import { CostsNote } from '../components/CostsNote';
 import { NoLogs } from '../components/NoLogs';
-import { Rewrites } from '../components/Rewrites';
 import { Column } from '../components/Column';
+import { Reopen } from '../components/Reopen';
+import { RequestsTable } from '../components/RequestsTable';
 import { RunName } from '../components/RunName';
-import { Cue } from '../components/Cue';
-import { Tip } from '../components/Tip';
-import { costTip, formatDuration, formatTokens, nameTip, projectTip, requestTip, tokensTip, unpricedTip } from '../lib/format';
-import { formatHourMinute, formatMoney, formatTime, sessionName, windowHeading } from '../../core/wording';
+import { TurnStrip } from '../components/TurnStrip';
+import { useDisplayMode } from '../lib/displayMode';
+import { costTotal, exactTokens, formatDayTime, formatDuration, formatTokens, priced, sessionName, unpricedTokens, usd } from '../../core/wording';
 
-const ROW_LIMIT = 200;
 const RUN_LIMIT = 10;
-/** From this many consecutive wakeups of one cause, an away gap shows them as one line. */
-const FOLD_FROM = 3;
 
-function gapTip(r: RequestView): string {
-  if (r.prevTs === null) return '';
-  const lines = [`between the request at ${formatTime(r.prevTs)} and this one at ${formatTime(r.ts)}`];
-  if (r.ts < r.prevTs) lines.push('this timestamp runs backwards in the log, so the gap is counted as zero');
-  return lines.join('\n');
-}
-
-interface TimelineProps {
-  timeline: TimelineView;
-  prices: Record<string, ModelPrice>;
-}
-
-function Timeline({ timeline, prices }: TimelineProps) {
-  return (
-    <Capped items={timeline.requests} cap={ROW_LIMIT}>
-      {(shown) => (
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Model</th>
-                <th>Badge</th>
-                <th>Gap</th>
-                <th>Stop</th>
-                <th>Rewrite</th>
-                <th className="num">Cost</th>
-                <th className="num">Tokens</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((r, i) => (
-                <TipRow cols={8} key={`${r.ts}-${i}`}>
-                  <td>{formatTime(r.ts)}</td>
-                  <td>{r.model}</td>
-                  <td>
-                    <Tip tip={`${r.tokens.read} read, ${r.tokens.write5m + r.tokens.write1h + r.tokens.writeUnsplit} written`}>
-                      <span className={`badge ${r.badge}`}>
-                        <Cue kind={r.badge} /> {r.badge}
-                      </span>
-                    </Tip>
-                  </td>
-                  <td className="num">{r.gapMs === null ? '-' : <Tip tip={gapTip(r)}>{formatDuration(r.gapMs)}</Tip>}</td>
-                  <td>{r.stop}</td>
-                  <td>
-                    {r.rewrite && (
-                      <>
-                        <CauseCell rewrite={r.rewrite} /> {formatTokens(r.rewrite.tokens)}, <ExtraCostCell rewrite={r.rewrite} prices={prices} model={r.model} />
-                      </>
-                    )}
-                  </td>
-                  <td className="num">
-                    <Tip tip={requestTip(r, priceOf(prices, r.model))}>{r.cost ? formatMoney(r.cost) : <span className="warn">no price</span>}</Tip>
-                  </td>
-                  <td className="num">
-                    <Tip tip={tokensTip(r.tokens)}>{formatTokens(tokenTotal(r.tokens))}</Tip>
-                  </td>
-                </TipRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Capped>
-  );
-}
-
-function Timelines({ timelines, prices }: { timelines: TimelineView[]; prices: Record<string, ModelPrice> }) {
-  return (
-    <>
-      {timelines.map((t) => (
-        <Fragment key={t.segment}>
-          <h3>
-            Segment {t.segment + 1}, {windowHeading(t)}{' '}
-            <small>
-              <Tip tip="distinct message ids in this segment, between compaction markers">{t.requests.length}</Tip> requests, cache timeline starts cold
-            </small>
-          </h3>
-          <Timeline timeline={t} prices={prices} />
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
-/** Stretches of at least FOLD_FROM consecutive wakeups with one cause become one array; the others stay single. */
-function foldWakeups(wakeups: WakeupView[]): (WakeupView | WakeupView[])[] {
-  const out: (WakeupView | WakeupView[])[] = [];
-  for (let i = 0; i < wakeups.length; ) {
-    let end = i + 1;
-    while (wakeups[end]?.cause === wakeups[i]?.cause) end++;
-    const stretch = wakeups.slice(i, end);
-    if (stretch.length >= FOLD_FROM) out.push(stretch);
-    else out.push(...stretch);
-    i = end;
-  }
-  return out;
-}
-
-function Wakeup({ wakeup }: { wakeup: WakeupView }) {
-  return (
-    <li>
-      wakeup at {formatTime(wakeup.ts)}: {wakeup.cause}
-    </li>
-  );
-}
-
-function FoldedWakeups({ wakeups }: { wakeups: WakeupView[] }) {
-  return (
-    <li>
-      {wakeups.length} {wakeups[0]?.cause}, {formatHourMinute(wakeups[0]?.ts ?? 0)}-{formatHourMinute(wakeups.at(-1)?.ts ?? 0)}
-      <Capped items={wakeups} cap={0}>
-        {(shown) => shown.length > 0 && <ul>{shown.map((w, i) => <Wakeup key={`${w.ts}-${i}`} wakeup={w} />)}</ul>}
-      </Capped>
-    </li>
-  );
-}
-
-function Gap({ gap }: { gap: AwayGapView }) {
-  return (
-    <li>
-      <Tip tip={`from the end-of-turn request at ${formatTime(gap.start)} to ${gap.end ? `the human prompt at ${formatTime(gap.end)}` : 'the end of the log'}`}>
-        {formatTime(gap.start)}, {gap.end ? formatDuration(gap.end - gap.start) : 'open, no human prompt yet'}
-      </Tip>
-      {gap.busy && (
-        <>
-          {' '}
-          <Tip tip={`background task time overlapping this gap, from ${formatTime(gap.start)} to ${gap.end ? formatTime(gap.end) : 'the end of the log'}: ${formatDuration(gap.overlapMs)}`}>
-            <span className="badge busy">
-              <Cue kind="busy" /> {formatDuration(gap.overlapMs)}
-            </span>
-          </Tip>
-        </>
-      )}
-      {gap.wakeups.length > 0 && (
-        <ul>
-          {foldWakeups(gap.wakeups).map((w, i) =>
-            Array.isArray(w) ? (
-              <FoldedWakeups key={`${w[0]?.ts}-${i}`} wakeups={w} />
-            ) : (
-              <Wakeup key={`${w.ts}-${i}`} wakeup={w} />
-            ),
-          )}
-        </ul>
-      )}
-    </li>
-  );
+/** The request a press on the turn strip named; each press makes a new one, so the same mark pressed twice moves the focus twice. */
+interface Target {
+  key: string;
 }
 
 const CHANNEL_NAMES = { browser: 'the browser', windows: 'Windows' } as const;
@@ -183,128 +40,202 @@ function reasonLine({ reasons, tabOpen }: HookRecord): string {
   return [reasons.browser, reasons.windows && `Windows: ${reasons.windows}`].filter(Boolean).join('; ');
 }
 
-function Notify({ record }: { record: HookRecord }) {
-  const costs = record.wakeNow === null || record.wakeCold === null ? '' : `, wake cost now ${formatMoney(record.wakeNow, 2)}, after expiry ${formatMoney(record.wakeCold, 2)}`;
+/** The two costs of a fired notify, with the input side of the session's latest request then: the tokens both price (Behaviour 16, Failure 27). */
+function WakeLine({ record: { wakeNow, wakeCold }, tokens }: { record: HookRecord; tokens: number | null }) {
+  if (wakeNow === null || wakeCold === null) return null;
+  if (tokens === null) {
+    return (
+      <>
+        , token count not in the log: replying then cost <Dollars cost={wakeNow} />, after expiry <Dollars cost={wakeCold} />
+      </>
+    );
+  }
+  return (
+    <>
+      , replying then reuses <Statement tokens={tokens} cost={wakeNow} />, after expiry re-reads them for <Dollars cost={wakeCold} />
+    </>
+  );
+}
+
+function Notify({ record, tokens }: { record: HookRecord; tokens: number | null }) {
   const outcome = record.kind === 'missed' ? 'missed: server not running' : record.delivered ? `notified${channelLine(record)}` : `not delivered: ${reasonLine(record)}`;
   return (
     <li>
-      <Tip tip={`the notify for the away gap from ${formatTime(record.awayStart)} was due at ${formatTime(record.dueAt)}`}>
-        {formatTime(record.at)}: {outcome}
-      </Tip>
-      {costs}
+      {formatDayTime(record.at)}: {outcome}
+      <WakeLine record={record} tokens={tokens} />
     </li>
   );
 }
 
-function Run({ run, prices }: { run: RunView; prices: Record<string, ModelPrice> }) {
-  const requests = run.timelines.flatMap((t) => t.requests);
-  const inputs = costInputs(requests, prices);
+function Run({ run }: { run: RunView }) {
+  const isExact = useDisplayMode() === 'accessible';
+  const total = costTotal(run.cost, run.inputs);
   return (
-    <details>
+    <details open={isExact || undefined}>
       <summary>
-        <RunName task={run.task} />: <Tip tip="distinct message ids in this subagent run's file">{run.requestCount}</Tip> requests,{' '}
-        <Tip tip={costTip("sum of this run's priced requests", inputs)}>{formatMoney(run.cost)}</Tip>,{' '}
-        <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
-        {run.unpriced > 0 && (
-          <span className="warn">
-            {' '}
-            - <Tip tip={unpricedTip(requests)}>{run.unpriced}</Tip> no price
-          </span>
-        )}
+        <RunName task={run.task} />: {run.requestCount} requests, <Statement {...priced(total)} />
+        {unpricedTokens(total, isExact)}
+        {run.unpriced > 0 && <span className="warn"> - {run.unpriced} no price</span>}
       </summary>
-      <Timelines timelines={run.timelines} prices={prices} />
+      <RequestsTable marks={stripMarks({ timelines: run.timelines, awayGaps: [], compactionCalls: run.compactionCalls })} calls={run.compactionCalls} />
     </details>
   );
 }
 
-/** A plain link to the list: the route hook's hashchange listener changes the screen, as it does for every other link. */
-function BackLink() {
-  return <a href={routeFragment({ name: 'sessions' })}>Back to Sessions</a>;
+/** Figures each under its own name. */
+function Values({ values }: { values: [string, ReactNode][] }) {
+  return (
+    <dl className="values">
+      {values.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The Reopen of the page's header, in the client's form; a Working session has none. */
+function HeaderReopen({ session }: { session: SessionView }) {
+  const { data, error } = useContinue();
+  const [client] = useClient(data ? firstClient(data.sessions) : null);
+  const card = useLive().data?.cards.find((c) => c.sessionId === session.id);
+  const now = useNow();
+  if (card?.state === 'working' && !isColdAt(card, now)) return null;
+  if (!client) return error ? <p role="alert">Could not load sessions: {error.message}</p> : null;
+  const ownName = data?.sessions.find((s) => s.id === session.id)?.marks?.name;
+  return <Reopen id={session.id} name={sessionName(session)} ownName={ownName} projectPath={session.projectPath} client={client} />;
+}
+
+function Overview({ session, marks, ownName }: { session: SessionView; marks: StripMark[]; ownName: string | undefined }) {
+  const isExact = useDisplayMode() === 'accessible';
+  const total = costTotal(session.cost, session.inputs);
+  const { cost } = priced(total);
+  const models = [...new Set(marks.map((m) => m.request.model))];
+  const fork = session.forkedFrom;
+  return (
+    <section className="panel">
+      <Values
+        values={[
+          ['Project', session.project],
+          ['Requests', session.requestCount],
+          ['Tokens', <CountCell n={total.tokens} />],
+          ['Cost', cost ? <Dollars cost={cost} /> : <span className="warn">no price</span>],
+          ['Model', models.join(', ') || '-'],
+          ...(ownName !== undefined && session.title !== null && session.title !== ownName ? [['Original title', session.title] satisfies [string, ReactNode]] : []),
+          ...(fork ? [['Forked from', fork.session ? <a href={routeFragment({ name: 'session', id: fork.id })}>{sessionName(fork.session)}</a> : 'a session no longer in the log folder'] satisfies [string, ReactNode]] : []),
+        ]}
+      />
+      {unpricedTokens(total, isExact) && <p>{(isExact ? exactTokens : formatTokens)(total.tokens - total.pricedTokens)} have no price and are not in the cost.</p>}
+      {session.unpriced > 0 && <p className="warn">{session.unpriced} requests have no price and are left out</p>}
+      <HeaderReopen session={session} />
+    </section>
+  );
+}
+
+function Lead({ marks }: { marks: StripMark[] }) {
+  const { count, tokens, extra, costliest } = sessionLead(marks);
+  const gap = costliest?.breakGap;
+  return (
+    <Values
+      values={[
+        ['Re-reads', count],
+        ['Costliest break', costliest && gap?.end != null ? `${formatDuration(gap.end - gap.start)}, ${formatDayTime(costliest.request.ts)}` : '-'],
+        ['Tokens re-read', <CountCell n={tokens} />],
+        ['Extra cost', count === 0 ? usd(0) : extra ? <Dollars cost={extra} /> : <span className="warn">no price</span>],
+      ]}
+    />
+  );
 }
 
 export function SessionDetail({ id }: { id: string }) {
   const { data, isPending, error } = useSession(id);
   const listing = useSessions();
+  const [target, setTarget] = useState<Target | null>(null);
+
+  // The row exists once the press has rendered the list open; focus and scrolling are the DOM's, which only an effect can reach.
+  useEffect(() => {
+    if (!target) return;
+    const row = document.getElementById(requestRowId(target.key));
+    row?.focus();
+    row?.scrollIntoView({ block: 'center' });
+  }, [target]);
+
+  const missing = isNotFound(error);
+  // The person's own name for the session, which the list carries and the session's own payload does not.
+  const ownName = listing.data?.sessions.find((s) => s.id === id)?.marks?.name;
+  const title = data ? `${ownName ?? sessionName(data)} - cachewise` : missing && listing.data?.found ? 'Session not found - cachewise' : routeTitle({ name: 'session', id });
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
 
   if (isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
-  const missing = isNotFound(error);
   // The list decides between "no session" and "no logs", so a not-found answer waits for it rather than showing the alert.
   if (missing && listing.isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
-  if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
+  const sessions = <a href={routeFragment({ name: 'sessions' })}>All sessions</a>;
+  if ((missing || !data) && listing.data && !listing.data.found) {
     return (
       <Column title="Session">
         <section className="panel">
-          <BackLink />
-          {listing.data.found ? (
-            <p className="empty" role="status">
-              No session with this id. The link may be old, or its log was removed; Back to Sessions lists the sessions there are.
-            </p>
-          ) : (
-            <NoLogs logDir={listing.data.logDir} />
-          )}
+          {sessions}
+          <NoLogs logDir={listing.data.logDir} />
+        </section>
+      </Column>
+    );
+  }
+  if (missing && listing.data) {
+    return (
+      <Column title="Session not found">
+        <section className="panel">
+          <p className="empty" role="status">
+            No session with this id.
+          </p>
+          {sessions}
         </section>
       </Column>
     );
   }
   if (error) return <Column title="Session"><section className="panel"><p role="alert">Could not load session: {error.message}</p></section></Column>;
 
-  const allRequests = sessionRequests(data);
-  const inputs = costInputs(allRequests, data.prices);
   const byCost = [...data.subagents].sort((a, b) => b.cost.point - a.cost.point);
+  const marks = stripMarks(data);
+  const name = ownName ?? sessionName(data);
 
   return (
     <section>
-      <h1>
-        {nameTip(data) ? <Tip tip={nameTip(data)}>{sessionName(data)}</Tip> : sessionName(data)}
-      </h1>
-      <section className="panel">
-        <BackLink />
-        <p>
-          project <Tip tip={projectTip(data)}>{data.project}</Tip>, <Tip tip="distinct message ids in the session file, subagent runs not included">{data.requestCount}</Tip> requests, actual cost{' '}
-          <Tip tip={costTip(`own requests plus ${data.subagents.length} subagent runs`, inputs)}>{formatMoney(data.cost)}</Tip>,{' '}
-          <Tip tip={tokensTip(inputs.tokens)}>{formatTokens(tokenTotal(inputs.tokens))}</Tip>
-          {data.unpriced > 0 && (
-            <span className="warn">
-              {' '}
-              - <Tip tip={unpricedTip(allRequests)}>{data.unpriced}</Tip> requests have no price and are left out
-            </span>
-          )}
-        </p>
-      </section>
-      <section className="panel">
-        <h2>Rewrites</h2>
-        <Rewrites session={data} />
-      </section>
-      <section className="panel">
-        <h2>Requests</h2>
-        <Timelines timelines={data.timelines} prices={data.prices} />
-      </section>
-      <section className="panel">
-        <h2>Away gaps</h2>
-        {data.awayGaps.length === 0 ? (
-          <p>No away gaps.</p>
-        ) : (
-          <ul>{data.awayGaps.map((g) => <Gap key={g.start} gap={g} />)}</ul>
-        )}
-      </section>
-      <section className="panel">
-        <h2>Notifications</h2>
-        {data.notifies.length === 0 ? (
-          <p>No notifications.</p>
-        ) : (
-          <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} />)}</ul>
-        )}
-      </section>
-      <section className="panel">
-        <h2>Subagent runs</h2>
-        {data.subagents.length === 0 ? (
-          <p>No subagent runs.</p>
-        ) : (
+      <nav className="breadcrumb" aria-label="Breadcrumb">
+        <a href={routeFragment({ name: 'sessions' })}>All sessions</a> / <span aria-current="page">{name}</span>
+      </nav>
+      <h1>{name}</h1>
+      <CostsNote />
+      <Overview session={data} marks={marks} ownName={ownName} />
+      {marks.length > 0 && (
+        <section className="panel">
+          <Lead marks={marks} />
+          <TurnStrip marks={marks} onPress={(mark: StripMark) => setTarget({ key: mark.key })} />
+        </section>
+      )}
+      {(marks.length > 0 || data.compactionCalls.length > 0) && (
+        <section className="panel">
+          <h2>Requests</h2>
+          <RequestsTable key={data.id} marks={marks} calls={data.compactionCalls} target={target} />
+        </section>
+      )}
+      {data.notifies.length > 0 && (
+        <section className="panel">
+          <h2>Notifications</h2>
+          <ul>{data.notifies.map((r) => <Notify key={`${r.awayStart}-${r.kind}`} record={r} tokens={inputTokensAt(data, r.at)} />)}</ul>
+        </section>
+      )}
+      {data.subagents.length > 0 && (
+        <section className="panel">
+          <h2>Helper runs</h2>
           <Capped items={byCost} cap={RUN_LIMIT}>
-            {(shown) => shown.map((run) => <Run key={run.id} run={run} prices={data.prices} />)}
+            {(shown) => shown.map((run) => <Run key={run.id} run={run} />)}
           </Capped>
-        )}
-      </section>
+        </section>
+      )}
     </section>
   );
 }

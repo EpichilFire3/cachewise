@@ -1,16 +1,18 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../ui/Shell';
+import { chainAt, inheritedAt } from './controlRig';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { NOW as SHELL_NOW } from './shellFixtures';
-import { declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
-import { buttonInCell, detailMarkup, sessionsMarkup } from './themeScreens';
+import { attrOf, declared, elementOf, firstOpenTag, rulesCovering, words, type El, type Rule } from './theme';
+import { detailMarkup, nameLinkAt, sessionsMarkup } from './themeScreens';
 
 // Tickets #21 and #23 (a browser pass on the theme; no spec, the ticket bodies are the authority). Every
-// link that is not in the rail takes the accent colour, the not-found page's "Go to Live" link among
-// them; a session name drawn as a button is left-aligned. Ticket #48 (ui-revision Behaviour 7 and 10)
-// supersedes the rest: a figure cell does not wrap, and Back to Sessions is a link.
+// link that is not in the rail takes the accent colour, the not-found page's "Go to Home" link among
+// them; a session name is left-aligned, and since ticket #94 it is a link. Ticket #48 (ui-revision
+// Behaviour 7) supersedes the rest: a figure cell does not wrap. The way back is the breadcrumb's All sessions, a link
+// (spec ui-declutter-and-cache-actions Behaviour 51).
 // The theme's stylesheet is read as text and matched against the markup the screens render.
 
 afterEach(() => {
@@ -38,17 +40,23 @@ function linkStateOnly(compound: string): boolean {
 /** Unconditional rules whose selector's last compound covers the link, link-state pseudo-classes allowed. */
 const linkRules = (el: El): Rule[] => rulesCovering(el, linkStateOnly);
 
-/** The td cells holding a figure: a money figure ("$..." or "-$...") or a token count ("... tokens"). */
+/** A cost cell, lowercased by textOf: "~$1.06", "<$0.01", a signed difference or "no price" (spec ui-declutter Behaviour 3 and 5, ticket #93). */
+const COST_CELL = /^(?:~\$\d|<\$0\.01|[+-]?\$\d|no price)/;
+
+/** A token cell: a rounded count, its unit in the column header (Behaviour 2). */
+const TOKEN_CELL = /^\d[\d.]*[km]$/;
+
+/** The td cells holding a figure: a cost or a rounded token count. */
 function figureCells(markup: string): { text: string; el: El }[] {
   return [...markup.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)]
     .map((m) => ({ text: textOf(m[1] ?? '').trim(), el: elementOf(firstOpenTag(m[0])) }))
-    .filter((cell) => /^-?\$\d/.test(cell.text) || /\d tokens$/.test(cell.text));
+    .filter((cell) => COST_CELL.test(cell.text) || TOKEN_CELL.test(cell.text));
 }
 
 describe('links', () => {
   const targets: { name: string; el: () => El }[] = [
     { name: 'a plain link', el: () => ({ tag: 'a', classes: [], attrs: ['href'] }) },
-    { name: "the not-found page's Go to Live link", el: () => linkWith(notFoundMarkup(), 'go to live') },
+    { name: "the not-found page's Go to Home link", el: () => linkWith(notFoundMarkup(), 'go to home') },
   ];
 
   it.each(targets)('colours $name in the accent colour', ({ el }) => {
@@ -57,10 +65,19 @@ describe('links', () => {
 });
 
 describe('session names', () => {
-  it('left-aligns a session name button in the Sessions table', () => {
-    const aligns = declared(rulesCovering(buttonInCell(sessionsMarkup(), 'td')), ['text-align']);
+  // Ticket #94, Behaviour 13: "Anything that navigates is a link with an address."
+  it('left-aligns the session name link in the Sessions table', () => {
+    const markup = sessionsMarkup();
+    const at = nameLinkAt(markup);
+    const chain = chainAt(markup, at);
+    const inCell = chain.some((el) => el.tag === 'td');
+    const align = inheritedAt(chain, ['text-align']) ?? 'start';
 
-    expect({ left: aligns.some((v) => v === 'left' || v === 'start'), aligns }).toMatchObject({ left: true });
+    expect({ link: at >= 0, inCell, left: align === 'left' || align === 'start', align }).toMatchObject({
+      link: true,
+      inCell: true,
+      left: true,
+    });
   });
 });
 
@@ -82,11 +99,12 @@ describe('figure cells', () => {
   });
 });
 
-describe('back link', () => {
-  // ui-revision Behaviour 10: Back to Sessions is a link.
-  it('draws Back to Sessions as a link with an href', () => {
-    const el = linkWith(detailMarkup(), 'back to sessions');
+describe('breadcrumb', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 51: "when the breadcrumb's first part is pressed, then the All sessions
+  // tab is shown"; the tab's address is #/sessions.
+  it('links its All sessions to the address of the All sessions tab', () => {
+    const links = [...detailMarkup().matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].filter((m) => textOf(m[1] ?? '').includes('all sessions'));
 
-    expect({ link: el.tag === 'a', href: el.attrs.includes('href') }).toEqual({ link: true, href: true });
+    expect([...new Set(links.map((m) => attrOf(firstOpenTag(m[0]), 'href')))]).toEqual(['#/sessions']);
   });
 });

@@ -55,8 +55,7 @@ export async function startServer(config: Config, uiDir: string, runPowerShell?:
   return new Promise((resolveStart, rejectStart) => {
     // A port already in use is the caller's to report; the live watchers started above would keep the process running.
     const fail = (error: Error): void => {
-      live.close();
-      rejectStart(error);
+      void live.close().then(() => rejectStart(error));
     };
     // Loopback only: transcripts are private work and nothing here authenticates.
     const server = serve({ fetch: (request, env) => refuse(request, port) ?? app.fetch(request, env), port: config.port, hostname: '127.0.0.1' }, (info: AddressInfo) => {
@@ -67,8 +66,8 @@ export async function startServer(config: Config, uiDir: string, runPowerShell?:
         port,
         close: () =>
           new Promise((done, fail) => {
-            live.close();
-            server.close((err) => (err ? fail(err) : done()));
+            const living = live.close();
+            server.close((err) => void living.then(() => (err ? fail(err) : done())));
             // Open event streams would hold the server up for as long as a tab stays connected.
             if ('closeAllConnections' in server) server.closeAllConnections();
           }),

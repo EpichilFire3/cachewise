@@ -65,18 +65,17 @@ export async function workingsIn(root: FakeElement): Promise<(string | null)[]> 
   return workings;
 }
 
-/** Whether a hover of some trigger under the root opens a working holding the text; stops at the first that does. */
-export async function someWorkingHolds(root: FakeElement, text: string): Promise<boolean> {
-  for (const trigger of triggersIn(root)) {
-    if ((await hoverWorking(trigger))?.includes(text) === true) return true;
-  }
-  return false;
-}
-
 /** The texts that no working of the list holds. */
 export function unshown(workings: (string | null)[], texts: string[]): string[] {
   return texts.filter((text) => !workings.some((working) => working?.includes(text) === true));
 }
+
+/** A tooltip as ticket #93 Behaviour 6 words it, "423,152 tokens. $0.85 to $1.32.", either part alone; the ends of a difference's range say less or more. */
+const FIGURE_TIP =
+  /^(?=.)(?:[\d,]+ (?:(?:more|fewer) )?tokens?\.)?\s*(?:(?:between )?[-+]?<?\$[\d.,]*\d(?: (?:less|more))? (?:to|and) [-+]?<?\$[\d.,]*\d(?: (?:less|more))?\.?)?$/i;
+
+/** The tooltips shown that hold nothing, or anything but an exact token count and a dollar range; null is a hover that opened none. */
+export const beyondFigure = (workings: (string | null)[]): string[] => workings.filter((working): working is string => working !== null && !FIGURE_TIP.test(working.trim()));
 
 function hiddenElement(node: FakeNode): boolean {
   return node instanceof FakeElement && (node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true');

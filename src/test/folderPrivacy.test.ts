@@ -14,7 +14,8 @@ import { detailMarkup, popovers, renderSeeded, sessionsMarkup } from './screens'
 // the encoded log folder name is shown nowhere, and still appears nowhere when no session records a `cwd`.
 // Ticket #28's constraint that the hook log keeps no session folder still stands; its parse-cache half is
 // superseded by ticket #50's data flow (the parse cache keeps each log's `cwd`), and its interface half by
-// Behaviour 11 (the working folder's last folder is the project name, its full path the popover).
+// Behaviour 11 (the working folder's last folder is the project name). The full path's popover is superseded by spec
+// ui-declutter Behaviour 6 (ticket #93).
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
@@ -97,21 +98,20 @@ describe('encoded log folder name', () => {
     expect({ project: textOf(drawn).includes('folder not recorded'), folder: drawn.includes(UNRECORDED) }).toEqual({ project: true, folder: false });
   });
 
-  // Failure 32: the popover says the log records no working folder (Behaviour 16: in Regular a full path and an explanation open in a popover).
-  it('says in the project hover on Sessions that the log records no working folder', async () => {
+  // Spec ui-declutter Behaviour 6 (ticket #93): a tooltip exists only on a rounded figure, so a project name opens none.
+  it('opens no tooltip about the working folder on Sessions when the log records none', async () => {
     const loaded = await loadFixture({ [`${UNRECORDED}/sess-priv.jsonl`]: sessionLines(null) });
 
     const tips = popovers(await sessionsMarkup(loaded, NOW));
 
-    expect(tips.some((tip) => tip.includes('the log records no working folder'))).toBe(true);
+    expect(tips.filter((tip) => tip.includes('working folder'))).toEqual([]);
   });
 
-  // Behaviour 11: the full path is in the project name's popover.
-  it('shows the full working folder in a hover on Sessions', async () => {
+  it('holds the working folder in no tooltip on Sessions', async () => {
     const loaded = await loadFixture({ [`${ENCODED}/sess-priv.jsonl`]: sessionLines(WORKING_FOLDER) });
 
     const tips = popovers(await sessionsMarkup(loaded, NOW));
 
-    expect(tips.some((tip) => tip.includes(WORKING_FOLDER))).toBe(true);
+    expect(tips.filter((tip) => tip.includes(MARKER))).toEqual([]);
   });
 });

@@ -8,13 +8,14 @@ import { type ModePage, openMode, restoreStorage } from './displayModeRig';
 import { removeTempDirs } from './jsonl';
 import { textOf } from './liveFixtures';
 import { renderSeeded } from './screens';
+import { switchLabelled } from './settingRows';
 import { NOW } from './shellFixtures';
 import { screenData, SCREENS } from './shellScreens';
-import { attrOf } from './theme';
+import { said } from './statementText';
 
 // Ticket #53, spec Behaviour 26: in demo mode the rail shows a "Demo data" label on every screen, and Settings
-// shows the hook route, notify and rewrite alert switches off and unchangeable, each with the words "Off in demo
-// mode". The Shell is drawn with every screen's query seeded (shellScreens.ts); the live query carries the demo
+// shows the hook route, notify and rewrite alert switches off and unchangeable. Spec ui-declutter-and-cache-actions
+// Failure 5: one notice heads the Notifications section and every locked switch is disabled. The Shell is drawn with every screen's query seeded (shellScreens.ts); the live query carries the demo
 // flag and the switches off, as the demo server serves them (demoMode.test.ts). Ledger Rulings 5 and 6.
 
 const pages: ModePage[] = [];
@@ -65,11 +66,9 @@ async function demoSettings(): Promise<ModePage> {
   return page;
 }
 
-const OFF_IN_DEMO = 'off in demo mode';
+const LOCKED = 'sample data: these settings are locked.';
 
 const occurrences = (text: string, words: string): number => text.split(words).length - 1;
-
-const checkboxes = (markup: string): string[] => [...markup.matchAll(/<input\b[^>]*>/g)].map((m) => m[0]).filter((tag) => attrOf(tag, 'type') === 'checkbox');
 
 describe('demo rail', () => {
   it.each(SCREENS)('shows the Demo data label on $name in demo mode', async ({ route }) => {
@@ -86,23 +85,25 @@ describe('demo rail', () => {
 });
 
 describe('demo Settings', () => {
-  it('says Off in demo mode once for each of the three switches', async () => {
+  it('says once that the settings are locked', async () => {
     const markup = await screen({ name: 'settings' }, true);
 
-    expect(occurrences(textOf(markup), OFF_IN_DEMO)).toBe(3);
+    expect(occurrences(said(markup), LOCKED)).toBe(1);
   });
 
-  it('draws three switches off and disabled', async () => {
+  // The switches of Notifications (Behaviour 65).
+  const switches: { label: string }[] = [{ label: 'Warn me before the cache goes cold' }, { label: 'Instant updates' }, { label: 'Alert on unexpected re-reads' }];
+
+  it.each(switches)('draws the switch "$label" off and disabled', async ({ label }) => {
     const markup = await screen({ name: 'settings' }, true);
 
-    const disabled = checkboxes(markup).filter((tag) => attrOf(tag, 'disabled') !== undefined);
-    expect(disabled.map((tag) => attrOf(tag, 'checked') !== undefined)).toEqual([false, false, false]);
+    expect(switchLabelled(markup, label)).toEqual({ on: false, disabled: true });
   });
 
-  it('says nothing of demo mode on real logs', async () => {
+  it('says nothing of locked settings on real logs', async () => {
     const markup = await screen({ name: 'settings' }, false);
 
-    expect(textOf(markup)).not.toContain(OFF_IN_DEMO);
+    expect(said(markup)).not.toContain(LOCKED);
   });
 });
 

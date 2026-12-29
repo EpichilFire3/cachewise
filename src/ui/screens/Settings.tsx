@@ -1,9 +1,16 @@
+import { useEffect } from 'react';
 import { WAKE_CAUSES } from '../../core/sessions';
+import { formatPriceDate } from '../../core/wording';
+import { PRICES_ID } from '../lib/route';
+import type { SettingsResponse } from '../../server/app';
 import { useSettings } from '../api/history';
-import { NoLogs } from '../components/NoLogs';
+import { useWindowsStatus } from '../api/live';
+import { CodeBlock } from '../components/CodeBlock';
 import { Column } from '../components/Column';
+import { CopyPath } from '../components/CopyPath';
 import { DisplayModeSwitch } from '../components/DisplayModeSwitch';
-import { Tip } from '../components/Tip';
+import { NoLogs } from '../components/NoLogs';
+import { useDisplayMode } from '../lib/displayMode';
 import { LiveSettings } from './LiveSettings';
 
 /** Drawn whatever the settings' load state, so a narrow screen always has the switch (Behaviour 15). */
@@ -12,116 +19,142 @@ function DisplayPanel() {
     <section className="panel">
       <h2>Display</h2>
       <DisplayModeSwitch />
-      <p>
-        <small>Accessible mode prints every working, icon label and colour word as text, shows every action all the time and turns animation off. It applies to every screen and is kept in this browser.</small>
-      </p>
     </section>
   );
 }
 
-export function Settings() {
-  const { data, isPending, error } = useSettings();
+function Prices({ prices }: { prices: SettingsResponse['prices'] }) {
+  const entries = Object.entries(prices);
+  // ISO dates, so the latest sorts last.
+  const checked = entries.map(([, p]) => p.checked).sort().at(-1);
+  return (
+    <section className="panel wide">
+      <h2 id={PRICES_ID} tabIndex={-1}>
+        Prices
+      </h2>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Input ($ per 1M)</th>
+              <th>Output ($ per 1M)</th>
+              <th>Write 5 min</th>
+              <th>Write 1 h</th>
+              <th>Read</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map(([model, p]) => (
+              <tr key={model}>
+                <td data-label="Model">{model}</td>
+                <td className="num" data-label="Input ($ per 1M)">${p.inputPerM}</td>
+                <td className="num" data-label="Output ($ per 1M)">${p.outputPerM}</td>
+                <td className="num" data-label="Write 5 min">{p.write5mMult}x</td>
+                <td className="num" data-label="Write 1 h">{p.write1hMult}x</td>
+                <td className="num" data-label="Read">{p.readMult}x</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {checked && <p>Prices last checked {formatPriceDate(checked)}. Costs are estimates.</p>}
+      {entries.some(([, p]) => !p.verified) && <p>Unconfirmed prices give a range of 0.8x to 1.25x, shown on hover.</p>}
+    </section>
+  );
+}
 
-  if (isPending) return <Column title="Settings"><DisplayPanel /><section className="panel"><p role="status">Loading settings...</p></section></Column>;
-  if (error) return <Column title="Settings"><DisplayPanel /><section className="panel"><p role="alert">Could not load settings: {error.message}</p></section></Column>;
+/** What the Windows channel has written outside the home folder, and how to remove it; nothing where the channel is not available. */
+function WindowsFiles() {
+  const { data: windows } = useWindowsStatus();
+  if (!windows?.available) return null;
+  if (!windows.hasEntry && !windows.hasIcon) return <p>Nothing has been written for Windows notifications yet.</p>;
+  return (
+    <>
+      <p>
+        For its Windows notifications cachewise has written the registry entry <code>{windows.entry}</code> and the icon file <code>{windows.iconPath}</code>. The next Windows notification registers
+        whichever is missing again. To remove both, run this in Windows PowerShell:
+      </p>
+      <CodeBlock label="removal command" file="Windows PowerShell" text={windows.removeCommand} />
+    </>
+  );
+}
+
+function ParseReport({ data }: { data: SettingsResponse }) {
   const r = data.report;
+  const rows: [string, string | number][] = [
+    ['Files', `${data.filesTotal}, read from disk this start: ${data.filesRead}`],
+    ['Lines read', r.linesRead],
+    ['Lines skipped as unparseable', r.skipped],
+    ['User entries with cause "other"', r.otherUser],
+    ['Task notifications with no starting tool call', r.orphanNotifications],
+    ['Requests with cache writes but no TTL split', r.unsplitWrites],
+    ['Negative request gaps treated as zero', r.negativeGaps],
+    ...WAKE_CAUSES.map((cause): [string, number] => [`Wakeups: ${cause}`, r.wakeCauses[cause]]),
+  ];
+  return (
+    <>
+      <h3>Parse report</h3>
+      <dl className="report">
+        {rows.map(([label, value]) => (
+          <div key={label} className="row">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+/** One closed disclosure, open in Accessible: the home folder and the parse report. */
+function Diagnostics({ data }: { data: SettingsResponse }) {
+  const isExact = useDisplayMode() === 'accessible';
+  return (
+    <section className="panel">
+      <h2>Diagnostics</h2>
+      <details open={isExact || undefined}>
+        <summary>Home folder and parse report</summary>
+        <div className="details">
+          <h3>Home folder</h3>
+          <dl className="report">
+            <dt>Path</dt>
+            <dd>
+              <CopyPath path={data.homeDir} label="home folder path" />
+            </dd>
+            <dt>Holds</dt>
+            <dd>The parse cache, the settings file, the hook log and the marks file. A prices.json you put there replaces the shipped prices.</dd>
+            <dt>Who can read it</dt>
+            <dd>{data.isWindows ? "On native Windows, private through your user profile's own permissions, not through file modes." : 'Only you: mode 0700, files 0600.'}</dd>
+          </dl>
+          <WindowsFiles />
+          <ParseReport data={data} />
+        </div>
+      </details>
+    </section>
+  );
+}
+
+export function Settings({ section }: { section?: 'prices' }) {
+  const { data, isPending, error } = useSettings();
+  const isLoaded = data !== undefined;
+  useEffect(() => {
+    if (section === 'prices' && isLoaded) document.getElementById(PRICES_ID)?.focus({ preventScroll: true });
+  }, [section, isLoaded]);
 
   return (
-    <Column title="Settings">
-      {!data.found && (
+    <Column title="Settings" isPaired>
+      {data && !data.found && (
         <section className="panel">
           <NoLogs logDir={data.logDir} />
         </section>
       )}
-      <DisplayPanel />
       <LiveSettings />
-      <section className="panel">
-        <h2>Home folder</h2>
-        <p>
-          cachewise keeps its own files in <code>{data.homeDir}</code>: the parse cache, the settings file and the hook log. The Windows notification channel also writes the registry entry and the icon file named in the Windows channel section above.{' '}
-          {data.isWindows
-            ? "On native Windows the folder is private through your user profile's own permissions, not through file modes."
-            : 'The folder is private to you: mode 0700, files 0600.'}
-        </p>
-      </section>
-      <section className="panel">
-        <h2>Price file</h2>
-        <p>
-          Prices per million tokens. A user copy at <code>{data.homeDir}/prices.json</code> replaces the shipped file.
-        </p>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Model</th>
-                <th>Input</th>
-                <th>Output</th>
-                <th>5-min write</th>
-                <th>1-hour write</th>
-                <th>Read</th>
-                <th>Checked</th>
-                <th>Verified</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(data.prices).map(([model, p]) => (
-                <tr key={model}>
-                  <td>{model}</td>
-                  <td className="num">${p.inputPerM}</td>
-                  <td className="num">${p.outputPerM}</td>
-                  <td className="num">x{p.write5mMult}</td>
-                  <td className="num">x{p.write1hMult}</td>
-                  <td className="num">x{p.readMult}</td>
-                  <td>{p.checked}</td>
-                  <td>{p.verified ? 'verified' : 'unverified'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section className="panel">
-        <h2>Parse report</h2>
-        <dl className="report">
-          <dt>Files</dt>
-          <dd>
-            <Tip tip="files found under the log folder; the rest of them came from the parse cache">{data.filesTotal}</Tip>, read from disk this start:{' '}
-            <Tip tip={`files read from disk this start; the other ${data.filesTotal - data.filesRead} of ${data.filesTotal} files found were reused from the parse cache`}>{data.filesRead}</Tip>
-          </dd>
-          <dt>Lines read</dt>
-          <dd>
-            <Tip tip="non-empty lines that parsed as JSON">{r.linesRead}</Tip>
-          </dd>
-          <dt>Lines skipped as unparseable</dt>
-          <dd>
-            <Tip tip="a half-written last line is not counted">{r.skipped}</Tip>
-          </dd>
-          <dt>User entries with cause "other"</dt>
-          <dd>
-            <Tip tip="user entries no classification rule matched">{r.otherUser}</Tip>
-          </dd>
-          <dt>Task notifications with no starting tool call</dt>
-          <dd>
-            <Tip tip="task notifications with no tool-use id, or whose id names no earlier background tool call">{r.orphanNotifications}</Tip>
-          </dd>
-          <dt>Requests with cache writes but no TTL split</dt>
-          <dd>
-            <Tip tip="requests with cache writes the log gave without a 5-minute and 1-hour split">{r.unsplitWrites}</Tip>
-          </dd>
-          <dt>Negative request gaps treated as zero</dt>
-          <dd>
-            <Tip tip="requests whose timestamp is earlier than the request before them in the log">{r.negativeGaps}</Tip>
-          </dd>
-          {WAKE_CAUSES.map((cause) => (
-            <div key={cause} className="row">
-              <dt>Wakeups: {cause}</dt>
-              <dd>
-                <Tip tip={`wakeups in away gaps whose cause is ${cause}`}>{r.wakeCauses[cause]}</Tip>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      {isPending && <section className="panel"><p role="status">Loading settings...</p></section>}
+      {error && <section className="panel"><p role="alert">Could not load settings: {error.message}</p></section>}
+      {data && !error && <Prices prices={data.prices} />}
+      <DisplayPanel />
+      {data && !error && <Diagnostics data={data} />}
     </Column>
   );
 }

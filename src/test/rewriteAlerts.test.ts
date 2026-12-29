@@ -133,20 +133,22 @@ describe('alertText', () => {
   it('names the cause early prefix change and the changed part tools', () => {
     const text = textOf(toolsChange());
 
-    expect(['early prefix change', 'tools'].filter((part) => !text.includes(part))).toEqual([]);
+    expect(['start of the prompt changed', 'tools'].filter((part) => !text.includes(part))).toEqual([]);
   });
 
+  // Spec ui-declutter Behaviour 2 (ticket #93): 30,000 reads "30K", the word tokens after it.
   it('names the 30,000 rewritten tokens', () => {
-    expect(textOf(toolsChange())).toContain('30,000');
+    expect(textOf(toolsChange())).toContain('30k tokens');
   });
 
-  const causes: { cause: string; turn: Turn }[] = [
-    { cause: 'model switch', turn: second({ model: SWITCHED_MODEL }) },
-    { cause: 'unknown', turn: second() },
+  // Ticket #73, Behaviour 32 and 33: the alert names each cause by its plain name.
+  const causes: { cause: RewriteCause; plainName: string; turn: Turn }[] = [
+    { cause: 'model switch', plainName: 'model changed', turn: second({ model: SWITCHED_MODEL }) },
+    { cause: 'unknown', plainName: 'cause not found', turn: second() },
   ];
 
-  it.each(causes)('names the cause $cause', ({ cause, turn }) => {
-    expect(textOf(onlyAlert(findAlertRewrites([sessionOf([first(), turn])])))).toContain(cause);
+  it.each(causes)('names the cause $cause', ({ plainName, turn }) => {
+    expect(textOf(onlyAlert(findAlertRewrites([sessionOf([first(), turn])])))).toContain(plainName);
   });
 
   // 100,000 rewritten tokens on a 1-hour write at $3 per million: 100,000 x 3e-6 x (2 - 0.1) = 0.57.
@@ -162,7 +164,7 @@ describe('alertText', () => {
 
     const text = textOf(onlyAlert(findAlertRewrites([sessionOf(turns)])));
 
-    expect({ tokens: text.includes('30,000'), noPrice: text.includes('no price') }).toEqual({ tokens: true, noPrice: true });
+    expect({ tokens: text.includes('30k tokens'), noPrice: text.includes('no price') }).toEqual({ tokens: true, noPrice: true });
   });
 
   // Ticket #50, Behaviour 13: with no task metadata, "subagent (<parent session name>)" away from the parent.

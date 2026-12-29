@@ -8,18 +8,15 @@ import {
   endTurnAppend,
   LIVE_NOW,
   liveOf,
+  liveRig,
   nextLive,
   openEvents,
-  seedSettings,
   sendJson,
-  sessionDirs,
   SESSION_ID,
   startRig,
   stopRig,
-  workingLines,
   type LiveRig,
 } from './liveFixtures';
-import { MIN } from './replayFixtures';
 
 // Spec cachewise-others Addendum 1, Behaviour 32 and 33 (the server remembers, in memory only, the last hook
 // post that carried a session id: when it arrived, the id and its outcome "read early", "ignored, route off"
@@ -41,14 +38,6 @@ afterEach(async () => {
 });
 
 const STOP_BODY = JSON.stringify({ session_id: SESSION_ID, hook_event_name: 'Stop' });
-
-/** A log folder whose session sess-1 is live (a tool use two minutes ago), the hook route as given. */
-async function liveRig(hookRoute: boolean): Promise<LiveRig> {
-  const last = LIVE_NOW - 2 * MIN;
-  const dirs = await sessionDirs(last, ...workingLines(last));
-  await seedSettings(dirs.homeDir, { hookRoute });
-  return startRig(dirs);
-}
 
 const postHook = (rig: LiveRig, body: string) => sendJson(rig.app, 'POST', '/api/hook', body);
 

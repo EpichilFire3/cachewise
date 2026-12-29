@@ -10,7 +10,8 @@ export const MAX_MINUTES = 30;
 export const DEFAULT_MINUTES = 10;
 export const isMinutes = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MINUTES;
 
-const REPLAY_MINUTES = [1, 2, 5, 10, 15, 20, 30];
+/** The lead times the replay shows and Settings offers. */
+export const REPLAY_MINUTES: readonly number[] = [1, 2, 5, 10, 15, 20, 30];
 const DAY = 24 * 60 * MINUTE;
 
 type Timed = Pick<RequestView, 'ts' | 'window'>;
@@ -69,6 +70,8 @@ export interface Stake {
   /** Gaps whose last request has no price count here and in tokens, and are left out of the money. */
   money: Money;
   tokens: number;
+  /** The tokens of the gaps that have a price, which `money` prices (Behaviour 5). */
+  pricedTokens: number;
 }
 
 export interface HookRow {
@@ -109,10 +112,15 @@ interface ReplayGap {
   tokens: number;
 }
 
-const EMPTY_STAKE: Stake = { count: 0, money: NO_MONEY, tokens: 0 };
+const EMPTY_STAKE: Stake = { count: 0, money: NO_MONEY, tokens: 0, pricedTokens: 0 };
 
 function addStake(stake: Stake, gap: ReplayGap): Stake {
-  return { count: stake.count + 1, money: gap.penalty ? addMoney(stake.money, gap.penalty) : stake.money, tokens: stake.tokens + gap.tokens };
+  return {
+    count: stake.count + 1,
+    money: gap.penalty ? addMoney(stake.money, gap.penalty) : stake.money,
+    tokens: stake.tokens + gap.tokens,
+    pricedTokens: gap.penalty ? stake.pricedTokens + gap.tokens : stake.pricedTokens,
+  };
 }
 
 /** The hook replay: every away gap of the loaded history under M = 1, 2, 5, 10, 15, 20 and 30 and the current setting. `now` decides whether an open gap's due time has come. */

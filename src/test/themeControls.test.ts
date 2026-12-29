@@ -4,20 +4,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MONEY } from '../core/pricing';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionsResponse } from '../server/app';
-import { Histogram } from '../ui/components/Histogram';
-import { LineChart } from '../ui/components/LineChart';
+import { BreakBars } from '../ui/components/BreakBars';
 import { LiveCard } from '../ui/components/LiveCard';
 import { Sessions } from '../ui/screens/Sessions';
+import { chainAt, fillAt, mainChain } from './controlRig';
 import { textOf } from './liveFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { buttonsIn, chartElement, compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
-import { buttonInCell, buttonWith, detailMarkup, liveCard, NOW, sessionsMarkup, view } from './themeScreens';
+import { buttonsIn, compoundCovers, declared, elementOf, firstOpenTag, lastCompound, rules, rulesCovering, words, type El } from './theme';
+import { buttonInCell, detailMarkup, liveCard, nameLinkAt, NOW, sessionsMarkup, view } from './themeScreens';
 
 // Spec Behaviour 6, 8 and 9. Every link, button, input and hover target shows a 2px outline in the
-// accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). The action buttons are
-// filled with fg and lettered in panel (Back to Sessions is a link, ui-revision Behaviour 10); the session names in the Sessions table and its sorting column
-// headers take no fill (Ruling 6, observed on the buttons as drawn). Cards, tables, charts and empty
+// accent colour on keyboard focus (:focus-visible, var(--accent), Ruling 5). The breadcrumb's All sessions is a link
+// (ui-declutter-and-cache-actions Behaviour 51); the session names in the Sessions table, links since ticket #94, and its
+// sorting column headers, buttons, take no fill (Ruling 6, observed on each as drawn). Cards, tables and empty
 // states have a 1px border in the line colour, and nothing has a shadow (Ruling 7). Charts take their
 // colours from the stylesheet, so their markup carries no colour literal. Elements are found in the
 // rendered markup and matched against the theme's rules by tag, class and attribute.
@@ -28,7 +28,7 @@ afterEach(() => {
 
 function zeroSessionsMarkup(): string {
   const empty: SessionsResponse = { logDir: '/logs', found: true, sessions: [], totals: { cost: NO_MONEY, unpriced: view.unpriced, inputs: NO_INPUTS, rewrites: NO_REWRITES } };
-  return renderSeeded([[['sessions'], empty]], createElement(Sessions, { onOpen: () => undefined }), NOW);
+  return renderSeeded([[['sessions'], empty]], createElement(Sessions), NOW);
 }
 
 /** A waiting card with a notify due in 3:40, which shows the Cancel notify button. */
@@ -36,26 +36,8 @@ function cardMarkup(): string {
   return renderSeeded([], createElement(LiveCard, { card: liveCard() }), NOW);
 }
 
-const BARS = [{ label: '0-5', nonBusy: { value: 2, tip: 'NB-TIP' }, busy: { value: 3, tip: 'BZ-TIP' } }];
-const SERIES = [
-  {
-    id: 's1',
-    label: 'Series one',
-    points: [
-      { x: 0, y: 1, tip: 'POINT-A' },
-      { x: 10, y: 2, tip: 'POINT-B' },
-    ],
-  },
-];
-
-function histogramMarkup(): string {
-  return renderToStaticMarkup(createElement(Histogram, { title: 'Gaps', bars: BARS }));
-}
-
-function lineChartMarkup(): string {
-  return renderToStaticMarkup(
-    createElement(LineChart, { title: 'Line', series: SERIES, formatX: (x: number) => `${x} min`, formatY: (y: number) => `${y} usd` }),
-  );
+function breakBarsMarkup(): string {
+  return renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }] }));
 }
 
 /** The innermost element holding the text: the last opening tag before it. */
@@ -98,29 +80,27 @@ describe('focus', () => {
 });
 
 describe('buttons', () => {
-  const actions: { name: string; el: () => El }[] = [{ name: 'Cancel notify', el: () => buttonWith(cardMarkup(), 'cancel') }];
-
-  it.each(actions)('fills the $name button with fg and letters it in panel', ({ el }) => {
-    const covering = rulesCovering(el());
-    const fills = declared(covering, ['background', 'background-color']).flatMap(words);
-    const letters = declared(covering, ['color']);
-
-    expect({ fill: fills.includes('var(--fg)'), letter: letters.includes('var(--panel)') }).toEqual({ fill: true, letter: true });
-  });
-
-  // ui-revision Behaviour 10: Back to Sessions is a link, so no button on the session detail reads it.
-  it('draws Back to Sessions as a link, not a button', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 51: a session's page shows a breadcrumb "All sessions / <name>", whose
+  // first part opens the All sessions tab, so it is a link and no button reads it.
+  it("draws the breadcrumb's All sessions as a link, not a button", () => {
     const markup = detailMarkup();
-    const buttons = buttonsIn(markup).filter((b) => textOf(b.inner).includes('back to sessions'));
+    const buttons = buttonsIn(markup).filter((b) => textOf(b.inner).includes('all sessions'));
     const links = [...markup.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].filter(
-      (m) => textOf(m[1] ?? '').includes('back to sessions') && elementOf(firstOpenTag(m[0])).attrs.includes('href'),
+      (m) => textOf(m[1] ?? '').includes('all sessions') && elementOf(firstOpenTag(m[0])).attrs.includes('href'),
     );
 
     expect({ buttons: buttons.length, links: links.length > 0 }).toEqual({ buttons: 0, links: true });
   });
 
+  // Ticket #94, Behaviour 13 made the session name a link; a browser fills no link, so no rule may give it one.
+  it('leaves the session name link unfilled', () => {
+    const markup = sessionsMarkup();
+    const at = nameLinkAt(markup);
+
+    expect({ link: at >= 0, fill: fillAt([...mainChain(), ...chainAt(markup, at)]) }).toEqual({ link: true, fill: null });
+  });
+
   const plain: { name: string; el: () => El }[] = [
-    { name: 'session name', el: () => buttonInCell(sessionsMarkup(), 'td') },
     { name: 'sorting column header', el: () => buttonInCell(sessionsMarkup(), 'th') },
   ];
 
@@ -135,7 +115,6 @@ describe('panels', () => {
   const panels: { name: string; el: () => El }[] = [
     { name: 'live card', el: () => elementOf(firstOpenTag(cardMarkup())) },
     { name: 'Sessions table', el: () => elementOf(/<table\b[^>]*>/.exec(sessionsMarkup())?.[0] ?? '') },
-    { name: 'histogram chart', el: () => chartElement(histogramMarkup()) },
     { name: 'empty state', el: () => elementHolding(zeroSessionsMarkup(), 'No sessions in the log folder yet.') },
   ];
 
@@ -151,12 +130,7 @@ describe('panels', () => {
 });
 
 describe('charts', () => {
-  const charts: { name: string; markup: () => string }[] = [
-    { name: 'histogram', markup: histogramMarkup },
-    { name: 'line chart', markup: lineChartMarkup },
-  ];
-
-  it.each(charts)('writes no colour literal into the $name markup', ({ markup }) => {
-    expect(markup().match(/\s(fill|stroke|stop-color|color)="#[0-9a-fA-F]+"/g) ?? []).toEqual([]);
+  it('writes no colour literal into the break bars markup', () => {
+    expect(breakBarsMarkup().match(/\s(fill|stroke|stop-color|color)="#[0-9a-fA-F]+"/g) ?? []).toEqual([]);
   });
 });

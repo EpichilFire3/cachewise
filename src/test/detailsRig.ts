@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { vi } from 'vitest';
-import { elementsIn, FakeElement, type FakeNode, openPage } from './fakePage';
+import { deliverNotices, elementsIn, FakeElement, type FakeNode, openPage, stubMatchMedia } from './fakePage';
 import type { El } from './theme';
 
 // Mounts a tree on the fake page of fakePage.ts and presses its buttons as a person does. The page keeps
@@ -58,13 +58,27 @@ export interface Page {
   around: (token: string) => El[];
   /** Clicks the `nth` button (0 first) whose text holds the phrase, as Enter on a focused button does, and lets React draw. */
   press: (phrase: string, nth?: number) => Promise<void>;
-  /** Unmounts the tree and lets React's queued work (passive effect cleanups) drain while the page is still in place. */
+  /** Unmounts the tree and lets the queued work of React and React Query drain while the page is still in place. */
   unmount: () => Promise<void>;
 }
 
 /** Lets React draw and its queued work run: three turns of the event loop. */
 export async function settle(): Promise<void> {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setImmediate(resolve));
+}
+
+/**
+ * Takes a tree off the page and drops its queries. React finishes an unmount on a later tick and React Query tells its
+ * readers on a later one still, so this resolves only when nothing is waiting: the caller unstubs the globals after it.
+ */
+export async function closeTree(unmount: () => void, client: { clear: () => void }): Promise<void> {
+  unmount();
+  client.clear();
+  let delivered = true;
+  while (delivered) {
+    delivered = deliverNotices();
+    await settle();
+  }
 }
 
 function buttonsSaying(elements: FakeElement[], phrase: string): FakeElement[] {
@@ -81,7 +95,7 @@ export async function pressSaying(root: FakeElement, phrase: string, nth = 0): P
 }
 
 /**
- * Mounts the tree on a fresh page, the clock pinned at `now`. With `data`, those queries are seeded
+ * Mounts the tree on a fresh page in a wide window, the clock pinned at `now`. With `data`, those queries are seeded
  * and kept fresh, so a screen draws them and asks the refused server for nothing.
  */
 export async function mount(tree: ReactElement, now: number, data?: [QueryKey, unknown][]): Promise<Page> {
@@ -89,6 +103,7 @@ export async function mount(tree: ReactElement, now: number, data?: [QueryKey, u
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
   const { page, createRoot, flushSync, QueryClient, QueryClientProvider } = await openPage();
+  stubMatchMedia();
 
   const client = data === undefined ? new QueryClient() : new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   for (const [key, value] of data ?? []) client.setQueryData(key, value);
@@ -135,12 +150,6 @@ export async function mount(tree: ReactElement, now: number, data?: [QueryKey, u
       return path;
     },
     press: (phrase, nth = 0) => pressSaying(container, phrase, nth),
-    unmount: async () => {
-      // React flushes passive effects after unmount on a later tick; the stubbed window and page must
-      // still be there when it does, so the caller unstubs the globals only once this settles.
-      flushSync(() => root.unmount());
-      client.clear();
-      await settle();
-    },
+    unmount: () => closeTree(() => flushSync(() => root.unmount()), client),
   };
 }

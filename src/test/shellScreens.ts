@@ -11,6 +11,7 @@ import { getJson, loadFixture, T0 } from './jsonl';
 import { fakeNotification, SESSION_ID } from './liveFixtures';
 import { MIN, PREFIX, PRICES, req, session } from './replayFixtures';
 import { renderSeeded } from './screens';
+import { served } from './servedReplay';
 import { liveResponse, NOW, THREE } from './shellFixtures';
 import { attrOf, elementOf } from './theme';
 import { sessionsResponse, view } from './themeScreens';
@@ -27,8 +28,8 @@ const ROW: HookRow = {
   current: true,
   notifies: 123,
   perDay: 6,
-  nearMisses: { count: 41, money: point(17.75), tokens: 2_300_000 },
-  ceiling: { count: 72, money: point(45.93), tokens: 5_100_000 },
+  nearMisses: { count: 41, money: point(17.75), tokens: 2_300_000, pricedTokens: 2_300_000 },
+  ceiling: { count: 72, money: point(45.93), tokens: 5_100_000, pricedTokens: 5_100_000 },
   backInTime: 38,
   neverResumed: 13,
 };
@@ -63,8 +64,7 @@ export async function screenData(): Promise<[QueryKey, unknown][]> {
   const replay: ReplayResponse = {
     logDir: '/logs',
     found: true,
-    replay: replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 12 * MIN, { read: PREFIX })])], PRICES),
-    hook: HOOK,
+    replay: served(replayHistory([session([req('msg_1', T0, { write1h: PREFIX }), req('msg_2', T0 + 12 * MIN, { read: PREFIX })])], PRICES)),
   };
   const detail: SessionDetailResponse = { ...view, notifies: [] };
   return [

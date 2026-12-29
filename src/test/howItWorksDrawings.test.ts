@@ -2,25 +2,18 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { TimelineRequest } from '../core/howItWorks';
-import type { Money, Window } from '../core/pricing';
+import type { Window } from '../core/pricing';
 import { Blocks } from '../ui/components/Blocks';
-import { CostGraph } from '../ui/components/CostGraph';
 import { EarlyChange } from '../ui/components/EarlyChange';
-import { PrefixBlocks } from '../ui/components/PrefixBlocks';
 import { RequestTimeline } from '../ui/components/RequestTimeline';
 import { T0 } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { classesIn, compoundCovers, declared, elementAt, elementOf, firstOpenTag, inMedia, lastCompound, rules, type El } from './theme';
 
-// Spec Behaviour 24 (drawing 1, the prefix as the next message finds it and cold), 25 (the cost graph),
-// 26 (drawing 2, the requests in order), 27 (drawing 3, an early change) and 29 (drawing 3 by keyboard,
-// and with no transition under reduced motion). Each drawing is rendered from numbers alone, with no
-// query client. The prices are those of Behaviour 25: $0.05 read, $1.00 written.
-
-const money = (n: number): Money => ({ point: n, low: n, high: n });
-const READ = money(0.05);
-const WRITE = money(1);
+// Spec Behaviour 26 (the requests in order), 27 (an early change) and 29 (the early change by keyboard, and with no
+// transition under reduced motion): the two drawings the Guide's Advanced section holds (spec
+// ui-declutter-and-cache-actions Behaviour 69). Each is rendered from numbers alone, with no query client.
 
 function count(text: string, phrase: string): number {
   return text.toLowerCase().split(phrase).length - 1;
@@ -52,105 +45,13 @@ function kindsOf(row: string): string[] {
   return blocksOf(row).map((el) => el.classes.filter((c) => !ROW_CLASSES.includes(c)).join(' '));
 }
 
-function prefix(warmth: number): string {
-  return renderToStaticMarkup(createElement(PrefixBlocks, { tokens: 100_000, isRead: true, warmth, cost: READ, coldCost: WRITE }));
-}
-
-function prefixPastWindow(): string {
-  return renderToStaticMarkup(createElement(PrefixBlocks, { tokens: 100_000, isRead: false, warmth: 0, cost: WRITE, coldCost: WRITE }));
-}
-
-describe('PrefixBlocks', () => {
-  it('shows the tokens and the cost on both rows', () => {
-    const text = textOf(prefix(0.5));
-
-    expect({ rows: blockRows(prefix(0.5)).length, tokens: count(text, '100,000') >= 2, read: text.includes('$0.05'), written: text.includes('$1.00') }).toEqual({
-      rows: 2,
-      tokens: true,
-      read: true,
-      written: true,
-    });
-  });
-
-  it('costs $1.00 on both rows past the window', () => {
-    const text = textOf(prefixPastWindow());
-
-    expect({ written: count(text, '$1.00') >= 2, read: text.includes('$0.05') }).toEqual({ written: true, read: false });
-  });
-
-  it('marks the blocks read from cache only while the cache is warm', () => {
-    expect({ warm: count(prefix(0.5), 'read from cache') > 0, past: count(prefixPastWindow(), 'read from cache') }).toEqual({ warm: true, past: 0 });
-  });
-
-  it('marks more as written again past the window than while warm', () => {
-    expect(count(prefixPastWindow(), 'written again')).toBeGreaterThan(count(prefix(0.5), 'written again'));
-  });
-
-  it('draws the warm blocks apart from the cold row', () => {
-    const [warm = '', cold = ''] = blockRows(prefix(0.5)).map((row) => kindsOf(row).join('|'));
-
-    expect(warm).not.toBe(cold);
-  });
-
-  it('draws the blocks as the cold row does past the window', () => {
-    const [found, cold] = blockRows(prefixPastWindow()).map(kindsOf);
-
-    expect({ drawn: (cold ?? []).length > 0, found }).toEqual({ drawn: true, found: cold });
-  });
-
-  const ends: { end: string; warmth: number; stop: RegExp }[] = [
-    { end: 'warm', warmth: 1, stop: /--heat-4|#f6c443|rgb\(246[, ]+196[, ]+67\)/i },
-    { end: 'cold', warmth: 0, stop: /--heat-0|#2b2a6b|rgb\(43[, ]+42[, ]+107\)/i },
-  ];
-
-  it.each(ends)("colours the row at the heat ramp's $end end at warmth $warmth", ({ warmth, stop }) => {
-    expect(blockRows(prefix(warmth))[0]).toMatch(stop);
-  });
-
-  it('keeps the cold row the same while warmth falls', () => {
-    const early = blockRows(prefix(0.9));
-    const late = blockRows(prefix(0.2));
-
-    expect({ warmMoved: early[0] !== late[0], cold: late[1] }).toEqual({ warmMoved: true, cold: early[1] });
-  });
-});
-
-function graph(awayMinutes: number): string {
-  return renderToStaticMarkup(createElement(CostGraph, { windowMinutes: 60, read: READ, write: WRITE, awayMinutes }));
-}
-
-describe('CostGraph', () => {
-  // Both prices may stand on the axis; the one the marker reads is written once more than at the far side.
-  const readRows: { away: number }[] = [{ away: 0 }, { away: 59 }, { away: 60 }];
-
-  it.each(readRows)('reads the read price at $away minutes on the 60-minute window', ({ away }) => {
-    expect(count(graph(away), '$0.05')).toBeGreaterThan(count(graph(61), '$0.05'));
-  });
-
-  const writeRows: { away: number }[] = [{ away: 61 }, { away: 120 }];
-
-  it.each(writeRows)('reads the write price at $away minutes on the 60-minute window', ({ away }) => {
-    expect(count(graph(away), '$1.00')).toBeGreaterThan(count(graph(59), '$1.00'));
-  });
-
-  it('moves its marker with the time away', () => {
-    const numbers = (markup: string): string[] => [...markup.matchAll(/\s(?:x|x1|x2|cx|d|points|transform|style)="([^"]*)"/g)].map((m) => m[1] ?? '');
-
-    expect(numbers(graph(20))).not.toEqual(numbers(graph(40)));
-  });
-
-  it('says output is left out', () => {
-    expect(textOf(graph(0))).toMatch(/output[^.]*left out|left out[^.]*output|leaves out[^.]*output/);
-  });
-});
-
 /** Requests on one window, the first at T0 and each later one after its gap in minutes. */
 function requests(gaps: number[], window: Window = '1h'): TimelineRequest[] {
   return [0, ...gaps].map((_, k) => ({ ts: T0 + gaps.slice(0, k).reduce((sum, gap) => sum + gap, 0) * MIN, window }));
 }
 
-function timeline(list: TimelineRequest[], awayMinutes = 0): string {
-  return renderToStaticMarkup(createElement(RequestTimeline, { requests: list, awayMinutes }));
+function timeline(list: TimelineRequest[]): string {
+  return renderToStaticMarkup(createElement(RequestTimeline, { requests: list }));
 }
 
 /** The same requests with the one at `at` moved ten minutes earlier. */
@@ -159,8 +60,13 @@ function movedEarlier(list: TimelineRequest[], at: number): TimelineRequest[] {
 }
 
 describe('RequestTimeline', () => {
-  it('shows a gap of 61 minutes on the 1-hour window as cold', () => {
-    expect(count(timeline(requests([61])), 'cold')).toBeGreaterThan(count(timeline(requests([59])), 'cold'));
+  const pastRows: { window: Window; within: number; past: number }[] = [
+    { window: '1h', within: 59, past: 61 },
+    { window: '5m', within: 4, past: 6 },
+  ];
+
+  it.each(pastRows)('shows a gap of $past minutes on the $window window as cold', ({ window, within, past }) => {
+    expect(count(timeline(requests([past], window)), 'cold')).toBeGreaterThan(count(timeline(requests([within], window)), 'cold'));
   });
 
   it('does not show a gap of exactly the window as cold', () => {
@@ -169,19 +75,6 @@ describe('RequestTimeline', () => {
 
   it('draws a 30-minute gap apart from a 45-minute one', () => {
     expect(timeline(requests([30]))).not.toBe(timeline(requests([45])));
-  });
-
-  it('drains the last window as the time away grows', () => {
-    expect(timeline(requests([30]), 10)).not.toBe(timeline(requests([30]), 40));
-  });
-
-  const pastRows: { window: Window; within: number; past: number }[] = [
-    { window: '1h', within: 59, past: 61 },
-    { window: '5m', within: 4, past: 6 },
-  ];
-
-  it.each(pastRows)('shows cold past the $window window after a single last request', ({ window, within, past }) => {
-    expect(count(timeline(requests([], window), past), 'cold')).toBeGreaterThan(count(timeline(requests([], window), within), 'cold'));
   });
 
   it('keeps the oldest request when 3 requests fit', () => {

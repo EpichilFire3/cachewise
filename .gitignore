@@ -16,6 +16,12 @@ temp/
 *.swo
 *~
 nohup.out
+
+# node caches
+node_modules/
+coverage/
+*.tsbuildinfo
+.eslintcache
 # <<< epf3 ignore list
 
 # dependencies; no trailing slash, so a worktree's node_modules link is ignored too

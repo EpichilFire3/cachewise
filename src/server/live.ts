@@ -1,10 +1,8 @@
 // The live side of the server: reads the transcripts again when they change, keeps each session's notify timer,
 // and pushes state to the open tabs. Parsing and card building are the same functions the history uses (spec 26).
 import { watch, type FSWatcher } from 'node:fs';
-import { buildGate, buildLiveCards, buildNotice, wakeCostsOf, type Gate, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
+import { buildJustColdCards, buildLiveCards, buildNotice, wakeCostsOf, type HookRecord, type LiveCard, type NewRecord, type Notice, type RewriteAlert } from '../core/live';
 import { awayGapRequests, dueTime } from '../core/hook';
-import { MINUTE } from '../core/keepWarm';
-import { closedAwayGaps, replayHistory } from '../core/replay';
 import type { HookOutcome, Receipts, StatusLineReport } from '../core/statusLine';
 import { findAlertRewrites } from '../core/rewrites';
 import { alertText, sessionName } from '../core/wording';
@@ -14,13 +12,12 @@ import { loadHistory, scanSignature, type History } from './history';
 import { narrowHomeFolder } from './homeFolder';
 import { appendHookRecord, appendHookRecordSync, loadHookLog } from './hookLog';
 import { loadSettings, saveSettings, type LiveSettings, type SettingsPatch } from './liveSettings';
+import { createMarks, type MarksStore } from './marks';
 import { createReceipts } from './receipts';
 import { createWindowsChannel, type RunPowerShell, type WindowsStatus } from './windowsNotify';
 
 const SCAN_MS = 5000;
 const DEBOUNCE_MS = 50;
-/** The replay gate is rebuilt at most this often, however many away gaps finish (Behaviour 33). */
-const GATE_EVERY_MS = MINUTE;
 export interface LiveSnapshot {
   logDir: string;
   /** Set when the server runs on the demo's made-up data (spec Behaviour 26). */
@@ -28,6 +25,8 @@ export interface LiveSnapshot {
   found: boolean;
   now: number;
   cards: LiveCard[];
+  /** The sessions that are not live and went cold 30 minutes ago or less; nothing but the screen's group reads it. */
+  justCold: LiveCard[];
   settings: LiveSettings;
   /** The last hook post and status line post, held in memory only. */
   receipts: Receipts;
@@ -41,6 +40,8 @@ export interface Live {
   /** The port the hook snippet posts to: the configured one until the server listens, then the one it bound (a configured 0 is chosen by the system). */
   port: number;
   history: () => History;
+  /** The names, pins and drops of the person, read at start; in the demo kept in memory only. */
+  marks: MarksStore;
   snapshot: () => LiveSnapshot;
   settings: () => LiveSettings;
   /** Fired and missed notifies of one session, for its timeline. */
@@ -59,7 +60,8 @@ export interface Live {
   /** Cancels the session's pending notify for its current away gap; false when none is pending. */
   cancel: (sessionId: string) => Promise<boolean>;
   subscribe: (listener: (event: LiveEvent) => void) => () => void;
-  close: () => void;
+  /** Stops the live state; resolves once the reload already running has finished, after which nothing more is read or written. */
+  close: () => Promise<void>;
 }
 
 interface Pending {
@@ -80,6 +82,8 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   const demo = config.demo === true;
   await narrowHomeFolder(homeDir);
   let settings: LiveSettings = { ...(await loadSettings(homeDir)), ...(demo && DEMO_OFF) };
+  const marks = createMarks(homeDir, demo);
+  await marks.ready;
   const records = await loadHookLog(homeDir);
   // At most one record per away gap, whatever its kind.
   const recorded = new Set(records.map((r) => keyOf(r.sessionId, r.awayStart)));
@@ -88,9 +92,6 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   const listeners = new Set<(event: LiveEvent) => void>();
   let signature = await scanSignature(logDir);
   let history = await loadHistory(logDir, homeDir);
-  let gate: Gate | null = null;
-  let gateAt = 0;
-  let gateTimer: NodeJS.Timeout | undefined;
   let chain: Promise<unknown> = Promise.resolve();
   // What is in the logs at the start sends no alert; a request seen again by a later read sends none a second time, whether or not alerts are on.
   const alerted = new Set(findAlertRewrites(history.sessions).map((a) => a.key));
@@ -133,35 +134,20 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   });
   delivery.restore(records, (sessionId, awayStart) => findGap(sessionId, awayStart)?.end === null);
 
-  function currentGate(): Gate {
-    const closed = closedAwayGaps(history.sessions);
-    const dueAt = gateAt + GATE_EVERY_MS;
-    const now = Date.now();
-    if (!gate || (closed.length !== gate.closed && now >= dueAt)) {
-      gate = buildGate(replayHistory(history.sessions, history.prices), closed);
-      gateAt = now;
-    } else if (closed.length !== gate.closed && !gateTimer) {
-      // An away gap that finished inside the minute is picked up when it ends, not dropped.
-      gateTimer = setTimeout(() => {
-        gateTimer = undefined;
-        broadcast();
-      }, dueAt - now);
-      gateTimer.unref();
-    }
-    return gate;
-  }
+  const notifyDue = (): Record<string, number> => Object.fromEntries([...pending.values()].map((p) => [p.sessionId, p.dueAt]));
 
   /** The live cards with their status line reports; a report whose card is no longer live is dropped here. */
   function liveCards(): LiveCard[] {
-    const notifyDue = Object.fromEntries([...pending.values()].map((p) => [p.sessionId, p.dueAt]));
-    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), gate: currentGate, notifyDue, reports: receipts.reports() });
+    const cards = buildLiveCards(history.sessions, history.activity, { now: Date.now(), notifyDue: notifyDue(), reports: receipts.reports() });
     receipts.prune(cards);
     return cards;
   }
 
   function snapshot(): LiveSnapshot {
     const cards = liveCards();
-    return { logDir, demo: demo || undefined, found: history.found, now: Date.now(), cards, settings, receipts: receipts.current() };
+    // No reports: a report lives with the live list (Behaviour 38), so a card in the group carries none.
+    const justCold = buildJustColdCards(history.sessions, cards, { now: Date.now(), notifyDue: notifyDue() });
+    return { logDir, demo: demo || undefined, found: history.found, now: Date.now(), cards, justCold, settings, receipts: receipts.current() };
   }
 
   function emit(event: LiveEvent): void {
@@ -194,6 +180,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
 
   /** Brings the pending notifies in line with the transcripts and settings: arms, re-arms, cancels, and records misses. */
   async function reconcile(): Promise<void> {
+    if (isClosed) return;
     const wanted = new Map<string, Omit<Pending, 'timer'>>();
     const cancelled: Omit<Pending, 'timer'>[] = [];
     const missed: Omit<Pending, 'timer'>[] = [];
@@ -227,6 +214,8 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       await record({ kind: 'cancelled', ...c, delivered: null, tabOpen: null });
     }
     for (const m of missed) await record({ kind: 'missed', ...m, delivered: null, tabOpen: null });
+    // A close during the writes above has already cleared the pending notifies; one armed now would fire after it.
+    if (isClosed) return;
     for (const [key, w] of wanted) {
       if (pending.has(key)) continue;
       const timer = setTimeout(() => void fire(key, w.dueAt).catch(report), Math.max(0, w.dueAt - Date.now()));
@@ -270,6 +259,8 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
   }
 
   async function reload(): Promise<void> {
+    // Scans queued before a close still reach the chain; a load then would write the parse cache into a home folder its owner may be removing.
+    if (isClosed) return;
     const next = await scanSignature(logDir);
     if (next === signature) return;
     history = await loadHistory(logDir, homeDir);
@@ -311,6 +302,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
     demo,
     port: config.port,
     history: () => history,
+    marks,
     snapshot,
     settings: () => settings,
     records: (sessionId) => records.filter((r) => r.sessionId === sessionId && r.kind !== 'cancelled'),
@@ -353,12 +345,11 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    close: () => {
+    close: async () => {
       isClosed = true;
       watcher?.close();
       clearInterval(scan);
       clearTimeout(debounce);
-      clearTimeout(gateTimer);
       for (const key of [...pending.keys()]) clear(key);
       // A fire still on its way is written now, synchronously so it is in the log when close returns: once pushed it
       // is never lost, and never listed missed at the next start. A fire landed earlier is already done: one record each.
@@ -371,6 +362,7 @@ export async function startLive(config: Config, runPowerShell?: RunPowerShell): 
       });
       listeners.clear();
       receipts.clear();
+      await chain;
     },
   };
   return live;

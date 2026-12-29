@@ -15,8 +15,8 @@ import { liveResponse } from './shellFixtures';
 // equals the log folder's name, else the first recorded `cwd` of its latest session; a session whose log
 // records no `cwd` takes its project's name from the other sessions of its log folder; the name is the last
 // folder, with the folder above it when two projects share it, and when three or more still share a name each
-// adds one more parent folder at a time until every name is distinct. The full path is in the popover (today's
-// hover until UIR-02). The encoded log folder name is shown nowhere. Failure 32: no session records a `cwd`:
+// adds one more parent folder at a time until every name is distinct. The full path is in no tooltip (spec
+// ui-declutter Behaviour 6, ticket #93). The encoded log folder name is shown nowhere. Failure 32: no session records a `cwd`:
 // "folder not recorded". Behaviour 12: no session id in visible text. Log folders here are named as Claude Code
 // names them, every "/" a "-" (ledger Ruling: the paths hold only letters and "/" where the encoding matters).
 
@@ -177,12 +177,26 @@ function railMarkup(loaded: Loaded): string {
   return renderSeeded([[['live'], liveResponse(liveCards(loaded))]], createElement(Shell, { route: { name: 'replay' } }), NOW);
 }
 
-const screens: { screen: string; markup: (loaded: Loaded) => Promise<string>; names: string[] }[] = [
+interface NamedScreen {
+  screen: string;
+  markup: (loaded: Loaded) => Promise<string>;
+  names: string[];
+  /** The resume command the screen's Reopen holds, the one place for the id (spec L1 Behaviour 42). */
+  command?: string;
+}
+
+// A session's page has Reopen in its header (spec ui-declutter-and-cache-actions Behaviour 51).
+const screens: NamedScreen[] = [
   { screen: 'Sessions', markup: (loaded) => sessionsMarkup(loaded, NOW), names: ['work/app', 'oss/app', 'jsonrag'] },
-  { screen: 'the session page', markup: (loaded) => detailMarkup(loaded, 'sess-oss', NOW), names: ['oss/app'] },
+  { screen: 'the session page', markup: (loaded) => detailMarkup(loaded, 'sess-oss', NOW), names: ['oss/app'], command: 'claude --resume sess-oss' },
   { screen: 'the Live cards', markup: (loaded) => Promise.resolve(cardsMarkup(loaded)), names: ['work/app', 'oss/app', 'jsonrag'] },
   { screen: 'the rail', markup: (loaded) => Promise.resolve(railMarkup(loaded)), names: ['work/app', 'oss/app', 'jsonrag'] },
 ];
+
+/** The markup without the code elements that hold a resume command. */
+function withoutResumeCommands(markup: string): string {
+  return markup.replace(/<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/g, (block) => (textOf(block).includes('resume') ? ' ' : block));
+}
 
 describe('project names on the screens', () => {
   it.each(screens)('shows the project names $names on $screen', async ({ markup, names }) => {
@@ -201,13 +215,18 @@ describe('project names on the screens', () => {
     expect(FOLDERS.filter((folder) => drawn.includes(folder))).toEqual([]);
   });
 
-  // Behaviour 12: the id stays in the session's URL only.
-  it.each(screens)('shows no session id in the text or hovers of $screen', async ({ markup }) => {
+  // Behaviour 12: the id stays in the session's URL, and in the resume command where the screen has Reopen. Tags are taken
+  // out with no space left, so a command drawn in several elements reads whole. Behaviour 38 and 42 (ticket #98) put Reopen
+  // on a Live card, and under Terminal its code block holds the resume command, which names the session by its id; the id is
+  // nowhere else on the card.
+  it.each(screens)('shows no session id in the text or hovers of $screen, but for its resume command', async ({ screen, markup, command }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
 
-    const drawn = await markup(loaded);
+    const whole = await markup(loaded);
+    const drawn = screen === 'the Live cards' ? withoutResumeCommands(whole) : whole;
 
-    const seen = `${textOf(drawn)} ${hovers(drawn).join(' ')}`;
+    const text = drawn.replace(/<[^>]*>/g, '');
+    const seen = [...(command === undefined ? [text] : text.split(command)), ...hovers(drawn)].join(' ').toLowerCase();
     expect(IDS.filter((id) => seen.includes(id))).toEqual([]);
   });
 
@@ -216,12 +235,12 @@ describe('project names on the screens', () => {
     { screen: 'the Live cards', markup: (loaded) => Promise.resolve(cardsMarkup(loaded)) },
   ];
 
-  it.each(popovers)('shows the full working folder /home/a/work/app in a hover on $screen', async ({ markup }) => {
+  // Spec ui-declutter Behaviour 6 (ticket #93): a tooltip exists only on a rounded figure, so a project name opens none.
+  it.each(popovers)('holds the full working folder /home/a/work/app in no tooltip on $screen', async ({ markup }) => {
     const loaded = await loadFixture(THREE_PROJECTS);
 
-    // Behaviour 16 (ticket #49): in Regular the full path opens in a popover.
     const tips = popoverTexts(await markup(loaded));
 
-    expect(tips.some((tip) => tip.includes(WORK))).toBe(true);
+    expect({ any: tips.length > 0, folders: tips.filter((tip) => tip.includes(WORK)) }).toEqual({ any: true, folders: [] });
   });
 });

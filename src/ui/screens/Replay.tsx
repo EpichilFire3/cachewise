@@ -1,173 +1,114 @@
-import { MIN_HISTORY } from '../../core/keepWarm';
-import { TipRow } from '../components/TipRow';
 import { useReplay } from '../api/history';
-import { NoLogs } from '../components/NoLogs';
+import { BreakBars } from '../components/BreakBars';
+import { CodeBlock, SETTINGS_PATH, SETTINGS_PATH_WINDOWS } from '../components/CodeBlock';
 import { Column } from '../components/Column';
-import { Cue } from '../components/Cue';
-import { Tip } from '../components/Tip';
+import { CostsNote } from '../components/CostsNote';
+import { CostCell, Dollars } from '../components/Figure';
+import { LeftBehindPanel } from '../components/LeftBehindPanel';
+import { NoLogs } from '../components/NoLogs';
+import { PolicyBars, type RankedBar } from '../components/PolicyBars';
+import { lengthBins } from '../../core/breaks';
+import type { ReplayResult } from '../../core/replay';
 import { tokenTotal } from '../../core/sessions';
-import { costTip, formatTokens, tokensTip } from '../lib/format';
-import { formatMoney, usd } from '../../core/wording';
-import { routeFragment } from '../lib/route';
-import { HookReplay } from './HookReplay';
-import { BreakEvenChart, CumulativeChart, HistogramChart, NextPingChart } from './ReplayCharts';
+import { compareOptions, TIE, type Comparison, type Option } from '../../core/verdict';
+import { costTotal, countOf, difference, differenceAmount, differenceRange, priced, shortDifference, type Priced } from '../../core/wording';
+import { ApiError } from '../lib/api';
+import { useDisplayMode } from '../lib/displayMode';
 
-/** What a policy costs against what was paid: more in warn red with an up arrow, less in the foreground colour with a down arrow (Behaviour 17). */
-function Delta({ diff }: { diff: number }) {
+/** The concept's keep-warm scene. */
+const KEEP_WARM_SCENE = '#/concept/keep-warm';
+
+/** The first panel's one sentence, and under a winner the setting to copy. */
+function Opening({ replay, winner }: { replay: ReplayResult; winner: Comparison['winner'] }) {
+  if (!winner) return <p className="verdict">Nothing to change: no other setting saves over {TIE * 100}%.</p>;
+  const { option, saved, share } = winner;
+  const { breaks, sessions } = replay.counts;
   return (
     <>
-      {diff !== 0 && <Cue kind={diff < 0 ? 'less' : 'more'} />} {diff < 0 ? '-' : '+'}
-      {usd(Math.abs(diff))}
+      <p className="verdict">
+        {option.name} would have saved <Dollars cost={saved} /> ({Math.round(share * 100)}%) {breaks === 0 ? 'with no breaks yet' : `over your ${countOf(breaks, 'break')}`} in {countOf(sessions, 'session')}.
+      </p>
+      <h2>How to turn on</h2>
+      <CodeBlock label="setting" file={SETTINGS_PATH} text={option.setting} windows={{ file: SETTINGS_PATH_WINDOWS, text: option.setting }} />
+      <small className="block">
+        Claude Code {option.minVersion} or later.{option.covers && ` Helpers are ${option.covers}.`}
+      </small>
     </>
+  );
+}
+
+/** The options as ranked bars, each with its saving against what was paid and what it costs in all. */
+function Options({ options, actual, isPriced }: { options: Option[]; actual: Priced | undefined; isPriced: boolean }) {
+  const ranked = options.map((option) => ({ option, diff: difference(option, actual) })).sort((a, b) => a.diff.cost.point - b.diff.cost.point);
+  const bars = ranked.map(({ option, diff }): RankedBar => {
+    const range = differenceRange(diff);
+    return {
+      key: option.id,
+      name: option.name,
+      // A bar is under no column header, so it says it is an estimate itself; nothing either way has no direction to word.
+      text: diff.cost.point === 0 ? shortDifference(diff) : differenceAmount(diff),
+      value: diff.cost.point,
+      // The table is headed "Saving", so a saving is a bare amount and only a costlier option words its direction.
+      full: diff.cost.point === 0 && !range ? shortDifference(diff) : differenceAmount(diff, true).replace(/ less$/, ''),
+      tip: range ? `${range}.` : '',
+      total: <CostCell tokens={tokenTotal(option.inputs.tokens)} cost={priced(costTotal(option.total, option.inputs)).cost} isAlone />,
+    };
+  });
+  return (
+    isPriced ? <PolicyBars title="Saving against what you did, by setting" bars={bars} /> : <p className="empty">No priced request in the history, so there is nothing to rank yet.</p>
   );
 }
 
 export function Replay() {
   const { data, isPending, error } = useReplay();
+  const isExact = useDisplayMode() === 'accessible';
 
-  if (isPending) return <Column title="Replay"><section className="panel"><p role="status">Loading replay...</p></section></Column>;
-  if (error) return <Column title="Replay"><section className="panel"><p role="alert">Could not load the replay: {error.message}</p></section></Column>;
-  if (!data.found) return <Column title="Replay"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
+  if (isPending) return <Column title="What-if"><section className="panel"><p role="status">Loading What-if...</p></section></Column>;
+  // An ApiError's message is the request's path, which names a screen that is gone.
+  if (error) return <Column title="What-if"><section className="panel"><p role="alert">Could not load What-if: {error instanceof ApiError ? `the server answered ${error.status}` : error.message}</p></section></Column>;
+  if (!data.found) return <Column title="What-if"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   const { replay } = data;
-  const { charts } = replay;
   const actual = replay.policies.find((p) => p.id === 'actual');
-  const unpriced = replay.noCaching.inputs.unpriced;
+  const { options, winner, pingSaved } = compareOptions(replay);
+  const { priced: pricedCount, unpriced } = replay.requests;
+  const isPriced = pricedCount > 0;
+  const comparison = (
+    <>
+      <h2>Which setting is cheapest?</h2>
+      <Options options={options} actual={actual} isPriced={isPriced} />
+      {unpriced > 0 && (
+        <p className="warn">
+          {unpriced} {unpriced === 1 ? 'request has' : 'requests have'} no price and {unpriced === 1 ? 'is' : 'are'} left out
+        </p>
+      )}
+    </>
+  );
 
   return (
-    <Column title="Replay">
+    <Column title="What-if" isPaired>
+      {isPriced && <CostsNote />}
+      <section className="panel">{isPriced ? <Opening replay={replay} winner={winner} /> : <p className="verdict">No priced request to compare yet.</p>}</section>
       <section className="panel">
-        <p>Every cache timeline in the loaded history, priced as if each policy had been in force.</p>
-      </section>
-      <section className="panel">
-        <h2>Cumulative cost</h2>
-        <CumulativeChart replay={replay} />
-      </section>
-      <section className="panel">
-        <h2>Totals</h2>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Policy</th>
-                <th className="num">Total</th>
-                <th className="num">Tokens</th>
-                <th className="num">Against actual</th>
-                <th className="num">Pings</th>
-              </tr>
-            </thead>
-            <tbody>
-              {replay.policies.map((p) => {
-                const diff = p.total.point - (actual?.total.point ?? 0);
-                return (
-                  <TipRow cols={5} key={p.id}>
-                    <td>{p.label}</td>
-                    <td className="num">
-                      <Tip tip={costTip(`${p.label}: requests re-priced under the policy${p.pings > 0 ? ', plus its pings' : ''}`, p.inputs)}>{formatMoney(p.total)}</Tip>
-                    </td>
-                    <td className="num">
-                      <Tip tip={`as ${p.label} re-prices them${p.pings > 0 ? ', pings included' : ''}: ${tokensTip(p.inputs.tokens)}`}>{formatTokens(tokenTotal(p.inputs.tokens))}</Tip>
-                    </td>
-                    <td className="num">
-                      <Tip tip={`${p.label} total ${usd(p.total.point)} minus actual ${usd(actual?.total.point ?? 0)}, point figures`}>
-                        {p.id === 'actual' ? '-' : <Delta diff={diff} />}
-                      </Tip>
-                    </td>
-                    <td className="num">
-                      <Tip tip="pings sent in request gaps longer than 5 minutes, never after a timeline's last request">{p.pings}</Tip>
-                    </td>
-                  </TipRow>
-                );
-              })}
-              {replay.settings.map((row) => {
-                const diff = row.total.point - (actual?.total.point ?? 0);
-                return (
-                  <TipRow cols={5} key={row.id}>
-                    <td>
-                      {row.label}
-                      <br />
-                      <small>
-                        Claude Code setting <code>{row.setting}</code>
-                        {row.covers && `, covering ${row.covers}`}; Claude Code {row.minVersion} or later
-                      </small>
-                    </td>
-                    <td className="num">
-                      <Tip tip={costTip(`${row.label}: the timelines it covers re-priced on the 1-hour window, the rest as they were`, row.inputs)}>{formatMoney(row.total)}</Tip>
-                    </td>
-                    <td className="num">
-                      <Tip tip={`as ${row.label} re-prices them: ${tokensTip(row.inputs.tokens)}`}>{formatTokens(tokenTotal(row.inputs.tokens))}</Tip>
-                    </td>
-                    <td className="num">
-                      <Tip tip={`${row.label} total ${usd(row.total.point)} minus actual ${usd(actual?.total.point ?? 0)}, point figures`}>
-                        <Delta diff={diff} />
-                      </Tip>
-                    </td>
-                    <td className="num">-</td>
-                  </TipRow>
-                );
-              })}
-              <TipRow cols={5}>
-                <td>No caching (reference line, not a policy)</td>
-                <td className="num">
-                  <Tip tip={costTip('every prompt token (uncached input, reads and writes) priced as uncached input', replay.noCaching.inputs)}>
-                    {formatMoney(replay.noCaching.total)}
-                  </Tip>
-                </td>
-                <td className="num">
-                  <Tip tip={`every prompt token as uncached input: ${tokensTip(replay.noCaching.inputs.tokens)}`}>{formatTokens(tokenTotal(replay.noCaching.inputs.tokens))}</Tip>
-                </td>
-                <td />
-                <td />
-              </TipRow>
-            </tbody>
-          </table>
-        </div>
-        {unpriced > 0 && (
-          <p className="warn">
-            <Tip tip="requests whose model has no price-file entry, left out of every total">{unpriced}</Tip> requests have no price and are left out
+        {isPriced && !winner ? (
+          <details open={isExact || undefined}>
+            <summary>Show the comparison</summary>
+            <div className="details">{comparison}</div>
+          </details>
+        ) : (
+          comparison
+        )}
+        {isPriced && pingSaved && (
+          <p>
+            Not available yet: keep-warm pings would have saved <Dollars cost={pingSaved} />. <a href={KEEP_WARM_SCENE}>See the idea</a>
           </p>
         )}
       </section>
       <section className="panel">
-        <h2>Away gaps</h2>
-        <HistogramChart charts={charts} />
+        <h2>How long are your breaks?</h2>
+        {replay.breaks.length > 0 ? <BreakBars title="Breaks by length" bins={lengthBins(replay.breaks)} /> : <p className="empty">No break has ended yet, so there is nothing to count.</p>}
       </section>
-      <section className="panel">
-        <h2>Break-even</h2>
-        {charts.median ? (
-          <>
-            <p>
-              Cost of one gap at the median prefix of the history,{' '}
-              <Tip tip={`the middle prefix (reads plus writes) of every priced request in the loaded history, from ${charts.median.model}`}>{formatTokens(charts.median.tokens)}</Tip>.
-              Ticks on the axis are your non-busy away gaps
-              {charts.awayBeyondRange > 0 && (
-                <>
-                  {' '}
-                  (<Tip tip="non-busy away gaps longer than 8 hours, off the axis">{charts.awayBeyondRange}</Tip> longer than 8 hours are off it)
-                </>
-              )}
-              .
-            </p>
-            <BreakEvenChart charts={charts} median={charts.median} />
-          </>
-        ) : (
-          <p className="empty">No priced request in the history, so there is no prefix to price. Settings lists the models that have a price; requests on other models are left out.</p>
-        )}
-      </section>
-      {charts.median && (
-        <section className="panel">
-          <h2>Value of the next ping</h2>
-          {charts.nextPing.length > 0 ? (
-            <NextPingChart charts={charts} median={charts.median} />
-          ) : (
-            <p className="empty">
-              Fewer than {MIN_HISTORY} non-busy away gaps (<Tip tip="closed non-busy away gaps in the loaded history">{charts.nonBusyCount}</Tip>): smart keep-warm sends no pings. It needs that many to judge how long you stay away, and they build up as you use Claude Code; the{' '}
-              <a href={routeFragment({ name: 'guide', section: 'how' })}>Guide</a> explains how a ping is judged.
-            </p>
-          )}
-        </section>
-      )}
-      <HookReplay hook={data.hook} />
+      <LeftBehindPanel leftBehind={replay.leftBehind} />
     </Column>
   );
 }

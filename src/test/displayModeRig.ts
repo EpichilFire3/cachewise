@@ -1,8 +1,8 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { vi } from 'vitest';
-import { elOf, norm, pressSaying, settle } from './detailsRig';
-import { elementsIn, FakeElement, type FakeNode, openPage } from './fakePage';
+import { closeTree, elOf, norm, pressSaying, settle } from './detailsRig';
+import { elementsIn, FakeElement, type FakeNode, openPage, stubMatchMedia } from './fakePage';
 import { hides } from './theme';
 
 // The display mode on the fake page of fakePage.ts (Behaviour 15, Failure 29). Browser storage is faked
@@ -119,16 +119,7 @@ function stubWindow(): void {
   vi.stubGlobal('addEventListener', events.addEventListener.bind(events));
   vi.stubGlobal('removeEventListener', events.removeEventListener.bind(events));
   vi.stubGlobal('dispatchEvent', events.dispatchEvent.bind(events));
-  vi.stubGlobal('matchMedia', (media: string) => ({
-    media,
-    matches: /prefers-reduced-motion\s*:\s*no-preference|hover\s*:\s*hover|pointer\s*:\s*fine/.test(media),
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => true,
-  }));
+  stubMatchMedia();
   vi.stubGlobal('scrollTo', () => undefined);
   vi.stubGlobal('EventSource', NoStream);
 }
@@ -171,7 +162,7 @@ function textOfIds(elements: FakeElement[], ids: string): string {
 }
 
 /** The names a control is given: its text, aria-label, aria-labelledby, a label around it and a label for its id. */
-function namesOf(control: FakeElement, elements: FakeElement[]): string[] {
+export function namesOf(control: FakeElement, elements: FakeElement[]): string[] {
   const id = control.getAttribute('id');
   const around: string[] = [];
   for (let node = control.parentNode; node !== null; node = node.parentNode) {
@@ -234,7 +225,7 @@ export interface ModePage {
   press: () => Promise<void>;
   /** Clicks the `nth` button (0 first) whose text holds the phrase, as detailsRig's Page.press does, and lets React draw. */
   pressSaying: (phrase: string, nth?: number) => Promise<void>;
-  /** Unmounts the tree and lets React's queued work drain while the page is still in place. */
+  /** Unmounts the tree and lets the queued work of React and React Query drain while the page is still in place. */
   unmount: () => Promise<void>;
 }
 
@@ -281,10 +272,6 @@ export async function openMode(storage: StorageSetup, build: () => Promise<React
       await settle();
     },
     pressSaying: (phrase, nth = 0) => pressSaying(container, phrase, nth),
-    unmount: async () => {
-      flushSync(() => root.unmount());
-      client.clear();
-      await settle();
-    },
+    unmount: () => closeTree(() => flushSync(() => root.unmount()), client),
   };
 }

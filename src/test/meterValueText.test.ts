@@ -5,12 +5,13 @@ import { LiveCard } from '../ui/components/LiveCard';
 import { HOUR, humanPrompt, SEC, T0, type Usage } from './jsonl';
 import { ctxAt, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { popovers, renderSeeded } from './screens';
+import { renderSeeded } from './screens';
 import { attrOf } from './theme';
 
-// Ticket #25, criterion 1 (WCAG 4.1.2): the warmth meter's value text carries the reading its hover
-// carries, "<n>% of the <window> window left; expires at <clock time>". The card's last request is at
-// T0; half the window is left at T0 + 150 s for a 5-minute write and at T0 + 30 min for a 1-hour one.
+// Ticket #25, criterion 1 (WCAG 4.1.2): the warmth meter's value text carries its reading, "<n>% of the
+// <window> window left; expires at <clock time>", the clock time as HH:MM (spec ui-declutter Behaviour 4,
+// ticket #93). The card's last request is at T0 (10:00 UTC); half the window is left at T0 + 150 s for a
+// 5-minute write and at T0 + 30 min for a 1-hour one.
 
 beforeEach(() => {
   vi.stubEnv('TZ', 'UTC');
@@ -33,19 +34,14 @@ function meterOf(markup: string): string {
 }
 
 describe('meter value text', () => {
-  const windows: { window: string; usage: Usage; now: number }[] = [
-    { window: '5-minute', usage: WAKE_5M, now: T0 + 150 * SEC },
-    { window: '1-hour', usage: WAKE_1H, now: T0 + HOUR / 2 },
+  const windows: { usage: Usage; now: number; window: string; reading: RegExp }[] = [
+    { window: '5-minute', usage: WAKE_5M, now: T0 + 150 * SEC, reading: /50% of the 5-minute window left; expires at 10:05(?!:?\d)/ },
+    { window: '1-hour', usage: WAKE_1H, now: T0 + HOUR / 2, reading: /50% of the 1-hour window left; expires at 11:00(?!:?\d)/ },
   ];
 
-  it.each(windows)('carries the hover reading of the $window window in the value text', ({ window, usage, now }) => {
+  it.each(windows)('carries the reading of the $window window in the value text', ({ usage, now, reading }) => {
     const markup = renderSeeded([], createElement(LiveCard, { card: cardOf(usage, now) }), now);
 
-    const lead = `50% of the ${window} window left; expires at `;
-    // Behaviour 16 (ticket #49): in Regular the meter's hover is a popover.
-    const popover = popovers(markup).find((text) => text.includes(lead));
-    const reading = popover === undefined ? `no popover holds "${lead}"` : popover.slice(popover.indexOf(lead));
-    const valueText = attrOf(meterOf(markup), 'aria-valuetext') ?? '';
-    expect({ lead: valueText.includes(lead), reading: valueText.includes(reading) }).toEqual({ lead: true, reading: true });
+    expect(attrOf(meterOf(markup), 'aria-valuetext')).toMatch(reading);
   });
 });

@@ -44,7 +44,9 @@ describe('an alert for a new rewriting request', () => {
     const sent = await deadline(10_000, shell.nth(1), 'the alert');
 
     const text = sentText(sent);
-    expect(['compaction study', 'early prefix change', 'tools', '30,000'].filter((part) => !text.includes(part))).toEqual([]);
+    // Ticket #73, Behaviour 32 and 33: an early prefix change reads "Start of the prompt changed: <what changed>".
+    // Spec ui-declutter Behaviour 2 (ticket #93): a token count is rounded, 30,000 to "30K tokens".
+    expect(['compaction study', 'start of the prompt changed', 'tools', '30k tokens'].filter((part) => !text.includes(part))).toEqual([]);
   }, 20_000);
 
   // Ticket #50, Behaviour 13 quotes the alert of this run: "ship-reviewer: Ship re-review #23 Standards (Compaction study)".
@@ -85,7 +87,7 @@ describe('an alert for a new rewriting request', () => {
     await appendLines(rig, LIVE_NOW + SEC, sentinel45k(LIVE_NOW + SEC));
     const sent = await deadline(10_000, shell.nth(1), 'the first alert');
 
-    expect(sentText(sent)).toContain('45,000');
+    expect(sentText(sent)).toContain('45k tokens');
   }, 25_000);
 });
 
@@ -98,7 +100,7 @@ describe('rewrites the server did not see arrive', () => {
     const sent = await deadline(10_000, shell.nth(1), 'the first alert');
 
     const text = sentText(sent);
-    expect({ sentinel: text.includes('45,000'), old: text.includes('50,000') }).toEqual({ sentinel: true, old: false });
+    expect({ sentinel: text.includes('45k tokens'), old: text.includes('50k tokens') }).toEqual({ sentinel: true, old: false });
   }, 20_000);
 
   const again: { name: string; lines: string[] }[] = [
@@ -116,7 +118,7 @@ describe('rewrites the server did not see arrive', () => {
     await appendLines(rig, LIVE_NOW + 2 * SEC, sentinel45k(LIVE_NOW + 2 * SEC));
     const sent = await deadline(10_000, shell.nth(2), 'the second alert');
 
-    expect(sentText(sent)).toContain('45,000');
+    expect(sentText(sent)).toContain('45k tokens');
   }, 25_000);
 });
 
@@ -134,7 +136,7 @@ describe('Rewrite alerts switch', () => {
     const sent = await deadline(10_000, shell.nth(1), 'the first alert');
 
     const text = sentText(sent);
-    expect({ status: response.status, sentinel: text.includes('45,000'), old: text.includes('50,000') }).toEqual({ status: 200, sentinel: true, old: false });
+    expect({ status: response.status, sentinel: text.includes('45k tokens'), old: text.includes('50k tokens') }).toEqual({ status: 200, sentinel: true, old: false });
   }, 25_000);
 });
 

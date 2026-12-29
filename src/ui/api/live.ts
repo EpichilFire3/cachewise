@@ -7,7 +7,7 @@ import type { LiveSettings, SettingsPatch } from '../../server/liveSettings';
 import type { WindowsStatus } from '../../server/windowsNotify';
 import { apiGet, apiSend } from '../lib/api';
 import { showAlert, showNotice } from '../lib/notify';
-import { useRefreshHookReplay, useRefreshSessions } from './history';
+import { useRefreshContinue, useRefreshHookReplay, useRefreshSessions } from './history';
 
 const keys = { live: ['live'] as const, windows: ['live', 'windows'] as const };
 
@@ -25,6 +25,7 @@ const RECONNECT_MS = 2000;
 export function useLiveStream(): void {
   const queryClient = useQueryClient();
   const refreshSessions = useRefreshSessions();
+  const refreshContinue = useRefreshContinue();
   // The server records a fire as delivered only when a tab says it showed the notification.
   const { mutate: reportNotice } = useMutation({
     mutationFn: (report: { sessionId: string; shown: boolean }) => apiSend<{ ok: true }>('POST', '/api/live/notified', report),
@@ -42,6 +43,7 @@ export function useLiveStream(): void {
         const snapshot = JSON.parse((e as MessageEvent<string>).data) as Omit<LiveResponse, 'hookSnippet' | 'hookSnippetPowerShell' | 'statusLineSnippet'>;
         // The first fetch carries the snippets the stream does not; until it lands there is nothing to merge into.
         queryClient.setQueryData(keys.live, (old?: LiveResponse) => old && { ...old, ...snapshot });
+        refreshContinue(snapshot.cards);
       });
       source.addEventListener('notify', (e) => {
         const notice = JSON.parse((e as MessageEvent<string>).data) as Notice;
@@ -60,7 +62,7 @@ export function useLiveStream(): void {
       clearTimeout(retry);
       source?.close();
     };
-  }, [queryClient, reportAlert, reportNotice]);
+  }, [queryClient, refreshContinue, reportAlert, reportNotice]);
 }
 
 export function useUpdateLiveSettings() {

@@ -1,8 +1,7 @@
-// Pure: the live card of a session from its view, the clock and the replay gate (spec Behaviour 23 to 25, 33, 34).
-import { MIN_HISTORY, returnProbability, WINDOW_MS } from './keepWarm';
+// Pure: the live card of a session from its view and the clock (spec Behaviour 23 to 25, 33, 34).
+import { MINUTE, WINDOW_MS } from './keepWarm';
 import { addMoney, NO_MONEY, priceOf, type ModelPrice, type Money, type PriceFile, type Tokens, type Window } from './pricing';
-import type { PolicyId, ReplayResult } from './replay';
-import { priceWriteOverRead, type ClosedAway } from './replayCharts';
+import { priceWriteOverRead } from './replayCharts';
 import type { ForkSource, RequestView, RunTask, SessionView, TimelineView } from './sessions';
 import type { StatusLineReport } from './statusLine';
 
@@ -19,26 +18,19 @@ export interface WakeCosts {
   penalty: Money;
 }
 
-export interface Recommendation {
-  /** false: the numbers are shown as a calculator, with no advice (Behaviour 50). */
-  advised: boolean;
-  worthReturning: boolean;
-  /** P of a human prompt before expiry, given the time away so far. */
-  probability: number;
-  threshold: number;
-}
-
 interface LiveRun {
   id: string;
   task: RunTask | null;
   lastTs: number;
   expiresAt: number;
+  /** The input side of the run's last request. */
+  tokens: number;
 }
 
 export interface LiveCard {
   sessionId: string;
   project: string;
-  /** The project's working folder, for the project name's popover; null: the log records none. */
+  /** The project's working folder; null: the log records none. */
   projectPath: string | null;
   /** The session's title and start, which name it on the card (Behaviour 52). */
   title: string | null;
@@ -53,8 +45,6 @@ export interface LiveCard {
   expiresAt: number;
   /** null: the last request's model has no price-file entry. */
   wake: WakeCosts | null;
-  /** Only on a card that is waiting for the user. */
-  recommendation: Recommendation | null;
   /** When the pending notify is due; null: none pending. */
   notifyDue: number | null;
   /** What Claude Code's status line last reported for this session; null: none kept. */
@@ -114,40 +104,18 @@ export interface HookRecord {
 /** A record before the server stamps it with its time and the wake costs. */
 export type NewRecord = Omit<HookRecord, 'at' | 'wakeNow' | 'wakeCold'>;
 
-/** What the replay says about advice: recomputed when an away gap finishes (Behaviour 33). */
-export interface Gate {
-  /** Smart keep-warm beat every fixed policy by more than the margin and the history holds enough gaps (Behaviour 50). */
-  advised: boolean;
-  /** Closed non-busy away-gap durations, ascending. */
-  history: number[];
-  /** Closed away gaps seen when the gate was built, to tell when one has finished since. */
-  closed: number;
-}
-
-/** Smart keep-warm's win must exceed 5% of the cheapest fixed policy: a smaller one is within the error of unverified prices. */
-const ADVICE_MARGIN = 0.95;
-
-export function buildGate(replay: ReplayResult, closed: ClosedAway[]): Gate {
-  const history = closed.filter((g) => !g.busy).map((g) => g.durationMs).sort((a, b) => a - b);
-  const total = (id: PolicyId): number => replay.policies.find((p) => p.id === id)?.total.point ?? Infinity;
-  const cheapestFixed = Math.min(total('all5m'), total('all1h'), total('fixedPings'));
-  return { advised: history.length >= MIN_HISTORY && total('smartKeepWarm') < ADVICE_MARGIN * cheapestFixed, history, closed: closed.length };
-}
-
 interface LiveContext {
   now: number;
-  /** Called only for a card waiting for the user, so the replay behind it runs only when one is shown. */
-  gate: () => Gate;
   /** Due time of each session's pending notify, by session id. */
   notifyDue: Record<string, number>;
   /** The status line report kept for each session, by session id; none when left out. */
   reports?: ReadonlyMap<string, StatusLineReport>;
 }
 
-const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
+export const lastOf = (timelines: TimelineView[]): RequestView | undefined =>
   timelines.flatMap((t) => t.requests).reduce<RequestView | undefined>((last, r) => (!last || r.ts >= last.ts ? r : last), undefined);
 
-const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
+export const windowEnd = (r: RequestView): number => r.ts + WINDOW_MS[r.window];
 
 /** When the session's last request's window ended, so its cache went cold; null: the session has no request. */
 export function coldSince(session: Pick<SessionView, 'timelines'>): number | null {
@@ -158,18 +126,72 @@ export function coldSince(session: Pick<SessionView, 'timelines'>): number | nul
 /** Uncached input plus reads plus writes: what waking the cache has to carry. */
 export const inputTotal = (t: Tokens): number => t.input + t.read + t.write5m + t.write1h + t.writeUnsplit;
 
+/** The input side of the session's latest request at or before `at`, which is what a notify fired then priced; null: no request is that early (Behaviour 16). */
+export function inputTokensAt(session: Pick<SessionView, 'timelines'>, at: number): number | null {
+  const last = lastOf(session.timelines.map((t) => ({ ...t, requests: t.requests.filter((r) => r.ts <= at) })));
+  return last ? inputTotal(last.tokens) : null;
+}
+
 /** Whether the card is cold at `now`: the server's state can be older than the clock a tab ticks from. */
 export const isColdAt = (card: LiveCard, now: number): boolean => card.state === 'cold' || card.expiresAt < now;
+
+/** How long after its window ends a card is drawn with the one-second motion of going cold; over a second, so one tick of the clock always lands in it. */
+export const ENDING_MS = 1500;
+
+/** Whether the end-of-window motion plays at `now`: the window ended no more than ENDING_MS ago (spec Behaviour 21, 22). */
+export const isEnding = (card: LiveCard, now: number): boolean => now > card.expiresAt && now - card.expiresAt <= ENDING_MS;
+
+/** The order the screen draws the cards above the group in: waiting and warm first, the window ending soonest first; then working, then cold, each the most recent request first. */
+export function sortCards(cards: LiveCard[], now: number): LiveCard[] {
+  const rank = (c: LiveCard): number => (isColdAt(c, now) ? 2 : c.state === 'waiting' ? 0 : 1);
+  return [...cards].sort((a, b) => rank(a) - rank(b) || (rank(a) === 0 ? a.expiresAt - b.expiresAt : b.lastTs - a.lastTs));
+}
+
+/** How long a card stays in the group "Just went cold" after its window ends. */
+export const JUST_COLD_MS = 30 * MINUTE;
+
+/** What the tab holds of the live state when it draws the screen: the two lists and the time they were made. */
+export interface LiveLists {
+  /** The live cards, whose rule the rail, the exposure sum, the reports and the notify timers read. */
+  cards: LiveCard[];
+  /** The sessions that are not live and whose window has not been over for more than 30 minutes. */
+  justCold: LiveCard[];
+  /** When the server made the lists. */
+  now: number;
+}
+
+/** The cards in the group "Just went cold", the most recently cold first, and the cards above it in their order, as the tab's clock sees them (spec Behaviour 24, 25, 36). */
+export function groupCards({ cards, justCold, now: madeAt }: LiveLists, now: number): { above: LiveCard[]; group: LiveCard[] } {
+  const above: LiveCard[] = [];
+  const group: LiveCard[] = [];
+  const place = (card: LiveCard, isListedLive: boolean): void => {
+    if (!isColdAt(card, now) || card.runs.some((run) => run.expiresAt > now)) above.push(card);
+    else if (now - card.expiresAt <= JUST_COLD_MS) group.push(card);
+    // Over 30 minutes: only a live state made after them that still lists the session keeps it, as a card above.
+    else if (isListedLive && madeAt - card.expiresAt > JUST_COLD_MS) above.push(card);
+  };
+  for (const card of cards) place(card, true);
+  // One card per session: a session in both lists has made a new request since it went cold, so the live list's card wins.
+  const live = new Set(cards.map((card) => card.sessionId));
+  for (const card of justCold) if (!live.has(card.sessionId)) place(card, false);
+  return { above: sortCards(above, now), group: group.sort((a, b) => b.expiresAt - a.expiresAt) };
+}
+
+/** The pending notify to draw as a fuse at `now`: its time and the share of the time from the last request to it that is still left; null when none is pending then (spec Behaviour 19, 20, 39). */
+export function pendingFuse(card: LiveCard, now: number): { due: number; share: number } | null {
+  const due = card.notifyDue;
+  return due !== null && due > now && due > card.lastTs ? { due, share: computeWarmth(card.lastTs, due, now) } : null;
+}
 
 /** What a change that rewrites the cache would re-cache across the open sessions that are not cold. */
 export interface Exposure {
   warm: number;
   /** Every warm card's last request, priced or not. */
   tokens: number;
-  /** The extra cost of the warm cards that have a price. */
-  extra: Money;
-  /** Warm cards whose model has no price-file entry; their tokens are in `tokens` and their cost is not in `extra`. */
-  unpriced: number;
+  /** The tokens of the warm cards that have a price, which `cost` prices. */
+  pricedTokens: number;
+  /** What re-reading the warm cards that have a price would cost. */
+  cost: Money;
 }
 
 export function sumExposure(cards: LiveCard[], now: number): Exposure {
@@ -177,8 +199,8 @@ export function sumExposure(cards: LiveCard[], now: number): Exposure {
   return {
     warm: warm.length,
     tokens: warm.reduce((sum, c) => sum + inputTotal(c.lastTokens), 0),
-    extra: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.penalty) : sum), NO_MONEY),
-    unpriced: warm.filter((c) => !c.wake).length,
+    pricedTokens: warm.reduce((sum, c) => (c.wake ? sum + c.wake.tokens : sum), 0),
+    cost: warm.reduce((sum, c) => (c.wake ? addMoney(sum, c.wake.cold) : sum), NO_MONEY),
   };
 }
 
@@ -197,23 +219,15 @@ export function wakeCostsOf(session: SessionView): WakeCosts | null {
   return last ? wakeCostsOfRequest(last, session.prices) : null;
 }
 
-function recommend(last: RequestView, wake: WakeCosts, awayStart: number, ctx: LiveContext): Recommendation {
-  const gate = ctx.gate();
-  const probability = returnProbability(gate.history, ctx.now - awayStart, windowEnd(last) - ctx.now);
-  const { price } = wake;
-  const writeMult = last.window === '5m' ? price.write5mMult : price.write1hMult;
-  const threshold = price.readMult / (writeMult - price.readMult);
-  return { advised: gate.advised, worthReturning: probability >= threshold, probability, threshold };
-}
-
 /** The card of a session with at least one request; liveness is the caller's. */
 function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
   const last = lastOf(session.timelines);
   if (!last) return null;
   const expiresAt = windowEnd(last);
   const openGap = session.awayGaps.findLast((g) => g.end === null);
-  // The last request's stop reason alone decides (Behaviour 24); a stop that is neither end of turn nor tool use reads as working.
-  const state: LiveState = ctx.now > expiresAt ? 'cold' : last.stop === 'end_turn' ? 'waiting' : 'working';
+  // A turn that ended and then got a prompt closed its away gap: the session is Claude's again, a stop that is not end of turn reads as working too.
+  const awaitsPrompt = last.stop === 'end_turn' && openGap !== undefined;
+  const state: LiveState = ctx.now > expiresAt ? 'cold' : awaitsPrompt ? 'waiting' : 'working';
   const wake = wakeCostsOf(session);
   return {
     sessionId: session.id,
@@ -228,12 +242,11 @@ function buildCard(session: SessionView, ctx: LiveContext): LiveCard | null {
     window: last.window,
     expiresAt,
     wake,
-    recommendation: state === 'waiting' && wake && openGap ? recommend(last, wake, openGap.start, ctx) : null,
     notifyDue: openGap ? (ctx.notifyDue[session.id] ?? null) : null,
     statusLine: ctx.reports?.get(session.id) ?? null,
     runs: session.subagents.flatMap((run) => {
       const r = lastOf(run.timelines);
-      return r ? [{ id: run.id, task: run.task, lastTs: r.ts, expiresAt: windowEnd(r) }] : [];
+      return r ? [{ id: run.id, task: run.task, lastTs: r.ts, expiresAt: windowEnd(r), tokens: inputTotal(r.tokens) }] : [];
     }),
   };
 }
@@ -249,6 +262,21 @@ export function buildLiveCards(sessions: SessionView[], activity: Record<string,
       return card && (activity[s.id] ?? 0) >= ctx.now - WINDOW_MS[card.window] ? [card] : [];
     })
     .sort((a, b) => b.lastTs - a.lastTs);
+}
+
+/**
+ * The cards of the sessions that are not in `live` and whose window has not been over for more than 30 minutes, the most recently cold first.
+ * One that stopped counting as live a moment before its window ended is in it too, so no session is absent between being live and being just cold.
+ */
+export function buildJustColdCards(sessions: SessionView[], live: LiveCard[], ctx: LiveContext): LiveCard[] {
+  const liveIds = new Set(live.map((c) => c.sessionId));
+  return sessions
+    .flatMap((s) => {
+      const since = coldSince(s);
+      const card = since !== null && ctx.now - since <= JUST_COLD_MS && !liveIds.has(s.id) ? buildCard(s, ctx) : null;
+      return card ? [card] : [];
+    })
+    .sort((a, b) => b.expiresAt - a.expiresAt);
 }
 
 export function buildNotice(session: SessionView, at: number): Notice | null {
@@ -278,7 +306,13 @@ const powerShellHookCommand = (port: number): string =>
   `if ($id -match '^[A-Za-z0-9_-]+\\z') { $t = [Net.Sockets.TcpClient]::new(); if ($t.ConnectAsync('127.0.0.1', ${port}).Wait(250)) { $t.Dispose(); ` +
   `Invoke-RestMethod -Method Post -Uri http://127.0.0.1:${port}/api/hook -ContentType application/json -Body ('{"session_id":"' + $id + '"}') -TimeoutSec 1 -ErrorAction Stop | Out-Null } } } catch {}; exit 0`;
 
-const snippetOf = (entry: object): string => JSON.stringify({ hooks: { Stop: entry, UserPromptSubmit: entry } }, null, 2);
+/** The settings to paste, one line for each top-level one, so a snippet stands in three lines. */
+const settingsOf = (settings: object): string =>
+  `{\n${Object.entries(settings)
+    .map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
+    .join(',\n')}\n}`;
+
+const snippetOf = (entry: object): string => settingsOf({ hooks: { Stop: entry, UserPromptSubmit: entry } });
 
 /** The snippet to paste into Claude Code's settings; the tool never writes it there. */
 export const hookSnippet = (port: number): string => snippetOf([{ hooks: [{ type: 'command', command: hookCommand(port) }] }]);
@@ -311,4 +345,4 @@ const statusLineProgram = (port: number): string =>
 
 /** The `statusLine` entry to paste into Claude Code's settings; the tool never writes it there. */
 export const statusLineSnippet = (port: number): string =>
-  JSON.stringify({ statusLine: { type: 'command', command: `node -e "${statusLineProgram(port)}"` } }, null, 2);
+  settingsOf({ statusLine: { type: 'command', command: `node -e "${statusLineProgram(port)}"` } });

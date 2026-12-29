@@ -22,8 +22,7 @@ const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>
 /**
  * The text of markup: tags read as spaces, entities decoded, whitespace collapsed and trimmed. It differs
  * from liveFixtures.ts textOf in keeping the letter case, which its callers need: they look for texts
- * whose case is part of what is checked (replayScreen.test.ts's upper-case tips) and compare a popover's
- * text with the page's text unchanged. textOf lower-cases and decodes only `&amp;` and the apostrophe.
+ * whose case is part of what is checked and compare a popover's text with the page's text unchanged. textOf lower-cases and decodes every entity here but the double quote.
  */
 export function textIn(markup: string): string {
   return markup
@@ -91,7 +90,7 @@ export function renderSeeded(data: [QueryKey, unknown][], screen: ReactElement, 
 /** The Sessions screen over what GET /api/sessions serves for the loaded fixture. */
 export async function sessionsMarkup(loaded: Loaded, now: number): Promise<string> {
   const sessions = await getJson<SessionsResponse>(loaded.app, '/api/sessions');
-  return renderSeeded([[['sessions'], sessions]], createElement(Sessions, { onOpen: () => undefined }), now);
+  return renderSeeded([[['sessions'], sessions]], createElement(Sessions), now);
 }
 
 /** The Session detail screen over what GET /api/sessions and GET /api/sessions/:id serve. */

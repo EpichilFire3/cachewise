@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { bodyLimit } from 'hono/body-limit';
+import { SAFE_SESSION_ID } from '../core/continue';
 import { hookSnippet, hookSnippetPowerShell, statusLineSnippet } from '../core/live';
 import { isRecord, parseReport } from '../core/statusLine';
 import type { Live, LiveSnapshot } from './live';
@@ -20,10 +21,8 @@ export interface LiveResponse extends LiveSnapshot {
 const MAX_BODY_BYTES = 16 * 1024;
 const limitBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: 'body too large' }, 413) });
 
-const SESSION_ID = /^[A-Za-z0-9_-]+$/;
-
 /** The usable session id of a snippet's post, or null: missing, not a string, or outside the alphabet. */
-const sessionIdOf = (id: unknown): string | null => (typeof id === 'string' && SESSION_ID.test(id) ? id : null);
+const sessionIdOf = (id: unknown): string | null => (typeof id === 'string' && SAFE_SESSION_ID.test(id) ? id : null);
 
 export function liveRoutes(live: Live): Hono {
   const app = new Hono();

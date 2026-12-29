@@ -6,7 +6,7 @@ import { createServer as createNetServer, type Server as NetServer, type Socket 
 import { join } from 'node:path';
 import type { Hono } from 'hono';
 import { vi } from 'vitest';
-import type { Gate, HookRecord } from '../core/live';
+import type { HookRecord } from '../core/live';
 import type { ModelPrice, PriceFile } from '../core/pricing';
 import { buildSession, type SessionView } from '../core/sessions';
 import { parseTranscript } from '../core/transcript';
@@ -32,7 +32,7 @@ import {
   type Usage,
 } from './jsonl';
 
-// Builders for the live view, notify hook and recommendation tests (spec Behaviour 23 to 34).
+// Builders for the live view and notify hook tests (spec Behaviour 23 to 34).
 // Pure tests build a SessionView from synthetic transcript text with the price below; server
 // tests start the real app over a temporary log folder and home folder.
 
@@ -71,19 +71,20 @@ export function liveSession(lines: string[], id = 'sess-1', subagents: string[][
   ).view;
 }
 
-export const NO_ADVICE: Gate = { advised: false, history: [], closed: 0 };
-
-export function ctxAt(now: number, gate: Gate = NO_ADVICE, notifyDue: Record<string, number> = {}) {
-  return { now, gate: () => gate, notifyDue };
+/** What the live cards are built from besides the sessions; `notifyDue` holds the pending notify of each session id. */
+export function ctxAt(now: number, notifyDue: Record<string, number> = {}) {
+  return { now, notifyDue };
 }
 
-/** The text a reader sees: React's text-node comments dropped, tags as spaces, whitespace collapsed, lower case. */
+/** The text a reader sees: React's text-node comments dropped, tags as spaces, "&lt;" and "&gt;" decoded ("<$0.01"), whitespace collapsed, lower case. */
 export function textOf(markup: string): string {
   return markup
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\(\s+/g, '(')
     .replace(/\s+\)/g, ')')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .replace(/&#x27;|&#39;/g, "'")
     .replace(/\s+/g, ' ')
@@ -198,6 +199,8 @@ export interface LiveRig extends Dirs {
 }
 
 const lives: Live[] = [];
+/** The closes stopRig started, waited for by closeRigs before the folders are removed. */
+const closing: Promise<void>[] = [];
 const readers: ReadableStreamDefaultReader<Uint8Array>[] = [];
 const watchers: FSWatcher[] = [];
 
@@ -211,11 +214,19 @@ export async function startRig(dirs: Dirs, port = 0, runPowerShell?: RunPowerShe
   return { ...dirs, app, live };
 }
 
+/** A log folder whose session sess-1 is live (a tool use two minutes ago), the hook route setting as given. */
+export async function liveRig(hookRoute: boolean): Promise<LiveRig> {
+  const last = LIVE_NOW - 2 * 60 * SEC;
+  const dirs = await sessionDirs(last, ...workingLines(last));
+  await seedSettings(dirs.homeDir, { hookRoute });
+  return startRig(dirs);
+}
+
 /** Stops one rig's live state, as a server stop does, so the same folders can be started again. */
 export function stopRig(rig: LiveRig): void {
   const at = lives.indexOf(rig.live);
   if (at >= 0) lives.splice(at, 1);
-  rig.live.close();
+  closing.push(rig.live.close());
 }
 
 const listeners: HttpServer[] = [];
@@ -242,7 +253,7 @@ export async function closeRigs(): Promise<void> {
   );
   watchers.splice(0).forEach((watcher) => watcher.close());
   await Promise.all(readers.splice(0).map((reader) => reader.cancel()));
-  lives.splice(0).forEach((live) => live.close());
+  await Promise.all([...lives.splice(0).map((live) => live.close()), ...closing.splice(0)]);
   await removeTempDirs();
 }
 
@@ -563,4 +574,26 @@ export function runHookCommand(
     child.stdin.once('error', () => undefined);
     child.stdin.end(input);
   });
+}
+
+/** Every run of a baseline and of a target, in the order they ran, and the fastest run of each. */
+export interface Measured<T> {
+  runs: { baseline: T[]; target: T[] };
+  fastest: { baseline: T; target: T };
+}
+
+/**
+ * Runs a baseline and a target three times each, in turn, for a test that bounds how much longer the target takes:
+ * the bound reads the fastest runs, and the test checks every run's outcome. On a busy machine one process start can
+ * stall by a second (ticket #88), so one run of either is no measure of what it costs; a wait the target really makes
+ * is in every run, so its fastest run still shows it.
+ */
+export async function measureFastest<T extends { ms: number }>(baseline: () => Promise<T>, target: () => Promise<T>): Promise<Measured<T>> {
+  const runs = { baseline: [] as T[], target: [] as T[] };
+  for (let i = 0; i < 3; i++) {
+    runs.baseline.push(await baseline());
+    runs.target.push(await target());
+  }
+  const quickest = (all: T[]): T => all.reduce((best, run) => (run.ms < best.ms ? run : best));
+  return { runs, fastest: { baseline: quickest(runs.baseline), target: quickest(runs.target) } };
 }

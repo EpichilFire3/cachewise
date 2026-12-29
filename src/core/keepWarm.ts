@@ -1,4 +1,4 @@
-// The arithmetic shared by the replay's ping policies and the break-even charts.
+// The arithmetic of the replay's ping policies and of the cache windows.
 import { priceRequest, type ModelPrice, type Money, type Tokens, type Window } from './pricing';
 
 export const MINUTE = 60_000;
@@ -35,7 +35,7 @@ export const penalty = (prefix: number, price: ModelPrice): number =>
   ((price.write5mMult - price.readMult) * prefix * price.inputPerM) / 1_000_000;
 
 /** Index of the first value above x in an ascending list. */
-function above(sorted: number[], x: number): number {
+export function above(sorted: number[], x: number): number {
   let [lo, hi] = [0, sorted.length];
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
@@ -50,8 +50,8 @@ export function insertSorted(sorted: number[], value: number): void {
   sorted.splice(above(sorted, value), 0, value);
 }
 
-/** P that a gap ends within the next horizon (5 minutes unless given) given it has lasted t, from past gap durations in ascending order. */
-export function returnProbability(sorted: number[], t: number, horizonMs: number = WINDOW_MS['5m']): number {
+/** P that a gap ends within the next 5 minutes given it has lasted t, from past gap durations in ascending order. */
+export function returnProbability(sorted: number[], t: number): number {
   const lasted = sorted.length - above(sorted, t);
-  return lasted === 0 ? 0 : (above(sorted, t + horizonMs) - above(sorted, t)) / lasted;
+  return lasted === 0 ? 0 : (above(sorted, t + WINDOW_MS['5m']) - above(sorted, t)) / lasted;
 }

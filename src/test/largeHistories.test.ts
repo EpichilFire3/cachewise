@@ -1,26 +1,18 @@
-import { createElement, type ReactElement } from 'react';
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { type Break, lengthBins } from '../core/breaks';
 import { replayHistory } from '../core/replay';
-import { buildCharts, type Charts, type ClosedAway, type MedianPrefix } from '../core/replayCharts';
 import { buildSession, type RequestView, type SessionView } from '../core/sessions';
 import { PARSER_VERSION, type ParsedFile, type RawRequest } from '../core/transcript';
 import type { ReplayResponse } from '../server/app';
-import { LineChart } from '../ui/components/LineChart';
-import { CumulativeChart, HistogramChart } from '../ui/screens/ReplayCharts';
-import { hoverWorking, inMode, someWorkingHolds, triggersIn } from './chartTipsRig';
-import { restoreStorage } from './displayModeRig';
-import { assistant, HOUR, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
+import { BreakBars } from '../ui/components/BreakBars';
+import { assistant, loadFixture, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { MIN, policy, PREFIX, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
 
-afterEach(async () => {
-  restoreStorage();
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-  await removeTempDirs();
-});
+afterEach(removeTempDirs);
 
-// Ticket #8: the replay, a session's start time and a line chart's x range on histories of any
+// Ticket #8: the replay, a session's start time and the histogram of breaks on histories of any
 // size. Inputs of 200,000 to 300,000 items, built without passing a large array as call arguments,
 // so only the code under test can overflow the stack. PRICE: input 1 and output 5 per million,
 // write 5m x1.25, write 1h x2, read x0.1, verified, checked 2026-11-30.
@@ -35,7 +27,6 @@ const SCALE_MS = 60_000;
 // all 5-minute: cold 1,000 x 1.25 / 1e6 = 0.00125, then every 1-minute gap warm, reading the
 // smaller prefix 1,000 and writing 0: 0.00125 + 5.9999 = 6.00115. Fixed pings and smart keep-warm
 // run on the 5-minute window and no gap passes 5 minutes, so no ping: 6.00115 each.
-// No caching: 60,000 x 1,000 prompt tokens at 1 per million = 60.
 const REQUESTS = 60_000;
 const TOKENS = 1_000;
 
@@ -58,6 +49,9 @@ function requestView(k: number): RequestView {
 }
 
 function manyRequests(): SessionView {
+  // Every request is priced and the session has no run, so all four token sums are the same:
+  // msg_0 writes TOKENS and each later request reads TOKENS.
+  const tokens: RequestView['tokens'] = { input: 0, read: (REQUESTS - 1) * TOKENS, write5m: 0, write1h: TOKENS, writeUnsplit: 0, output: 0 };
   return {
     id: 'sess-large',
     folder: '-home-u-proj-a',
@@ -73,44 +67,25 @@ function manyRequests(): SessionView {
     awayGaps: [],
     cost: { point: 6.0019, low: 6.0019, high: 6.0019 },
     unpriced: 0,
+    inputs: { tokens, pricedTokens: tokens, priced: REQUESTS, unpriced: 0, own: { tokens, pricedTokens: tokens }, prices: PRICES },
     prices: PRICES,
   };
 }
 
 describe('replayHistory on a large history', () => {
   it(
-    'returns every policy total and the no-caching total for a replay of 300,000 charges',
+    'returns every policy total for a replay of 300,000 charges',
     () => {
       const view = manyRequests();
 
       const result = replayHistory([view], PRICES);
 
-      expect({
-        ...Object.fromEntries(result.policies.map((p) => [p.id, p.total.point])),
-        noCaching: result.noCaching.total.point,
-      }).toEqual({
+      expect(Object.fromEntries(result.policies.map((p) => [p.id, p.total.point]))).toEqual({
         actual: expect.closeTo(6.0019, 6),
         all5m: expect.closeTo(6.00115, 6),
         all1h: expect.closeTo(6.0019, 6),
         fixedPings: expect.closeTo(6.00115, 6),
         smartKeepWarm: expect.closeTo(6.00115, 6),
-        noCaching: expect.closeTo(60, 6),
-      });
-    },
-    SCALE_MS,
-  );
-
-  it(
-    'ends the cumulative series of a 300,000-charge replay at the actual and no-caching totals',
-    () => {
-      const view = manyRequests();
-
-      const result = replayHistory([view], PRICES);
-
-      const last = result.cumulative.at(-1);
-      expect({ actual: last?.costs.actual, noCaching: last?.costs.noCaching }).toEqual({
-        actual: expect.closeTo(6.0019, 6),
-        noCaching: expect.closeTo(60, 6),
       });
     },
     SCALE_MS,
@@ -166,101 +141,37 @@ describe('GET /api/replay on a large log folder', () => {
   );
 });
 
-/**
- * Whether, in Regular, a hover of some element of the Replay chart opens a working holding the text
- * (Behaviour 16 and the ruling for charts: every chart point's working opens in a popover on the point,
- * on hover). Read on the fake page of displayModeRig.ts, stopping at the first working that holds it.
- */
-function hoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
-  return inMode('regular', build, (page) => someWorkingHolds(page.root, text));
-}
+// Ruling 6: 300,000 breaks of 1 to 480 minutes, every third one a cold return, all inside the 8 hours of the time axis.
+const BREAKS = 300_000;
 
-/**
- * As hoverHolds, but hovering only the chart's curve points (a trigger whose data-tip is not of the
- * `mark-` form, the away marks'), stopping at the first working that holds the text: with 150,000 away
- * marks, a hover of every trigger in document order would not finish, and only the curve points carry the
- * checked date (Round 5 ruling 1).
- */
-function curveHoverHolds(build: () => Promise<ReactElement>, text: string): Promise<boolean> {
-  return inMode('regular', build, async (page) => {
-    const curve = triggersIn(page.root).filter((trigger) => !String(trigger.element.getAttribute('data-tip') ?? '').startsWith('mark-'));
-    for (const trigger of curve) {
-      if ((await hoverWorking(trigger))?.includes(text) === true) return true;
-    }
-    return false;
-  });
-}
-
-// Ruling 6: 300,000 closed away gaps of 1 to 480 minutes, every other one busy, so 150,000
-// non-busy gaps all inside the break-even curve's 8-hour range; 300,000 priced prefixes of PREFIX.
-const AWAY_GAPS = 300_000;
-
-function largeCharts(): { charts: Charts; median: MedianPrefix } {
-  const closed: ClosedAway[] = Array.from({ length: AWAY_GAPS }, (_, k) => ({
-    end: T0 + (k + 1) * 9 * HOUR,
+function largeBreaks(): Break[] {
+  return Array.from({ length: BREAKS }, (_, k) => ({
     durationMs: ((k % 480) + 1) * MIN,
-    busy: k % 2 === 1,
+    isColdReturn: k % 3 === 0,
   }));
-  const priced = Array.from({ length: AWAY_GAPS }, () => ({ prefix: PREFIX, model: REPLAY_MODEL }));
-  const charts = buildCharts(closed, priced, PRICES);
-  if (charts.median === null) throw new Error('the charts carry no median prefix');
-  return { charts, median: charts.median };
 }
 
-describe('Replay charts on a large history', () => {
+// Spec Behaviour 59: "one histogram of break lengths", "each bar split Warm and Cold".
+describe('the histogram on a large history', () => {
   it(
-    'draws every policy line on the cumulative chart of a 300,000-charge replay',
+    'counts each of 300,000 breaks in one bar, 100,000 of them cold',
     () => {
-      const result = replayHistory([manyRequests()], PRICES);
+      const bins = lengthBins(largeBreaks());
 
-      const markup = renderToStaticMarkup(createElement(CumulativeChart, { replay: result }));
-
-      expect(result.policies.filter((p) => !markup.includes(p.label)).map((p) => p.id)).toEqual([]);
+      expect({ warm: bins.reduce((sum, bin) => sum + bin.warm, 0), cold: bins.reduce((sum, bin) => sum + bin.cold, 0) }).toEqual({ warm: 200_000, cold: 100_000 });
     },
     SCALE_MS,
   );
 
   it(
-    'draws the non-busy series on the histogram of 300,000 away gaps',
+    'draws 300,000 breaks',
     () => {
-      const { charts } = largeCharts();
+      const markup = renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins: lengthBins(largeBreaks()) }));
 
-      const markup = renderToStaticMarkup(createElement(HistogramChart, { charts }));
-
-      expect(markup.toLowerCase()).toContain('non-busy');
+      expect(markup).toContain('<svg');
     },
     SCALE_MS,
   );
-
-  it(
-    'shows the checked date in a hover on the break-even chart with 150,000 away marks',
-    async () => {
-      const { charts, median } = largeCharts();
-
-      const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).BreakEvenChart, { charts, median });
-
-      expect(await curveHoverHolds(chart, '2026-11-30')).toBe(true);
-    },
-    SCALE_MS,
-  );
-
-  it(
-    'shows the checked date in a hover on the next-ping chart of 150,000 non-busy away gaps',
-    async () => {
-      const { charts, median } = largeCharts();
-
-      const chart = async (): Promise<ReactElement> => createElement((await import('../ui/screens/ReplayCharts')).NextPingChart, { charts, median });
-
-      expect(await hoverHolds(chart, '2026-11-30')).toBe(true);
-    },
-    SCALE_MS,
-  );
-
-  it('draws the cumulative chart of an empty history without error', () => {
-    const result = replayHistory([], PRICES);
-
-    expect(() => renderToStaticMarkup(createElement(CumulativeChart, { replay: result }))).not.toThrow();
-  });
 });
 
 // AC3a: the session's start time is its first request's time (Ruling 2).
@@ -307,24 +218,4 @@ describe('buildSession on a large history', () => {
 
     expect(view.startTs).toBe(T0 + 7 * SEC);
   });
-});
-
-describe('LineChart on a large series', () => {
-  it(
-    'draws a line chart of 200,000 points without error',
-    () => {
-      const series = [
-        {
-          id: 's1',
-          label: 'Series one',
-          points: Array.from({ length: 200_000 }, (_, k) => ({ x: k, y: k % 7, tip: `tip ${k}` })),
-        },
-      ];
-      const formatX = (x: number) => `${x} min`;
-      const formatY = (y: number) => `${y} usd`;
-
-      expect(() => renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX, formatY }))).not.toThrow();
-    },
-    SCALE_MS,
-  );
 });

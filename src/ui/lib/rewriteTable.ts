@@ -1,9 +1,16 @@
 import type { Rewrite } from '../../core/rewrites';
 import type { RequestView } from '../../core/sessions';
-import { formatTime, NOT_IN_LOG } from '../../core/wording';
-import { formatDuration } from './format';
+import { formatDaySeconds, formatDuration, NOT_IN_LOG } from '../../core/wording';
 
-const WINDOWS = { '5m': '5 minutes', '1h': '1 hour' } as const;
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The copied table keeps the weekday and the seconds: it is data to line up with a log, not a figure on a screen. */
+function logTime(ts: number): string {
+  return `${DAYS[new Date(ts).getDay()]} ${formatDaySeconds(ts)}`;
+}
+
+/** A cache window's length as a sentence or a cell says it: 5 minutes, 1 hour. */
+export const WINDOWS = { '5m': '5 minutes', '1h': '1 hour' } as const;
 const COLUMNS = [
   'time',
   'request gap',
@@ -14,7 +21,7 @@ const COLUMNS = [
   'written on 5 minutes',
   'written on 1 hour',
   'output',
-  'rewrite cause',
+  'why re-read',
   'recorded or worked out',
   'message id',
   'request id',
@@ -27,7 +34,7 @@ const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s+/g
 function rowOf(r: RequestView, cause: Rewrite | null): string[] {
   const { tokens } = r;
   return [
-    formatTime(r.ts),
+    logTime(r.ts),
     r.gapMs === null ? '-' : formatDuration(r.gapMs),
     r.model,
     r.isWindowRecorded ? WINDOWS[r.window] : NOT_IN_LOG,

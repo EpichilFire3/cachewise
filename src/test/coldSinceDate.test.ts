@@ -6,15 +6,17 @@ import { formatDayTime } from '../core/wording';
 import { LiveCard } from '../ui/components/LiveCard';
 import { showNotice } from '../ui/lib/notify';
 import { humanPrompt, SEC, T0 } from './jsonl';
-import { fakeNotification, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H, WAKE_5M } from './liveFixtures';
+import { ctxAt, fakeNotification, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { renderSeeded } from './screens';
+import { said, tableHeaded } from './statementText';
 
-// Spec Behaviour 53 (Addendum 2): "cold since" carries weekday, day, month, then 24-hour time, in the
-// browser's local time zone ("cold since Thu 11 Dec 14:05"), on the card, a subagent run's row inside a
-// card, and the notification. The local zone is set through TZ (Ruling 8); 24-hour time has two-digit
-// hours as in the example (Ruling 7). Which instant <time> names is not specified, so the card,
-// run and notification tests assert the date and a HH:MM time (Ruling 6). T0 is Sat 5 Dec 2026, 10:00 UTC.
+// Spec Behaviour 53 (Addendum 2): "cold since" carries day, month, then 24-hour time, in the browser's local
+// time zone, in the form of spec ui-declutter Behaviour 4 (ticket #93), "27 Dec 14:17", in the notification. The local
+// zone is set through TZ (Ruling 8); 24-hour time has two-digit hours as in the example (Ruling 7). Which instant <time>
+// names is not specified, so the notification test asserts the date and a HH:MM time (Ruling 6). On a card just gone cold
+// the sentence reads "Cold since <HH:MM>." (Behaviour 36, ticket #98) and a cold helper run's Cache cell reads "Cold"
+// (Behaviour 39). T0 is Sat 5 Dec 2026, 10:00 UTC.
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -24,10 +26,10 @@ afterEach(() => {
 
 describe('formatDayTime', () => {
   const rows: { iso: string; tz: string; text: string }[] = [
-    { iso: '2025-12-11T14:05:00.000Z', tz: 'UTC', text: 'Thu 11 Dec 14:05' },
-    { iso: '2025-12-11T00:05:00.000Z', tz: 'UTC', text: 'Thu 11 Dec 00:05' },
-    { iso: '2025-12-11T14:05:00.000Z', tz: 'Asia/Kolkata', text: 'Thu 11 Dec 19:35' },
-    { iso: '2025-12-11T02:00:00.000Z', tz: 'America/New_York', text: 'Wed 10 Dec 21:00' },
+    { iso: '2025-12-11T14:05:00.000Z', tz: 'UTC', text: '11 Dec 14:05' },
+    { iso: '2025-12-11T00:05:00.000Z', tz: 'UTC', text: '11 Dec 00:05' },
+    { iso: '2025-12-11T14:05:00.000Z', tz: 'Asia/Kolkata', text: '11 Dec 19:35' },
+    { iso: '2025-12-11T02:00:00.000Z', tz: 'America/New_York', text: '10 Dec 21:00' },
   ];
 
   it.each(rows)('reads $iso in $tz as $text', ({ iso, tz, text }) => {
@@ -37,10 +39,10 @@ describe('formatDayTime', () => {
   });
 });
 
-const COLD_SINCE_DATED = /cold since sat 5 dec \d{2}:\d{2}/;
+const COLD_SINCE_DATED = /cold since 5 dec \d{2}:\d{2}(?!:?\d)/;
 
 function cardOf(view: SessionView, now: number): Card {
-  const [card] = buildLiveCards([view], { 'sess-1': now - MIN }, { now, gate: () => NO_ADVICE, notifyDue: {} });
+  const [card] = buildLiveCards([view], { 'sess-1': now - MIN }, ctxAt(now));
   if (card === undefined) throw new Error('the fixture session is not live');
   return card;
 }
@@ -54,22 +56,22 @@ function noticeAt(at: number): Notice {
   return notice;
 }
 
-describe('cold since with the date', () => {
+describe('cold since', () => {
   beforeEach(() => {
     vi.stubEnv('TZ', 'UTC');
   });
 
-  it('reads cold since with the date on a cold card', () => {
+  it('reads cold since with the time on a card gone cold a minute ago', () => {
     const now = T0 + 61 * MIN;
     const card = cardOf(liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]), now);
 
     const markup = renderSeeded([], createElement(LiveCard, { card }), now);
 
-    expect(textOf(markup)).toMatch(COLD_SINCE_DATED);
+    expect(said(markup)).toContain('cold since 11:00. the next message re-reads');
   });
 
   // The session works on (a tool use 2 minutes ago); its subagent run wrote 5-minute cache 52 minutes ago.
-  it('reads cold since with the date on a cold subagent run row', () => {
+  it('reads Cold in the Cache cell of a cold helper run', () => {
     const now = T0 + 52 * MIN;
     const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0 + 50 * MIN, WAKE_1H, 'tool_use')], 'sess-1', [
       [liveReq('msg_a', T0, WAKE_5M, 'end_turn')],
@@ -78,7 +80,7 @@ describe('cold since with the date', () => {
 
     const markup = renderSeeded([], createElement(LiveCard, { card }), now);
 
-    expect(textOf(markup)).toMatch(COLD_SINCE_DATED);
+    expect(tableHeaded(markup, /^helper$/).rows.map((row) => row.at(-1))).toEqual(['cold']);
   });
 
   it('reads cold since with the date in the notification', () => {

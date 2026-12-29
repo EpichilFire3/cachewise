@@ -21,13 +21,16 @@ export interface FakeEvent {
   /** A popover's toggle events carry the state it leaves and the state it enters. */
   oldState?: 'open' | 'closed';
   newState?: 'open' | 'closed';
+  /** What made a pointer event or a click, set by tapOn alone. */
+  pointerType?: 'touch';
 }
 
-/** What an event carries besides its type and key: whether it bubbles (true unless said), and a toggle's states. */
+/** What an event carries besides its type and key: whether it bubbles (true unless said), a toggle's states, and a finger as its pointer. */
 export interface FireOptions {
   bubbles?: boolean;
   oldState?: 'open' | 'closed';
   newState?: 'open' | 'closed';
+  pointerType?: 'touch';
 }
 
 type Listener = (event: FakeEvent) => void;
@@ -85,7 +88,7 @@ export class FakeNode {
   }
   /** Sends the event down the path to this node and back up, capture listeners first; an event that does not bubble goes back up no further than this node. */
   fire(type: string, key?: string, options: FireOptions = {}): FakeEvent {
-    const { bubbles = true, oldState, newState } = options;
+    const { bubbles = true, oldState, newState, pointerType } = options;
     const event: FakeEvent = {
       type,
       target: this,
@@ -99,6 +102,7 @@ export class FakeNode {
       stopPropagation: () => undefined,
       ...(oldState === undefined ? {} : { oldState }),
       ...(newState === undefined ? {} : { newState }),
+      ...(pointerType === undefined ? {} : { pointerType }),
     };
     const path: FakeNode[] = [];
     for (let node: FakeNode | null = this; node; node = node.parentNode) path.push(node);
@@ -109,6 +113,31 @@ export class FakeNode {
     }
     return event;
   }
+}
+
+/** A class (`.panel`), or an attribute present (`[data-tip]`) or holding a value (`[data-tip="k"]`). */
+const CLASS_OR_ATTRIBUTE = /\.([\w-]+)|\[\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([\w-]+))\s*)?\]/g;
+
+/**
+ * Whether an element is one the selector names. The fake page knows a tag name, classes and attributes, alone or
+ * joined (`section.panel[id]`), and a comma-separated list of those; it throws on any other selector.
+ */
+function selectorTest(selector: string): (element: FakeElement) => boolean {
+  const tests = selector.split(',').map((listed) => {
+    const part = listed.trim();
+    const tag = /^[a-z][a-z0-9-]*/i.exec(part)?.[0] ?? '';
+    const rest = part.slice(tag.length);
+    if (part === '' || rest.replace(CLASS_OR_ATTRIBUTE, '') !== '') throw new Error(`the fake page does not know the selector ${selector}`);
+    const conditions = [...rest.matchAll(CLASS_OR_ATTRIBUTE)].map((found) => {
+      const className = found[1];
+      if (className !== undefined) return (element: FakeElement): boolean => (element.getAttribute('class') ?? '').split(/\s+/).includes(className);
+      const name = found[2] ?? '';
+      const value = found[3] ?? found[4] ?? found[5];
+      return (element: FakeElement): boolean => (value === undefined ? element.hasAttribute(name) : element.getAttribute(name) === value);
+    });
+    return (element: FakeElement): boolean => (tag === '' || element.nodeName.toLowerCase() === tag.toLowerCase()) && conditions.every((holds) => holds(element));
+  });
+  return (element) => tests.some((test) => test(element));
 }
 
 export class FakeElement extends FakeNode {
@@ -162,8 +191,14 @@ export class FakeElement extends FakeNode {
   hasAttribute(name: string): boolean {
     return this.attributes.has(name.toLowerCase());
   }
-  focus(): void {
-    if (this.ownerDocument) this.ownerDocument.activeElement = this;
+  /** A browser brings the element that takes the focus into view, unless the caller asks it not to. */
+  focus(options?: { preventScroll?: boolean }): void {
+    if (this.ownerDocument === null) return;
+    this.ownerDocument.activeElement = this;
+    if (options?.preventScroll !== true) this.ownerDocument.inView = this;
+  }
+  scrollIntoView(): void {
+    if (this.ownerDocument) this.ownerDocument.inView = this;
   }
   blur(): void {
     if (this.ownerDocument) this.ownerDocument.activeElement = this.ownerDocument.body;
@@ -187,7 +222,10 @@ export class FakeElement extends FakeNode {
     this.#setPopover(force ?? !this.#popoverOpen());
     return this.#popoverOpen();
   }
-  /** The fake page knows the selectors of a state the person acts below set: shown, hovered, focused, focused by keyboard. */
+  /**
+   * Whether the selector matches this element: a state the person acts below set (shown, hovered, focused, focused by
+   * keyboard), or a form selectorTest knows.
+   */
   matches(selector: string): boolean {
     const page = this.ownerDocument;
     switch (selector.trim()) {
@@ -200,25 +238,19 @@ export class FakeElement extends FakeNode {
       case ':focus-visible':
         return page?.activeElement === this && page.focusVisible;
       default:
-        throw new Error(`the fake page does not match ${selector}`);
+        return selectorTest(selector)(this);
     }
   }
-  /**
-   * The elements under this one the selector matches, in document order. The fake page knows the selector
-   * forms a chart uses: an attribute present (`[data-tip]`) or holding a value (`[data-tip="k"]`), or a
-   * comma-separated list of them.
-   */
+  /** The nearest element the selector matches, from this one up through its ancestors; null: none does. */
+  closest(selector: string): FakeElement | null {
+    for (let at: FakeNode | null = this; at !== null; at = at.parentNode) {
+      if (at instanceof FakeElement && at.matches(selector)) return at;
+    }
+    return null;
+  }
+  /** The elements under this one the selector matches, in document order, in the forms selectorTest knows. */
   querySelectorAll(selector: string): FakeElement[] {
-    const tests = selector.split(',').map((part) => {
-      const found = /^\s*\[\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([\w-]+))\s*)?\]\s*$/.exec(part);
-      if (found === null) throw new Error(`the fake page does not select ${selector}`);
-      const name = found[1] ?? '';
-      const value = found[2] ?? found[3] ?? found[4];
-      return (element: FakeElement): boolean => (value === undefined ? element.hasAttribute(name) : element.getAttribute(name) === value);
-    });
-    return elementsIn(this)
-      .slice(1)
-      .filter((element) => tests.some((test) => test(element)));
+    return elementsIn(this).slice(1).filter(selectorTest(selector));
   }
   #popoverOpen(): boolean {
     return this.ownerDocument?.openPopovers.includes(this) ?? false;
@@ -249,6 +281,8 @@ export class FakeDocument extends FakeNode {
   readonly head: FakeElement;
   readonly body: FakeElement;
   activeElement: FakeNode;
+  /** What was last brought into view, by the focus or by scrollIntoView; the page has no layout, so nothing else moves the view. */
+  inView: FakeElement | null = null;
   /** The popovers shown, the last shown last. */
   readonly openPopovers: FakeElement[] = [];
   /** The element the mouse is over, by pointerOnto and pointerOff. */
@@ -305,7 +339,7 @@ function dispatch(node: FakeNode, type: string, key?: string, options: FireOptio
   const win = globalThis as unknown as WindowEvents;
   if (event.bubbles && typeof win.dispatchEvent === 'function') {
     const outer = new Event(type, { cancelable: true });
-    Object.defineProperties(outer, { target: { value: node }, key: { value: key } });
+    Object.defineProperties(outer, { target: { value: node }, key: { value: key }, pointerType: { value: options.pointerType } });
     win.dispatchEvent(outer);
     if (outer.defaultPrevented) event.preventDefault();
   }
@@ -415,6 +449,35 @@ export function clickOn(element: FakeElement, focuses = true): void {
   if (!click.defaultPrevented) invoke(element);
 }
 
+/**
+ * A finger's tap on the element, in a browser's order: the touch pointer arrives, presses, lifts and is gone, then the
+ * mouse events a browser makes up for a tap, and the click. The made-up mouse stays on the element until the next tap.
+ */
+export function tapOn(element: FakeElement): void {
+  const page = element.ownerDocument;
+  const touch: FireOptions = { pointerType: 'touch' };
+  dispatch(element, 'pointerover', undefined, touch);
+  element.fire('pointerenter', undefined, { ...touch, bubbles: false });
+  dispatch(element, 'pointerdown', undefined, touch);
+  dispatch(element, 'pointerup', undefined, touch);
+  lightDismiss(element);
+  dispatch(element, 'pointerout', undefined, touch);
+  element.fire('pointerleave', undefined, { ...touch, bubbles: false });
+  const was = page?.hovered ?? null;
+  if (was !== null && was !== element) {
+    dispatch(was, 'mouseout');
+    was.fire('mouseleave', undefined, { bubbles: false });
+  }
+  if (page) page.hovered = element;
+  dispatch(element, 'mouseover');
+  element.fire('mouseenter', undefined, { bubbles: false });
+  dispatch(element, 'mousedown');
+  moveFocus(page, focusableAround(element), false);
+  dispatch(element, 'mouseup');
+  const click = dispatch(element, 'click', undefined, touch);
+  if (!click.defaultPrevented) invoke(element);
+}
+
 /** A key pressed and let go where the focus is. */
 export function pressKey(page: FakeDocument, key: string): void {
   const at = page.activeElement;
@@ -434,9 +497,43 @@ export interface OpenPage {
   QueryClientProvider: typeof Provider;
 }
 
+/** What React Query has put off telling its readers, oldest first. */
+const notices = new Set<() => void>();
+
+/** React Query's own way of putting a notice off, a timeout of 0, with a list of those still waiting. */
+function putOff(notice: () => void): void {
+  notices.add(notice);
+  setTimeout(() => {
+    if (notices.delete(notice)) notice();
+  }, 0);
+}
+
+/** Delivers now every notice still waiting, so none reaches React once the page is gone; whether there was any. */
+export function deliverNotices(): boolean {
+  const waiting = [...notices];
+  notices.clear();
+  for (const notice of waiting) notice();
+  return waiting.length > 0;
+}
+
+/** Gives the window matchMedia, as a wide window with a mouse and no motion preference answers: no max-width query holds. A rig calls it once its page is open. */
+export function stubMatchMedia(): void {
+  vi.stubGlobal('matchMedia', (media: string) => ({
+    media,
+    matches: /prefers-reduced-motion\s*:\s*no-preference|hover\s*:\s*hover|pointer\s*:\s*fine/.test(media),
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => true,
+  }));
+}
+
 /**
  * A fresh page, made the global window and document, with React and React Query loaded once it is in
- * place: React looks for a page once, when it loads. A rig fakes its clock and its server first.
+ * place: React looks for a page once, when it loads. A rig fakes its clock and its server first, and takes its
+ * tree off the page with detailsRig.ts's closeTree before the globals are unstubbed.
  */
 export async function openPage(): Promise<OpenPage> {
   const page = new FakeDocument();
@@ -446,6 +543,7 @@ export async function openPage(): Promise<OpenPage> {
   vi.stubGlobal('getSelection', () => ({ anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0 }));
   const { createRoot } = await import('react-dom/client');
   const { flushSync } = await import('react-dom');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { notifyManager, QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  notifyManager.setScheduler(putOff);
   return { page, createRoot, flushSync, QueryClient, QueryClientProvider };
 }

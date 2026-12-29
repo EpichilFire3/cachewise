@@ -15,9 +15,10 @@ describe('parseRoute', () => {
     { fragment: '#/sessions/a%20b', route: { name: 'session', id: 'a b' } },
     { fragment: '#/replay', route: { name: 'replay' } },
     { fragment: '#/settings', route: { name: 'settings' } },
-    { fragment: '', route: { name: 'live' } },
-    { fragment: '#', route: { name: 'live' } },
-    { fragment: '#/', route: { name: 'live' } },
+    // LPS-01 spec item 1: the empty fragment and "#/" open Home; Live stays at "#/live".
+    { fragment: '', route: { name: 'home' } },
+    { fragment: '#', route: { name: 'home' } },
+    { fragment: '#/', route: { name: 'home' } },
   ];
 
   it.each(rows)('reads "$fragment" as the $route.name route', ({ fragment, route }) => {
@@ -75,12 +76,13 @@ describe('session id round trip', () => {
 });
 
 describe('routeTitle', () => {
-  // Behaviour 19 quotes "<Screen> - cachewise" and the six screen names.
+  // Behaviour 19 quotes "<Screen> - cachewise" and the screen names; ticket #75, Behaviour 2 titles the
+  // sessions table's screen "All sessions"; ticket #94, spec L1 Behaviour 24, titles the replay screen "What-if".
   const rows: { route: Route; title: string }[] = [
     { route: { name: 'live' }, title: 'Live - cachewise' },
-    { route: { name: 'sessions' }, title: 'Sessions - cachewise' },
+    { route: { name: 'sessions' }, title: 'All sessions - cachewise' },
     { route: { name: 'session', id: 'abc-123' }, title: 'Session detail - cachewise' },
-    { route: { name: 'replay' }, title: 'Replay - cachewise' },
+    { route: { name: 'replay' }, title: 'What-if - cachewise' },
     { route: { name: 'settings' }, title: 'Settings - cachewise' },
     { route: { name: 'notFound' }, title: 'Not found - cachewise' },
   ];

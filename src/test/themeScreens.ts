@@ -3,19 +3,20 @@ import { buildLiveCards, type LiveCard } from '../core/live';
 import { NO_INPUTS } from '../core/sessions';
 import type { SessionDetailResponse, SessionsResponse } from '../server/app';
 import { Live } from '../ui/screens/Live';
+import { routeFragment } from '../ui/lib/route';
 import { SessionDetail } from '../ui/screens/SessionDetail';
 import { Sessions } from '../ui/screens/Sessions';
 import { humanPrompt, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, NO_ADVICE, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
+import { ctxAt, liveReq, liveSession, SESSION_ID, textOf, WAKE_1H } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { NO_REWRITES } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
 import { liveResponse } from './shellFixtures';
-import { buttonsIn, elementOf, type El } from './theme';
+import { attrOf, buttonsIn, elementOf, type El } from './theme';
 
 // The Sessions screen, the session detail and the Live screen over one fixed session, for the theme
-// tests that match rendered markup against the stylesheet, and the readers that find a button in that
-// markup. Unlike sessionsMarkup and detailMarkup of screens.ts, these render a literal response, not a
+// tests that match rendered markup against the stylesheet, and the readers that find a button or the
+// session's name link in that markup. Unlike sessionsMarkup and detailMarkup of screens.ts, these render a literal response, not a
 // loaded log folder. renderSeeded pins the clock, so each caller restores real timers in its own afterEach.
 
 export const NOW = T0 + 2 * MIN;
@@ -51,7 +52,13 @@ export function sessionsResponse(): SessionsResponse {
 }
 
 export function sessionsMarkup(): string {
-  return renderSeeded([[['sessions'], sessionsResponse()]], createElement(Sessions, { onOpen: () => undefined }), NOW);
+  return renderSeeded([[['sessions'], sessionsResponse()]], createElement(Sessions), NOW);
+}
+
+/** Where the session's name link starts in the Sessions markup, found by its address; -1 when no link has it. */
+export function nameLinkAt(markup: string): number {
+  const address = routeFragment({ name: 'session', id: view.id });
+  return [...markup.matchAll(/<a\b[^>]*>/g)].find((m) => attrOf(m[0], 'href') === address)?.index ?? -1;
 }
 
 export function detailMarkup(): string {
@@ -68,7 +75,7 @@ export function detailMarkup(): string {
 
 /** The live card of the one session, waiting, with a notify due in 3:40, so it shows the Cancel notify button. */
 export function liveCard(): LiveCard {
-  const [card] = buildLiveCards([view], { [SESSION_ID]: NOW - MIN }, ctxAt(NOW, NO_ADVICE, { [SESSION_ID]: NOW + 3 * MIN + 40 * SEC }));
+  const [card] = buildLiveCards([view], { [SESSION_ID]: NOW - MIN }, ctxAt(NOW, { [SESSION_ID]: NOW + 3 * MIN + 40 * SEC }));
   if (card === undefined) throw new Error('the fixture session is not live');
   return card;
 }
