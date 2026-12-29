@@ -21,7 +21,7 @@ const COLUMNS = [
   'written on 5 minutes',
   'written on 1 hour',
   'output',
-  'rewrite cause',
+  'why re-read',
   'recorded or worked out',
   'message id',
   'request id',

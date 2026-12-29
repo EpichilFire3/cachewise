@@ -2,10 +2,9 @@ import { useState, type ReactNode } from 'react';
 import type { CompactionCallEntry } from '../../core/compactionCalls';
 import { tokenTotal, type RequestView } from '../../core/sessions';
 import { markKey, type StripMark } from '../../core/turnStrip';
-import { estimate, formatDaySeconds, formatDayTime, formatDuration, fullDollars, NOT_IN_LOG, WINDOW_LENGTHS } from '../../core/wording';
+import { causeLabel, estimate, formatDaySeconds, formatDayTime, formatDuration, fullDollars, NOT_IN_LOG, WINDOW_LENGTHS } from '../../core/wording';
 import { useDisplayMode } from '../lib/displayMode';
 import { requestRowId } from '../lib/route';
-import { CauseCell } from './CauseCell';
 import { CompactionCallCell } from './CompactionCallCell';
 import { CopyRewrite } from './CopyRewrite';
 import { Cue } from './Cue';
@@ -77,6 +76,10 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
     }
   }
   const rows = rowsUnder(marks, filter);
+  // Under Re-reads the two figure columns hold what was re-read, so the rows add up to the page's lead (Behaviour 94).
+  const isReReads = filter === 'reReads';
+  const [tokensHead, costHead] = isReReads ? ['Tokens re-read', 'Extra cost'] : ['Tokens', 'Cost'];
+  const technical = isTechnical ? TECHNICAL.filter((c) => !isReReads || (c.label !== tokensHead && c.label !== costHead)) : [];
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const at = Math.min(page, pages - 1);
   const before = new Map(marks.slice(1).map((m, i) => [m.key, marks[i]?.request]));
@@ -90,7 +93,7 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
       <CompactionCallCell call={c.call} />
     </p>
   ));
-  // With no request there is nothing to filter or list.
+  // With no request there is nothing to filter or list, and no toggle to show these lines by.
   if (marks.length === 0) return <>{unrowedLines}</>;
 
   return (
@@ -128,10 +131,10 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
                 <th>Time</th>
                 <th>State</th>
                 <th>Break</th>
-                <th className="num">Tokens</th>
-                <th className="num">Cost</th>
+                <th className="num">{tokensHead}</th>
+                <th className="num">{costHead}</th>
                 <th>Why re-read</th>
-                {isTechnical && TECHNICAL.map((c) => <th key={c.label} className={c.numeric ? 'num' : undefined}>{c.label}</th>)}
+                {technical.map((c) => <th key={c.label} className={c.numeric ? 'num' : undefined}>{c.label}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -139,6 +142,7 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
                 const { request: r, breakGap, key } = mark;
                 const prior = before.get(key);
                 const call = r.rewrite?.cause === 'compaction' ? calls.find((c) => c.requestTs === r.ts)?.call : undefined;
+                const shownTokens = isReReads && r.rewrite ? r.rewrite.tokens : tokenTotal(r.tokens);
                 return (
                   <tr
                     key={key}
@@ -151,16 +155,17 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
                       <State badge={r.badge} />
                     </td>
                     <td data-label="Break">{breakGap?.end != null ? formatDuration(breakGap.end - breakGap.start) : '-'}</td>
-                    <td className="num" data-label="Tokens">
-                      <TokenCell n={tokenTotal(r.tokens)} />
+                    <td className="num" data-label={tokensHead}>
+                      <TokenCell n={shownTokens} />
                     </td>
-                    <td className="num" data-label="Cost">
-                      <CostCell tokens={tokenTotal(r.tokens)} cost={r.cost} />
+                    <td className="num" data-label={costHead}>
+                      <CostCell tokens={shownTokens} cost={isReReads && r.rewrite ? r.rewrite.extra : r.cost} />
                     </td>
                     <td data-label="Why re-read">
                       {r.rewrite ? (
                         <>
-                          <CauseCell rewrite={r.rewrite} compaction={<CompactionCallCell call={call} />} />
+                          {causeLabel(r.rewrite)}
+                          {isTechnical && r.rewrite.cause === 'compaction' && <CompactionCallCell call={call} />}
                           {prior && (
                             <span className="block">
                               <CopyRewrite before={prior} request={r} rewrite={r.rewrite} />
@@ -171,7 +176,7 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
                         '-'
                       )}
                     </td>
-                    {isTechnical && TECHNICAL.map((c) => <td key={c.label} className={c.numeric ? 'num' : undefined} data-label={c.label}>{c.cell(r, isExact)}</td>)}
+                    {technical.map((c) => <td key={c.label} className={c.numeric ? 'num' : undefined} data-label={c.label}>{c.cell(r, isExact)}</td>)}
                   </tr>
                 );
               })}
@@ -192,7 +197,7 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
           </button>
         </nav>
       )}
-      {unrowedLines}
+      {isTechnical && unrowedLines}
     </>
   );
 }
