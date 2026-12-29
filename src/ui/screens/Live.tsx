@@ -41,7 +41,7 @@ export function Live() {
   const { above, group } = groupCards(data, now);
 
   return (
-    <Column title="Live">
+    <Column title="Live" isPaired>
       {above.length + group.length > 0 && <CostsNote />}
       <p>Sessions with a running clock. Reply before it reaches zero.</p>
       {above.length === 0 && (

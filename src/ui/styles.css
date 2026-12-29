@@ -91,6 +91,9 @@ h3 { font-size: var(--text-h3); margin: 0; }
 .panel .empty { padding: 0; border: 0; background: none; }
 .shell-main > section > p { margin: 0; }
 .shell-main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+/* A screen whose panels stand two to a row where the column is wide enough for both; what is not a panel keeps the full width. */
+.shell-main > section.pairs { grid-template-columns: repeat(auto-fit, minmax(min(28rem, 100%), 1fr)); align-items: start; }
+.pairs > :not(.panel, .card), .pairs > .wide { grid-column: 1 / -1; }
 figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin: 0; }
 ul, ol { margin: 0; padding-left: var(--gap); }
 p, li, dd, figcaption, small { max-inline-size: var(--measure); }
@@ -161,8 +164,15 @@ input[role='switch']:checked::before { background: var(--panel); clip-path: none
 .report dd { margin: 0; }
 .report .row { display: contents; }
 @media (max-width: 40rem) {
+  /* A term runs into its definition on the same line. */
   .glossary { grid-template-columns: minmax(0, 1fr); }
-  .glossary dt { font-weight: 600; }
+  .glossary .row { display: block; }
+  .glossary dt { display: inline; font-weight: 600; }
+  .glossary dt::after { content: ': '; }
+  .glossary dd { display: inline; }
+  /* A long label wraps before it pushes its value out of the window. */
+  .report:not(.glossary) { grid-template-columns: fit-content(60%) minmax(0, 1fr); gap: var(--space-1) var(--space); }
+  .report dd { overflow-wrap: anywhere; }
   .glossary dd { margin-bottom: var(--space-2); }
 }
 small, figcaption { font-size: var(--text-small); color: var(--muted); font-weight: 400; }
@@ -394,14 +404,14 @@ a.button:active:where(:not(.primary)) { background: var(--line); }
 .versus-side > p { margin: 0; }
 .versus-side.warm { background: var(--warm-tint); }
 .versus-side.cold { background: var(--cold-tint); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: var(--space); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: var(--space); }
 .tiles > div { padding: var(--space); border-radius: var(--radius); background: var(--bg); overflow-wrap: anywhere; }
 .tiles dt { font-size: var(--text-small); color: var(--muted); }
 .tiles dd { margin: 0; font-size: var(--text-h3); font-weight: 600; font-variant-numeric: tabular-nums; }
 .tiles dd.tile-note { font-size: var(--text-small); font-weight: 400; }
 ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
 @media (max-width: 40rem) {
-  .versus, .flow { grid-template-columns: minmax(0, 1fr); }
+  .flow { grid-template-columns: minmax(0, 1fr); }
   .flow > *, .flow > .flow-side, .flow > .flow-boundary { grid-row: auto; grid-column: auto; }
   .flow-step { justify-self: center; inline-size: var(--gap); rotate: 90deg; }
   .flow-boundary { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
@@ -418,12 +428,23 @@ ul.plain { display: grid; gap: var(--space-2); padding: 0; list-style: none; }
   .setting { grid-template-columns: minmax(0, 1fr) auto; }
   .setting > small { grid-column: 1 / -1; }
   button, select, a.button, .segment, input[type='number'], input[type='text'] { min-block-size: 2.75rem; }
-  table thead { display: none; }
-  table, tbody, tfoot, tr, td { display: block; }
-  tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
-  td, td.num { border-bottom: 0; padding-block: var(--space-1); text-align: start; white-space: normal; overflow-wrap: anywhere; }
-  td[data-label]::before { content: attr(data-label); display: block; font-weight: 600; }
+  /* A table of a few short columns stays a table (.keep). Every other is one block per row: its first value on a line of its own, then each value beside its label, as many to a line as fit. */
+  :where(table:not(.keep)) thead { display: none; }
+  :where(table:not(.keep)), :where(table:not(.keep)) :is(tbody, tfoot, td) { display: block; }
+  :where(table:not(.keep)) tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--gap); padding: var(--space-2) var(--space); border-bottom: 1px solid var(--line); }
+  :where(table:not(.keep)) :is(td, td.num) { border-bottom: 0; padding: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+  :where(table:not(.keep, .sessions)) td:first-child { flex-basis: 100%; font-weight: 600; }
+  :where(table:not(.keep)) td[data-label]:not(:first-child)::before { content: attr(data-label) ' '; color: var(--muted); }
+  :where(table:not(.keep)) tfoot tr { background: var(--head); }
+  :where(table:not(.keep)) tfoot td { background: none; border: 0; }
+  table.keep :is(th, td) { padding-inline: var(--space-2); }
+  table.keep th { font-size: var(--text-small); }
   .requests-scroll { max-block-size: none; }
+  /* A request is its time and state on one line, then its values; a value it does not have is left out. */
+  .requests td:first-child { flex-basis: auto; }
+  .requests td.none { display: none; }
+  .requests td[data-label='State']::before { content: none; }
+  .requests tr { column-gap: var(--space); }
 }
 /* All sessions. Its headers look alike, sortable or not; "Sort by" stands in for them where they are not drawn. */
 .sessions th button.quiet { color: inherit; font-size: inherit; }

@@ -86,7 +86,7 @@ export function Replay() {
   );
 
   return (
-    <Column title="What-if">
+    <Column title="What-if" isPaired>
       {isPriced && <CostsNote />}
       <section className="panel">{isPriced ? <Opening replay={replay} winner={winner} /> : <p className="verdict">No priced request to compare yet.</p>}</section>
       <section className="panel">

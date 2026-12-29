@@ -59,7 +59,7 @@ function Steps({ live }: { live: LiveResponse }) {
 export function Setup() {
   const { data: live, isPending, error } = useLive();
   return (
-    <Column title="Connect Claude Code">
+    <Column title="Connect Claude Code" isPaired>
       <div className="details">
         <p>cachewise never writes this file; you paste it.</p>
         {live?.demo && !error && <p>Demo data: there is nothing to connect.</p>}

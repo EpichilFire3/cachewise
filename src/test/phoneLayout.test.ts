@@ -66,11 +66,11 @@ describe('layout on a narrow screen', () => {
     expect(declared(ownRules(BADGE, 'badge'), ['white-space'])).toEqual(['nowrap']);
   });
 
-  // Spec ui-declutter-and-cache-actions Behaviour 30: "two columns side by side, stacked at 40rem and below", 640 px.
-  it('stacks the Warm or cold columns of Home at 40rem and below', () => {
+  // The owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4) over Behaviour 30: the two columns stand side by side at every width.
+  it('keeps the Warm or cold columns of Home side by side at every width', () => {
     const chain = warmOrColdChain();
 
-    expect({ wide: columnsAt(chain, 1440), above: columnsAt(chain, 641), at: columnsAt(chain, 640), phone: columnsAt(chain, 390) }).toEqual({ wide: 2, above: 2, at: 1, phone: 1 });
+    expect({ wide: columnsAt(chain, 1440), above: columnsAt(chain, 641), at: columnsAt(chain, 640), phone: columnsAt(chain, 390) }).toEqual({ wide: 2, above: 2, at: 2, phone: 2 });
   });
 
   // Spec Behaviour 59: the histogram stands "on the existing time axis".

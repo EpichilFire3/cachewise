@@ -28,7 +28,7 @@ function Prices({ prices }: { prices: SettingsResponse['prices'] }) {
   // ISO dates, so the latest sorts last.
   const checked = entries.map(([, p]) => p.checked).sort().at(-1);
   return (
-    <section className="panel">
+    <section className="panel wide">
       <h2 id={PRICES_ID} tabIndex={-1}>
         Prices
       </h2>
@@ -143,7 +143,7 @@ export function Settings({ section }: { section?: 'prices' }) {
   }, [section, isLoaded]);
 
   return (
-    <Column title="Settings">
+    <Column title="Settings" isPaired>
       {data && !data.found && (
         <section className="panel">
           <NoLogs logDir={data.logDir} />

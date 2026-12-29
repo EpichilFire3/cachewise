@@ -58,6 +58,8 @@ describe('a table at 40rem and below', () => {
     at: number;
     whole: string;
     headings: string[];
+    /** The table is marked to stay a table at every width. */
+    isKept: boolean;
   }
 
   /** The rows of values of every table with a row of headings, each with its table's headings. */
@@ -68,16 +70,23 @@ describe('a table at 40rem and below', () => {
         const headings = elementsNamed(head?.whole ?? '', ['th']).map(({ whole }) => said(whole));
         return rows
           .filter(({ whole }) => headings.length > 1 && elementsNamed(whole, ['td', 'th']).length === headings.length)
-          .map(({ at, whole }) => ({ where: `${name}: ${headings[0] ?? ''}`, markup, at: table.at + at, whole, headings }));
+          .map(({ at, whole }) => ({ where: `${name}: ${headings[0] ?? ''}`, markup, at: table.at + at, whole, headings, isKept: /\sclass="[^"]*\bkeep\b/.test(table.open) }));
       }),
     );
   }
 
-  it('makes every table row a block at 40rem', async () => {
-    const rows = await rowsOfValues();
+  // The owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4): a table of a few short columns stays a table; every other is stacked.
+  it('makes every table row a block at 40rem, but for a table kept as one', async () => {
+    const rows = (await rowsOfValues()).filter(({ isKept }) => !isKept);
 
     const unstacked = rows.filter(({ markup, at }) => !/^(?:block|grid|flex)$/.test(valueAt(chainAt(markup, at), ['display'], NARROW) ?? ''));
     expect({ found: rows.length > 0, unstacked: [...new Set(unstacked.map(({ where }) => where))] }).toEqual({ found: true, unstacked: [] });
+  });
+
+  it('keeps as a table only one of at most three columns', async () => {
+    const kept = (await rowsOfValues()).filter(({ isKept }) => isKept);
+
+    expect({ found: kept.length > 0, wide: [...new Set(kept.filter(({ headings }) => headings.length > 3).map(({ where }) => where))] }).toEqual({ found: true, wide: [] });
   });
 
   // The first cell names the row. A label is written in the cell, or is an attribute that generated content prints.
@@ -91,7 +100,7 @@ describe('a table at 40rem and below', () => {
       return heading === '' || labels.some((label) => heading.includes(label) || label.includes(heading)) || said(cell.whole).includes(heading);
     };
 
-    const rows = await rowsOfValues();
+    const rows = (await rowsOfValues()).filter(({ isKept }) => !isKept);
 
     const unlabelled = rows.flatMap(({ where, whole, headings }) =>
       elementsNamed(whole, ['td', 'th'])

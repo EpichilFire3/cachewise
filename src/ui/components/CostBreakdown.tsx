@@ -46,7 +46,7 @@ export function CostBreakdown({ card, state, now }: CostBreakdownProps) {
       <div className="details">
         {hasCosts && (
           <div className="scroll">
-            <table>
+            <table className="keep">
               <thead>
                 <tr>
                   <th>When</th>
@@ -82,7 +82,7 @@ export function CostBreakdown({ card, state, now }: CostBreakdownProps) {
           <Capped items={runs} cap={HELPERS_SHOWN}>
             {(shown) => (
               <div className="scroll">
-                <table>
+                <table className="keep">
                   <thead>
                     <tr>
                       <th>Helper</th>
