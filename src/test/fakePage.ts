@@ -115,6 +115,31 @@ export class FakeNode {
   }
 }
 
+/** A class (`.panel`), or an attribute present (`[data-tip]`) or holding a value (`[data-tip="k"]`). */
+const CLASS_OR_ATTRIBUTE = /\.([\w-]+)|\[\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([\w-]+))\s*)?\]/g;
+
+/**
+ * Whether an element is one the selector names. The fake page knows a tag name, classes and attributes, alone or
+ * joined (`section.panel[id]`), and a comma-separated list of those; it throws on any other selector.
+ */
+function selectorTest(selector: string): (element: FakeElement) => boolean {
+  const tests = selector.split(',').map((listed) => {
+    const part = listed.trim();
+    const tag = /^[a-z][a-z0-9-]*/i.exec(part)?.[0] ?? '';
+    const rest = part.slice(tag.length);
+    if (part === '' || rest.replace(CLASS_OR_ATTRIBUTE, '') !== '') throw new Error(`the fake page does not know the selector ${selector}`);
+    const conditions = [...rest.matchAll(CLASS_OR_ATTRIBUTE)].map((found) => {
+      const className = found[1];
+      if (className !== undefined) return (element: FakeElement): boolean => (element.getAttribute('class') ?? '').split(/\s+/).includes(className);
+      const name = found[2] ?? '';
+      const value = found[3] ?? found[4] ?? found[5];
+      return (element: FakeElement): boolean => (value === undefined ? element.hasAttribute(name) : element.getAttribute(name) === value);
+    });
+    return (element: FakeElement): boolean => (tag === '' || element.nodeName.toLowerCase() === tag.toLowerCase()) && conditions.every((holds) => holds(element));
+  });
+  return (element) => tests.some((test) => test(element));
+}
+
 export class FakeElement extends FakeNode {
   readonly attributes = new Map<string, string>();
   readonly style: Record<string, unknown> = { setProperty: () => undefined, removeProperty: () => undefined };
@@ -197,7 +222,10 @@ export class FakeElement extends FakeNode {
     this.#setPopover(force ?? !this.#popoverOpen());
     return this.#popoverOpen();
   }
-  /** The fake page knows the selectors of a state the person acts below set: shown, hovered, focused, focused by keyboard. */
+  /**
+   * Whether the selector matches this element: a state the person acts below set (shown, hovered, focused, focused by
+   * keyboard), or a form selectorTest knows.
+   */
   matches(selector: string): boolean {
     const page = this.ownerDocument;
     switch (selector.trim()) {
@@ -210,27 +238,19 @@ export class FakeElement extends FakeNode {
       case ':focus-visible':
         return page?.activeElement === this && page.focusVisible;
       default:
-        throw new Error(`the fake page does not match ${selector}`);
+        return selectorTest(selector)(this);
     }
   }
-  /**
-   * The elements under this one the selector matches, in document order. The fake page knows three selector
-   * forms: a tag name (`button`), an attribute present (`[data-tip]`) or holding a value (`[data-tip="k"]`),
-   * or a comma-separated list of them.
-   */
+  /** The nearest element the selector matches, from this one up through its ancestors; null: none does. */
+  closest(selector: string): FakeElement | null {
+    for (let at: FakeNode | null = this; at !== null; at = at.parentNode) {
+      if (at instanceof FakeElement && at.matches(selector)) return at;
+    }
+    return null;
+  }
+  /** The elements under this one the selector matches, in document order, in the forms selectorTest knows. */
   querySelectorAll(selector: string): FakeElement[] {
-    const tests = selector.split(',').map((part) => {
-      const tag = part.trim().toLowerCase();
-      if (/^[a-z][a-z0-9-]*$/.test(tag)) return (element: FakeElement): boolean => element.nodeName.toLowerCase() === tag;
-      const found = /^\s*\[\s*([\w-]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([\w-]+))\s*)?\]\s*$/.exec(part);
-      if (found === null) throw new Error(`the fake page does not select ${selector}`);
-      const name = found[1] ?? '';
-      const value = found[2] ?? found[3] ?? found[4];
-      return (element: FakeElement): boolean => (value === undefined ? element.hasAttribute(name) : element.getAttribute(name) === value);
-    });
-    return elementsIn(this)
-      .slice(1)
-      .filter((element) => tests.some((test) => test(element)));
+    return elementsIn(this).slice(1).filter(selectorTest(selector));
   }
   #popoverOpen(): boolean {
     return this.ownerDocument?.openPopovers.includes(this) ?? false;
