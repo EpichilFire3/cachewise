@@ -3,11 +3,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Replay } from '../ui/screens/Replay';
-import { OPTION_NAMES } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
-import { said, tableHeaded } from './statementText';
-import { replayed, responseOf, unpricedWrites } from './verdictFixtures';
+import { said } from './statementText';
+import { barsIn, replayed, responseOf, unpricedWrites } from './verdictFixtures';
 
 // What-if's words when it has no answer or no price: spec ui-declutter-and-cache-actions Behaviour 97. Text is lower case
 // (statementText.ts).
@@ -37,11 +36,12 @@ describe('What-if without an answer', () => {
   });
 });
 
+// By the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4) a history with no priced request has one sentence
+// and no bar.
 describe('an option with no price', () => {
-  it('reads no price under vs you for an option with no price', () => {
-    const { headings, rows } = tableHeaded(renderSeeded([[['replay'], responseOf(replayed(unpricedWrites()))]], createElement(Replay), NOW), /^vs you$/);
+  it('has no bar, and the sentence says there is nothing to rank', () => {
+    const screen = renderSeeded([[['replay'], responseOf(replayed(unpricedWrites()))]], createElement(Replay), NOW);
 
-    const cells = Object.values(OPTION_NAMES).map((name) => rows.find((row) => (row[0] ?? '').startsWith(name))?.[headings.indexOf('vs you')]);
-    expect(cells).toEqual(['no price', 'no price', 'no price']);
+    expect({ bars: barsIn(screen).length, said: said(screen).includes('no priced request in the history, so there is nothing to rank yet.') }).toEqual({ bars: 0, said: true });
   });
 });

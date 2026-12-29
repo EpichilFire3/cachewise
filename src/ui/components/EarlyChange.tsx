@@ -21,7 +21,7 @@ export function EarlyChange({ tokens, changedAt }: EarlyChangeProps) {
           Block {changedAt} changed. Blocks 1 to {changedAt - 1} are still read from cache (<Count n={kept} />). Block {changedAt} and every block after it are new writes (<Count n={tokens - kept} />).
         </span>
         <br />
-        <small>An illustration: a request sends the tools and system prompt first, then the conversation, and the logs do not show edits inside it. Hover or focus it to play.</small>
+        <small>An illustration: a request sends the tools and system prompt first, then the conversation, and the logs do not show edits inside it. Tap or hover it to play.</small>
       </figcaption>
     </figure>
   );

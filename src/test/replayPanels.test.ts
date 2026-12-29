@@ -26,6 +26,8 @@ const BARS = 'which setting is cheapest?';
 const BREAKS = 'how long are your breaks?';
 const DISCLOSURE = 'show the comparison';
 const NOTHING = 'nothing to change: no other setting saves over 2%.';
+/** The line under the bars, which are the comparison by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4). */
+const COMPARISON = 'bars show the saving against what you did.';
 
 const seeded = (data: [QueryKey, unknown][]): string => renderSeeded(data, createElement(Replay), NOW);
 const screenOf = (result: ReplayResult): string => seeded([[['replay'], responseOf(result)]]);
@@ -54,7 +56,7 @@ describe('a history with an option that wins', () => {
 
     const places = ['would have saved', 'how to turn on', BARS, BREAKS].map((part) => open.indexOf(part));
     expect({ shown: places.every((at) => at >= 0), opensFirst: places[0] === Math.min(...places), setting: (places[1] ?? 0) < (places[2] ?? 0) }).toEqual({ shown: true, opensFirst: true, setting: true });
-    expect(open).toContain('vs you');
+    expect(open).toContain(COMPARISON);
   });
 });
 
@@ -71,10 +73,10 @@ describe('a history with no option that wins', () => {
     const screen = screenOf(level());
     const holding = disclosuresOf(screen).filter((details) => said(/<summary\b[\s\S]*?<\/summary>/.exec(details)?.[0] ?? '').includes(DISCLOSURE));
 
-    expect(holding.map((details) => ({ open: attrOf(firstOpenTag(details), 'open') !== undefined, table: said(details).includes('vs you'), options: Object.values(OPTION_NAMES).filter((name) => !said(details).includes(name)) }))).toEqual([
-      { open: false, table: true, options: [] },
+    expect(holding.map((details) => ({ open: attrOf(firstOpenTag(details), 'open') !== undefined, bars: said(details).includes(COMPARISON), options: Object.values(OPTION_NAMES).filter((name) => !said(details).includes(name)) }))).toEqual([
+      { open: false, bars: true, options: [] },
     ]);
-    expect(outsideDisclosures(screen)).not.toContain('vs you');
+    expect(outsideDisclosures(screen)).not.toContain(COMPARISON);
   });
 
   it('keeps the breaks outside the disclosure', () => {

@@ -6,10 +6,10 @@ import { Replay } from '../ui/screens/Replay';
 import { MIN, OPTION_NAMES } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
-import { said, tableHeaded } from './statementText';
+import { said } from './statementText';
 import { attrOf } from './theme';
 import { withBreaks } from './timeAxisRig';
-import { costing, responseOf, sectionUnder, type ChoiceId, type Figure } from './verdictFixtures';
+import { barsIn, costing, responseOf, sectionUnder, type ChoiceId, type Figure } from './verdictFixtures';
 
 // Spec Behaviour 54, 57 and 58: the sentence at a 12% saving, the one case in which everything on the 5-minute cache is
 // an option, and the line on keep-warm pings. What was done costs $100 in every history here, over 40 breaks in 3
@@ -51,11 +51,12 @@ describe('everything on the 5-minute cache', () => {
     expect(options.some((option) => option.id === 'all5m')).toBe(listed);
   });
 
-  it('is a row of the table beside the three 1-hour options', () => {
-    const { rows } = tableHeaded(sectionUnder(screenOf({ all5m: at(95), all1h: at(90) }), BARS), /^vs you$/);
+  // The bars are the whole comparison by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4).
+  it('is a bar beside the three 1-hour options', () => {
+    const bars = barsIn(sectionUnder(screenOf({ all5m: at(95), all1h: at(90) }), BARS)).map(said);
     const names = [...Object.values(OPTION_NAMES), FIVE_MINUTE];
 
-    expect({ rows: rows.length, missing: names.filter((name) => !rows.some((row) => (row[0] ?? '').startsWith(name))) }).toEqual({ rows: 4, missing: [] });
+    expect({ bars: bars.length, missing: names.filter((name) => !bars.some((bar) => bar.startsWith(name.toLowerCase()))) }).toEqual({ bars: 4, missing: [] });
   });
 
   it('has a bar', () => {
@@ -74,12 +75,12 @@ describe('everything on the 5-minute cache', () => {
 describe('the line on keep-warm pings', () => {
   const PINGS_BEAT = { smartKeepWarm: at(85, 5), mainOn1h: at(88) };
 
-  // The helpers option is named in the comparison alone, so its last mention is in the bars or the table.
+  // The helpers option is named in the comparison alone, so its last mention is in the bars.
   it('follows the comparison with what pings would have saved', () => {
     const text = said(screenOf(PINGS_BEAT));
     const line = text.indexOf('not available yet: keep-warm pings would have saved ~$15.');
 
-    expect({ shown: line >= 0, afterComparison: line > Math.max(text.indexOf('vs you'), text.lastIndexOf(OPTION_NAMES.subagentsOn1h)), times: text.split(NOT_YET).length - 1 }).toEqual({ shown: true, afterComparison: true, times: 1 });
+    expect({ shown: line >= 0, afterComparison: line > Math.max(text.indexOf('longer saves more.'), text.lastIndexOf(OPTION_NAMES.subagentsOn1h)), times: text.split(NOT_YET).length - 1 }).toEqual({ shown: true, afterComparison: true, times: 1 });
   });
 
   // Behaviour 58 links the line to the concept's keep-warm scene; each scene has its own address (Behaviour 75), and

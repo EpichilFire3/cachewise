@@ -4,12 +4,12 @@ import type { ReplayResult } from '../core/replay';
 import { Replay } from '../ui/screens/Replay';
 import { renderSeeded } from './screens';
 import { NOW } from './shellFixtures';
-import { said, tableHeaded } from './statementText';
+import { said } from './statementText';
 import { withBreaks } from './timeAxisRig';
-import { costing, NAMES, responseOf, sectionUnder } from './verdictFixtures';
+import { barsIn, costing, NAMES, responseOf, sectionUnder } from './verdictFixtures';
 
 // Spec Behaviour 96: the caption under the ranked bars is "Bars show the saving against what you did. Longer saves
-// more." Behaviour 56: the bars and the table hold "the options the person can turn on today", which a ping policy is not.
+// more." Behaviour 56: the comparison holds "the options the person can turn on today", which a ping policy is not; by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4) it is the bars alone.
 // Actual costs $100 in a costing() history. Text is lower case.
 
 afterEach(() => {
@@ -34,9 +34,10 @@ describe('the caption of the ranked bars', () => {
 });
 
 describe('the ping policies', () => {
-  it('have no row in the table, though one is the cheapest', () => {
-    const { rows } = tableHeaded(sectionOf(costing({ smartKeepWarm: { cost: 80, written: 4_000_000, pings: 5 }, fixedPings: { cost: 85, written: 4_000_000, pings: 5 } })), /^vs you$/);
+  // The bars are the whole comparison by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4).
+  it('have no bar, though one is the cheapest', () => {
+    const bars = barsIn(sectionOf(costing({ smartKeepWarm: { cost: 80, written: 4_000_000, pings: 5 }, fixedPings: { cost: 85, written: 4_000_000, pings: 5 } }))).map(said);
 
-    expect({ rows: rows.length > 0, pings: rows.filter((row) => [NAMES.smartKeepWarm, NAMES.fixedPings].some((name) => (row[0] ?? '').includes(name)) || /\bpings?\b/.test(row[0] ?? '')) }).toEqual({ rows: true, pings: [] });
+    expect({ bars: bars.length > 0, pings: bars.filter((bar) => [NAMES.smartKeepWarm, NAMES.fixedPings].some((name) => bar.includes(name.toLowerCase())) || /\bpings?\b/.test(bar)) }).toEqual({ bars: true, pings: [] });
   });
 });

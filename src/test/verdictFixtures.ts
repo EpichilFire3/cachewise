@@ -89,6 +89,9 @@ export function sectionsOf(markup: string): Section[] {
   }));
 }
 
+/** The ranked bars of the markup, one list item each, cheapest first. */
+export const barsIn = (markup: string): string[] => [...markup.matchAll(/<li\b[\s\S]*?<\/li>/g)].map((m) => m[0]).filter((item) => item.includes('rank-head'));
+
 /** The body of the section with the heading. */
 export function sectionUnder(markup: string, heading: string): string {
   const found = sectionsOf(markup).find((section) => section.heading === heading);

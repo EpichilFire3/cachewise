@@ -11,13 +11,13 @@ import { elementsIn, type FakeElement, focusOnto } from './fakePage';
 import { OPTION_NAMES } from './replayFixtures';
 import { renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
-import { said, tableHeaded } from './statementText';
+import { said } from './statementText';
 import { bothSheets, declared, elementAt, elementOf, firstOpenTag, openAncestors, rulesCovering } from './theme';
 import { type Span, spansIn, withBreaks } from './timeAxisRig';
-import { costing, responseOf, sectionUnder } from './verdictFixtures';
+import { barsIn, costing, responseOf, sectionUnder } from './verdictFixtures';
 
-// Spec Behaviour 56: "Which setting is cheapest?" shows ranked bars and a table of the options the person can turn on
-// today, and "The bars have no whiskers". With spec e4 Behaviour 6, 34 and 35 for how a bar is placed and read. A bar's
+// Spec Behaviour 56: "Which setting is cheapest?" shows ranked bars of the options the person can turn on today (with
+// no table under them, by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4)), and "The bars have no whiskers". With spec e4 Behaviour 6, 34 and 35 for how a bar is placed and read. A bar's
 // place is read from its drawing: horizontal positions are shares of the chart's width, so a bar is a span given in
 // percent (a rect's x and width, a line's x1 and x2, or left and width in a style). Text is lower case.
 
@@ -44,7 +44,7 @@ const ranked = (): ReplayResult =>
     }),
   );
 
-/** Every option's signed difference as its table cell shows it (ticket #93 Behaviour 3), by hand from ranked(). */
+/** Every option's signed difference (ticket #93 Behaviour 3), by hand from ranked(). */
 const DIFFERENCES: { id: OptionId; difference: string }[] = [
   { id: 'all1h', difference: '-$10' },
   { id: 'mainOn1h', difference: '-$7.00' },
@@ -53,10 +53,8 @@ const DIFFERENCES: { id: OptionId; difference: string }[] = [
 
 const sectionMarkup = (): string => sectionUnder(renderSeeded([[['replay'], responseOf(ranked())]], createElement(Replay), NOW), HEADING);
 
-/** The part of the section with the bars: what stands before the table. */
+/** The part of the section with the bars: what stands before any values table. */
 const barsMarkup = (): string => sectionMarkup().split('<table')[0] ?? '';
-
-const optionRows = (): string[][] => tableHeaded(sectionMarkup(), /^vs you$/).rows;
 
 describe('the bars of a history', () => {
   it('are one per option a person can turn on, cheapest first', () => {
@@ -74,11 +72,12 @@ describe('the bars of a history', () => {
 
   // Ticket #93 Behaviour 3 allows the bare "+$1.02" only "in a table cell whose column header says the column is an
   // estimate". A bar is no such cell, so its figure has the tilde; the line leaves open how the bar says the direction.
-  it.each(DIFFERENCES)('give $id, marked as an estimate, the difference $difference of its row in the table', ({ id, difference }) => {
+  it.each(DIFFERENCES)('give $id, marked as an estimate, the difference $difference in its own bar', ({ id, difference }) => {
     const amount = difference.slice(1).replace(/[$.]/g, '\\$&');
 
     expect(said(barsMarkup())).toMatch(new RegExp(`(?:~-${amount}|-~${amount}|~${amount} less)(?![\\d,])`));
-    expect(optionRows().filter((row) => row[0]?.startsWith(OPTION_NAMES[id]) && row.at(-1)?.includes(difference))).toHaveLength(1);
+    // By the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4) a bar's own head line is where its difference is read.
+    expect(barsIn(barsMarkup()).map(said).filter((item) => item.startsWith(OPTION_NAMES[id]) && item.includes(`~${difference.slice(1)} less`))).toHaveLength(1);
   });
 
   // Every cost of costing() has a range, 0.8 to 1.25 of its point, so a whisker would have one to span.

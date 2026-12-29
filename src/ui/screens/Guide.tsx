@@ -53,9 +53,9 @@ const GLOSSARY: [term: string, definition: ReactNode][] = [
   ['Option', 'A Claude Code setting that What-if prices against what you did.'],
 ];
 
-function Section({ id, children }: { id: GuideSection; children: ReactNode }) {
+function Section({ id, children, isWide = false }: { id: GuideSection; children: ReactNode; isWide?: boolean }) {
   return (
-    <section className="panel">
+    <section className={isWide ? 'panel wide' : 'panel'}>
       <GuideHeading section={id} />
       {children}
     </section>
@@ -92,7 +92,7 @@ export function Guide({ section }: { section?: GuideSection }) {
   }, [section]);
 
   return (
-    <Column title="Guide">
+    <Column title="Guide" isPaired>
       <nav className="panel" aria-label="Guide sections">
         <ol>
           {GUIDE_SECTIONS.map((s) => (
@@ -129,7 +129,7 @@ export function Guide({ section }: { section?: GuideSection }) {
           ))}
         </ul>
       </Section>
-      <Section id="glossary">
+      <Section id="glossary" isWide>
         <dl className="report glossary">
           {GLOSSARY.map(([term, definition]) => (
             <div key={term} className="row">
@@ -139,7 +139,7 @@ export function Guide({ section }: { section?: GuideSection }) {
           ))}
         </dl>
       </Section>
-      <Section id="advanced">
+      <Section id="advanced" isWide>
         <details open={isExact || undefined}>
           <summary>Why the start matters, and requests in order</summary>
           <div className="details">

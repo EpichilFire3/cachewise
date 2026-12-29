@@ -47,9 +47,10 @@ const lacking = (markup: string, figures: string[]): string[] => figures.filter(
 describe('a saving and the differences beside it', () => {
   const regular: { panel: string; read: (markup: string) => string; figures: string[] }[] = [
     { panel: 'the opening sentence', read: firstPanel, figures: [`${OPTION_NAMES.all1h} would have saved ~$20 (20%)`] },
-    { panel: '"Which setting is cheapest?"', read: (markup) => sectionUnder(markup, BARS), figures: ['-$20', '-$5.00'] },
+    { panel: '"Which setting is cheapest?"', read: (markup) => sectionUnder(markup, BARS), figures: ['~$20 less', '~$5.00 less'] },
   ];
 
+  // By the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4) a difference is read in its bar, in words.
   it.each(regular)('are one estimate each in $panel', ({ read, figures }) => {
     const panel = read(screenOf(spread()));
 

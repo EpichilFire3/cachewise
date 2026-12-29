@@ -95,7 +95,7 @@ export function Reopen({ id, name, ownName, projectPath, client, isPrimary = tru
           label={`resume command of ${name}`}
           file={projectPath ?? 'Folder not recorded'}
           text={command}
-          button={{ words: 'Copy command', name: `Copy command to resume ${name}` }}
+          isFolder
           isPrimary={isPrimary}
         />
       )}

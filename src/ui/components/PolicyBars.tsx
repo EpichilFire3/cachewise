@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ChartTips } from './ChartTips';
 import { ChartValues } from './ChartValues';
 import { Cue } from './Cue';
@@ -14,6 +15,8 @@ export interface RankedBar {
   full: string;
   /** The range of the difference, shown on hover and focus; empty when its ends print the same. */
   tip: string;
+  /** What the setting costs in all, written after its name. */
+  total?: ReactNode;
 }
 
 interface PolicyBarsProps {
@@ -56,7 +59,10 @@ export function PolicyBars({ title, bars }: PolicyBarsProps) {
               {bars.map((b) => (
                 <li key={b.key}>
                   <div className="rank-head">
-                    <span>{b.name}</span>
+                    <span>
+                      {b.name}
+                      {b.total !== undefined && <small> {b.total} total</small>}
+                    </span>
                     <span className="num">
                       {b.value !== 0 && <Cue kind={b.value < 0 ? 'less' : 'more'} />} {b.text}
                     </span>

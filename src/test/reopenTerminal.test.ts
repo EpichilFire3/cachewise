@@ -97,17 +97,19 @@ const placed = (markup: string, { at }: Placed): El[] => [...mainChain(), ...cha
 describe.each(HOSTS)('the Terminal form of Reopen on $host', ({ draw, id }) => {
   const command = `claude --resume ${id}`;
 
-  it('has one copy control, reading Copy command with the copy icon', async () => {
+  // By the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4) the copy control is the icon button in the block's header.
+  it('has one copy control, the icon button of the code block', async () => {
     const buttons = copyButtons(await draw());
 
-    expect(buttons.map(({ whole }) => ({ text: textIn(whole), icon: whole.includes(shapeOf('copy')) }))).toEqual([{ text: 'Copy command', icon: true }]);
+    expect(buttons.map(({ open, whole }) => ({ text: textIn(whole), icon: whole.includes(shapeOf('copy')), block: elementOf(open).classes.includes('code-copy') }))).toEqual([{ text: '', icon: true, block: true }]);
   });
 
   it("names the session in the button's accessible name", async () => {
-    expect(copyButtons(await draw()).map(({ open }) => attrOf(open, 'aria-label'))).toEqual(['Copy command to resume Lens study']);
+    expect(copyButtons(await draw()).map(({ open }) => attrOf(open, 'aria-label'))).toEqual(['Copy the resume command of Lens study']);
   });
 
-  it('has a block of the folder and the command with no empty line and no button in it', async () => {
+  // The block's one button is the copy control, by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4).
+  it('has a block of the folder and the command with no empty line and the copy button in it', async () => {
     const { whole } = blockOf(await draw(), command);
 
     const empty = elementsNamed(whole, ['p', 'pre', 'div', 'code']).filter((e) => textIn(e.whole) === '' && !hides(elementOf(e.open)));
@@ -116,17 +118,18 @@ describe.each(HOSTS)('the Terminal form of Reopen on $host', ({ draw, id }) => {
       text: `${FOLDER} ${command}`,
       lines: [command],
       empty: [],
-      buttons: 0,
+      buttons: 1,
     });
   });
 
-  it('lays the block and the button on one row', async () => {
+  // The button stands in the header with the folder, by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4).
+  it('lays the folder and the button on one row', async () => {
     const markup = await draw();
     const row = placed(
       markup,
       smallest(
-        everyElement(markup).filter(({ whole }) => solid(whole).includes(command) && copyButtons(whole).length > 0),
-        'the command and its button',
+        everyElement(markup).filter(({ whole }) => solid(whole).includes(FOLDER) && copyButtons(whole).length > 0),
+        'the folder and its button',
       ),
     );
 

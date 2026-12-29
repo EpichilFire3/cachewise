@@ -154,14 +154,16 @@ export function RequestsTable({ marks, calls, target }: RequestsTableProps) {
                     <td data-label="State">
                       <State badge={r.badge} />
                     </td>
-                    <td data-label="Break">{breakGap?.end != null ? formatDuration(breakGap.end - breakGap.start) : '-'}</td>
+                    <td className={breakGap?.end != null ? undefined : 'none'} data-label="Break">
+                      {breakGap?.end != null ? formatDuration(breakGap.end - breakGap.start) : '-'}
+                    </td>
                     <td className="num" data-label={tokensHead}>
                       <TokenCell n={shownTokens} />
                     </td>
                     <td className="num" data-label={costHead}>
                       <CostCell tokens={shownTokens} cost={isReReads && r.rewrite ? r.rewrite.extra : r.cost} />
                     </td>
-                    <td data-label="Why re-read">
+                    <td className={r.rewrite ? undefined : 'none'} data-label="Why re-read">
                       {r.rewrite ? (
                         <>
                           {causeLabel(r.rewrite)}
