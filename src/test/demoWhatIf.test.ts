@@ -86,11 +86,11 @@ describe('What-if on the demo', () => {
     expect({ bars: drawn[0]?.includes('1-hour cache: main chat'), labelled: drawn.filter((text) => /5-minute|no caching/.test(text)) }).toEqual({ bars: true, labelled: [] });
   });
 
-  // The two headings and the sentence are held too, so that the count is of a whole screen.
+  // The two headings and the sentence are held too, so that the count is of a whole screen; by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4) no table stands under either.
   it('has 380 visible words or less', async () => {
     const text = visibleText(await demoScreen());
 
-    expect(['would have saved', BARS, 'vs you', BREAKS, 'let it go cold'].filter((part) => !text.includes(part))).toEqual([]);
+    expect(['would have saved', BARS, BREAKS].filter((part) => !text.includes(part))).toEqual([]);
     expect(wordsOf(text).length).toBeLessThanOrEqual(380);
   });
 

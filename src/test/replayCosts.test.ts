@@ -12,12 +12,12 @@ import { HOUR, jsonl, T0 } from './jsonl';
 import { MIN, OPTION_NAMES, PREFIX, PRICE, PRICES, replay, REPLAY_MODEL, req, session } from './replayFixtures';
 import { requestLine } from './rewriteTotalsFixtures';
 import { renderSeeded } from './screens';
-import { said, tableHeaded, tips } from './statementText';
+import { said, tips } from './statementText';
 import { withBreaks } from './timeAxisRig';
-import { costing, responseOf } from './verdictFixtures';
+import { barsIn, costing, responseOf } from './verdictFixtures';
 
-// Spec Behaviour 96, the table of the options with the columns "Setting, Cost and vs you", with ticket #93 Behaviour 2, 3, 5, 6
-// and 8 and spec e2-tokens-first Failure 26, on What-if and in the notify line. PRICE: $1 per million input, write 5m
+// Spec Behaviour 96, the options and what each costs and saves, read in the ranked bars by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4),
+// with ticket #93 Behaviour 2, 3, 5, 6 and 8 and spec e2-tokens-first Failure 26, on What-if and in the notify line. PRICE: $1 per million input, write 5m
 // x1.25, write 1h x2, read x0.1, so a token count over a million is its dollar figure. Text is lower case
 // (statementText.ts).
 
@@ -52,77 +52,71 @@ function unverified(): ReplayResult {
 
 const EVERYTHING = OPTION_NAMES.all1h;
 
-/** The cell of the everything option's row under the heading. */
-function everythingCell(markup: string, heading: string): string {
-  const table = tableHeaded(markup, /^vs you$/);
-  const row = table.rows.find((cells) => (cells[0] ?? '').startsWith(EVERYTHING));
-  if (row === undefined) throw new Error(`the table has no row ${EVERYTHING}`);
-  return row[table.headings.indexOf(heading)] ?? '';
+/** The everything option's bar. */
+function everythingBar(markup: string): string {
+  const bar = barsIn(markup).find((item) => said(item).startsWith(EVERYTHING));
+  if (bar === undefined) throw new Error(`no bar is named ${EVERYTHING}`);
+  return bar;
 }
 
-/** The markup of the everything option's row. */
-function everythingRow(markup: string): string {
-  const row = [...markup.matchAll(/<tr\b[\s\S]*?<\/tr>/g)].map((m) => m[0]).find((text) => said(text).startsWith(EVERYTHING) && text.includes('<td'));
-  if (row === undefined) throw new Error(`no table row starts with ${EVERYTHING}`);
-  return row;
-}
+/** What its head line says it costs in all, and how that differs from what was paid. */
+const totalOf = (markup: string): string => said(/<small\b[\s\S]*?<\/small>/.exec(everythingBar(markup))?.[0] ?? '');
+const differenceOf = (markup: string): string => said(/<span class="num">[\s\S]*?(?=<\/div>)/.exec(everythingBar(markup))?.[0] ?? '');
 
-describe('the table of options', () => {
-  it('has the columns Setting, Cost and vs you', () => {
-    expect(tableHeaded(replayOf(twoWrites()), /^vs you$/).headings).toEqual(['setting', 'cost', 'vs you']);
-  });
+// The bars are the whole comparison by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4).
+describe('the bars of the options', () => {
+  it('has a bar for each option a person can turn on', () => {
+    const bars = barsIn(replayOf(twoWrites())).map(said);
 
-  it('has a row for each option a person can turn on', () => {
-    const { rows } = tableHeaded(replayOf(twoWrites()), /^vs you$/);
-
-    expect(Object.values(OPTION_NAMES).filter((name) => !rows.some((row) => (row[0] ?? '').startsWith(name)))).toEqual([]);
+    expect(Object.values(OPTION_NAMES).filter((name) => !bars.some((bar) => bar.startsWith(name)))).toEqual([]);
   });
 
   const rows: { what: string; sessions: () => SessionView[]; cost: RegExp }[] = [
-    { what: 'a history of priced requests', sessions: () => [twoWrites()], cost: /~\$2\.52(?!\d)/ },
-    // The cost cell prices the priced tokens: 0.2.
-    { what: 'a history with unpriced requests', sessions: () => [oneWrite(), unpriced()], cost: /~\$0\.20(?!\d)/ },
+    { what: 'a history of priced requests', sessions: () => [twoWrites()], cost: /~\$2\.52 total/ },
+    // The total prices the priced tokens: 0.2.
+    { what: 'a history with unpriced requests', sessions: () => [oneWrite(), unpriced()], cost: /~\$0\.20 total/ },
   ];
 
   it.each(rows)('states an estimate with no token count for $what', ({ sessions, cost }) => {
-    const costCell = everythingCell(replayOf(...sessions()), 'cost');
+    const total = totalOf(replayOf(...sessions()));
 
-    expect({ cost: costCell, counted: /\d[\d.,]*[km]? tokens/.test(costCell) }).toEqual({ cost: expect.stringMatching(cost), counted: false });
+    expect({ cost: total, counted: /\d[\d.,]*[km]? tokens/.test(total) }).toEqual({ cost: expect.stringMatching(cost), counted: false });
   });
 });
 
-describe('vs you', () => {
-  const rows: { what: string; view: () => SessionView; cell: RegExp }[] = [
+// The difference is read in the bar's head by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4).
+describe('the difference of a bar', () => {
+  const rows: { what: string; view: () => SessionView; text: RegExp }[] = [
     // As many tokens written at a higher price. 0.2 - 0.125 = 0.075.
-    { what: 'as many tokens at a higher price', view: oneWrite, cell: /\+\$0\.08(?!\d)/ },
-    { what: 'fewer tokens at a lower price', view: twoWrites, cell: /-\$0\.48(?!\d)/ },
+    { what: 'as many tokens at a higher price', view: oneWrite, text: /~\$0\.08 more/ },
+    { what: 'fewer tokens at a lower price', view: twoWrites, text: /~\$0\.48 less/ },
   ];
 
-  it.each(rows)('reads $cell for $what', ({ view, cell }) => {
-    expect(everythingCell(replayOf(view()), 'vs you')).toMatch(cell);
+  it.each(rows)('reads $text for $what', ({ view, text }) => {
+    expect(differenceOf(replayOf(view()))).toMatch(text);
   });
 
-  // The unpriced session has no dollars to add to either side, and the cell counts no tokens.
+  // The unpriced session has no dollars to add to either side, and the difference counts no tokens.
   it('is the same beside unpriced requests', () => {
-    const cell = everythingCell(replayOf(oneWrite(), unpriced()), 'vs you');
+    const text = differenceOf(replayOf(oneWrite(), unpriced()));
 
-    expect({ cell, counted: cell.includes('tokens') }).toEqual({ cell: expect.stringMatching(/\+\$0\.08(?!\d)/), counted: false });
+    expect({ text, counted: text.includes('tokens') }).toEqual({ text: expect.stringMatching(/~\$0\.08 more/), counted: false });
   });
 
   it('gives one dollar figure for an unverified price', () => {
-    const cell = everythingCell(screenOf(unverified()), 'vs you');
+    const text = differenceOf(screenOf(unverified()));
 
-    expect({ point: cell.includes('+$0.08'), figures: cell.split('$').length - 1 }).toEqual({ point: true, figures: 1 });
+    expect({ point: text.includes('~$0.08 more'), figures: text.split('$').length - 1 }).toEqual({ point: true, figures: 1 });
   });
 
-  // Behaviour 6: the row's one tooltip is its Cost cell's. Everything on 1-hour writes 1,200,000 and reads them once.
-  it('gives a row one tooltip, its exact tokens, at a confirmed price', () => {
-    expect(tips(everythingRow(replayOf(twoWrites())))).toEqual(['2,400,000 tokens.']);
+  // Behaviour 6: the bar's one popover is its total's. Everything on 1-hour writes 1,200,000 and reads them once.
+  it('gives a bar one tooltip, its exact tokens, at a confirmed price', () => {
+    expect(tips(everythingBar(replayOf(twoWrites())))).toEqual(['2,400,000 tokens.']);
   });
 
   // 100,000 written for an hour is 0.2, 0.16 to 0.25 at an unverified price.
-  it("gives a row one tooltip, its exact tokens and its cost's range, at an unverified price", () => {
-    expect(tips(everythingRow(screenOf(unverified())))).toEqual(['100,000 tokens. $0.16 to $0.25.']);
+  it("gives a bar one tooltip, its exact tokens and its cost's range, at an unverified price", () => {
+    expect(tips(everythingBar(screenOf(unverified())))).toEqual(['100,000 tokens. $0.16 to $0.25.']);
   });
 });
 

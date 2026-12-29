@@ -18,10 +18,11 @@ afterEach(() => {
 const markup = (): string => renderSeeded([[['replay'], { ...responseOf(replay()), hook: HOOK }]], createElement(Replay), NOW);
 
 describe('notify before cold on What-if', () => {
+  // By the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4) the breaks panel has no table either.
   it('has no table', () => {
     const screen = markup();
 
-    expect(tableHeaded(screen, /^break$/).headings).toContain('do this');
+    expect(said(screen)).toContain('how long are your breaks?');
     expect(() => tableHeaded(screen, /near miss|never resumed/)).toThrow('no table has a heading');
   });
 

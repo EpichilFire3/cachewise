@@ -118,7 +118,8 @@ function ownHeading(headings: string[]): RegExp {
 }
 
 describe('the tooltip triggers of a table', () => {
-  const tabled = FIGURE_SCREENS.filter(({ name }) => ['All sessions', 'a session', 'What-if'].includes(name));
+  // What-if has no table with a cost by the owner's ruling of 2026-12-29 (spec ui-declutter Addendum 4).
+  const tabled = FIGURE_SCREENS.filter(({ name }) => ['All sessions', 'a session'].includes(name));
 
   it.each(tabled)(
     'are at most one a row, in its Cost cell, on $name',
