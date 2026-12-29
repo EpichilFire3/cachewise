@@ -82,11 +82,6 @@ function Run({ run }: { run: RunView }) {
   );
 }
 
-/** A plain link to the list: the route hook's hashchange listener changes the screen, as it does for every other link. */
-function BackLink() {
-  return <a href={routeFragment({ name: 'sessions' })}>Back to Sessions</a>;
-}
-
 /** Figures each under its own name. */
 function Values({ values }: { values: [string, ReactNode][] }) {
   return (
@@ -163,27 +158,34 @@ export function SessionDetail({ id }: { id: string }) {
     row?.scrollIntoView({ block: 'center' });
   }, [target]);
 
-  const title = data ? `${sessionName(data)} - cachewise` : routeTitle({ name: 'session', id });
+  const missing = isNotFound(error);
+  const title = data ? `${sessionName(data)} - cachewise` : missing && listing.data?.found ? 'Session not found - cachewise' : routeTitle({ name: 'session', id });
   useEffect(() => {
     document.title = title;
   }, [title]);
 
   if (isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
-  const missing = isNotFound(error);
   // The list decides between "no session" and "no logs", so a not-found answer waits for it rather than showing the alert.
   if (missing && listing.isPending) return <Column title="Session"><section className="panel"><p role="status">Loading session...</p></section></Column>;
-  if ((missing || !data) && listing.data && (!listing.data.found || missing)) {
+  const sessions = <a href={routeFragment({ name: 'sessions' })}>All sessions</a>;
+  if ((missing || !data) && listing.data && !listing.data.found) {
     return (
       <Column title="Session">
         <section className="panel">
-          <BackLink />
-          {listing.data.found ? (
-            <p className="empty" role="status">
-              No session with this id. The link may be old, or its log was removed; Back to Sessions lists the sessions there are.
-            </p>
-          ) : (
-            <NoLogs logDir={listing.data.logDir} />
-          )}
+          {sessions}
+          <NoLogs logDir={listing.data.logDir} />
+        </section>
+      </Column>
+    );
+  }
+  if (missing && listing.data) {
+    return (
+      <Column title="Session not found">
+        <section className="panel">
+          <p className="empty" role="status">
+            No session with this id.
+          </p>
+          {sessions}
         </section>
       </Column>
     );

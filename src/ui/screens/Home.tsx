@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { coldTimes, prefixCost, typicalOf } from '../../core/howItWorks';
 import { WINDOW_MS } from '../../core/keepWarm';
 import { savedPercent } from '../../core/replay';
@@ -169,30 +169,13 @@ function Connect() {
   );
 }
 
-/** What a person scrolls or moves about with; pointerdown includes a press on the scrollbar. */
-const ACTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
-
 /** The first screen, and the one that explains the cache: why, what it is, the drawing, what is at stake, and the last 7 days. Each section loads on its own. */
 export function Home({ section }: { section?: 'warm-or-cold' }) {
   const { data, isPending, error } = useReplay();
-  const hasActed = useRef(false);
+  // The address scrolls the panel to the top (lib/useScroll); the keyboard goes there with it.
   useEffect(() => {
-    if (!section) return;
-    document.getElementById(COMPARE_ID)?.focus();
-    hasActed.current = false;
-    const act = () => {
-      hasActed.current = true;
-    };
-    for (const type of ACTS) document.addEventListener(type, act, { passive: true });
-    return () => {
-      for (const type of ACTS) document.removeEventListener(type, act);
-    };
+    if (section) document.getElementById(COMPARE_ID)?.focus();
   }, [section]);
-  // What the numbers add above the panel moves it. Follow it only if the person has done nothing since arriving: a touch or wheel scroll leaves the focus on the heading, and the scroll position also moves by itself as the browser anchors the page.
-  useEffect(() => {
-    const heading = section && document.getElementById(COMPARE_ID);
-    if (heading && heading === document.activeElement && !hasActed.current) heading.scrollIntoView({ block: 'nearest' });
-  }, [section, isPending]);
 
   return (
     <Column title="Keep your agent's memory warm">

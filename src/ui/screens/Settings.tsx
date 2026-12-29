@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { WAKE_CAUSES } from '../../core/sessions';
 import { formatPriceDate } from '../../core/wording';
+import { PRICES_ID } from '../lib/route';
 import type { SettingsResponse } from '../../server/app';
 import { useSettings } from '../api/history';
 import { useWindowsStatus } from '../api/live';
@@ -23,7 +24,6 @@ function DisplayPanel() {
 }
 
 /** The heading the "How costs are estimated" line on every screen points at. */
-const PRICES_HEADING = 'settings-prices';
 
 function Prices({ prices }: { prices: SettingsResponse['prices'] }) {
   const entries = Object.entries(prices);
@@ -31,7 +31,7 @@ function Prices({ prices }: { prices: SettingsResponse['prices'] }) {
   const checked = entries.map(([, p]) => p.checked).sort().at(-1);
   return (
     <section className="panel">
-      <h2 id={PRICES_HEADING} tabIndex={-1}>
+      <h2 id={PRICES_ID} tabIndex={-1}>
         Prices
       </h2>
       <div className="scroll">
@@ -141,7 +141,7 @@ export function Settings({ section }: { section?: 'prices' }) {
   const { data, isPending, error } = useSettings();
   const isLoaded = data !== undefined;
   useEffect(() => {
-    if (section === 'prices' && isLoaded) document.getElementById(PRICES_HEADING)?.focus();
+    if (section === 'prices' && isLoaded) document.getElementById(PRICES_ID)?.focus();
   }, [section, isLoaded]);
 
   return (
