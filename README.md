@@ -65,7 +65,7 @@ The interface has six screens, and opens on Home.
   <img src="docs/images/replay-light.png" alt="The top of the Replay screen on demo data: the rail on the left, the verdict sentence that smart keep-warm would have been cheapest, and under it the ranked bars of each keep-warm policy against what you did.">
 </picture>
 
-*Replay, on demo data: the verdict and the policies ranked by how much cheaper or dearer each would have been than what you did. Below it, the zones of what to do for a gap of each length and a dot for every break.*
+*Replay, on demo data: the verdict and the policies ranked by how much cheaper or dearer each would have been than what you did. The picture is from before the screen became What-if.*
 
 The notify hook is the part that works while you are away. When a session's turn ends, a hook tells cachewise at once, and cachewise can send a notification a few minutes before that session's cache goes cold, with what waking it would cost. See [Paste the hook snippet](#paste-the-hook-snippet).
 
