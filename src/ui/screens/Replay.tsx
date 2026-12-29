@@ -4,7 +4,7 @@ import { CodeBlock, SETTINGS_PATH, SETTINGS_PATH_WINDOWS } from '../components/C
 import { Column } from '../components/Column';
 import { CostsNote } from '../components/CostsNote';
 import { Cue } from '../components/Cue';
-import { CostCell, Dollars, TokenCell } from '../components/Figure';
+import { CostCell, Dollars } from '../components/Figure';
 import { LeftBehindPanel } from '../components/LeftBehindPanel';
 import { NoLogs } from '../components/NoLogs';
 import { PolicyBars, type RankedBar } from '../components/PolicyBars';
@@ -14,6 +14,7 @@ import { priceWriteOverRead, type MedianPrefix } from '../../core/replayCharts';
 import { tokenTotal } from '../../core/sessions';
 import { compareOptions, TIE, type Comparison, type Option } from '../../core/verdict';
 import { costTotal, countOf, difference, differenceAmount, differenceRange, fullDifference, priced, shortDifference, type Priced } from '../../core/wording';
+import { ApiError } from '../lib/api';
 import { useDisplayMode } from '../lib/displayMode';
 
 /** The concept's keep-warm scene. */
@@ -42,7 +43,7 @@ function Opening({ replay, winner }: { replay: ReplayResult; winner: Comparison[
 function Delta({ row, actual }: { row: Priced; actual: Priced | undefined }) {
   const diff = difference(row, actual);
   const isExact = useDisplayMode() === 'accessible';
-  if (!priced(costTotal(row.total, row.inputs)).cost) return <>-</>;
+  if (!priced(costTotal(row.total, row.inputs)).cost) return <span className="warn">no price</span>;
   return (
     <>
       {diff.cost.point !== 0 && <Cue kind={diff.cost.point < 0 ? 'less' : 'more'} />} {isExact ? fullDifference(diff) : shortDifference(diff)}
@@ -73,7 +74,6 @@ function Options({ options, actual }: { options: Option[]; actual: Priced | unde
           <thead>
             <tr>
               <th>Setting</th>
-              <th className="num">Tokens</th>
               <th className="num">Cost</th>
               <th className="num">vs you</th>
             </tr>
@@ -82,9 +82,6 @@ function Options({ options, actual }: { options: Option[]; actual: Priced | unde
             {ranked.map(({ option }) => (
               <tr key={option.id}>
                 <td data-label="Setting">{option.name}</td>
-                <td className="num" data-label="Tokens">
-                  <TokenCell n={tokenTotal(option.inputs.tokens)} />
-                </td>
                 <td className="num" data-label="Cost">
                   <CostCell tokens={tokenTotal(option.inputs.tokens)} cost={priced(costTotal(option.total, option.inputs)).cost} />
                 </td>
@@ -139,8 +136,9 @@ export function Replay() {
   const { data, isPending, error } = useReplay();
   const isExact = useDisplayMode() === 'accessible';
 
-  if (isPending) return <Column title="What-if"><section className="panel"><p role="status">Loading replay...</p></section></Column>;
-  if (error) return <Column title="What-if"><section className="panel"><p role="alert">Could not load the replay: {error.message}</p></section></Column>;
+  if (isPending) return <Column title="What-if"><section className="panel"><p role="status">Loading What-if...</p></section></Column>;
+  // An ApiError's message is the request's path, which names a screen that is gone.
+  if (error) return <Column title="What-if"><section className="panel"><p role="alert">Could not load What-if: {error instanceof ApiError ? `the server answered ${error.status}` : error.message}</p></section></Column>;
   if (!data.found) return <Column title="What-if"><section className="panel"><NoLogs logDir={data.logDir} /></section></Column>;
 
   const { replay } = data;

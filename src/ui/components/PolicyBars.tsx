@@ -2,7 +2,7 @@ import { ChartTips } from './ChartTips';
 import { ChartValues } from './ChartValues';
 import { Cue } from './Cue';
 
-/** One setting's bar, with its dollars signed: negative runs left of the centre line (cheaper), positive right (dearer). */
+/** One setting's bar, with its dollars signed: negative is cheaper and runs right of the centre line, positive is dearer and runs left. */
 export interface RankedBar {
   key: string;
   name: string;
@@ -30,7 +30,8 @@ const ZERO_HIT = 3;
 
 /** Ranked horizontal bars from one centre line, each row its own drawing as wide as the panel, so text keeps its size at any width and nothing scrolls sideways. */
 export function PolicyBars({ title, bars }: PolicyBarsProps) {
-  const ends = bars.map((b) => b.value);
+  // The drawing is of the saving, so that longer is better: a bar ends at its difference turned around.
+  const ends = bars.map((b) => -b.value);
   const min = Math.min(0, ...ends);
   const max = Math.max(0, ...ends);
   const at = (v: number): number => (max === min ? 50 : EDGE + ((100 - 2 * EDGE) * (v - min)) / (max - min));
@@ -63,9 +64,9 @@ export function PolicyBars({ title, bars }: PolicyBarsProps) {
                   <svg width="100%" height={HEIGHT} role={role} aria-label={`${b.name}: ${b.text}`}>
                     <line className="centre" x1={percent(0)} x2={percent(0)} y1="0" y2="100%" />
                     <rect
-                      className={b.value === 0 ? 'hit' : 'bar'}
-                      x={b.value === 0 ? `${centre - ZERO_HIT / 2}%` : percent(Math.min(0, b.value))}
-                      width={`${b.value === 0 ? ZERO_HIT : at(Math.max(0, b.value)) - at(Math.min(0, b.value))}%`}
+                      className={b.value === 0 ? 'hit' : b.value > 0 ? 'bar dear' : 'bar'}
+                      x={b.value === 0 ? `${centre - ZERO_HIT / 2}%` : percent(Math.min(0, -b.value))}
+                      width={`${b.value === 0 ? ZERO_HIT : at(Math.max(0, -b.value)) - at(Math.min(0, -b.value))}%`}
                       y="25%"
                       height="50%"
                       {...trigger(b.key, `${b.name}, difference from what you did`)}
@@ -74,7 +75,7 @@ export function PolicyBars({ title, bars }: PolicyBarsProps) {
                 </li>
               ))}
             </ol>
-            <figcaption>Bars show extra cost against what you did. Shorter is better.</figcaption>
+            <figcaption>Bars show the saving against what you did. Longer saves more.</figcaption>
           </figure>
         )}
       </ChartTips>
