@@ -140,6 +140,8 @@ silence:
 | `/#/replay` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/settings` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
 | `/#/guide` | not-reached | the error screen shows only after about 7 seconds of retries, later than the audit's picture |
+| `.code-folder bdi` | overlap | a folder that does not fit is cut with an ellipsis from its left end, on purpose |
+| `.command-row pre` | overlap | the resume command scrolls sideways inside its block; what is scrolled out lies under the button but is not drawn |
 | `.sr-only` | clipping | text for screen readers, clipped to one pixel on purpose |
 | `p span.tip, li span.tip` | target-size | a figure inside a sentence, as tall as its line (the inline exception of WCAG 2.5.8) |
 | `p span.tip, li span.tip` | overlap | a figure that wraps with its sentence has one box round both of its lines, which meets its neighbours' |

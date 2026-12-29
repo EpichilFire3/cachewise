@@ -194,7 +194,8 @@ pre { margin: 0; padding: var(--space); }
 .copy-word::before { content: 'Copied'; visibility: hidden; }
 small.hold { display: grid; }
 .code-block pre { max-block-size: 20rem; overflow: auto; white-space: pre; font-size: var(--text-small); }
-.code-note { min-block-size: var(--gap); margin: 0; padding-inline: var(--space); font-size: var(--text-small); }
+.code-block > p { margin: 0; }
+.code-note { min-block-size: var(--gap); padding-inline: var(--space); font-size: var(--text-small); }
 .tabs { display: flex; gap: var(--space-1); }
 .tabs [role='tab'] { background: none; border-color: transparent; }
 .tabs [role='tab'][aria-selected='true'] { background: var(--panel); border-color: var(--muted); font-weight: 600; }
