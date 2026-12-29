@@ -10,7 +10,7 @@ export interface RankedBar {
   text: string;
   /** The point difference, where the bar ends. */
   value: number;
-  /** The difference in full, for the values table. */
+  /** The saving in full, for the values table; an option that costs more says "more". */
   full: string;
   /** The range of the difference, shown on hover and focus; empty when its ends print the same. */
   tip: string;
@@ -79,7 +79,7 @@ export function PolicyBars({ title, bars }: PolicyBarsProps) {
           </figure>
         )}
       </ChartTips>
-      <ChartValues title={title} columns={['Setting', 'Extra cost']} rows={rows} />
+      <ChartValues title={title} columns={['Setting', 'Saving']} rows={rows} />
     </>
   );
 }

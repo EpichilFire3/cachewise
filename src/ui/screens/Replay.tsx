@@ -62,13 +62,14 @@ function Options({ options, actual, isPriced }: { options: Option[]; actual: Pri
       // A bar is under no column header, so it says it is an estimate itself; nothing either way has no direction to word.
       text: diff.cost.point === 0 ? shortDifference(diff) : differenceAmount(diff),
       value: diff.cost.point,
-      full: fullDifference(diff),
+      // The table is headed "Saving", so a saving is a bare amount and only a costlier option words its direction.
+      full: diff.cost.point === 0 && !range ? shortDifference(diff) : differenceAmount(diff, true).replace(/ less$/, ''),
       tip: range ? `${range}.` : '',
     };
   });
   return (
     <>
-      {isPriced ? <PolicyBars title="Extra cost against what you did, by setting" bars={bars} /> : <p className="empty">No priced request in the history, so there is nothing to rank yet.</p>}
+      {isPriced ? <PolicyBars title="Saving against what you did, by setting" bars={bars} /> : <p className="empty">No priced request in the history, so there is nothing to rank yet.</p>}
       <div className="scroll">
         <table>
           <thead>
