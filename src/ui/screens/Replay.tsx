@@ -40,10 +40,10 @@ function Opening({ replay, winner }: { replay: ReplayResult; winner: Comparison[
 }
 
 /** A setting's cost against what was paid, the icon following the dollars. */
-function Delta({ row, actual }: { row: Priced; actual: Priced | undefined }) {
+function Delta({ row, actual, isPriced }: { row: Priced; actual: Priced | undefined; isPriced: boolean }) {
   const diff = difference(row, actual);
   const isExact = useDisplayMode() === 'accessible';
-  if (!priced(costTotal(row.total, row.inputs)).cost) return <span className="warn">no price</span>;
+  if (!isPriced || !priced(costTotal(row.total, row.inputs)).cost) return <span className="warn">no price</span>;
   return (
     <>
       {diff.cost.point !== 0 && <Cue kind={diff.cost.point < 0 ? 'less' : 'more'} />} {isExact ? fullDifference(diff) : shortDifference(diff)}
@@ -83,10 +83,10 @@ function Options({ options, actual, isPriced }: { options: Option[]; actual: Pri
               <tr key={option.id}>
                 <td data-label="Setting">{option.name}</td>
                 <td className="num" data-label="Cost">
-                  <CostCell tokens={tokenTotal(option.inputs.tokens)} cost={priced(costTotal(option.total, option.inputs)).cost} isAlone />
+                  <CostCell tokens={tokenTotal(option.inputs.tokens)} cost={isPriced ? priced(costTotal(option.total, option.inputs)).cost : null} isAlone />
                 </td>
                 <td className="num" data-label="vs you">
-                  <Delta row={option} actual={actual} />
+                  <Delta row={option} actual={actual} isPriced={isPriced} />
                 </td>
               </tr>
             ))}
