@@ -38,7 +38,7 @@ const COMPARE: Record<string, (a: number, b: number) => boolean> = {
 };
 
 /** Whether a media query holds on a screen this wide with a mouse and no motion or contrast preference. */
-function holdsAt(media: string | null, width: number): boolean {
+export function holdsAt(media: string | null, width: number): boolean {
   if (media === null) return true;
   return splitTop(media.replace(/^@media\s*/i, '').toLowerCase(), ',').some((query) => {
     if (/print|prefers-|forced-colors|hover\s*:\s*none|pointer\s*:\s*coarse/.test(query)) return false;
