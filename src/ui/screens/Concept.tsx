@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { BANNER, CONCEPT_TITLE, momentAt, sceneIndex, SCENES, stageAt, stepIndexAt, STILLS, TOTAL_MS, type SceneId } from '../../core/concept';
 import { Column } from '../components/Column';
 import { Icon, type IconName } from '../components/Icon';
@@ -27,6 +27,8 @@ export function Concept({ scene: named }: { scene?: SceneId }) {
 
   const { scene, elapsed } = momentAt(position);
   const stepNow = stepIndexAt(scene.id, elapsed);
+  const isLastStep = stillIndex(position) === STILLS.length - 1;
+  const player = useRef<HTMLElement>(null);
 
   // The address names another scene than it did: a link, Back or Forward. With stills only, the lines above undo the play.
   const [address, setAddress] = useState(named);
@@ -42,6 +44,10 @@ export function Concept({ scene: named }: { scene?: SceneId }) {
   }
 
   function step(by: number) {
+    // Past the last step there is nothing, and a press there must not wind a finished play back into it.
+    if (by > 0 && isLastStep) return;
+    // Next is disabled on the last step: the player takes the focus, so the keys keep working.
+    if (by > 0 && stillIndex(position) + by === STILLS.length - 1) player.current?.focus();
     playback.pause();
     setPosition(STILLS[Math.min(Math.max(stillIndex(position) + by, 0), STILLS.length - 1)] ?? 0);
   }
@@ -66,20 +72,24 @@ export function Concept({ scene: named }: { scene?: SceneId }) {
       <p className="banner">
         <Icon name="info" /> {BANNER}
       </p>
-      <section className="panel player" aria-label="Scene player" tabIndex={0} onKeyDown={onKey}>
+      <section ref={player} className="panel player" aria-label="Scene player" tabIndex={0} onKeyDown={onKey}>
         <SceneStage stage={stageAt(scene.id, elapsed)} />
         <h2>{scene.title}</h2>
         <p className="caption" aria-live={playback.playing ? 'off' : 'polite'}>
           {scene.steps[stepNow]?.caption}
         </p>
         <div className="transport">
-          <button type="button" className="primary with-icon" disabled={isStills} onClick={playback.toggle}>
-            <Icon name={playback.playing ? 'pause' : 'play'} /> {playLabel}
-          </button>
+          {isStills ? (
+            <p>Motion is off: step with Back and Next.</p>
+          ) : (
+            <button type="button" className="primary with-icon" onClick={playback.toggle}>
+              <Icon name={playback.playing ? 'pause' : 'play'} /> {playLabel}
+            </button>
+          )}
           <button type="button" className="with-icon" onClick={() => step(-1)}>
             <Icon name="chevron-left" /> Back
           </button>
-          <button type="button" className="with-icon" onClick={() => step(1)}>
+          <button type="button" className="with-icon" disabled={isLastStep} onClick={() => step(1)}>
             <Icon name="chevron-right" /> Next
           </button>
           <div className="track">

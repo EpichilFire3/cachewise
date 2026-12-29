@@ -19,10 +19,7 @@ export interface LeftBehind {
   total: LeftBehindRow;
 }
 
-/**
- * An ended session with nothing cached still counts (a compacted part with nothing cached never gets here), but held
- * nothing: its window may only be the parser's fallback.
- */
+/** A cache whose last request cached nothing still counts, but held nothing: its window may only be the parser's fallback. */
 function rowOf(last: RequestView[]): LeftBehindRow {
   return {
     count: last.length,
@@ -43,7 +40,7 @@ export function leftBehindOf(sessions: SessionView[], now: number): LeftBehind {
     // request after it leaves the session's own last cache, counted once, under the ended sessions.
     for (const t of session.timelines.slice(0, -1)) {
       const last = lastLogged(t);
-      if (last && prefixOf(last.tokens) > 0) summaries.push(last);
+      if (last) summaries.push(last);
     }
     const final = session.timelines.at(-1);
     const latest = final && lastLogged(final);

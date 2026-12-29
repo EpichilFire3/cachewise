@@ -328,7 +328,7 @@ describe('the Why re-read cell', () => {
 
   // The second request of each session is its one re-read.
   const causes: { cause: RewriteCause; name: string; lines: string[] }[] = [
-    { cause: 'compaction', name: 'Conversation compacted', lines: [write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)] },
+    { cause: 'compaction', name: 'Conversation summarised', lines: [write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)] },
     { cause: 'expiry', name: 'Cache timed out', lines: [write('msg_1', T0), write('msg_2', T0 + 6 * MIN)] },
     { cause: 'model switch', name: 'Model changed', lines: [write('msg_1', T0), assistant({ id: 'msg_2', at: T0 + MIN, model: SWITCHED_MODEL, usage: { write5m: 40_000 } })] },
     { cause: 'early prefix change', name: 'Start of the prompt changed', lines: toolsChanged() },

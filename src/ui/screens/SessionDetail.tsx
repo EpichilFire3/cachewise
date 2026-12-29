@@ -115,13 +115,13 @@ function Overview({ session, marks }: { session: SessionView; marks: StripMark[]
   const models = [...new Set(marks.map((m) => m.request.model))];
   return (
     <section className="panel">
-      {models.length > 0 && <p>{models.join(', ')}</p>}
       <Values
         values={[
           ['Project', session.project],
           ['Requests', session.requestCount],
           ['Tokens', <CountCell n={total.tokens} />],
           ['Cost', cost ? <Dollars cost={cost} /> : <span className="warn">no price</span>],
+          ['Model', models.join(', ') || '-'],
         ]}
       />
       {unpricedTokens(total, isExact) && <p>{(isExact ? exactTokens : formatTokens)(total.tokens - total.pricedTokens)} have no price and are not in the cost.</p>}
@@ -225,7 +225,7 @@ export function SessionDetail({ id }: { id: string }) {
       )}
       {data.subagents.length > 0 && (
         <section className="panel">
-          <h2>Subagent runs</h2>
+          <h2>Helper runs</h2>
           <Capped items={byCost} cap={RUN_LIMIT}>
             {(shown) => shown.map((run) => <Run key={run.id} run={run} />)}
           </Capped>

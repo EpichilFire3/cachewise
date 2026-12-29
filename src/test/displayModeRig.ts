@@ -2,7 +2,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { vi } from 'vitest';
 import { closeTree, elOf, norm, pressSaying, settle } from './detailsRig';
-import { elementsIn, FakeElement, type FakeNode, openPage } from './fakePage';
+import { elementsIn, FakeElement, type FakeNode, openPage, stubMatchMedia } from './fakePage';
 import { hides } from './theme';
 
 // The display mode on the fake page of fakePage.ts (Behaviour 15, Failure 29). Browser storage is faked
@@ -119,16 +119,7 @@ function stubWindow(): void {
   vi.stubGlobal('addEventListener', events.addEventListener.bind(events));
   vi.stubGlobal('removeEventListener', events.removeEventListener.bind(events));
   vi.stubGlobal('dispatchEvent', events.dispatchEvent.bind(events));
-  vi.stubGlobal('matchMedia', (media: string) => ({
-    media,
-    matches: /prefers-reduced-motion\s*:\s*no-preference|hover\s*:\s*hover|pointer\s*:\s*fine/.test(media),
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => true,
-  }));
+  stubMatchMedia();
   vi.stubGlobal('scrollTo', () => undefined);
   vi.stubGlobal('EventSource', NoStream);
 }

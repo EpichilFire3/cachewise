@@ -216,7 +216,7 @@ export const WINDOW_NAMES: Record<Window, string> = { '5m': `${WINDOW_LENGTHS['5
 
 /** What each rewrite cause is called wherever a person reads it; the glossary's term stays in stored and copied data (Behaviour 32, 33). */
 const CAUSE_NAMES: Record<RewriteCause, string> = {
-  compaction: 'Conversation compacted',
+  compaction: 'Conversation summarised',
   expiry: 'Cache timed out',
   'model switch': 'Model changed',
   'early prefix change': 'Start of the prompt changed',

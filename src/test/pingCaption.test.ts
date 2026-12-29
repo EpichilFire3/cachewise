@@ -8,8 +8,8 @@ import { said, tableHeaded } from './statementText';
 import { withBreaks } from './timeAxisRig';
 import { costing, NAMES, responseOf, sectionUnder } from './verdictFixtures';
 
-// Spec Behaviour 56: the caption under the ranked bars is "Bars show extra cost against what you did. Shorter is
-// better.", and the bars and the table hold "the options the person can turn on today", which a ping policy is not.
+// Spec Behaviour 96: the caption under the ranked bars is "Bars show the saving against what you did. Longer saves
+// more." Behaviour 56: the bars and the table hold "the options the person can turn on today", which a ping policy is not.
 // Actual costs $100 in a costing() history. Text is lower case.
 
 afterEach(() => {
@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const BARS = 'which setting is cheapest?';
-const CAPTION = 'bars show extra cost against what you did. shorter is better.';
+const CAPTION = 'bars show the saving against what you did. longer saves more.';
 
 const sectionOf = (result: ReplayResult): string => sectionUnder(renderSeeded([[['replay'], responseOf(withBreaks(result))]], createElement(Replay), NOW), BARS);
 

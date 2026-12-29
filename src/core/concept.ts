@@ -49,6 +49,8 @@ interface Contents {
   caches: CacheBar[] | null;
   mode: string | null;
   rows: string[] | null;
+  /** The composer holds the mock "Keep warm" button. */
+  hasKeepWarmButton: boolean;
 }
 
 export interface Stage extends Omit<Contents, 'status'> {
@@ -63,6 +65,8 @@ interface ScriptStep {
   caption: string;
   shows: Contents;
   press?: Target;
+  /** A line that joins the transcript once the quota reads 100%. */
+  whenFull?: Line;
   /** The countdown and the quota run from the first figure to the second over the step. */
   countdown?: [from: number, to: number];
   quota?: [from: number, to: number];
@@ -75,7 +79,7 @@ interface ScriptScene {
   steps: ScriptStep[];
 }
 
-const BARE: Omit<Contents, 'session' | 'lines' | 'status'> = { draft: null, popup: null, slot: null, picker: null, quota: null, caches: null, mode: null, rows: null };
+const BARE: Omit<Contents, 'session' | 'lines' | 'status'> = { draft: null, popup: null, slot: null, picker: null, quota: null, caches: null, mode: null, rows: null, hasKeepWarmButton: false };
 
 const you = (text: string): Line => ({ who: 'you', text });
 const agent = (text: string): Line => ({ who: 'agent', text });
@@ -90,7 +94,7 @@ const save = { ...BARE, session: 'refactor-auth', lines: WORK };
 
 const ASKED = [you('Split the report job in two.'), agent('Done. Both halves run.')];
 const BACK = "I'll be back at 14:15";
-const keeping = { ...BARE, session: 'report-job', lines: ASKED };
+const keeping = { ...BARE, session: 'report-job', lines: ASKED, hasKeepWarmButton: true };
 const KEEPING_NOTE = 'Keeping warm until 14:15, 9 pings, ~$0.19';
 
 const CACHES = [
@@ -144,7 +148,7 @@ const SCRIPT: readonly ScriptScene[] = [
     title: 'Free your caches',
     today: { text: 'What-if shows the cache your finished sessions left behind.', link: 'replay', label: 'Cache left behind' },
     steps: [
-      { seconds: 4, caption: 'Your quota runs out in the middle of the afternoon.', quota: [80, 100], shows: { ...quotaStage, lines: [OUT_OF_QUOTA], status: status('waiting', '620K tokens', { left: 42 * MINUTE }) } },
+      { seconds: 4, caption: 'Your quota runs out in the middle of the afternoon.', quota: [80, 100], whenFull: OUT_OF_QUOTA, shows: { ...quotaStage, lines: [], status: status('waiting', '620K tokens', { left: 42 * MINUTE }) } },
       { seconds: 6, caption: 'Three chats still hold caches you cannot use.', press: 'flush', shows: { ...quotaStage, lines: [OUT_OF_QUOTA], quota: 100, caches: CACHES, popup: 'You cannot use these until then. Free them for others?', status: status('waiting', '620K tokens', { left: 41 * MINUTE }) } },
       { seconds: 4, caption: 'One press hands the memory back.', shows: { ...quotaStage, lines: [OUT_OF_QUOTA, note('Freed 1.1M tokens of provider memory.')], quota: 100, caches: EMPTIED, status: status('cold', '0 tokens') } },
     ],
@@ -246,12 +250,15 @@ export function stageAt(id: SceneId, elapsed: number): Stage {
   const share = Math.min(1, Math.max(0, (elapsed - step.start) / (step.end - step.start)));
   const runs = ([from, to]: [number, number]): number => Math.round(from + (to - from) * share);
   const left = script.countdown ? runs(script.countdown) : script.shows.status.left;
+  // The quota is full by three quarters of its step, so the full bar and its line are on screen before the step ends.
+  const quota = script.quota ? Math.min(script.quota[1], runs([script.quota[0], script.quota[0] + (script.quota[1] - script.quota[0]) / PRESS_AT])) : script.shows.quota;
   const pointer = script.press ? { target: script.press, reach: Math.min(1, share / REACH_BY), isPressed: share >= PRESS_AT } : null;
   return {
     ...script.shows,
+    lines: script.whenFull && quota === 100 ? [...script.shows.lines, script.whenFull] : script.shows.lines,
     // The mode selector answers the press itself; every other button's result is the next step.
     mode: pointer?.target === 'auto' && pointer.isPressed ? 'Auto' : script.shows.mode,
-    quota: script.quota ? runs(script.quota) : script.shows.quota,
+    quota,
     status: { ...script.shows.status, left, countdown: left === null ? null : formatCountdown(left) },
     pointer,
   };

@@ -39,11 +39,11 @@ export function TokenCell({ n, isTrigger = false }: { n: number; isTrigger?: boo
   );
 }
 
-/** A table's cost cell, the row's one trigger: its tooltip holds the row's exact token count and the cost's range. */
-export function CostCell({ tokens, cost }: { tokens: number; cost: Cost | null }) {
+/** A table's cost cell, the row's one trigger: its tooltip holds the row's exact token count and the cost's range. `isAlone`: no Tokens column stands beside it, so Accessible prints the count here. */
+export function CostCell({ tokens, cost, isAlone = false }: { tokens: number; cost: Cost | null; isAlone?: boolean }) {
   if (!cost) return <span className="warn">no price</span>;
   return (
-    <Tip tip={figureTip(tokens, cost, true)} full={fullDollars(cost)}>
+    <Tip tip={figureTip(tokens, cost, true)} full={isAlone ? `${exactTokens(tokens)}, ${fullDollars(cost)}` : fullDollars(cost)}>
       {estimate(cost.point)}
     </Tip>
   );

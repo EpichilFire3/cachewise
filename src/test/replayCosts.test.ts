@@ -16,7 +16,7 @@ import { said, tableHeaded, tips } from './statementText';
 import { withBreaks } from './timeAxisRig';
 import { costing, responseOf } from './verdictFixtures';
 
-// Spec Behaviour 56, the table "(Setting, Tokens, Cost, vs you)" of the options, with ticket #93 Behaviour 2, 3, 5, 6
+// Spec Behaviour 96, the table of the options with the columns "Setting, Cost and vs you", with ticket #93 Behaviour 2, 3, 5, 6
 // and 8 and spec e2-tokens-first Failure 26, on What-if and in the notify line. PRICE: $1 per million input, write 5m
 // x1.25, write 1h x2, read x0.1, so a token count over a million is its dollar figure. Text is lower case
 // (statementText.ts).
@@ -68,8 +68,8 @@ function everythingRow(markup: string): string {
 }
 
 describe('the table of options', () => {
-  it('has the columns Setting, Tokens, Cost and vs you', () => {
-    expect(tableHeaded(replayOf(twoWrites()), /^vs you$/).headings).toEqual(['setting', 'tokens', 'cost', 'vs you']);
+  it('has the columns Setting, Cost and vs you', () => {
+    expect(tableHeaded(replayOf(twoWrites()), /^vs you$/).headings).toEqual(['setting', 'cost', 'vs you']);
   });
 
   it('has a row for each option a person can turn on', () => {
@@ -78,21 +78,16 @@ describe('the table of options', () => {
     expect(Object.values(OPTION_NAMES).filter((name) => !rows.some((row) => (row[0] ?? '').startsWith(name)))).toEqual([]);
   });
 
-  const rows: { what: string; sessions: () => SessionView[]; tokens: RegExp; cost: RegExp }[] = [
-    { what: 'a history of priced requests', sessions: () => [twoWrites()], tokens: /(?<![\d.,])2\.4m\b/, cost: /~\$2\.52(?!\d)/ },
-    // The tokens column counts all tokens, the cost cell prices the priced ones: 0.2.
-    { what: 'a history with unpriced requests', sessions: () => [oneWrite(), unpriced()], tokens: /(?<![\d.,])200k\b/, cost: /~\$0\.20(?!\d)/ },
+  const rows: { what: string; sessions: () => SessionView[]; cost: RegExp }[] = [
+    { what: 'a history of priced requests', sessions: () => [twoWrites()], cost: /~\$2\.52(?!\d)/ },
+    // The cost cell prices the priced tokens: 0.2.
+    { what: 'a history with unpriced requests', sessions: () => [oneWrite(), unpriced()], cost: /~\$0\.20(?!\d)/ },
   ];
 
-  it.each(rows)('states the tokens and then an estimate with no token count for $what', ({ sessions, tokens, cost }) => {
-    const markup = replayOf(...sessions());
-    const costCell = everythingCell(markup, 'cost');
+  it.each(rows)('states an estimate with no token count for $what', ({ sessions, cost }) => {
+    const costCell = everythingCell(replayOf(...sessions()), 'cost');
 
-    expect({ tokens: everythingCell(markup, 'tokens'), cost: costCell, counted: /\d[\d.,]*[km]? tokens/.test(costCell) }).toEqual({
-      tokens: expect.stringMatching(tokens),
-      cost: expect.stringMatching(cost),
-      counted: false,
-    });
+    expect({ cost: costCell, counted: /\d[\d.,]*[km]? tokens/.test(costCell) }).toEqual({ cost: expect.stringMatching(cost), counted: false });
   });
 });
 

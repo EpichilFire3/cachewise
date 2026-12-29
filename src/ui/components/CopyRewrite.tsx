@@ -4,7 +4,7 @@ import type { RequestView } from '../../core/sessions';
 import { rewriteTable } from '../lib/rewriteTable';
 import { useCopy } from '../lib/useCopy';
 import { CopyByHand } from './CopyByHand';
-import { CopyLabel } from './CopyLabel';
+import { Icon } from './Icon';
 
 interface CopyRewriteProps {
   before: RequestView;
@@ -17,11 +17,12 @@ export function CopyRewrite({ before, request, rewrite }: CopyRewriteProps) {
   const [state, copy] = useCopy();
   const button = useRef<HTMLButtonElement>(null);
   const isCopied = state.kind === 'copied' && state.isFresh;
+  const label = 'Copy these requests as Markdown';
 
   return (
     <>
-      <button type="button" ref={button} className="with-icon" onClick={() => copy(rewriteTable(before, request, rewrite))}>
-        <CopyLabel idle="Copy these requests as Markdown" isCopied={isCopied} />
+      <button type="button" ref={button} className="icon-button" aria-label={label} title={label} onClick={() => copy(rewriteTable(before, request, rewrite))}>
+        <Icon name={isCopied ? 'check' : 'copy'} />
       </button>
       <span className="sr-only" role="status">
         {isCopied && 'Copied'}

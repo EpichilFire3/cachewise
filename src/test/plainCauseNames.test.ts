@@ -12,14 +12,15 @@ import { fakeNotification, textOf } from './liveFixtures';
 import { MIN, REPLAY_MODEL, req, session } from './replayFixtures';
 import { recordedLines } from './requestRecords';
 import { NO_REWRITES, SWITCHED_MODEL } from './rewriteTotalsFixtures';
-import { requestColumn, viewMarkup } from './sessionPageRig';
+import { COPY, requestColumn, viewMarkup } from './sessionPageRig';
 import { liveResponse } from './shellFixtures';
 import { said, tableHeaded } from './statementText';
 import { readRepoFile } from './theme';
 
 // Spec e4-replay-and-session-pages Behaviour 32 and 36 and spec ui-declutter-and-cache-actions Behaviour 50 and 52: each
 // re-read cause's plain name, the spec's own words, where it is printed, what to do about it, and the glossary's term
-// kept in the copied table. Alerts are proved by rewriteAlerts.test.ts and rewriteAlertLive.test.ts.
+// kept in the copied table. Ticket #104, Behaviour 93 names the re-read after a compaction "Conversation summarised", "and
+// its cell holds nothing else". Alerts are proved by rewriteAlerts.test.ts and rewriteAlertLive.test.ts.
 
 afterEach(() => {
   restoreStorage();
@@ -28,7 +29,7 @@ afterEach(() => {
 });
 
 const NAMES: { cause: RewriteCause; name: string }[] = [
-  { cause: 'compaction', name: 'Conversation compacted' },
+  { cause: 'compaction', name: 'Conversation summarised' },
   { cause: 'expiry', name: 'Cache timed out' },
   { cause: 'model switch', name: 'Model changed' },
   { cause: 'early prefix change', name: 'Start of the prompt changed' },
@@ -64,7 +65,7 @@ const whyCells = (lines: string[]): string[] => requestColumn(viewMarkup(session
 
 describe("the Why re-read column of a session's page", () => {
   const shown: { cause: RewriteCause; name: string; lines: string[] }[] = [
-    { cause: 'compaction', name: 'conversation compacted', lines: [write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)] },
+    { cause: 'compaction', name: 'conversation summarised', lines: [write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)] },
     { cause: 'expiry', name: 'cache timed out', lines: [write('msg_1', T0), write('msg_2', T0 + 6 * MIN)] },
     { cause: 'model switch', name: 'model changed', lines: [write('msg_1', T0), switched('msg_2', T0 + MIN)] },
     { cause: 'early prefix change', name: 'start of the prompt changed: tools', lines: toolsChanged() },
@@ -73,6 +74,14 @@ describe("the Why re-read column of a session's page", () => {
   // The session's first request is no re-read, so each table opens on one row.
   it.each(shown)('reads "$name" for $cause', ({ name, lines }) => {
     expect(whyCells(lines)).toEqual([expect.stringContaining(name)]);
+  });
+
+  // The re-read's copy button (Behaviour 53) may stand in any cell, so it is left out.
+  it('holds nothing but the name for a re-read that follows a compaction', () => {
+    const markup = viewMarkup(session([write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)]));
+    const withoutCopy = markup.replace(/<button\b[\s\S]*?<\/button>/g, (button) => (COPY.test(button.toLowerCase()) ? '' : button));
+
+    expect(requestColumn(withoutCopy, 'why re-read')).toEqual(['conversation summarised']);
   });
 
   // Round 3 item 2: one unknown rewrite keeps its own reason. With no request record the detail is missing; two
@@ -102,8 +111,8 @@ describe('the What to do column of the totals', () => {
     period: { from: T0, to: T0 + MIN },
   };
 
-  it.each(MODES)('says what to do about each cause in 1 to 8 words in $mode', async ({ mode }) => {
-    const markup = await inMode(
+  const totalsMarkup = (mode: Mode): Promise<string> =>
+    inMode(
       mode,
       async () => {
         const { RewriteTotalsTable } = await import('../ui/components/RewriteTotalsTable');
@@ -112,7 +121,14 @@ describe('the What to do column of the totals', () => {
       (page) => page.markup(),
     );
 
-    const table = tableHeaded(markup, /what to do/);
+  it.each(MODES)('stands in a row whose Cause cell holds nothing but the name for compaction in $mode', async ({ mode }) => {
+    const causes = tableHeaded(await totalsMarkup(mode), /what to do/).rows.map(([first = '']) => first);
+
+    expect(causes.filter((cell) => cell.startsWith('conversation'))).toEqual(['conversation summarised']);
+  });
+
+  it.each(MODES)('says what to do about each cause in 1 to 8 words in $mode', async ({ mode }) => {
+    const table = tableHeaded(await totalsMarkup(mode), /what to do/);
     const at = table.headings.findIndex((heading) => heading.includes('what to do'));
     const counts = NAMES.map(({ name }) => {
       const cell = table.rows.find((row) => (row[0] ?? '').startsWith(name.toLowerCase()))?.[at] ?? '';
@@ -155,7 +171,7 @@ describe('the rewrite alert lines', () => {
 
 describe('the copied table', () => {
   const copied: { term: string; name: string; lines: string[] }[] = [
-    { term: 'compaction', name: 'conversation compacted', lines: [write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)] },
+    { term: 'compaction', name: 'conversation summarised', lines: [write('msg_1', T0), compaction(T0 + 30 * SEC), write('msg_2', T0 + MIN, 30_000)] },
     { term: 'expiry', name: 'cache timed out', lines: [write('msg_1', T0), write('msg_2', T0 + 6 * MIN)] },
     { term: 'model switch', name: 'model changed', lines: [write('msg_1', T0), switched('msg_2', T0 + MIN)] },
     { term: 'early prefix change', name: 'start of the prompt changed', lines: toolsChanged() },

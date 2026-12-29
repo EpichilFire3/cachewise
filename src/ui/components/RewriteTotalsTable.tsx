@@ -1,7 +1,6 @@
 import type { RewriteTotals } from '../../core/rewrites';
 import { causeAdvice, causeName, formatDayTime, priced, unpricedTokens, type CostTotal } from '../../core/wording';
 import { useDisplayMode } from '../lib/displayMode';
-import { COMPACTION_NOTE } from '../lib/format';
 import { routeFragment } from '../lib/route';
 import { CostCell, Count, Statement, TokenCell } from './Figure';
 
@@ -38,7 +37,6 @@ export function RewriteTotalsTable({ totals }: { totals: RewriteTotals }) {
                   <tr key={c.cause}>
                     <td data-label="Cause">
                       {causeName(c.cause)}
-                      {c.cause === 'compaction' && <small> - {COMPACTION_NOTE}</small>}
                       {c.cause === 'expiry' && (
                         <>
                           {' '}

@@ -64,11 +64,12 @@ describe('the re-reads in the Requests table', () => {
     expect(requestColumn(await pageOf(oneReRead), 'why re-read')).toEqual([expect.stringContaining(LACKS_DETAIL)]);
   });
 
-  // Tokens holds the request's 100,000: 21,000 read and 79,000 written.
+  // Ticket #104, Behaviour 94: under the chip "Re-reads" the figure columns are "Tokens re-read" and "Extra cost". Of the
+  // 100,000 cached the request read 21,000 and wrote the other 79,000 again.
   it('show their tokens and no price for a model with no price-file entry', async () => {
     const page = await pageOf(oneReRead);
 
-    expect({ tokens: requestColumn(page, 'tokens'), cost: requestColumn(page, 'cost') }).toEqual({ tokens: ['100k'], cost: [expect.stringMatching(/^no price/)] });
+    expect({ tokens: requestColumn(page, 'tokens re-read'), extra: requestColumn(page, 'extra cost') }).toEqual({ tokens: ['79k'], extra: [expect.stringMatching(/^no price/)] });
   });
 
   // 403 requests five seconds apart: a first write of 100,000, warm reads of the 100,000, and one re-read at position 201

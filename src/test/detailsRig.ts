@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { vi } from 'vitest';
-import { deliverNotices, elementsIn, FakeElement, type FakeNode, openPage } from './fakePage';
+import { deliverNotices, elementsIn, FakeElement, type FakeNode, openPage, stubMatchMedia } from './fakePage';
 import type { El } from './theme';
 
 // Mounts a tree on the fake page of fakePage.ts and presses its buttons as a person does. The page keeps
@@ -95,7 +95,7 @@ export async function pressSaying(root: FakeElement, phrase: string, nth = 0): P
 }
 
 /**
- * Mounts the tree on a fresh page, the clock pinned at `now`. With `data`, those queries are seeded
+ * Mounts the tree on a fresh page in a wide window, the clock pinned at `now`. With `data`, those queries are seeded
  * and kept fresh, so a screen draws them and asks the refused server for nothing.
  */
 export async function mount(tree: ReactElement, now: number, data?: [QueryKey, unknown][]): Promise<Page> {
@@ -103,6 +103,7 @@ export async function mount(tree: ReactElement, now: number, data?: [QueryKey, u
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(now);
   const { page, createRoot, flushSync, QueryClient, QueryClientProvider } = await openPage();
+  stubMatchMedia();
 
   const client = data === undefined ? new QueryClient() : new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   for (const [key, value] of data ?? []) client.setQueryData(key, value);

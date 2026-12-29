@@ -10,5 +10,5 @@ export const formatMinutes = (m: number): string => formatDuration(m * MINUTE);
 /** What the figure in Live's last panel qualifies itself with: a tools or plugin change only costs when it resets the cache. */
 export const EXPOSURE_NOTE = 'holds only if the change resets the cache; adding deferred MCP tools does not';
 
-/** What a compaction rewrite says wherever it is shown, alone or counted in a total (Behaviour 13). */
+/** What the technical columns say of a compaction's own call, which no log records (Behaviour 13). */
 export const COMPACTION_NOTE = "the compaction's own call is not in the log, so not in the cost; each re-read is the first request after a compaction";

@@ -13,7 +13,7 @@ import { renderSeeded, withoutPopovers } from './screens';
 import { NOW } from './shellFixtures';
 import { said, tableHeaded } from './statementText';
 import { bothSheets, declared, elementAt, elementOf, firstOpenTag, openAncestors, rulesCovering } from './theme';
-import { withBreaks } from './timeAxisRig';
+import { type Span, spansIn, withBreaks } from './timeAxisRig';
 import { costing, responseOf, sectionUnder } from './verdictFixtures';
 
 // Spec Behaviour 56: "Which setting is cheapest?" shows ranked bars and a table of the options the person can turn on
@@ -113,29 +113,6 @@ const bar = (name: string, value: number, more: Partial<RankedBar> = {}): Ranked
   ...more,
 });
 
-interface Span {
-  from: number;
-  to: number;
-}
-
-/** The value of the property in the tag, as an attribute or in its style, when it is a share of the width. */
-function share(tag: string, name: string): number | null {
-  const found = new RegExp(`(?:\\s${name}="|[";\\s]${name}:\\s*)(-?[\\d.]+)%`).exec(tag);
-  return found === null ? null : Number(found[1]);
-}
-
-/** The horizontal spans the markup draws, longest first; one as wide as the chart is a track or a hit area, not a mark. */
-function spansIn(markup: string): Span[] {
-  const tags = markup.match(/<[a-zA-Z][\w-]*\b[^>]*>/g) ?? [];
-  const spans = tags.flatMap((tag): Span[] => {
-    const [x1, x2] = [share(tag, 'x1'), share(tag, 'x2')];
-    if (x1 !== null && x2 !== null) return [{ from: Math.min(x1, x2), to: Math.max(x1, x2) }];
-    const [x, width] = [share(tag, 'x') ?? share(tag, 'left'), share(tag, 'width')];
-    return x === null || width === null ? [] : [{ from: x, to: x + width }];
-  });
-  return spans.filter((s) => s.to > s.from && s.to - s.from < 99).sort((a, b) => b.to - b.from - (a.to - a.from));
-}
-
 /** Each bar's part of the drawing: from its own name to the next bar's. */
 function partsOf(bars: RankedBar[]): string[] {
   const markup = withoutPopovers(renderToStaticMarkup(createElement(PolicyBars, { title: 'Bars qx', bars })));
@@ -153,10 +130,11 @@ function barSpan(part: string | undefined): Span {
 const lengthOf = (span: Span): number => span.to - span.from;
 
 describe('a bar', () => {
-  it('runs left of the centre line for less and right of it for more', () => {
+  // Behaviour 96: "a saving runs to the right", and an option that costs more runs to the left. The two meet at the centre line.
+  it('runs right of the centre line for less and left of it for more', () => {
     const [less, more] = partsOf([bar('alpha qx', -10), bar('beta qx', 10)]).map(barSpan);
 
-    expect(less?.to).toBeCloseTo(more?.from ?? Number.NaN, 1);
+    expect(less?.from).toBeCloseTo(more?.to ?? Number.NaN, 1);
   });
 
   it('is as long as its difference', () => {
