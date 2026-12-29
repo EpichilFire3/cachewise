@@ -477,9 +477,29 @@ export interface OpenPage {
   QueryClientProvider: typeof Provider;
 }
 
+/** What React Query has put off telling its readers, oldest first. */
+const notices = new Set<() => void>();
+
+/** React Query's own way of putting a notice off, a timeout of 0, with a list of those still waiting. */
+function putOff(notice: () => void): void {
+  notices.add(notice);
+  setTimeout(() => {
+    if (notices.delete(notice)) notice();
+  }, 0);
+}
+
+/** Delivers now every notice still waiting, so none reaches React once the page is gone; whether there was any. */
+export function deliverNotices(): boolean {
+  const waiting = [...notices];
+  notices.clear();
+  for (const notice of waiting) notice();
+  return waiting.length > 0;
+}
+
 /**
  * A fresh page, made the global window and document, with React and React Query loaded once it is in
- * place: React looks for a page once, when it loads. A rig fakes its clock and its server first.
+ * place: React looks for a page once, when it loads. A rig fakes its clock and its server first, and takes its
+ * tree off the page with detailsRig.ts's closeTree before the globals are unstubbed.
  */
 export async function openPage(): Promise<OpenPage> {
   const page = new FakeDocument();
@@ -489,6 +509,7 @@ export async function openPage(): Promise<OpenPage> {
   vi.stubGlobal('getSelection', () => ({ anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0 }));
   const { createRoot } = await import('react-dom/client');
   const { flushSync } = await import('react-dom');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { notifyManager, QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  notifyManager.setScheduler(putOff);
   return { page, createRoot, flushSync, QueryClient, QueryClientProvider };
 }

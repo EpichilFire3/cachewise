@@ -124,20 +124,15 @@ describe('Your last 7 days', () => {
     expect({ line: text.includes(ALL_IN_TIME), cost: text.includes('$'), sessions: sessionLinks(page) }).toEqual({ line: true, cost: false, sessions: [] });
   });
 
-  const without: { what: string; week: Partial<Week> }[] = [
-    { what: 'sessions and no return', week: {} },
-    { what: 'no session', week: { sessions: 0 } },
-  ];
-
-  it.each(without)('is one line given $what', async ({ week }) => {
-    const text = said((await home({ week: weekOfHome(week) })).markup());
+  it('is one line given no return', async () => {
+    const text = said((await home({ week: weekOfHome() })).markup());
 
     expect({ line: text.includes(NO_RETURNS), tiles: /\b\d+ of \d+\b/.test(text) }).toEqual({ line: true, tiles: false });
   });
 
   // Failure 1: "the last-7-days tiles are not drawn", and no "Your last 7 days".
   it('is not drawn given no logs', async () => {
-    const text = said((await home({ replay: noLogsReplay(), week: weekOfHome({ sessions: 0 }, false) })).markup());
+    const text = said((await home({ replay: noLogsReplay(), week: weekOfHome({}, false) })).markup());
 
     expect({ home: text.includes(HOME_TITLE), week: text.includes(LAST_WEEK) }).toEqual({ home: true, week: false });
   });

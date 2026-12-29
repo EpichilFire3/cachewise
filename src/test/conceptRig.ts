@@ -185,16 +185,6 @@ export async function pressKeyOn(target: FakeElement, key: string, range: boolea
   await settle();
 }
 
-/** A drag of the slider to `value`, as the input counts it. */
-export async function dragSliderTo(input: FakeElement, value: number): Promise<void> {
-  input.fire('pointerdown');
-  focusOnto(input);
-  input.edit(() => String(value));
-  input.fire('pointerup');
-  input.fire('change');
-  await settle();
-}
-
 /** Clicks the Play or Pause button. */
 export async function clickPlay(page: ModePage): Promise<void> {
   clickOn(playButtonIn(page));

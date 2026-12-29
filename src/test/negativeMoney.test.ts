@@ -1,14 +1,9 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Money } from '../core/pricing';
 import { formatRange, shortDifference, usd } from '../core/wording';
-import { LineChart } from '../ui/components/LineChart';
-import { textOf } from './liveFixtures';
 
 // Ticket #21: a negative amount of money is written with the minus sign before the currency sign wherever money
-// is formatted, and a line chart whose lowest value is negative labels that value on its axis minus first. The decimals are those of spec ui-declutter
-// Behaviour 3 (ticket #93): two under $10, and a table cell's difference reads "+$1.02" or "-$2.64".
+// is formatted. The decimals are those of spec ui-declutter Behaviour 3 (ticket #93): two under $10, and a table cell's difference reads "+$1.02" or "-$2.64".
 
 describe('usd', () => {
   const rows: { name: string; n: number; text: string }[] = [
@@ -39,31 +34,5 @@ describe('formatRange', () => {
     const text = formatRange({ point: -0.015, low: -0.02, high: -0.01 }) ?? '';
 
     expect({ low: text.includes('-$0.02'), high: text.includes('-$0.01'), misplaced: text.includes('$-') }).toEqual({ low: true, high: true, misplaced: false });
-  });
-});
-
-/** The text a reader sees on the drawing, its hover titles left out. */
-function drawnText(markup: string): string {
-  return textOf(markup.replace(/<title[^>]*>[\s\S]*?<\/title>/g, ''));
-}
-
-describe('charts', () => {
-  it('labels the lowest negative value of a line chart with the minus first', () => {
-    const series = [
-      {
-        id: 'value',
-        label: 'Value',
-        points: [
-          { x: 0, y: -0.0111, tip: 'POINT-A' },
-          { x: 10, y: 0.05, tip: 'POINT-B' },
-        ],
-      },
-    ];
-
-    const markup = renderToStaticMarkup(
-      createElement(LineChart, { title: 'Line', series, formatX: (x: number) => `${x} min`, formatY: (y: number) => usd(y) }),
-    );
-
-    expect(drawnText(markup)).toContain('-$0.01');
   });
 });

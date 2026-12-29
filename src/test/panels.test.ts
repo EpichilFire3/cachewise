@@ -6,7 +6,6 @@ import type { LengthBin } from '../core/breaks';
 import type { SessionsResponse } from '../server/app';
 import { useSession } from '../ui/api/history';
 import { BreakBars } from '../ui/components/BreakBars';
-import { LineChart } from '../ui/components/LineChart';
 import { Shell } from '../ui/Shell';
 import { assistant, getJson, humanPrompt, loadFixture, oneSession, removeTempDirs, SEC, T0 } from './jsonl';
 import { renderSeeded } from './screens';
@@ -15,7 +14,6 @@ import { SCREENS, shellScreen } from './shellScreens';
 import { axisStart } from './timeAxisRig';
 import {
   bothSheets,
-  chartElement,
   classesIn,
   compoundCovers,
   declared,
@@ -301,36 +299,13 @@ describe('wide tables', () => {
 });
 
 describe('charts', () => {
-  const series = [
-    {
-      id: 's1',
-      label: 'Series one',
-      points: [
-        { x: 0, y: 1, tip: 'POINT-A' },
-        { x: 10, y: 2, tip: 'POINT-B' },
-      ],
-    },
-  ];
   const bins: LengthBin[] = [{ fromMin: 5, toMin: 15, warm: 3, cold: 2 }];
 
-  /** The svg that holds the time axis (the rig's axisStart), its attribute values read. */
-  const drawingOf = (markup: string): El => elementWithValues(firstOpenTag(markup.slice(axisStart(markup))));
-
-  const charts: { name: string; el: () => El }[] = [
-    { name: 'break bars', el: () => drawingOf(renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins }))) },
-    {
-      name: 'line chart',
-      el: () =>
-        chartElement(
-          renderToStaticMarkup(createElement(LineChart, { title: 'Line', series, formatX: (x: number) => `${x} min`, formatY: (y: number) => `${y} usd` })),
-        ),
-    },
-  ];
-
   // Behaviour 8: "Charts span the content column." Spec e4 Behaviour 35: the new charts "fit their panel at any
-  // width", by a rule or by the drawing's own width.
-  it.each(charts)('spans the $name across the content column', ({ el }) => {
-    const chart = el();
+  // width", by a rule or by the drawing's own width. The drawing is the svg that holds the time axis (the rig's axisStart).
+  it('spans the break bars across the content column', () => {
+    const markup = renderToStaticMarkup(createElement(BreakBars, { title: 'Breaks', bins }));
+    const chart = elementWithValues(firstOpenTag(markup.slice(axisStart(markup))));
     const ruled = declared(rulesCovering(chart, undefined, unconditional, bothSheets), ['width', 'inline-size']).map((v) => resolve(v, vars).trim());
     const widths = [...ruled, ...(chart.values?.width === undefined ? [] : [chart.values.width])];
 

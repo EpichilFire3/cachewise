@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BreakBars } from '../ui/components/BreakBars';
-import { LineChart } from '../ui/components/LineChart';
 import { chainAt, elementsNamed, valueAt } from './controlRig';
 import { homeOver } from './homeMarkup';
 import { axisStart } from './timeAxisRig';
@@ -15,7 +14,6 @@ import { bothSheets, declared, type El, elementOf, firstOpenTag, openAncestors, 
 
 const SCROLL = elementOf('<div class="scroll">');
 const BADGE = elementOf('<span class="badge">');
-const CHART = elementOf('<svg class="chart">');
 
 afterEach(() => {
   vi.useRealTimers();
@@ -52,16 +50,6 @@ describe('layout on a narrow screen', () => {
     const chain = warmOrColdChain();
 
     expect({ wide: columnsAt(chain, 1440), above: columnsAt(chain, 641), at: columnsAt(chain, 640), phone: columnsAt(chain, 390) }).toEqual({ wide: 2, above: 2, at: 1, phone: 1 });
-  });
-
-  it('gives a chart a least width', () => {
-    expect(declared(ownRules(CHART, 'chart'), ['min-width'])).toEqual(['50rem']);
-  });
-
-  it('draws the line chart in the scrolling wrapper', () => {
-    const chart = createElement(LineChart, { title: 'Line', series: [{ id: 's', label: 'S', points: [{ x: 0, y: 1, tip: 'p' }] }], formatX: String, formatY: String });
-
-    expect(renderToStaticMarkup(chart)).toMatch(/<div class="scroll"><svg\b[^>]*class="chart"/);
   });
 
   // Spec Behaviour 59: the histogram stands "on the existing time axis".

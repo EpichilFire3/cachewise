@@ -1,12 +1,11 @@
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveCards, type Gate, type LiveCard as Card } from '../core/live';
+import { buildLiveCards, type LiveCard as Card } from '../core/live';
 import type { SessionView } from '../core/sessions';
 import { LiveCard } from '../ui/components/LiveCard';
 import { Live } from '../ui/screens/Live';
-import { HOUR, humanPrompt, removeTempDirs, SEC, T0 } from './jsonl';
-import { ctxAt, liveReq, liveSession, NO_ADVICE, WAKE_1H } from './liveFixtures';
-import { MIN, times } from './replayFixtures';
+import { humanPrompt, removeTempDirs, SEC, T0 } from './jsonl';
+import { ctxAt, liveReq, liveSession, WAKE_1H } from './liveFixtures';
 import { renderSeeded } from './screens';
 import { liveResponse, NOW } from './shellFixtures';
 import { said, tableHeaded } from './statementText';
@@ -35,12 +34,8 @@ function sessionOf(stop: string, model?: string): SessionView {
   return liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, stop, model)]);
 }
 
-/** 40 counted breaks, 3 of them of 10 minutes: past the 30 a history sentence needs. */
-const HISTORY = [...times(3, 10 * MIN), ...times(37, 10 * HOUR)];
-const COUNTED: Gate = { history: HISTORY, closed: HISTORY.length };
-
-function cardOf(view: SessionView, gate: Gate = NO_ADVICE): Card {
-  const [card] = buildLiveCards([view], { [view.id]: NOW }, ctxAt(NOW, gate));
+function cardOf(view: SessionView): Card {
+  const [card] = buildLiveCards([view], { [view.id]: NOW }, ctxAt(NOW));
   if (card === undefined) throw new Error('the fixture session is not live');
   return card;
 }
@@ -62,23 +57,15 @@ describe('LiveCard costs', () => {
   });
 
   // Spec ui-declutter Behaviour 3: two decimals under $10, the point of the cost and no range.
-  const twoDecimals: { what: string; gate: Gate; text: RegExp }[] = [
-    {
-      what: 'the reply rows',
-      gate: NO_ADVICE,
-      text: /reply now 100k(?: tokens)? ~\$0\.04(?!\d).*reply after 11:00 100k(?: tokens)? ~\$0\.80(?!\d)/,
-    },
-    { what: 'the model switch row', gate: NO_ADVICE, text: /switch model now 100k(?: tokens)? ~\$\d+\.\d{2}(?!\d)/ },
+  const twoDecimals: { what: string; text: RegExp }[] = [
+    { what: 'the reply rows', text: /reply now 100k(?: tokens)? ~\$0\.04(?!\d).*reply after 11:00 100k(?: tokens)? ~\$0\.80(?!\d)/ },
+    { what: 'the model switch row', text: /switch model now 100k(?: tokens)? ~\$\d+\.\d{2}(?!\d)/ },
     // Behaviour 36: the cost inside the sentence is the last request's tokens at the write price.
-    {
-      what: 'the cost inside the sentence',
-      gate: COUNTED,
-      text: /warm until 11:00\. a late reply re-reads 100k tokens \(~\$0\.80\)\./,
-    },
+    { what: 'the cost inside the sentence', text: /warm until 11:00\. a late reply re-reads 100k tokens \(~\$0\.80\)\./ },
   ];
 
-  it.each(twoDecimals)('writes $what to two decimals', ({ gate, text }) => {
-    expect(said(cardMarkup(cardOf(wideSession('end_turn'), gate)))).toMatch(text);
+  it.each(twoDecimals)('writes $what to two decimals', ({ text }) => {
+    expect(said(cardMarkup(cardOf(wideSession('end_turn'))))).toMatch(text);
   });
 
   // Behaviour 39's Tokens column stays, and spec ui-declutter Failure 4 quotes "no price".
@@ -94,7 +81,7 @@ describe('LiveCard costs', () => {
 
   // Behaviour 36: the estimate is the sentence's one figure, 100,000 tokens written for 1 hour.
   it('puts one dollar figure in the sentence, the cost of re-reading', () => {
-    const text = said(cardMarkup(cardOf(sessionOf('end_turn'), COUNTED)));
+    const text = said(cardMarkup(cardOf(sessionOf('end_turn'))));
 
     const cost = /a late reply re-reads (.+?\))/.exec(text)?.[1] ?? '';
 
@@ -103,7 +90,7 @@ describe('LiveCard costs', () => {
 
   // Spec ui-declutter Behaviour 8 (ticket #93): Live says it once, in its own line, and nowhere else.
   it('says at API prices nowhere on a card and once on Live', () => {
-    const card = cardOf(sessionOf('end_turn'), COUNTED);
+    const card = cardOf(sessionOf('end_turn'));
     const mentions = (text: string): number => text.split('at api prices').length - 1;
     const screen = liveText([card, { ...card, sessionId: 'sess-2' }]);
 

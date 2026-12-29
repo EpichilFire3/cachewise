@@ -13,8 +13,9 @@ async function mount(...options: Parameters<typeof mountMinutesField>): Promise<
   return field;
 }
 
-afterEach(() => {
-  mounted.splice(0).forEach((field) => field.unmount());
+afterEach(async () => {
+  for (const field of mounted.splice(0)) await field.unmount();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 

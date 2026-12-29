@@ -6,7 +6,7 @@ import { formatDayTime } from '../core/wording';
 import { LiveCard } from '../ui/components/LiveCard';
 import { showNotice } from '../ui/lib/notify';
 import { humanPrompt, SEC, T0 } from './jsonl';
-import { fakeNotification, liveReq, liveSession, NO_ADVICE, WAKE_1H, WAKE_5M } from './liveFixtures';
+import { ctxAt, fakeNotification, liveReq, liveSession, WAKE_1H, WAKE_5M } from './liveFixtures';
 import { MIN } from './replayFixtures';
 import { renderSeeded } from './screens';
 import { said, tableHeaded } from './statementText';
@@ -42,7 +42,7 @@ describe('formatDayTime', () => {
 const COLD_SINCE_DATED = /cold since 5 dec \d{2}:\d{2}(?!:?\d)/;
 
 function cardOf(view: SessionView, now: number): Card {
-  const [card] = buildLiveCards([view], { 'sess-1': now - MIN }, { now, gate: () => NO_ADVICE, notifyDue: {} });
+  const [card] = buildLiveCards([view], { 'sess-1': now - MIN }, ctxAt(now));
   if (card === undefined) throw new Error('the fixture session is not live');
   return card;
 }

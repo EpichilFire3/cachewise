@@ -1,7 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createElement, type ReactElement } from 'react';
 import { vi } from 'vitest';
-import { elOf, norm, pressSaying, settle } from './detailsRig';
+import { closeTree, elOf, norm, pressSaying, settle } from './detailsRig';
 import { elementsIn, FakeElement, type FakeNode, openPage } from './fakePage';
 import { hides } from './theme';
 
@@ -234,7 +234,7 @@ export interface ModePage {
   press: () => Promise<void>;
   /** Clicks the `nth` button (0 first) whose text holds the phrase, as detailsRig's Page.press does, and lets React draw. */
   pressSaying: (phrase: string, nth?: number) => Promise<void>;
-  /** Unmounts the tree and lets React's queued work drain while the page is still in place. */
+  /** Unmounts the tree and lets the queued work of React and React Query drain while the page is still in place. */
   unmount: () => Promise<void>;
 }
 
@@ -281,10 +281,6 @@ export async function openMode(storage: StorageSetup, build: () => Promise<React
       await settle();
     },
     pressSaying: (phrase, nth = 0) => pressSaying(container, phrase, nth),
-    unmount: async () => {
-      flushSync(() => root.unmount());
-      client.clear();
-      await settle();
-    },
+    unmount: () => closeTree(() => flushSync(() => root.unmount()), client),
   };
 }

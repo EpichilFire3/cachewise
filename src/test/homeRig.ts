@@ -77,12 +77,12 @@ export function replayOf(usage: Usage = { write5m: PREFIX }, prices: PriceFile =
 /** GET /api/replay over an empty log folder, so the example numbers show: $0.05 read, $1.00 written, 1 hour. */
 export const noLogsReplay = (): ReplayResponse => ({ logDir: LOG_DIR, found: false, replay: served(replayHistory([], {})) });
 
-/** GET /api/week: two sessions and no return, with the fields given. */
+/** GET /api/week: no return, with the fields given. */
 export function weekOfHome(week: Partial<Week> = {}, found = true): WeekResponse {
   return {
     logDir: LOG_DIR,
     found,
-    week: { from: NOW - 604_800_000, to: NOW, sessions: 2, returns: 0, cold: 0, tokens: 0, pricedTokens: 0, extra: { point: 0, low: 0, high: 0 }, unpriced: 0, costliest: null, ...week },
+    week: { from: NOW - 604_800_000, to: NOW, returns: 0, cold: 0, tokens: 0, pricedTokens: 0, extra: { point: 0, low: 0, high: 0 }, unpriced: 0, costliest: null, ...week },
   };
 }
 

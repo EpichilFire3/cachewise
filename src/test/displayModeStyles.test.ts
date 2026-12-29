@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { off } from './motionRig';
 import { bothSheets, compoundCovers, type El, elementOf, lastCompound, resolve, rootVars, type Rule, splitTop } from './theme';
 
-// Spec Behaviour 17: "Actions may appear on hover of their row or card; on a device with no hover they are
-// shown all the time." Behaviour 18: in Accessible "an action that Regular reveals on hover is always shown;
+// Spec Behaviour 18: in Accessible "an action that Regular reveals on hover is always shown;
 // ... every click target is at least 44px by 44px; animation and transitions are off whatever the operating
 // system asks." Read from the theme's and the shell's stylesheets (theme.ts). Accessible rules are those
 // whose selector carries [data-mode="accessible"], the attribute the bundle names on the element with class
@@ -13,11 +12,6 @@ const ACCESSIBLE = /\[\s*data-mode\s*=\s*["']?accessible["']?\s*\]/;
 const REGULAR_ONLY = /\[\s*data-mode\s*=\s*["']?regular["']?\s*\]|:not\(\s*\[\s*data-mode\s*=\s*["']?accessible["']?\s*\]\s*\)/;
 const STATES = /:(?:hover|focus-within|focus-visible|focus)(?![\w-])/g;
 const STATE = /:(?:hover|focus-within|focus-visible|focus)(?![\w-])/;
-const HOVER_ONLY_MEDIA = /\(\s*(?:any-)?hover\s*:\s*hover\s*\)/;
-const NO_HOVER_MEDIA = /\(\s*(?:any-)?hover\s*:\s*none\s*\)/;
-
-/** The hover-revealed actions of a row or card: the elements carrying the `reveal` class. */
-const ACTION = /\.reveal(?![\w-])/;
 
 const vars = rootVars(() => true);
 
@@ -95,21 +89,8 @@ function shownBy(target: string, selector: (s: string) => boolean, media: (m: st
   return bothSheets.some((rule) => media(rule.media) && showsIt(rule.decls) && rule.selectors.some((s) => selector(s) && !STATE.test(s) && bare(s) === target));
 }
 
-describe('actions revealed on hover', () => {
-  it('shows them all the time on a device with no hover', () => {
-    // Behaviour 17 covers actions only: the `.reveal` rules. An illustration caption (.early-played) that hover or
-    // focus shows is not an action, so it is not counted here.
-    const actions = revealedOnHover.filter((target) => ACTION.test(target));
-    const hiddenWithoutHover = actions.filter(
-      (target) =>
-        hidingRules(target).some((rule) => rule.media === null || !HOVER_ONLY_MEDIA.test(rule.media)) &&
-        !shownBy(target, () => true, (media) => media !== null && NO_HOVER_MEDIA.test(media)),
-    );
-
-    expect({ actionsFound: actions.length > 0, hiddenWithoutHover }).toEqual({ actionsFound: true, hiddenWithoutHover: [] });
-  });
-
-  it('always shows them in Accessible', () => {
+describe('what a hover reveals', () => {
+  it('is always shown in Accessible', () => {
     const hiddenInAccessible = revealedOnHover.filter(
       (target) =>
         hidingRules(target).some((rule) => !rule.selectors.every((s) => REGULAR_ONLY.test(s))) &&

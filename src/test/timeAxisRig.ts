@@ -18,13 +18,6 @@ export const withBreaks = (result: ReplayResult): ReplayResult => ({ ...result, 
 
 const OPEN_TAG = /<[a-zA-Z][\w-]*\b[^>]*>/g;
 
-/** Where the outermost drawing that holds a mark starts: the legend's own shapes hold none. */
-export function drawingStart(markup: string): number {
-  const at = [...markup.matchAll(/<svg\b/g)].map((m) => m.index ?? 0).find((start) => elementAt(markup, start).includes('data-tip='));
-  if (at === undefined) throw new Error('no drawing holds a mark');
-  return at;
-}
-
 /** Where the outermost drawing that holds the time axis starts, known by the label of the axis's first slot. */
 export function axisStart(markup: string): number {
   const at = [...markup.matchAll(/<svg\b/g)].map((m) => m.index ?? 0).find((start) => elementAt(markup, start).includes(UNDER_LABEL));

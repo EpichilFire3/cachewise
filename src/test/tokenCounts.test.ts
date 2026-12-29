@@ -10,7 +10,7 @@ import { LiveCard } from '../ui/components/LiveCard';
 import { formatTokens } from '../ui/lib/format';
 import { Replay } from '../ui/screens/Replay';
 import { assistant, HOUR, humanPrompt, jsonl, loadFixture, onlyId, removeTempDirs, SEC, T0, type Usage } from './jsonl';
-import { ctxAt, liveReq, liveSession, NO_ADVICE, textOf, WAKE_1H } from './liveFixtures';
+import { ctxAt, liveReq, liveSession, textOf, WAKE_1H } from './liveFixtures';
 import { MIN, policy, PREFIX, PRICES, req, session } from './replayFixtures';
 import { detailMarkup, popovers, renderSeeded, sessionsMarkup } from './screens';
 import { tableHeaded } from './statementText';
@@ -166,7 +166,7 @@ const WORKING_NOW = T0 + 2 * MIN;
 
 function waitingCard(): Card {
   const view = liveSession([humanPrompt(T0 - SEC), liveReq('msg_1', T0, WAKE_1H, 'end_turn')]);
-  const [card] = buildLiveCards([view], { 'sess-1': WORKING_NOW - MIN }, ctxAt(WORKING_NOW, NO_ADVICE));
+  const [card] = buildLiveCards([view], { 'sess-1': WORKING_NOW - MIN }, ctxAt(WORKING_NOW));
   if (card === undefined) throw new Error('the fixture session is not live');
   return card;
 }

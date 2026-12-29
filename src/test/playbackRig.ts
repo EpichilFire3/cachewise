@@ -70,8 +70,7 @@ export interface Rig {
   unmount: () => void;
 }
 
-/** Without a `shape`, the hook's own default: the Guide's time away. */
-export function mountPlayback({ start, max, reduced = false, shape }: { start: number; max: number; reduced?: boolean; shape?: PlaybackShape }): Rig {
+export function mountPlayback({ start, max, reduced = false, shape }: { start: number; max: number; reduced?: boolean; shape: PlaybackShape }): Rig {
   const root = createRoot(fakeBrowser(reduced));
   const seen: { value: number; playback: ReturnType<typeof usePlayback> }[] = [];
   function Probe(): null {
