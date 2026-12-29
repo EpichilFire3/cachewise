@@ -31,8 +31,15 @@ function siblingsOf(element: FakeElement): FakeElement[] {
   return (element.parentNode?.childNodes ?? []).filter((node): node is FakeElement => node instanceof FakeElement);
 }
 
+/** What :empty asks: no element and no text inside; a comment or a text of no length does not count, white space does. */
+const isEmpty = (element: FakeElement): boolean => element.childNodes.every((node) => !(node instanceof FakeElement) && node.textContent === '');
+
+// compoundCovers passes over :empty but honours attributes, inside :is, :where and :not as well, so covers() puts :empty to
+// it as this attribute, which only an empty element is read with.
+const EMPTY = 'rig-empty';
+
 function readElement(element: FakeElement): El {
-  const values = Object.fromEntries([...element.attributes].map(([name, value]) => [name, String(value)]));
+  const values = Object.fromEntries([...element.attributes, ...(isEmpty(element) ? [[EMPTY, ''] as const] : [])].map(([name, value]) => [name, String(value)]));
   return { tag: element.nodeName.toLowerCase(), classes: (values['class'] ?? '').split(/\s+/).filter((c) => c !== ''), attrs: Object.keys(values), values };
 }
 
@@ -54,7 +61,7 @@ function standsAt(compound: string, element: FakeElement): boolean {
 function covers(compound: string, element: FakeElement): boolean {
   if (STATE.test(compound.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, ''))) return false;
   if (compound.includes(':root') && element.nodeName !== 'HTML') return false;
-  return standsAt(compound, element) && compoundCovers(compound, readElement(element));
+  return standsAt(compound, element) && compoundCovers(compound.replace(/:empty(?![\w-])/g, `[${EMPTY}]`), readElement(element));
 }
 
 interface Part {

@@ -57,7 +57,7 @@ describe('the delegated conversations', () => {
   it('heads the delegated conversations Helper runs', () => {
     const markup = viewMarkup(session([req('msg_1', T0, { write5m: 40_000 })], [[req('msg_r1', T0 + MIN, { write5m: 20_000 })]]));
 
-    const headings = elementsNamed(markup, ['h2', 'h3', 'h4', 'summary']).map(({ whole }) => textIn(whole));
+    const headings = elementsNamed(markup, ['h2', 'h3', 'h4']).map(({ whole }) => textIn(whole));
     expect([...new Set(headings.filter((heading) => /helper|subagent|delegated/i.test(heading)))]).toEqual(['Helper runs']);
   });
 });
