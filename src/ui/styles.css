@@ -260,6 +260,10 @@ small.hold { display: grid; }
 .mock-caches .mock-bar { grid-column: 1 / -1; }
 .mock-bar { block-size: var(--space-2); border-radius: var(--radius); background: linear-gradient(var(--accent), var(--accent)) left / calc(var(--fill, 0) * 100%) 100% no-repeat var(--head); }
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.transport > p { margin: 0; }
+@media (min-width: 60rem) {
+  .window { box-sizing: border-box; inline-size: 100%; max-inline-size: 45rem; justify-self: center; }
+}
 .track { display: flex; flex: 1 1 16rem; gap: var(--space-1); }
 .track .segment { flex: 1; min-inline-size: 0; padding: 0; border: 0; background: linear-gradient(var(--accent), var(--accent)) left center / calc(var(--fill, 0) * 100%) var(--space-2) no-repeat, linear-gradient(var(--line), var(--line)) center / 100% var(--space-2) no-repeat; }
 .track .segment:hover:where(:not(:disabled)), .track .segment:active:where(:not(:disabled)) { background: linear-gradient(var(--accent), var(--accent)) left center / calc(var(--fill, 0) * 100%) var(--space) no-repeat, linear-gradient(var(--muted), var(--muted)) center / 100% var(--space) no-repeat; }

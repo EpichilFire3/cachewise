@@ -23,7 +23,7 @@ function Mock({ pointer, target, isOn = false, children }: { pointer: Stage['poi
 
 /** The mock agent window at one moment: title bar, transcript and its panels, composer, status bar. */
 export function SceneStage({ stage }: { stage: Stage }) {
-  const { session, lines, draft, status, popup, slot, picker, quota, caches, mode, rows, pointer } = stage;
+  const { session, lines, draft, status, popup, slot, picker, quota, caches, mode, rows, keepWarm, pointer } = stage;
   return (
     <div className="window">
       <div className="window-title">
@@ -108,9 +108,11 @@ export function SceneStage({ stage }: { stage: Stage }) {
       </div>
       <div className="mock-composer">
         <span className={draft ? undefined : 'mock-hint'}>{draft ?? 'Message the agent'}</span>
-        <Mock pointer={pointer} target="keep-warm">
-          Keep warm
-        </Mock>
+        {keepWarm && (
+          <Mock pointer={pointer} target="keep-warm">
+            Keep warm
+          </Mock>
+        )}
       </div>
       <div className="window-status">
         <StateChip state={status.state} />
