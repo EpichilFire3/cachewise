@@ -13,6 +13,16 @@ cachewise is an independent project, not affiliated with or endorsed by Anthropi
 
 *The Live screen, on the demo data that ships with cachewise. The picture is from before each card led with a sentence.*
 
+```mermaid
+flowchart LR
+    you[You] --> code["Claude Code (on your computer)"]
+    code -- "warm: only what is new is read" --> model
+    code == "cold: the whole conversation is read again" ==> model
+    subgraph api["API boundary"]
+        model[Model] --- cache["Cache (5 minutes or 1 hour)"]
+    end
+```
+
 ## Why
 
 Claude Code keeps what it has already read in a prompt cache, so each new request only pays a small fraction of the normal input price for the conversation so far. The cache does not last. It expires 5 minutes or 1 hour after the last request that read or wrote it, and Claude Code picks the window for each request. Leave a session idle past that and the next prompt has to write the whole conversation into the cache again, at a price above the normal input price, and you wait while it does.
@@ -40,13 +50,13 @@ Then open <http://127.0.0.1:4178>. Demo mode serves a made-up sample, never read
 
 The interface has six screens, and opens on Home.
 
-- **Home**: what cachewise is, a time-away slider that shows what a break costs at any length, and what the returns of the last 7 days found: how many times you came back to a cold cache, how many tokens that read from scratch, and the costliest one. New here? "Connect Claude Code" (at `#/setup`) shows the status line and notification snippets, each with a Copy button and a chip that changes to Connected when its first report arrives; see [Paste the hook snippet](#paste-the-hook-snippet).
+- **Home**: what a cache is, with a drawing; what a late reply costs and what the cache has saved; the same conversation warm and cold side by side; and the last 7 days (late returns, tokens re-read, extra cost and the worst break). New here? "Connect Claude Code" (at `#/setup`) shows the status line and notification snippets, each with a Copy button and a chip that changes to Connected when its first report arrives; see [Paste the hook snippet](#paste-the-hook-snippet).
 - **Live** (the live view): one card for each session running now, with its project and state, and one sentence: nothing to do while Claude works, the clock time the cache is warm until, or the time it went cold, with what a late reply or the next message re-reads. A warm card adds a countdown and a meter. Warm and cold cards carry Reopen. A Cost breakdown fold holds a table of what replying now, replying late and switching model cost, and a table of the helper runs. A pending notification shows as a row reading "Warning at" and the time, with a thin fuse line burning down and a Cancel button. Cards with something to do come first. A session whose cache went cold stays on the screen for 30 minutes, under "Just went cold" (it survives a reload and a restart; the state fades once as it goes). With no live card the screen says "No live session" and links to Continue and Home. The last panel, Across your sessions, says what a tools or plugin change would re-read and holds Check plan usage, drawn as labelled bars.
 - **Continue**: two tabs, Pick up and All sessions. Pick up has one card for each past session that made a request of its own, with what it costs to re-read, how long ago you left it and one way to reopen it, shaped by where you use Claude: the `claude --resume` command for the terminal, a link for VS Code, or the session's name for the Claude app. cachewise never runs the command. The cards are filtered by the chips Warm, Cold, Idle (48 hours or more since the last request, and not pinned) and Archived. A card can be renamed, pinned or archived, and an archived one restored. The names, pins and archived marks are kept in the marks file in cachewise's home folder (`marks.json`), never in Claude Code's folder; in the demo they are kept in memory only.
 - **All sessions** (the history dashboard, the second tab of Continue): every past session with its state and cost, and for each one its re-reads, breaks and requests, 25 to a page. It shows the names you gave, and marks each archived session with Restore.
 - **Replay**: every session priced again under each keep-warm policy, against what you actually paid: a verdict sentence and ranked bars of each policy's difference, what to do for a gap of any length, how often your breaks outlasted the cache, and what the notify hook would have done.
 - **Settings**: notifications, the state of the two connections, prices, Accessible mode, and diagnostics (the home folder and the parse report).
-- **Guide**: how to read a Live card, a glossary, and a screen that shows what a cold cache does to the next message.
+- **Guide**: the three states, what you can do, the screens, a short glossary and, under Advanced, why the start of a conversation matters.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/replay-dark.png">
@@ -54,13 +64,6 @@ The interface has six screens, and opens on Home.
 </picture>
 
 *Replay, on demo data: the verdict and the policies ranked by how much cheaper or dearer each would have been than what you did. Below it, the zones of what to do for a gap of each length and a dot for every break.*
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cold-cache-dark.png">
-  <img src="docs/images/cold-cache-light.png" alt="The Guide's explainer on demo data: after 8 minutes away on a 5-minute window, the next message finds the cache cold and writes the prefix again.">
-</picture>
-
-*The Guide's explainer, on demo data: 8 minutes away on a 5-minute window, so the next message writes the prefix again.*
 
 The notify hook is the part that works while you are away. When a session's turn ends, a hook tells cachewise at once, and cachewise can send a notification a few minutes before that session's cache goes cold, with what waking it would cost. See [Paste the hook snippet](#paste-the-hook-snippet).
 

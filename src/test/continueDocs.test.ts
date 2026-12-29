@@ -11,7 +11,7 @@ import { NOW } from './shellFixtures';
 import { readRepoFile } from './theme';
 
 // Ticket #75, spec e5-continue-screen Behaviour 31, all but the marks file: the design document's Screens and Audit
-// exceptions tables, the README, the architecture document and the Guide name Continue and All sessions, and the
+// exceptions tables, the README and the architecture document name Continue and All sessions, the Guide names Continue, and the
 // glossary gains its six entries. The documents are the software under test, read as text; the markers are the
 // names the spec gives. conceptDocs.test.ts holds the README to its five screens.
 
@@ -103,8 +103,10 @@ describe('the Guide', () => {
     return textIn(renderSeeded([[['replay'], replay]], createElement(Guide, {}), NOW));
   }
 
-  it.each(SCREENS)('names $name', ({ marker }) => {
-    expect(guideText()).toMatch(marker);
+  // Spec ui-declutter-and-cache-actions Behaviour 69: "What you can do" has reopen "with a link to its screen", and
+  // "Screens" lists screens of the rail. All sessions is no rail item, so the Guide need not name it.
+  it('names Continue', () => {
+    expect(guideText()).toMatch(/\bContinue\b/);
   });
 });
 

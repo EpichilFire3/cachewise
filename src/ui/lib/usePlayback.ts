@@ -16,7 +16,7 @@ function stillStops(from: number, max: number): number[] {
 }
 
 /**
- * How long a play takes. Unpaced (the default, the Guide's time away) a play takes `length` from where it began. Paced, `length` is the time the
+ * How long a play takes. Unpaced (the default) a play takes `length` from where it began. Paced, `length` is the time the
  * whole range takes and a play runs at that pace from wherever the value stands.
  */
 export interface PlaybackShape {

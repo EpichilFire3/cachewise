@@ -7,28 +7,21 @@ import { NOW } from './shellFixtures';
 import { said } from './statementText';
 import { readRepoFile } from './theme';
 
-// Spec e3-landing-and-setup Behaviour 35 and 36, the setup parts: the Guide, the README and the documents point at
-// the setup steps, and the glossary defines Connected. The markers are the address, the section's name and the
-// term, so the wording around them is the writer's. The rest of both items is in homeDocs.test.ts.
+// Spec e3-landing-and-setup Behaviour 35 and 36, the setup parts: the README and the documents point at the setup
+// steps, and the glossary defines Connected. The markers are the address, the section's name and the term, so the
+// wording around them is the writer's. The rest of both items is in homeDocs.test.ts. The Guide holds no setup
+// instruction (spec ui-declutter-and-cache-actions Behaviour 70).
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The Guide's markup from the title of its hook section to the title of the glossary, the section after it. */
-function hookSection(): string {
-  const markup = renderSeeded([[['replay'], replayOf()]], createElement(Guide, {}), NOW);
-  const headings = [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({ at: m.index ?? 0, text: said(m[2] ?? '') }));
-  const from = headings.find((h) => h.text.includes('hooks and the status line'))?.at ?? markup.length;
-  const to = headings.find((h) => h.at > from && h.text.includes('glossary'))?.at ?? markup.length;
-  return markup.slice(from, to);
-}
-
 describe('the Guide', () => {
-  it.each([{ href: '#/setup' }, { href: '#/settings' }])('links the hook section to $href', ({ href }) => {
-    const hrefs = [...hookSection().matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map((m) => m[1]);
+  // Setup's own instructions are a code block to paste, into the settings file (setupSection.test.ts).
+  it('holds no code block and names no settings file', () => {
+    const markup = renderSeeded([[['replay'], replayOf()]], createElement(Guide, {}), NOW);
 
-    expect(hrefs).toContain(href);
+    expect({ drawn: said(markup).includes('glossary'), blocks: [...markup.matchAll(/<pre\b/g)].length, file: markup.includes('settings.json') }).toEqual({ drawn: true, blocks: 0, file: false });
   });
 });
 

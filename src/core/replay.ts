@@ -56,6 +56,8 @@ export interface ReplayResult {
   policies: PolicyResult[];
   /** The two settings, each priced on its own. */
   settings: SettingResult[];
+  /** What the priced requests of `actual` would have cost with no cache: every input token at the input price. */
+  uncached: Money;
   /** How many of the history's requests have a price and how many have none. */
   requests: Pick<CostInputs, 'priced' | 'unpriced'>;
   /** The request at the median prefix, whose cost of one return What-if prices; null: no priced request in the history. */
@@ -235,6 +237,9 @@ function howItWorksOf(median: MedianPrefix, request: RequestView, line: Line): H
 
 const sumCost = (charges: Charge[]): Money => charges.reduce((sum, c) => (c.cost ? addMoney(sum, c.cost) : sum), NO_MONEY);
 
+/** The share of the uncached cost the cache saved, in whole percent; null when what was paid is not below it. */
+export const savedPercent = (paid: Money, uncached: Money): number | null => (paid.point < uncached.point ? Math.round((1 - paid.point / uncached.point) * 100) : null);
+
 export function replayHistory(sessions: SessionView[], prices: PriceFile): ReplayResult {
   const lines = buildLines(sessions);
   const closed = closedAwayGaps(sessions);
@@ -267,6 +272,8 @@ export function replayHistory(sessions: SessionView[], prices: PriceFile): Repla
   return {
     settings,
     policies: (Object.entries(POLICY_LABELS) as [PolicyId, string][]).map(([id, label]) => ({ id, label, total: sumCost(bills[id]), pings: pings[id], inputs: costInputs(bills[id], prices) })),
+    // With no cache, all of what a request sent is plain input.
+    uncached: sumCost(requests.map((r) => charge(r.ts, r.model, { input: prefixOf(r.tokens), read: 0, write5m: 0, write1h: 0, writeUnsplit: 0, output: r.tokens.output }, r.window, prices))),
     requests: { priced: pricedRequests, unpriced },
     median,
     breaks,

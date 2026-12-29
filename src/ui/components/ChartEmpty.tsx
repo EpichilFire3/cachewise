@@ -4,7 +4,7 @@ import { routeFragment } from '../lib/route';
 export function ChartEmpty() {
   return (
     <p className="empty">
-      Nothing to draw yet. A chart fills in as Claude Code runs sessions on a model that has a price; the <a href={routeFragment({ name: 'guide', section: 'how' })}>Guide</a> explains what the charts show.
+      Nothing to draw yet. A chart fills in as Claude Code runs sessions on a model that has a price; the <a href={routeFragment({ name: 'guide' })}>Guide</a> explains the screens.
     </p>
   );
 }

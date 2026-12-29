@@ -1,24 +1,19 @@
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { replayHistory } from '../core/replay';
 import type { Rewrite, RewriteCause, RewriteTotals } from '../core/rewrites';
 import { causeLabel, causeName } from '../core/wording';
-import type { ReplayResponse } from '../server/app';
 import type { WindowsStatus } from '../server/windowsNotify';
 import { rewriteTable } from '../ui/lib/rewriteTable';
-import { Guide } from '../ui/screens/Guide';
 import { inMode, type Mode } from './chartTipsRig';
 import { COL, tableOf } from './copyRewriteFixtures';
 import { restoreStorage } from './displayModeRig';
 import { assistant, compaction, own, SEC, T0 } from './jsonl';
 import { fakeNotification, textOf } from './liveFixtures';
-import { MIN, PRICES, REPLAY_MODEL, req, session } from './replayFixtures';
+import { MIN, REPLAY_MODEL, req, session } from './replayFixtures';
 import { recordedLines } from './requestRecords';
 import { NO_REWRITES, SWITCHED_MODEL } from './rewriteTotalsFixtures';
-import { renderSeeded } from './screens';
-import { served } from './servedReplay';
 import { requestColumn, viewMarkup } from './sessionPageRig';
-import { liveResponse, NOW } from './shellFixtures';
+import { liveResponse } from './shellFixtures';
 import { said, tableHeaded } from './statementText';
 import { readRepoFile } from './theme';
 
@@ -41,13 +36,6 @@ const NAMES: { cause: RewriteCause; name: string }[] = [
 ];
 
 const MODES: { mode: Mode }[] = [{ mode: 'regular' }, { mode: 'accessible' }];
-
-/** The replay the Guide reads: one priced request that wrote 100,000 tokens for 1 hour. */
-const guideReplay = (): ReplayResponse => ({
-  logDir: '/logs/checked-here',
-  found: true,
-  replay: served(replayHistory([session([req('msg_1', T0, { write1h: 100_000 })])], PRICES)),
-});
 
 describe('the plain name of a cause', () => {
   it.each(NAMES)('is "$name" for $cause', ({ cause, name }) => {
@@ -134,18 +122,10 @@ describe('the What to do column of the totals', () => {
   });
 });
 
-// Round 3 item 4: what the Guide says of rewrite alerts names the three causes that send one (rewriteAlerts.test.ts)
-// by their plain names. Settings names no cause (spec ui-declutter-and-cache-actions Behaviour 65: the switch's one help
-// line is quoted whole). Text inside popovers is read too.
+// Settings names no cause (spec ui-declutter-and-cache-actions Behaviour 65: the switch's one help line is quoted
+// whole). Text inside popovers is read too. The Guide no longer speaks of rewrite alerts (Behaviour 69).
 describe('the rewrite alert lines', () => {
-  const ALERTING = ['model changed', 'start of the prompt changed', 'cause not found'];
   const OLD_TERMS = ['model switch', 'early prefix change', 'unknown cause'];
-  const PLAIN = { missing: [], old: [] };
-
-  const namesIn = (text: string): { missing: string[]; old: string[] } => ({
-    missing: ALERTING.filter((name) => !text.includes(name)),
-    old: OLD_TERMS.filter((term) => text.includes(term)),
-  });
 
   // The help line is read as printed, popovers left out: the count is rounded in Regular, with the exact count in
   // its tooltip, and printed exact in Accessible (spec ui-declutter-and-cache-actions, Data flow "A cost" step 4).
@@ -168,21 +148,8 @@ describe('the rewrite alert lines', () => {
       ],
     );
 
-    expect({ help: said(markup).includes(help), old: namesIn(textOf(markup)).old }).toEqual({ help: true, old: [] });
-  });
-
-  // The Guide keeps the terms elsewhere: beside the plain names in the glossary, and "model switch" in what it says
-  // of exposure. Only its paragraphs, list items and definitions that speak of an alert are read.
-  it.each(MODES)('name the causes by their plain names in the Guide in $mode', async ({ mode }) => {
-    const markup = await inMode(
-      mode,
-      async () => createElement((await import('../ui/screens/Guide')).Guide),
-      (page) => page.markup(),
-      [[['replay'], guideReplay()]],
-    );
-
-    const passages = [...markup.matchAll(/(?:<dt\b[^>]*>[\s\S]*?<\/dt>\s*)?<(p|li|dd)\b[^>]*>[\s\S]*?<\/\1>/g)].map((m) => textOf(m[0]));
-    expect(namesIn(passages.filter((text) => /\balerts?\b/.test(text)).join(' '))).toEqual(PLAIN);
+    const text = textOf(markup);
+    expect({ help: said(markup).includes(help), old: OLD_TERMS.filter((term) => text.includes(term)) }).toEqual({ help: true, old: [] });
   });
 });
 
@@ -213,32 +180,6 @@ const NEW_ENTRIES: { term: string; facts: RegExp[] }[] = [
   { term: 'Verdict', facts: [/\bsentence\b/, /\bquestion\b/, /\bhow (?:much|many)\b/, /\bhistory\b/] },
   { term: 'Tie', facts: [/\bcosts?\b/, /\b2\s?(?:%|percent)/, /\bactual(?:ly)?\b|\bwas paid\b/] },
 ];
-
-describe("the Guide's glossary", () => {
-  function glossaryText(): string {
-    const markup = renderSeeded([[['replay'], guideReplay()]], createElement(Guide, {}), NOW);
-    const headings = [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({ at: m.index ?? 0, text: textOf(m[2] ?? '') }));
-    const from = headings.find((h) => h.text.includes('glossary'))?.at;
-    if (from === undefined) throw new Error('the Guide has no Glossary heading');
-    return textOf(markup.slice(from, headings.find((h) => h.at > from && h.text.includes('how it works'))?.at ?? markup.length));
-  }
-
-  // Beside: no more than 25 characters between the two, in either order.
-  it.each(NAMES)('gives "$name" beside $cause', ({ cause, name }) => {
-    const plain = name.toLowerCase();
-
-    expect(glossaryText()).toMatch(new RegExp(`${plain}.{0,25}\\b${cause}\\b|\\b${cause}\\b.{0,25}${plain}`));
-  });
-
-  // Not "break-even", which is an entry of its own.
-  it.each(NEW_ENTRIES)('defines $term', ({ term, facts }) => {
-    const definitions = [...glossaryText().matchAll(new RegExp(`\\b${term.toLowerCase()}\\b(?!-)(?=(.{0,300}))`, 'g'))].map((m) => m[1] ?? '');
-
-    const missing = definitions.map((text) => facts.filter((fact) => !fact.test(text)));
-
-    expect(missing).toContainEqual([]);
-  });
-});
 
 describe('the glossary document', () => {
   // Behaviour 36 names the entry: break, an away gap that has ended. An entry is a line that opens with the term.

@@ -3,14 +3,10 @@ import { createElement, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LengthBin } from '../core/breaks';
 import type { TimelineRequest } from '../core/howItWorks';
-import type { Money } from '../core/pricing';
-import { replayHistory } from '../core/replay';
-import type { ReplayResponse } from '../server/app';
 import { around, countOf, inMode, tableText, unread, unshown, workingsIn } from './chartTipsRig';
 import { type ModePage, restoreStorage } from './displayModeRig';
 import { removeTempDirs, T0 } from './jsonl';
-import { MIN, PRICES, req, session } from './replayFixtures';
-import { served } from './servedReplay';
+import { MIN } from './replayFixtures';
 import { screenData } from './shellScreens';
 import { hides } from './theme';
 
@@ -91,15 +87,6 @@ async function breakBars(): Promise<ReactElement> {
   return createElement(BreakBars, { title: 'Breaks qx', bins: BINS });
 }
 
-const money = (n: number): Money => ({ point: n, low: n, high: n });
-/** The range of an unverified price: 0.8 to 1.25 of the point. */
-const ranged = (n: number): Money => ({ point: n, low: n * 0.8, high: n * 1.25 });
-
-async function costGraph(priced: (n: number) => Money = money): Promise<ReactElement> {
-  const { CostGraph } = await import('../ui/components/CostGraph');
-  return createElement(CostGraph, { windowMinutes: 60, read: priced(0.05), write: priced(1), tokens: 100_000, awayMinutes: 20 });
-}
-
 /** Requests on the 1-hour window, 30 minutes apart. */
 function timelineRequests(count: number): TimelineRequest[] {
   return Array.from({ length: count }, (_, k) => ({ ts: T0 + k * 30 * MIN, window: '1h' }));
@@ -107,7 +94,7 @@ function timelineRequests(count: number): TimelineRequest[] {
 
 async function timeline(count: number): Promise<ReactElement> {
   const { RequestTimeline } = await import('../ui/components/RequestTimeline');
-  return createElement(RequestTimeline, { requests: timelineRequests(count), awayMinutes: 10 });
+  return createElement(RequestTimeline, { requests: timelineRequests(count) });
 }
 
 /** In Regular: no SVG hover, whether any hover opened a tooltip, and how many opened an empty one. */
@@ -157,26 +144,12 @@ describe('break bars', () => {
   });
 });
 
-describe('cost graph', () => {
-  // Ticket #93 Behaviour 10: in full, exact tokens and the range when low and high differ. 0.04 to 0.0625, 0.80 to 1.25.
-  it('reads the range of the read and the write cost in a table', async () => {
-    expect(await accessibleTables(() => costGraph(ranged), ['100,000 tokens ($0.04 to $0.06)', '100,000 tokens ($0.80 to $1.25)'])).toEqual([]);
-  });
-
-  // Failure 4: one dollar figure at a confirmed price.
-  it('reads the read and the write cost in a table', async () => {
-    expect(await accessibleTables(() => costGraph(), ['100,000 tokens (~$0.05)', '100,000 tokens (~$1.00)'])).toEqual([]);
-  });
-});
-
 describe('every chart', () => {
   // Whether a hover opens a tooltip: "A tooltip exists only on a rounded figure" (ticket #93 Behaviour 6). A bar of
   // breaks shows an exact count, and a length or a single dollar estimate has none either.
   const charts: { name: string; chart: Build; opens: boolean }[] = [
     { name: 'line chart', chart: () => line(), opens: true },
     { name: 'break bars', chart: breakBars, opens: false },
-    { name: 'cost graph', chart: () => costGraph(), opens: false },
-    { name: 'request timeline of 1 request', chart: () => timeline(1), opens: false },
     { name: 'request timeline of 3 requests', chart: () => timeline(3), opens: false },
     { name: 'request timeline of 100 requests', chart: () => timeline(100), opens: false },
   ];
@@ -196,6 +169,24 @@ describe('every chart', () => {
       accessible: { hovers: [], tabled: true },
     });
   });
+
+  // RequestTimeline: "Requests in order on one cache timeline and the share of the window each gap used up." One
+  // request has no gap, so there is nothing to draw and ChartEmpty stands in the chart's place.
+  it('shows the empty state and no table of values for a request timeline of 1 request', async () => {
+    const blank = async (): Promise<ReactElement> => createElement((await import('../ui/components/ChartEmpty')).ChartEmpty);
+    const seen = async (mode: 'regular' | 'accessible'): Promise<unknown> => {
+      const emptyText = await inMode(mode, blank, (page) => page.root.textContent ?? '');
+      return inMode(mode, () => timeline(1), (page) => ({
+        empty: emptyText !== '' && (page.root.textContent ?? '').includes(emptyText),
+        tables: countOf(page.root, 'TABLE'),
+        hovers: svgHovers(page.markup()),
+      }));
+    };
+
+    const expected = { empty: true, tables: 0, hovers: [] };
+
+    expect({ regular: await seen('regular'), accessible: await seen('accessible') }).toEqual({ regular: expected, accessible: expected });
+  });
 });
 
 describe('on a screen', () => {
@@ -212,18 +203,6 @@ describe('on a screen', () => {
     const replayScreen = async (): Promise<ReactElement> => createElement((await import('../ui/screens/Replay')).Replay);
 
     expect(await both(replayScreen, data)).toEqual(EXPECTED);
-  });
-
-  it('gives the How it works screen no SVG hover and a table of values', async () => {
-    const response: ReplayResponse = {
-      logDir: '/logs/checked-here',
-      found: true,
-      replay: served(replayHistory([session([req('msg_1', T0, { write5m: 84_321 })])], PRICES)),
-    };
-    const data: [QueryKey, unknown][] = [[['replay'], response]];
-    const howItWorks = async (): Promise<ReactElement> => createElement((await import('../ui/screens/HowItWorks')).HowItWorks);
-
-    expect(await both(howItWorks, data)).toEqual(EXPECTED);
   });
 });
 
@@ -269,16 +248,5 @@ describe('no native hover', () => {
 
   it("keeps the marker's inputs out of an SVG hover and in the page's text", async () => {
     expect(await inRegular(() => line(), MARKER_TIP)).toEqual({ hovers: [], text: true });
-  });
-
-  // Ticket #93 Failure 4: "a dollar estimate shown alone has no tooltip"; Behaviour 6: with a range, the range and no more.
-  // The read price of `ranged`, 0.04 to 0.0625, is the one at 20 minutes away.
-  it("opens the cost graph's range and no token count, and nothing at a confirmed price", async () => {
-    const opened = async (page: ModePage): Promise<string[]> => (await workingsIn(page.root)).filter((working): working is string => working !== null);
-
-    const confirmed = await inMode('regular', () => costGraph(), opened);
-    const range = await inMode('regular', () => costGraph(ranged), opened);
-
-    expect({ confirmed, range: unshown(range, ['$0.04 to $0.06']), counted: range.filter((tip) => /token/i.test(tip)) }).toEqual({ confirmed: [], range: [], counted: [] });
   });
 });

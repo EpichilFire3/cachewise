@@ -8,8 +8,7 @@ import { renderSeeded, textIn } from './screens';
 import { NOW } from './shellFixtures';
 import { attrOf } from './theme';
 
-// Spec e7-concept-walkthrough Behaviour 1 (#/concept opens the screen, its title and the browser's title),
-// 4 (the Guide's sentence), ticket #94's Behaviour 21 and 24 (its place in the rail and its title) and Failure 28
+// Spec e7-concept-walkthrough Behaviour 1 (#/concept opens the screen, its title and the browser's title), ticket #94's Behaviour 21 and 24 (its place in the rail and its title) and Failure 28
 // (any other address is "No such page"). Ticket #102's Behaviour 73 (an address names a scene, else the first) and
 // Failure 13: "Every address of the former concept story lands on the save scene." The Shell renders from a route
 // value alone, so the screen is read as it first stands.
@@ -23,9 +22,6 @@ function shell(route: Route): string {
 }
 
 const at = (fragment: string): string => shell(parseRoute(fragment));
-
-/** Text with no space before a full stop, which textIn leaves where a link ends. */
-const tidy = (text: string): string => text.replace(/\s+\./g, '.');
 
 function heading(markup: string): string {
   return textIn(/<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(markup)?.[1] ?? '');
@@ -124,41 +120,14 @@ describe('the rail on the walkthrough', () => {
   });
 });
 
-describe('the Guide and the walkthrough', () => {
-  /** The markup from the title of Using cachewise to the next section's title. */
-  function usingSection(markup: string): string {
-    const headings = [...markup.matchAll(/<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => ({ at: m.index ?? 0, text: textIn(m[2] ?? '') }));
-    const from = headings.findIndex((h) => h.text.includes('Using cachewise'));
-    return from < 0 ? '' : markup.slice(headings[from]?.at, headings[from + 1]?.at);
-  }
-
-  it('ends Using cachewise with the sentence about where this is going', () => {
-    const text = tidy(textIn(usingSection(at('#/guide'))));
-
-    expect(text.slice(-'Where this is going: a simulation of saves for local models.'.length)).toBe('Where this is going: a simulation of saves for local models.');
-  });
-
-  it('links the words "a simulation of saves for local models" to #/concept', () => {
-    const found = [...usingSection(at('#/guide')).matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)]
-      .filter((m) => attrOf(m[0], 'href') === '#/concept')
-      .map((m) => textIn(m[1] ?? ''));
-
-    expect(found).toEqual(['a simulation of saves for local models']);
-  });
-
-  it('keeps seven jump links and no eighth', () => {
+describe('the Guide beside the walkthrough', () => {
+  // Spec ui-declutter-and-cache-actions Behaviour 69: "The Guide holds these sections, each listed in its contents",
+  // five of them, none of them the walkthrough's.
+  it('keeps five jump links and no sixth', () => {
     const sections = links(at('#/guide'))
       .map((tag) => attrOf(tag, 'href') ?? '')
       .filter((href) => href.startsWith('#/guide/'));
 
-    expect([...new Set(sections)].sort()).toEqual([
-      '#/guide/first-visit',
-      '#/guide/glossary',
-      '#/guide/hooks',
-      '#/guide/how',
-      '#/guide/live-card',
-      '#/guide/ranges',
-      '#/guide/using',
-    ]);
+    expect([...new Set(sections)].sort()).toEqual(['#/guide/actions', '#/guide/advanced', '#/guide/glossary', '#/guide/screens', '#/guide/states']);
   });
 });

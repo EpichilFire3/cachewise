@@ -7,11 +7,11 @@ interface EarlyChangeProps {
   changedAt: number;
 }
 
-/** The prefix with one early block changed. Hovering or focusing it plays the effect; the state is drawn by the stylesheet alone, so it needs no script and honours reduced motion there. */
+/** A conversation with one early block changed. Hovering or focusing it plays the effect; the state is drawn by the stylesheet alone, so it needs no script and honours reduced motion there. */
 export function EarlyChange({ tokens, changedAt }: EarlyChangeProps) {
   const kept = Math.round((tokens * (changedAt - 1)) / BLOCKS);
   return (
-    <figure className="early" tabIndex={0} aria-label="Why the start of the prefix matters: an illustration, shown on hover or focus">
+    <figure className="early" tabIndex={0} aria-label="Why the start of a conversation matters: an illustration, shown on hover or focus">
       <Blocks kinds={Array.from({ length: BLOCKS }, (_, i) => (i + 1 < changedAt ? 'kept' : i + 1 === changedAt ? 'changed' : 'after'))} />
       <figcaption>
         <span className="early-idle">
@@ -21,7 +21,7 @@ export function EarlyChange({ tokens, changedAt }: EarlyChangeProps) {
           Block {changedAt} changed. Blocks 1 to {changedAt - 1} are still read from cache (<Count n={kept} />). Block {changedAt} and every block after it are new writes (<Count n={tokens - kept} />).
         </span>
         <br />
-        <small>An illustration: the prefix is everything a request sends, the tools and system prompt first, then the conversation, and the logs do not show edits inside it. Hover or focus it to play.</small>
+        <small>An illustration: a request sends the tools and system prompt first, then the conversation, and the logs do not show edits inside it. Hover or focus it to play.</small>
       </figcaption>
     </figure>
   );

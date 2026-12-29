@@ -7,30 +7,37 @@ import { parseTranscript } from '../core/transcript';
 import type { Week } from '../core/week';
 import type { ReplayResponse, WeekResponse } from '../server/app';
 import { settle } from './detailsRig';
-import { clickPlay, dragSliderTo, fakeClockAndFrames, playButtonIn, pressKeyOn, runFrames, sliderIn, stubMotion } from './conceptRig';
-import { type ModePage, openMode, type StorageSetup } from './displayModeRig';
+import { fakeClockAndFrames } from './conceptRig';
+import { type ModePage, openMode } from './displayModeRig';
 import { jsonl, T0, type Usage } from './jsonl';
 import { PREFIX, PRICE, REPLAY_MODEL, req } from './replayFixtures';
 import { served } from './servedReplay';
-import { NOW } from './shellFixtures';
+import { liveResponse, NOW } from './shellFixtures';
 import { said } from './statementText';
 
-// Home, or the Guide's How it works, on the fake page of displayModeRig.ts over a stand-in server that answers
-// GET /api/week and GET /api/replay, fails them, or never answers. Faked at their boundaries besides: the clock,
-// the frame callback and matchMedia. The caller unmounts its pages, then calls restoreStorage, unstubs the
-// globals and restores real timers in its own afterEach.
+// Home on the fake page of displayModeRig.ts over a stand-in server that answers GET /api/week and GET /api/replay,
+// fails them, or never answers, and answers GET /api/live with nothing connected. Faked at their boundaries besides:
+// the clock and the frame callback. The caller unmounts its pages, then calls restoreStorage, unstubs the globals and
+// restores real timers in its own afterEach.
 
 /** $8 per million: the 100,000-token prefix reads for $0.08 and is written for $1.00 (5 minutes) or $1.60 (1 hour). */
-const SLIDER_PRICES: PriceFile = { [REPLAY_MODEL]: { ...PRICE, inputPerM: 8 } };
+const HOME_PRICES: PriceFile = { [REPLAY_MODEL]: { ...PRICE, inputPerM: 8 } };
 
-export const LOG_DIR = '/logs/checked-here';
+const LOG_DIR = '/logs/checked-here';
 
-export const SLIDER = 'drag to see what a break costs';
+/** Spec ui-declutter-and-cache-actions Behaviour 27: Home's title, why and definition, lower case as statementText.ts reads text. */
+export const HOME_TITLE = "keep your agent's memory warm";
+export const WHY =
+  'an ai agent re-reads your whole conversation before every reply. ' +
+  'a cache lets it skip what it has already read, so replies start sooner and cost a fraction. ' +
+  'know when the cache runs out and you save time and money on every message.';
+export const DEFINITION =
+  "cache: the model's short-term memory of your conversation. it lasts 5 minutes or 1 hour after the last message. reply in time and nothing is re-read.";
+
+export const WARM_OR_COLD = 'warm or cold';
 export const LAST_WEEK = 'your last 7 days';
-export const SETUP = 'set up in two steps';
-export const NEXT = 'where to go next';
 /** Home's section headings, in order. */
-export const SECTIONS = ['cachewise', SLIDER, LAST_WEEK, SETUP, NEXT];
+export const SECTIONS = [HOME_TITLE, WARM_OR_COLD, LAST_WEEK];
 
 export interface Heading {
   level: string;
@@ -62,13 +69,13 @@ export function sectionMarkup(markup: string, name: string): string {
 }
 
 /** GET /api/replay over one request with the usage, priced unless `prices` leaves its model out. */
-export function replayOf(usage: Usage = { write5m: PREFIX }, prices: PriceFile = SLIDER_PRICES): ReplayResponse {
+export function replayOf(usage: Usage = { write5m: PREFIX }, prices: PriceFile = HOME_PRICES): ReplayResponse {
   const { view } = buildSession('sess-1', 'proj-a', parseTranscript(jsonl(req('msg_1', T0, usage))), [], prices);
   return { logDir: LOG_DIR, found: true, replay: served(replayHistory([view], prices)) };
 }
 
-/** The same request with no price for its model, so the example numbers show: $0.05 read, $1.00 written, 1 hour. */
-export const unpricedReplay = (): ReplayResponse => replayOf({ write5m: PREFIX }, {});
+/** GET /api/replay over an empty log folder, so the example numbers show: $0.05 read, $1.00 written, 1 hour. */
+export const noLogsReplay = (): ReplayResponse => ({ logDir: LOG_DIR, found: false, replay: served(replayHistory([], {})) });
 
 /** GET /api/week: two sessions and no return, with the fields given. */
 export function weekOfHome(week: Partial<Week> = {}, found = true): WeekResponse {
@@ -82,25 +89,8 @@ export function weekOfHome(week: Partial<Week> = {}, found = true): WeekResponse
 type Answer<T> = T | 'fails' | 'waits';
 
 export interface HomeOptions {
-  screen?: 'home' | 'how it works';
   replay?: Answer<ReplayResponse>;
   week?: Answer<WeekResponse>;
-  storage?: StorageSetup;
-  /** Whether the operating system asks for reduced motion. */
-  reduced?: boolean;
-}
-
-export interface HomePage {
-  page: ModePage;
-  minutes: () => number;
-  /** "Play" or "Pause", as the button reads. */
-  button: () => string;
-  dragTo: (minutes: number) => Promise<void>;
-  /** A key pressed with the focus on the slider. */
-  key: (key: string) => Promise<void>;
-  pressPlay: () => Promise<void>;
-  /** Runs the clock on frame by frame and returns where the slider stood after each. */
-  run: (ms: number) => Promise<number[]>;
 }
 
 function answerOf(answer: Answer<unknown>): Promise<Response> {
@@ -109,20 +99,19 @@ function answerOf(answer: Answer<unknown>): Promise<Response> {
   return Promise.resolve(Response.json(answer));
 }
 
-export async function openHome({ screen = 'home', replay = replayOf(), week = weekOfHome(), storage = { kind: 'working' }, reduced = false }: HomeOptions = {}): Promise<HomePage> {
+export async function openHome({ replay = replayOf(), week = weekOfHome() }: HomeOptions = {}): Promise<ModePage> {
   const page = await openMode(
-    storage,
+    { kind: 'working' },
     async () => {
       fakeClockAndFrames();
       vi.stubGlobal('fetch', (input: unknown) => {
         const path = String(input);
         if (path.endsWith('/api/week')) return answerOf(week);
         if (path.endsWith('/api/replay')) return answerOf(replay);
+        if (path.endsWith('/api/live')) return answerOf(liveResponse([]));
         return Promise.reject(new Error(`the stand-in server has no answer for ${path}`));
       });
-      stubMotion(reduced);
-      if (screen === 'home') return createElement((await import('../ui/screens/Home')).Home);
-      return createElement((await import('../ui/screens/HowItWorks')).HowItWorks);
+      return createElement((await import('../ui/screens/Home')).Home);
     },
     NOW,
   );
@@ -132,16 +121,5 @@ export async function openHome({ screen = 'home', replay = replayOf(), week = we
     await vi.advanceTimersByTimeAsync(1);
     await settle();
   }
-
-  const minutes = (): number => Number(sliderIn(page).value);
-
-  return {
-    page,
-    minutes,
-    button: () => /\b(play|pause)\b/i.exec(playButtonIn(page).textContent)?.[0] ?? '',
-    dragTo: (to) => dragSliderTo(sliderIn(page), to),
-    key: (key) => pressKeyOn(sliderIn(page), key, true),
-    pressPlay: () => clickPlay(page),
-    run: (ms) => runFrames(ms, minutes),
-  };
+  return page;
 }

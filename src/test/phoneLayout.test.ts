@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BreakBars } from '../ui/components/BreakBars';
 import { LineChart } from '../ui/components/LineChart';
+import { chainAt, elementsNamed, valueAt } from './controlRig';
+import { homeOver } from './homeMarkup';
 import { axisStart } from './timeAxisRig';
-import { bothSheets, declared, elementOf, firstOpenTag, openAncestors, ownRules, rulesCovering, sheetRules } from './theme';
+import { bothSheets, declared, type El, elementOf, firstOpenTag, openAncestors, ownRules, rulesCovering, sheetRules, splitTop } from './theme';
 
 // Ticket #58: layout faults the visual audit does not measure. The browser's layout is absent here, so each is
 // read as the rule, or the markup, that prevents it. The chart on the time axis keeps to its panel
@@ -13,8 +15,28 @@ import { bothSheets, declared, elementOf, firstOpenTag, openAncestors, ownRules,
 
 const SCROLL = elementOf('<div class="scroll">');
 const BADGE = elementOf('<span class="badge">');
-const PREFIX_PAIR = elementOf('<div class="prefix-pair">');
 const CHART = elementOf('<svg class="chart">');
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** The innermost element of Home that holds both columns of "Warm or cold", with the elements around it. */
+function warmOrColdChain(): El[] {
+  const markup = homeOver();
+  const pair = elementsNamed(markup, ['div', 'dl', 'ul', 'ol', 'section', 'figure']).filter(({ whole }) => /Back in time/.test(whole) && /Back late/.test(whole)).at(-1);
+  if (pair === undefined) throw new Error('Home shows no "Back in time" beside "Back late"');
+  return chainAt(markup, pair.at);
+}
+
+/** How many columns the rules lay the element's two children in at a window width: a grid by its tracks, a flex box by its direction. */
+function columnsAt(chain: El[], width: number): number {
+  const display = valueAt(chain, ['display'], width) ?? 'block';
+  if (display.includes('flex')) return (valueAt(chain, ['flex-direction'], width) ?? 'row').startsWith('column') ? 1 : 2;
+  const tracks = display.includes('grid') ? (valueAt(chain, ['grid-template-columns'], width) ?? 'none') : 'none';
+  const repeated = /^repeat\(\s*(\d+)/.exec(tracks)?.[1];
+  return repeated === undefined ? splitTop(tracks, ' ').length : Number(repeated);
+}
 
 describe('layout on a narrow screen', () => {
   it('positions the scrolling wrapper, so hidden text inside it cannot widen the page', () => {
@@ -25,8 +47,11 @@ describe('layout on a narrow screen', () => {
     expect(declared(ownRules(BADGE, 'badge'), ['white-space'])).toEqual(['nowrap']);
   });
 
-  it('lets a prefix box be as narrow as its panel', () => {
-    expect(declared(ownRules(PREFIX_PAIR, 'prefix-pair'), ['grid-template-columns']).join()).toMatch(/minmax\(\s*min\([^)]*100%\s*\)/);
+  // Spec ui-declutter-and-cache-actions Behaviour 30: "two columns side by side, stacked at 40rem and below", 640 px.
+  it('stacks the Warm or cold columns of Home at 40rem and below', () => {
+    const chain = warmOrColdChain();
+
+    expect({ wide: columnsAt(chain, 1440), above: columnsAt(chain, 641), at: columnsAt(chain, 640), phone: columnsAt(chain, 390) }).toEqual({ wide: 2, above: 2, at: 1, phone: 1 });
   });
 
   it('gives a chart a least width', () => {
