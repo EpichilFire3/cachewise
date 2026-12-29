@@ -52,7 +52,7 @@ function Delta({ row, actual }: { row: Priced; actual: Priced | undefined }) {
 }
 
 /** The options as ranked bars and a table, both from the same differences. */
-function Options({ options, actual }: { options: Option[]; actual: Priced | undefined }) {
+function Options({ options, actual, isPriced }: { options: Option[]; actual: Priced | undefined; isPriced: boolean }) {
   const ranked = options.map((option) => ({ option, diff: difference(option, actual) })).sort((a, b) => a.diff.cost.point - b.diff.cost.point);
   const bars = ranked.map(({ option, diff }): RankedBar => {
     const range = differenceRange(diff);
@@ -68,7 +68,7 @@ function Options({ options, actual }: { options: Option[]; actual: Priced | unde
   });
   return (
     <>
-      <PolicyBars title="Extra cost against what you did, by setting" bars={bars} />
+      {isPriced ? <PolicyBars title="Extra cost against what you did, by setting" bars={bars} /> : <p className="empty">No priced request in the history, so there is nothing to rank yet.</p>}
       <div className="scroll">
         <table>
           <thead>
@@ -149,7 +149,7 @@ export function Replay() {
   const comparison = (
     <>
       <h2>Which setting is cheapest?</h2>
-      {isPriced ? <Options options={options} actual={actual} /> : <p className="empty">No priced request in the history, so there is nothing to rank yet.</p>}
+      <Options options={options} actual={actual} isPriced={isPriced} />
       {unpriced > 0 && (
         <p className="warn">
           {unpriced} {unpriced === 1 ? 'request has' : 'requests have'} no price and {unpriced === 1 ? 'is' : 'are'} left out
