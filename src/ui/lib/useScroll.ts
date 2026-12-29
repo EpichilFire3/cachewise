@@ -20,6 +20,13 @@ function hold(place: () => boolean): () => void {
   return stop;
 }
 
+/** Scrolls back to `top`, as soon as the page is tall enough for it. */
+const returnTo = (top: number) =>
+  hold(() => {
+    window.scrollTo(0, top);
+    return Math.abs(window.scrollY - top) < 1;
+  });
+
 /** Where each history entry was left, and where the page goes when an address becomes a screen. */
 function createScroller() {
   const positions = new Map<number, number>();
@@ -41,17 +48,16 @@ function createScroller() {
       // The same address again is a screen opened anew; another address of the same screen (a scene, a tab) is not.
       const isSameScreen = shown !== null && shown.screen === screen && shown.fragment !== fragment;
       shown = { fragment, screen };
-      // An entry that carries a number has been shown before: the person came by Back or Forward.
+      const before = positions.get(entry);
+      // An entry that carries a number has been shown before: the person came by Back or Forward. Chromium keeps the number
+      // when a link names the address already shown, so the entry on screen is not one come back to.
       const known = (history.state as { entry?: number } | null)?.entry;
-      const left = known === undefined ? undefined : positions.get(known);
+      const left = known === undefined || known === entry ? undefined : positions.get(known);
       entry = known ?? Math.random();
       if (known === undefined) history.replaceState({ entry }, '');
       const section = sectionIdOf(route);
       if (left !== undefined) {
-        release = hold(() => {
-          window.scrollTo(0, left);
-          return Math.abs(window.scrollY - left) < 1;
-        });
+        release = returnTo(left);
       } else if (section !== null) {
         release = hold(() => {
           const title = document.getElementById(section);
@@ -60,6 +66,8 @@ function createScroller() {
         });
       } else {
         if (!isSameScreen) window.scrollTo(0, 0);
+        // A tab still loading is shorter than the one left, which would pull the page up.
+        else if (before !== undefined) release = returnTo(before);
         // An entry never scrolled sends no scroll event, and Back has to find it too.
         positions.set(entry, window.scrollY);
       }
