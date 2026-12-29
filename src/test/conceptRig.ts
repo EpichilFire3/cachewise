@@ -79,8 +79,8 @@ export interface Player {
   page: ModePage;
   /** The caption shown; more than one at once are joined by a slash. */
   caption: () => string;
-  /** The word the play button reads: Play, Pause or Replay. */
-  button: () => string;
+  /** The word the play button reads: Play, Pause or Replay; null when none is drawn, as with playing off (Behaviour 99). */
+  button: () => string | null;
   /** The text on the page, popovers left out. */
   text: () => string;
   /** Runs the clock on frame by frame. */
@@ -89,7 +89,7 @@ export interface Player {
   pressPlay: () => Promise<void>;
   /** Clicks Back or Next. */
   pressStep: (name: 'Back' | 'Next') => Promise<void>;
-  /** A key pressed with the focus in the player, on its play button, or outside it, on the display mode switch. */
+  /** A key pressed with the focus in the player, on its play button or on Next when none is drawn, or outside it, on the display mode switch. */
   key: (on: 'player' | 'switch', key: string) => Promise<void>;
   /** Switches the operating system's reduced motion setting. */
   setReduced: (reduced: boolean) => Promise<void>;
@@ -214,8 +214,13 @@ export async function runFrames<T>(ms: number, read: (frame: number) => T): Prom
   return values;
 }
 
-/** A button of the player by the word its name starts with, whether the name is its text or its label. */
-function controlIn(page: ModePage, name: RegExp): { element: FakeElement; word: string } {
+interface Control {
+  element: FakeElement;
+  word: string;
+}
+
+/** A button of the player by the word its name starts with, whether the name is its text or its label; null when none is drawn. */
+function findControl(page: ModePage, name: RegExp): Control | null {
   for (const element of elementsIn(page.root)) {
     if (element.nodeName !== 'BUTTON') continue;
     for (const given of [element.textContent, element.getAttribute('aria-label') ?? '']) {
@@ -223,7 +228,14 @@ function controlIn(page: ModePage, name: RegExp): { element: FakeElement; word: 
       if (word !== undefined) return { element, word };
     }
   }
-  throw new Error(`the screen shows no button named ${String(name)}`);
+  return null;
+}
+
+/** The same button, which the caller needs drawn. */
+function controlIn(page: ModePage, name: RegExp): Control {
+  const found = findControl(page, name);
+  if (found === null) throw new Error(`the screen shows no button named ${String(name)}`);
+  return found;
 }
 
 const PLAY = /^(?:play|pause|replay)\b/i;
@@ -280,12 +292,12 @@ async function mountPlayer(storage: StorageSetup, reduced: boolean, build: () =>
   return {
     page,
     caption,
-    button: () => controlIn(page, PLAY).word,
+    button: () => findControl(page, PLAY)?.word ?? null,
     text: () => textIn(withoutPopovers(page.markup())),
     run: (ms) => runFrames(ms, (k) => ({ ms: (k + 1) * FRAME, caption: caption() })),
     pressPlay: () => click(PLAY),
     pressStep: (name) => click(STEP[name]),
-    key: (on, key) => keyOnButton(on === 'player' ? controlIn(page, PLAY).element : switchControl(), key),
+    key: (on, key) => keyOnButton(on === 'player' ? (findControl(page, PLAY) ?? controlIn(page, STEP.Next)).element : switchControl(), key),
     setReduced: async (next) => {
       motion.set(next);
       await settle();
@@ -335,13 +347,14 @@ function isInert(element: FakeElement): boolean {
 /**
  * The controls that pick a scene. The spec names no label for a segment, so they are found by what it does say: on
  * the Concept screen, besides Play, Back, Next and the Today line's link, a person can press six segments and six
- * titles. The six whose text holds the titles are the list.
+ * titles. The six whose text holds the titles are the list. The player is found by Next, which is drawn whether or not
+ * playing is off (Behaviour 99).
  */
 export function sceneControlsIn(page: ModePage): SceneControls {
-  const play = controlIn(page, PLAY).element;
+  const next = controlIn(page, STEP.Next).element;
   const titles = SCENES.map(({ title }) => title);
   const screen = elementsIn(page.root)
-    .filter((e) => e.contains(play) && [TITLE, 'Today:', ...titles].every((words) => e.textContent.includes(words)))
+    .filter((e) => e.contains(next) &&[TITLE, 'Today:', ...titles].every((words) => e.textContent.includes(words)))
     .at(-1);
   if (screen === undefined) throw new Error('no element holds the title, the player, the six scene titles and the Today line');
   const isTransport = (e: FakeElement): boolean =>

@@ -27,9 +27,10 @@ const SCREEN_NOW = T0 + 6 * HOUR;
 
 const CAUSES: RewriteCause[] = ['compaction', 'expiry', 'model switch', 'early prefix change', 'unknown'];
 
-// Ticket #73, Behaviour 32 and 33: the plain name each cause's row begins with, lower case as textOf gives it.
+// Ticket #73, Behaviour 32 and 33, with ticket #104, Behaviour 93 for compaction: the plain name each cause's row begins
+// with, lower case as textOf gives it.
 const PLAIN_NAMES: Record<RewriteCause, string> = {
-  compaction: 'conversation compacted',
+  compaction: 'conversation summarised',
   expiry: 'cache timed out',
   'model switch': 'model changed',
   'early prefix change': 'start of the prompt changed',
@@ -136,14 +137,14 @@ describe('totals table', () => {
     expect(causeRow(await screenOf(fiveCauses), 'expiry').markup).toContain('href="#/replay"');
   });
 
-  // m4 Behaviour 13: the compaction's own call is not in the log and so is not in the cost, by the stems of
-  // rewritesList.test.ts (its Ruling 2). Spec ui-declutter-and-cache-actions Behaviour 50 gives the row's five cells, the
-  // last at most 8 words, so the note may stand with the table and is read from the table on.
-  it('says with the totals that the compaction call is not in the log or the cost', async () => {
+  // Ticket #104, Behaviour 93: the cause's cell holds its name and nothing else, and the note that the summarising call is
+  // not in the log is shown only while "Show technical columns" is on, a switch this screen does not have.
+  it('names the compaction row with nothing beside the name, and no note that the summarising call is not in the log', async () => {
     const markup = await screenOf(fiveCauses);
 
-    const text = textOf(markup.slice(markup.lastIndexOf('<table', causeRow(markup, 'compaction').index)));
-    expect(text).toMatch(/compaction[^.]{0,40}\blog\b[^.]{0,40}\bcost\b/);
+    const cells = tableHeaded(markup, /what to do/).rows.map(([first = '']) => first);
+    const note = /(?:compaction|summaris)[^.]{0,40}\bnot in the log\b/.exec(textOf(markup))?.[0] ?? null;
+    expect({ cells: cells.filter((cell) => cell.startsWith(PLAIN_NAMES.compaction)), note }).toEqual({ cells: ['conversation summarised'], note: null });
   });
 
   // threeUnpriced: the earliest request is at T0 (sess-ta's start), the latest at T0 + 1 h 1 min

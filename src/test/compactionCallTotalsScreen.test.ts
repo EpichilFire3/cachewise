@@ -24,8 +24,9 @@ const SCREEN_NOW = T0 + 6 * HOUR;
 
 const LINE = /compaction calls\s*\(estimated\)/;
 
-// Ticket #73, Behaviour 32 and 33: the plain name each cause's row begins with, lower case as textOf gives it.
-const CAUSE_NAMES = ['conversation compacted', 'cache timed out', 'model changed', 'start of the prompt changed', 'cause not found'];
+// Ticket #73, Behaviour 32 and 33, with ticket #104, Behaviour 93 for the first: the plain name each cause's row begins
+// with, lower case as textOf gives it.
+const CAUSE_NAMES = ['conversation summarised', 'cache timed out', 'model changed', 'start of the prompt changed', 'cause not found'];
 
 async function screen(): Promise<string> {
   return sessionsMarkup(await loadFixture(fourCalls), SCREEN_NOW);

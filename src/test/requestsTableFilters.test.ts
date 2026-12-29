@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isOn } from './clientRig';
 import { chainAt, elementsNamed, valueAt } from './controlRig';
 import { type ModePage, restoreStorage } from './displayModeRig';
 import { assistant, compaction, HOUR, humanPrompt, loadFixture, oneSession, onlyId, removeTempDirs, SEC, T0, type Files } from './jsonl';
 import { textOf } from './liveFixtures';
 import { MIN } from './replayFixtures';
-import { requestLine } from './rewriteTotalsFixtures';
+import { PRICED, requestLine } from './rewriteTotalsFixtures';
 import { detailMarkup } from './screens';
 import { ALL, controlsNamed, COPY, onSessionPage, pressNamed, requestColumn, requestRows, TECHNICAL } from './sessionPageRig';
 import { tableHeaded } from './statementText';
@@ -13,10 +13,17 @@ import { tableHeaded } from './statementText';
 // The Requests table of a session's page: spec ui-declutter-and-cache-actions Behaviour 52 (its chips, its pager, its
 // header in view, its technical columns), 53 (the copy button, always visible), Failure 15 (a session with no re-read) and
 // Behaviour 1 (the words of the page). Which rows are re-reads is in rewritesList.test.ts; pages of 24, 25 and 26 requests
-// are in cappedScreens.test.ts. Every request adds uncached tokens of its own, so its total names its row. Text is lower case.
+// are in cappedScreens.test.ts. Ticket #104, Behaviour 94: the two figure columns are "Tokens re-read" and "Extra cost" under
+// the chip "Re-reads", "Tokens" and "Cost" under the other two. Every request adds uncached tokens of its own, so its total
+// names its row under those two. Text is lower case. TZ is pinned to UTC, so T0 reads 10:00.
+
+beforeEach(() => {
+  vi.stubEnv('TZ', 'UTC');
+});
 
 afterEach(async () => {
   restoreStorage();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   await removeTempDirs();
@@ -58,10 +65,16 @@ const BREAK_AND_RE_READ: Files = oneSession(
 
 describe('a session with 260 requests of which 4 are re-reads', () => {
   it('opens on the chip Re-reads with 4 rows', async () => {
-    const seen = await onSessionPage(LONG, (page) => ({ chosen: chosen(page), tokens: tokens(page).sort() }));
+    const seen = await onSessionPage(LONG, (page) => ({
+      chosen: chosen(page),
+      times: requestColumn(page.markup(), 'time')
+        .map((cell) => /\b\d\d:\d\d\b/.exec(cell)?.[0])
+        .sort(),
+      tokens: requestColumn(page.markup(), 'tokens re-read'),
+    }));
 
-    // Requests 60, 120, 180 and 240: 161,000, 221,000, 281,000 and 341,000 tokens.
-    expect(seen).toEqual({ chosen: ['re-reads'], tokens: ['161k', '221k', '281k', '341k'] });
+    // Requests 60, 120, 180 and 240, ten minutes apart; each wrote the 100,000 cached tokens again.
+    expect(seen).toEqual({ chosen: ['re-reads'], times: ['10:10', '10:20', '10:30', '10:40'], tokens: ['100k', '100k', '100k', '100k'] });
   });
 
   it('shows 25 rows under the chip All', async () => {
@@ -118,25 +131,48 @@ describe('a session with no re-read', () => {
 });
 
 describe('the columns of the Requests table', () => {
-  const PLAIN = ['time', 'state', 'break', 'tokens', 'cost', 'why re-read'];
+  const PLAIN = ['time', 'state', 'break', 'why re-read'];
+  const BY_CHIP: { chip: string; name: RegExp; figures: string[] }[] = [
+    { chip: 're-reads', name: RE_READS, figures: ['tokens re-read', 'extra cost'] },
+    { chip: 'breaks', name: BREAKS, figures: ['tokens', 'cost'] },
+    { chip: 'all', name: ALL, figures: ['tokens', 'cost'] },
+  ];
 
   const headings = (page: ModePage): string[] => tableHeaded(page.markup(), /why re-read/).headings;
-  const missing = (found: string[]): string[] => PLAIN.filter((column) => !found.some((heading) => heading.startsWith(column)));
+  /** The columns that are not there; a figure's heading is matched whole, since "tokens" also begins "tokens re-read". */
+  const missing = (found: string[], figures: string[]): string[] => [
+    ...PLAIN.filter((column) => !found.some((heading) => heading.startsWith(column))),
+    ...figures.filter((column) => !found.includes(column)),
+  ];
 
   // The copy button (Behaviour 53) may stand in a column of its own, so a seventh is let through before the press.
-  it('are the six plain ones, and more after Show technical columns is pressed', async () => {
+  it.each(BY_CHIP)('are the six plain ones, and more after Show technical columns is pressed, under the chip $chip', async ({ name, figures }) => {
     const seen = await onSessionPage(BREAK_AND_RE_READ, async (page) => {
+      await pressNamed(page.root, name);
       const before = headings(page);
       await pressNamed(page.root, TECHNICAL);
       return { before, after: headings(page) };
     });
 
-    expect({ before: missing(seen.before), after: missing(seen.after), few: seen.before.length <= 7, more: seen.after.length > seen.before.length }).toEqual({
+    expect({ before: missing(seen.before, figures), after: missing(seen.after, figures), few: seen.before.length <= 7, more: seen.after.length > seen.before.length }).toEqual({
       before: [],
       after: [],
       few: true,
       more: true,
     });
+  });
+
+  // The second request wrote the 100,000 cached tokens again, 0.39 more than reading them, beside 3,000 tokens of its own.
+  it("hold a re-read's own tokens and extra cost under Re-reads, and its request's tokens under All", async () => {
+    const files = oneSession(requestLine('msg_1', T0, { write1h: 100_000 }, PRICED), requestLine('msg_2', T0 + MIN, { write1h: 100_000, input: 3_000 }, PRICED));
+
+    const seen = await onSessionPage(files, async (page) => {
+      const reRead = { tokens: requestColumn(page.markup(), 'tokens re-read'), extra: requestColumn(page.markup(), 'extra cost') };
+      await pressNamed(page.root, ALL);
+      return { reRead, all: tokens(page).sort() };
+    });
+
+    expect(seen).toEqual({ reRead: { tokens: ['100k'], extra: [expect.stringMatching(/\$0\.39(?!\d)/)] }, all: ['100k', '103k'] });
   });
 });
 

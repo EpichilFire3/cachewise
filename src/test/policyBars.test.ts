@@ -153,10 +153,11 @@ function barSpan(part: string | undefined): Span {
 const lengthOf = (span: Span): number => span.to - span.from;
 
 describe('a bar', () => {
-  it('runs left of the centre line for less and right of it for more', () => {
+  // Behaviour 96: "a saving runs to the right", and an option that costs more runs to the left. The two meet at the centre line.
+  it('runs right of the centre line for less and left of it for more', () => {
     const [less, more] = partsOf([bar('alpha qx', -10), bar('beta qx', 10)]).map(barSpan);
 
-    expect(less?.to).toBeCloseTo(more?.from ?? Number.NaN, 1);
+    expect(less?.from).toBeCloseTo(more?.to ?? Number.NaN, 1);
   });
 
   it('is as long as its difference', () => {

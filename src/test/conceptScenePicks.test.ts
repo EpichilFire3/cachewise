@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SceneId } from '../core/concept';
-import { type AppPlayer, changesOf, entryOf, firstStepOf, openApp, type SceneControls, sceneControlsIn, stepOf } from './conceptRig';
+import { type AppPlayer, changesOf, entryOf, firstStepOf, openApp, type SceneControls, sceneControlsIn, stageTextAt, stepOf } from './conceptRig';
 import { settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
 import { clickOn, elementsIn, type FakeElement } from './fakePage';
@@ -8,7 +8,9 @@ import { removeTempDirs } from './jsonl';
 
 // Ticket #102, Behaviour 71 (no element of the stage responds to the person), 72 (a pressed segment or title starts
 // its scene and plays it, paused or not, unless playing is off), 73 (an arrow key steps) and 75 (the address changes
-// when the person picks a scene and not as scenes advance on their own). The whole App is mounted on a fake address.
+// when the person picks a scene and not as scenes advance on their own). Ticket #104, Behaviour 99: with playing off for
+// reduced motion or Accessible mode no Play button is drawn, a line stands in its place, and a pressed segment or title
+// shows its scene's first still. The whole App is mounted on a fake address.
 
 const open: AppPlayer[] = [];
 
@@ -77,18 +79,40 @@ describe('a picked scene', () => {
     { id: 'clean-history', place: 5 },
   ];
 
+  const MOTION_OFF = 'Motion is off: step with Back and Next.';
+
+  /** What the player shows over the time of a whole scene with playing off, then the captions Next and Back lead to. */
+  async function shownWithPlayingOff(player: AppPlayer): Promise<object> {
+    const captions = await captionsAfter(player);
+    const text = player.text();
+    const button = player.button();
+    await player.pressStep('Next');
+    const next = player.caption();
+    await player.pressStep('Back');
+    return { captions, text, isLineShown: text.includes(MOTION_OFF), button, next, back: player.caption() };
+  }
+
+  const firstStill = (id: SceneId): object => ({
+    captions: [captionOf(id)],
+    text: expect.stringContaining(stageTextAt(stepOf(firstStepOf(id)).still)) as unknown,
+    isLineShown: true,
+    button: null,
+    next: captionOf(id, 1),
+    back: captionOf(id),
+  });
+
   it.each(scenes)('stands on the first step of $id and does not play with reduced motion', async ({ id, place }) => {
     const player = await app('#/concept', { reduced: true });
     await player.pick('track', place);
 
-    expect({ hash: player.hash(), captions: await captionsAfter(player) }).toEqual({ hash: `#/concept/${id}`, captions: [captionOf(id)] });
+    expect({ hash: player.hash(), ...(await shownWithPlayingOff(player)) }).toEqual({ hash: `#/concept/${id}`, ...firstStill(id) });
   });
 
   it('stands on its first step and does not play in Accessible mode', async () => {
     const player = await app('#/concept', { storage: { kind: 'working', mode: 'accessible' } });
     await player.pick('track', 3);
 
-    expect(await captionsAfter(player)).toEqual([captionOf('auto-flush')]);
+    expect(await shownWithPlayingOff(player)).toEqual(firstStill('auto-flush'));
   });
 });
 
@@ -154,7 +178,7 @@ describe('a mock button pressed by the person', () => {
   it.each(buttons)('changes nothing: $name', async ({ name, scene }) => {
     const player = await app(`#/concept/${scene}`, { reduced: true });
     const button = await mockButton(player, name);
-    const state = (): object => ({ markup: player.page.markup(), hash: player.hash(), button: player.button() });
+    const state = (): object => ({ markup: player.page.markup(), hash: player.hash() });
     const before = state();
     clickOn(button);
     await settle();
