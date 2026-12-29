@@ -5,6 +5,18 @@ import { useFragment } from './useRoute';
 /** What a person scrolls or moves about with; pointerdown includes a press on the scrollbar. */
 const ACTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
+/** The tab's store of the positions. An entry keeps its number through a reload or a visit to another site, so its position has to as well. */
+const STORE = 'cachewise.scroll';
+
+function storedPositions(): Map<number, number> {
+  try {
+    return new Map(JSON.parse(sessionStorage.getItem(STORE) ?? '[]') as [number, number][]);
+  } catch {
+    // Storage that refuses the read leaves this document with its own positions only.
+    return new Map();
+  }
+}
+
 /** Runs `place` now and again each time the page changes height, as what a screen loads arrives, until it reports it is done or the person acts. */
 function hold(place: () => boolean): () => void {
   if (place() || typeof ResizeObserver === 'undefined') return () => undefined;
@@ -29,7 +41,7 @@ const returnTo = (top: number) =>
 
 /** Where each history entry was left, and where the page goes when an address becomes a screen. */
 function createScroller() {
-  const positions = new Map<number, number>();
+  const positions = storedPositions();
   let entry = 0;
   let shown: { fragment: string; screen: string } | null = null;
   let release: () => void = () => undefined;
@@ -37,6 +49,13 @@ function createScroller() {
   return {
     remember: () => {
       positions.set(entry, window.scrollY);
+    },
+    store: () => {
+      try {
+        sessionStorage.setItem(STORE, JSON.stringify([...positions]));
+      } catch {
+        // Storage that refuses the write costs only the positions after a reload.
+      }
     },
     isShowing: (fragment: string) => shown?.fragment === fragment,
     release: () => release(),
@@ -93,9 +112,11 @@ export function useScroll(): void {
     };
     window.addEventListener('scroll', scroller.remember, { passive: true });
     window.addEventListener('popstate', again);
+    window.addEventListener('pagehide', scroller.store);
     return () => {
       window.removeEventListener('scroll', scroller.remember);
       window.removeEventListener('popstate', again);
+      window.removeEventListener('pagehide', scroller.store);
       scroller.release();
     };
   }, [scroller]);
