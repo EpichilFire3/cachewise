@@ -23,7 +23,7 @@ function Mock({ pointer, target, isOn = false, children }: { pointer: Stage['poi
 
 /** The mock agent window at one moment: title bar, transcript and its panels, composer, status bar. */
 export function SceneStage({ stage }: { stage: Stage }) {
-  const { session, lines, draft, status, popup, slot, picker, quota, caches, mode, rows, hasKeepWarmButton, pointer } = stage;
+  const { session, lines, draft, status, popup, slot, picker, quota, caches, budget, mode, rows, hasKeepWarmButton, pointer } = stage;
   return (
     <div className="window">
       <div className="window-title">
@@ -44,6 +44,12 @@ export function SceneStage({ stage }: { stage: Stage }) {
           <div>
             <span>Quota {quota}%</span>
             <div className="mock-bar" aria-hidden="true" style={{ '--fill': quota / 100 } as CSSProperties} />
+          </div>
+        )}
+        {budget && (
+          <div>
+            <span>{budget.label}</span>
+            <div className="mock-bar" aria-hidden="true" style={{ '--fill': budget.fill } as CSSProperties} />
           </div>
         )}
         {caches && (

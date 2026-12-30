@@ -6,14 +6,14 @@ import { SceneStage } from '../components/SceneStage';
 import { routeFragment } from '../lib/route';
 import { usePlayback, useStillsOnly } from '../lib/usePlayback';
 
-const SCENE_ICONS: Record<SceneId, IconName> = { save: 'save', 'keep-warm': 'flame', flush: 'archive', 'auto-flush': 'rotate-ccw', auto: 'gauge', 'clean-history': 'check' };
+const SCENE_ICONS: Record<SceneId, IconName> = { save: 'save', 'keep-warm': 'flame', flush: 'archive', 'auto-flush': 'rotate-ccw', auto: 'gauge', 'clean-history': 'check', thinner: 'copy', 'break-preview': 'triangle-alert', 'cache-budget': 'activity' };
 
 const startOf = (id: SceneId | undefined): number => SCENES[id ? sceneIndex(id) : 0]?.start ?? 0;
 
-/** The step of the whole run a moment stands in, counted over all six scenes. A finished play stands past the last still, in the last step. */
+/** The step of the whole run a moment stands in, counted over all scenes. A finished play stands past the last still, in the last step. */
 const stillIndex = (ms: number): number => Math.min(STILLS.filter((still) => still < ms).length, STILLS.length - 1);
 
-/** The concept: six scenes of a mock agent window, played from data in core. It asks the server for nothing. */
+/** The concept: nine scenes of a mock agent window, played from data in core. It asks the server for nothing. */
 export function Concept({ scene: named }: { scene?: SceneId }) {
   const isStills = useStillsOnly();
   const [position, setPosition] = useState(startOf(named));

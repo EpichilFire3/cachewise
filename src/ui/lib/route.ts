@@ -44,7 +44,7 @@ const TITLES: Record<Route['name'], string> = {
   notFound: 'Not found',
 };
 const NOT_FOUND: Route = { name: 'notFound' };
-/** The addresses of the story the six scenes replaced; each lands on the save scene. */
+/** The addresses of the story the scenes replaced; each lands on the save scene. */
 const FORMER_BEATS = ['working', 'walk-away', 'quicksave', 'hibernate', 'hours-pass', 'continue', 'restore', 'fork'];
 
 /** The addresses of the Guide's former sections, each with where its content went. `how` was the explainer, which is Home's now. */
