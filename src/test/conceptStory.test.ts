@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { momentAt, SCENE_IDS, SCENES, type Stage, stageAt, stepIndexAt, STILLS, TOTAL_MS } from '../core/concept';
 
-// Ticket #102, the scenes as core gives them: Behaviour 71 (six scenes; a drawn pointer moves to mock buttons and
-// presses them), 73 (a scene lasts 12 to 20 seconds in 3 to 5 steps, then the next begins) and 74 (each step has a
-// still). A step runs from its first moment up to, and not including, the next one's. Times are milliseconds.
+// Ticket #102, the scenes as core gives them: Behaviour 71 (a drawn pointer moves to mock buttons and presses them),
+// 73 (a scene lasts 12 to 20 seconds in 3 to 5 steps, then the next begins) and 74 (each step has a still). Ticket #109:
+// Behaviour 1 (nine scenes in order) and 8 (the popup of Break preview). A step runs from its first moment up to, and
+// not including, the next one's. Times are milliseconds.
 
 const NAMED = SCENES.map((scene) => ({ id: scene.id, scene }));
 
+const TITLES = ['Save on idle', 'Keep warm until', 'Free your caches', 'Flush on summary', 'Auto mode', 'Ping-free history', 'Thinner', 'Break preview', 'Cache budget'];
+
 describe('the scenes', () => {
-  it('are six, each with an id of its own', () => {
-    expect({ scenes: SCENES.length, ids: new Set(SCENE_IDS).size, same: SCENES.map(({ id }) => id) }).toEqual({ scenes: 6, ids: 6, same: [...SCENE_IDS] });
+  it('are nine in order, each with an id of its own', () => {
+    expect({ titles: SCENES.map(({ title }) => title), ids: new Set(SCENE_IDS).size, same: SCENES.map(({ id }) => id) }).toEqual({ titles: TITLES, ids: 9, same: [...SCENE_IDS] });
   });
 
   it.each(NAMED)('last 12 to 20 seconds in 3 to 5 steps: $id', ({ scene: { length, steps } }) => {
@@ -58,11 +61,23 @@ function film(): Stage[] {
   return SCENES.flatMap(({ id, length }) => Array.from({ length: length / 50 }, (_, k) => stageAt(id, k * 50)));
 }
 
+describe('the popup of Break preview', () => {
+  it('holds the extra cost, the next message with and without the tool, and its two buttons', () => {
+    const steps = SCENES.find(({ id }) => id === 'break-preview')?.steps ?? [];
+    const popups = steps.map(({ start }) => stageAt('break-preview', start).popup).map((popup) => popup && { lines: popup.lines, buttons: popup.buttons.map(({ label }) => label) });
+
+    expect(popups).toContainEqual({
+      lines: ['Adding this tool breaks the cache: ~$0.77 extra', 'Next message: ~$0.80 with it, ~$0.03 without.'],
+      buttons: ['Add it', 'Not now'],
+    });
+  });
+});
+
 describe('the drawn pointer', () => {
-  it('presses each of the four mock buttons', () => {
+  it('presses each of the five mock buttons', () => {
     const pressed = film().flatMap(({ pointer }) => (pointer?.isPressed === true ? [pointer.target] : []));
 
-    expect([...new Set(pressed)].toSorted()).toEqual(['auto', 'flush', 'keep-warm', 'save']);
+    expect([...new Set(pressed)].toSorted()).toEqual(['auto', 'flush', 'keep-warm', 'not-now', 'save']);
   });
 
   it('presses a button only once it has reached it, after a way there', () => {

@@ -26,11 +26,11 @@ export const BANNER = 'Illustration only. None of this exists yet.';
 export interface PlayerStep {
   scene: SceneId;
   caption: string;
-  /** The step's still, in milliseconds into the run of all six scenes. */
+  /** The step's still, in milliseconds into the run of all nine scenes. */
   still: number;
 }
 
-/** Every step of the six scenes, in the order they play. */
+/** Every step of the nine scenes, in the order they play. */
 export const STEPS: PlayerStep[] = SCENES.flatMap((scene) => scene.steps.map(({ caption }) => ({ scene: scene.id, caption }))).map((step, k) => ({
   ...step,
   still: STILLS[k] ?? Number.NaN,
@@ -58,7 +58,7 @@ export function drawStage(stage: Stage): string {
   return renderToStaticMarkup(createElement(SceneStage, { stage }));
 }
 
-/** The text of the mock window at a moment of the run of all six scenes. */
+/** The text of the mock window at a moment of the run of all nine scenes. */
 export function stageTextAt(ms: number): string {
   const { scene, elapsed } = momentAt(ms);
   return textIn(withoutPopovers(drawStage(stageAt(scene.id, elapsed))));
@@ -320,7 +320,10 @@ export function openConcept({ scene, storage = { kind: 'working' }, reduced = fa
   );
 }
 
-/** The six segments of the progress track and the six entries of the scene list, each in document order. */
+/** How many scenes the Concept screen plays (spec Behaviour 1 of ticket #109). */
+const SCENE_COUNT = 9;
+
+/** The nine segments of the progress track and the nine entries of the scene list, each in document order. */
 export interface SceneControls {
   track: FakeElement[];
   list: FakeElement[];
@@ -336,8 +339,8 @@ function isInert(element: FakeElement): boolean {
 
 /**
  * The controls that pick a scene. The spec names no label for a segment, so they are found by what it does say: on
- * the Concept screen, besides Play, Back, Next and the Today line's link, a person can press six segments and six
- * titles. The six whose text holds the titles are the list. The player is found by Next, which is drawn whether or not
+ * the Concept screen, besides Play, Back, Next and the Today line's link, a person can press nine segments and nine
+ * titles. The nine whose text holds the titles are the list. The player is found by Next, which is drawn whether or not
  * playing is off (Behaviour 99).
  */
 export function sceneControlsIn(page: ModePage): SceneControls {
@@ -346,7 +349,7 @@ export function sceneControlsIn(page: ModePage): SceneControls {
   const screen = elementsIn(page.root)
     .filter((e) => e.contains(next) &&[TITLE, 'Today:', ...titles].every((words) => e.textContent.includes(words)))
     .at(-1);
-  if (screen === undefined) throw new Error('no element holds the title, the player, the six scene titles and the Today line');
+  if (screen === undefined) throw new Error('no element holds the title, the player, the nine scene titles and the Today line');
   const isTransport = (e: FakeElement): boolean =>
     [e.textContent, e.getAttribute('aria-label') ?? ''].some((name) => [PLAY, STEP.Back, STEP.Next].some((word) => word.test(name.trim())));
   const picks = elementsIn(screen).filter((e) => {
@@ -354,12 +357,12 @@ export function sceneControlsIn(page: ModePage): SceneControls {
     if (e.nodeName === 'A') return (e.getAttribute('href') ?? '').startsWith('#/concept/');
     return (e.nodeName === 'BUTTON' || ['button', 'tab', 'link'].includes(e.getAttribute('role') ?? '')) && !isTransport(e);
   });
-  if (picks.length !== 12) throw new Error(`the screen has ${picks.length} controls that pick a scene, not six segments and six titles`);
-  const [first, last] = [picks.slice(0, 6), picks.slice(6)];
-  const isList = (six: FakeElement[]): boolean => six.every((e, k) => e.textContent.includes(titles[k] ?? TITLE));
+  if (picks.length !== 2 * SCENE_COUNT) throw new Error(`the screen has ${picks.length} controls that pick a scene, not nine segments and nine titles`);
+  const [first, last] = [picks.slice(0, SCENE_COUNT), picks.slice(SCENE_COUNT)];
+  const isList = (nine: FakeElement[]): boolean => nine.every((e, k) => e.textContent.includes(titles[k] ?? TITLE));
   if (isList(last)) return { track: first, list: last };
   if (isList(first)) return { track: last, list: first };
-  throw new Error('no six controls in a row show the six titles in order');
+  throw new Error('no nine controls in a row show the nine titles in order');
 }
 
 /** The list item around a title's control, or the control itself where there is none. */

@@ -25,15 +25,29 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const TITLES = ['Save on idle', 'Keep warm until', 'Free your caches', 'Flush on summary', 'Auto mode', 'Ping-free history'];
+/** The nine scenes in the order they play (ticket #109, Behaviour 1). */
+const SCENE_ROWS: { id: SceneId; title: string }[] = [
+  { id: 'save', title: 'Save on idle' },
+  { id: 'keep-warm', title: 'Keep warm until' },
+  { id: 'flush', title: 'Free your caches' },
+  { id: 'auto-flush', title: 'Flush on summary' },
+  { id: 'auto', title: 'Auto mode' },
+  { id: 'clean-history', title: 'Ping-free history' },
+  { id: 'thinner', title: 'Thinner' },
+  { id: 'break-preview', title: 'Break preview' },
+  { id: 'cache-budget', title: 'Cache budget' },
+];
 
-const SCENE_ROWS: { id: SceneId; title: string; today: string; href: string }[] = [
-  { id: 'save', title: 'Save on idle', today: 'A hosted cache cannot be saved. A late return re-reads everything.', href: '#/continue' },
-  { id: 'keep-warm', title: 'Keep warm until', today: 'What-if prices what pings would have cost. Nothing sends them.', href: '#/replay' },
-  { id: 'flush', title: 'Free your caches', today: 'What-if shows the cache your finished sessions left behind.', href: '#/replay' },
-  { id: 'auto-flush', title: 'Flush on summary', today: 'After a summary, the old cache sits until it expires.', href: '#/replay' },
-  { id: 'auto', title: 'Auto mode', today: 'What-if finds the best setting from your history. You set it by hand.', href: '#/replay' },
-  { id: 'clean-history', title: 'Ping-free history', today: 'A ping sent today would stay in the conversation for good.', href: '#/replay' },
+const TITLES = SCENE_ROWS.map(({ title }) => title);
+
+/** The Today lines of ticket #102's six scenes. */
+const TODAY_ROWS: { id: SceneId; today: string; href: string }[] = [
+  { id: 'save', today: 'A hosted cache cannot be saved. A late return re-reads everything.', href: '#/continue' },
+  { id: 'keep-warm', today: 'What-if prices what pings would have cost. Nothing sends them.', href: '#/replay' },
+  { id: 'flush', today: 'What-if shows the cache your finished sessions left behind.', href: '#/replay' },
+  { id: 'auto-flush', today: 'After a summary, the old cache sits until it expires.', href: '#/replay' },
+  { id: 'auto', today: 'What-if finds the best setting from your history. You set it by hand.', href: '#/replay' },
+  { id: 'clean-history', today: 'A ping sent today would stay in the conversation for good.', href: '#/replay' },
 ];
 
 const occurrences = (text: string, words: string): number => text.split(words).length - 1;
@@ -73,8 +87,34 @@ const drawsIcon = (element: FakeElement): boolean => {
   return element.nodeName.toLowerCase() === 'svg' || (typeof inner === 'string' && /<svg\b/i.test(inner));
 };
 
+/** What the entry's icon draws: the shapes of its SVG and where they lie, with ids and classes left out. */
+const drawingOf = (entry: FakeElement): string =>
+  elementsIn(entry)
+    .filter(drawsIcon)
+    .map((icon) => {
+      const inner: unknown = Reflect.get(icon, 'innerHTML');
+      const shapes = elementsIn(icon).map((shape) => {
+        const drawn = [...shape.attributes].filter(([name]) => !['id', 'class', 'style', 'key'].includes(name) && !name.startsWith('aria-') && !name.startsWith('data-'));
+        return `${shape.nodeName} ${drawn.map(([name, value]) => `${name}=${value}`).join(' ')}`;
+      });
+      return `${shapes.join('|')}${typeof inner === 'string' ? inner : ''}`;
+    })
+    .join('/');
+
+describe('the progress track', () => {
+  it('has nine segments', async () => {
+    expect(sceneControlsIn((await concept()).page).track).toHaveLength(9);
+  });
+});
+
 describe('the scene list', () => {
-  it('shows six titles in order, each with its number and an icon', async () => {
+  it('gives each of the nine scenes an icon that no other scene uses', async () => {
+    const drawings = sceneControlsIn((await concept()).page).list.map((control) => drawingOf(entryOf(control)));
+
+    expect({ blank: drawings.filter((drawing) => drawing === '').length, different: new Set(drawings).size }).toEqual({ blank: 0, different: 9 });
+  });
+
+  it('shows nine titles in order, each with its number and an icon', async () => {
     const entries = sceneControlsIn((await concept()).page).list.map(entryOf);
 
     const shown = entries.map((entry, k) => ({
@@ -93,13 +133,13 @@ describe('what stands with a scene', () => {
     expect(occurrences(`${before} ${after}`, title)).toBeGreaterThanOrEqual(2);
   });
 
-  it.each(SCENE_ROWS)('is one Today line under the stage: $id', async ({ id, today }) => {
+  it.each(TODAY_ROWS)('is one Today line under the stage: $id', async ({ id, today }) => {
     const { before, after } = aroundStage(await concept(id), id);
 
     expect({ lines: occurrences(`${before} ${after}`, 'Today:'), said: after.includes(`Today: ${today}`) }).toEqual({ lines: 1, said: true });
   });
 
-  it.each(SCENE_ROWS)('has a link in its Today line to $href: $id', async ({ id, href }) => {
+  it.each(TODAY_ROWS)('has a link in its Today line to $href: $id', async ({ id, href }) => {
     const markup = (await concept(id)).page.markup();
     const link = /<a\b[^>]*>[\s\S]*?<\/a>/.exec(markup.slice(markup.indexOf('Today:')))?.[0] ?? '';
 
