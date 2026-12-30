@@ -102,9 +102,15 @@ Terms as cachewise uses them. Definitions only; decisions live in the issues and
 
 **Keep warm.** In the concept only: send small requests (pings) while the person is away so the cache does not run out. What-if prices what pings would have cost; cachewise sends none.
 
-**Concept.** The screen, labelled "Reimagined agents" in the rail, that plays six scenes of a mock agent window, as if cache management were built into the agent. Nothing in it is measured or running.
+**Thin copy.** In the concept only: a shorter version of a conversation in which a cheap model has rewritten the bulky old parts. It is made while the cache is still warm and used only once the cache is cold. An idea only: cachewise rewrites nothing.
 
-**Scene.** One of the concept's six flows, with its own title and address. A **step** is one captioned moment of a scene.
+**Break preview.** In the concept only: the extra cost of a change that would break the cache, shown before the change is made. The figure is the next message's cost with the change, less its cost without it.
+
+**Cache budget.** In the concept only: the most cache one person's agent may hold warm at a time, over all their chats, in tokens. An idea only: no such limit exists.
+
+**Concept.** The screen, labelled "Reimagined agents" in the rail, that plays nine scenes of a mock agent window, as if cache management were built into the agent. Nothing in it is measured or running.
+
+**Scene.** One of the concept's nine flows, with its own title and address. A **step** is one captioned moment of a scene.
 
 **Return.** The human prompt that ends an away gap: the moment the person comes back to a waiting session.
 
