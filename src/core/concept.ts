@@ -127,6 +127,7 @@ const TESTS = [you('Run the tests again.'), agent('All 42 pass.')];
 const PINGS = [ping('ping'), ping('pong'), ping('ping'), ping('pong')];
 const clean = { ...BARE, session: 'api-tests' };
 const REMOVED = note('4 pings removed');
+const SENT = [...TESTS, REMOVED, you('Now update the docs.')];
 
 const SCRIPT: readonly ScriptScene[] = [
   {
@@ -190,8 +191,8 @@ const SCRIPT: readonly ScriptScene[] = [
     steps: [
       { seconds: 4, caption: 'Pings kept the cache alive while you were away.', shows: { ...clean, lines: [...TESTS, ...PINGS], status: status('waiting', '88K tokens', { left: 3 * MINUTE }) } },
       { seconds: 3, caption: 'You come back and start typing.', shows: { ...clean, lines: [...TESTS, ...PINGS], draft: 'Now update the docs.', status: status('waiting', '88K tokens', { left: 3 * MINUTE }) } },
-      { seconds: 4, caption: 'The pings fold away.', shows: { ...clean, lines: [...TESTS, REMOVED], draft: 'Now update the docs.', status: status('waiting', '88K tokens', { left: 3 * MINUTE }) } },
-      { seconds: 5, caption: 'Your conversation reads as if they were never sent.', shows: { ...clean, lines: [...TESTS, REMOVED, note('Pings kept the cache alive and never enter your history. The cached part still matches.'), you('Now update the docs.')], status: status('working', '88K tokens') } },
+      { seconds: 4, caption: 'You send it, and the pings fold away.', shows: { ...clean, lines: SENT, status: status('working', '88K tokens') } },
+      { seconds: 5, caption: 'Your conversation reads as if they were never sent.', shows: { ...clean, lines: [...SENT, note('Pings kept the cache alive and never enter your history. The cached part still matches.')], status: status('working', '88K tokens') } },
     ],
   },
 ];
