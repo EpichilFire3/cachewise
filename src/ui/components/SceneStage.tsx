@@ -59,23 +59,15 @@ export function SceneStage({ stage }: { stage: Stage }) {
         )}
         {popup && (
           <div className="mock-popup">
-            <p>{popup}</p>
+            {popup.lines.map((line, i) => (
+              <p key={line}>{i === 0 ? line : <small>{line}</small>}</p>
+            ))}
             <div className="mock-row">
-              {caches ? (
-                <>
-                  <Mock pointer={pointer} target="flush">
-                    Flush 3 caches
-                  </Mock>
-                  <Mock pointer={pointer}>Keep them</Mock>
-                </>
-              ) : (
-                <>
-                  <Mock pointer={pointer} target="save">
-                    Save
-                  </Mock>
-                  <Mock pointer={pointer}>Not now</Mock>
-                </>
-              )}
+              {popup.buttons.map(({ label, target }) => (
+                <Mock key={label} pointer={pointer} target={target}>
+                  {label}
+                </Mock>
+              ))}
             </div>
           </div>
         )}

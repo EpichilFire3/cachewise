@@ -35,6 +35,12 @@ export interface CacheBar {
   fill: number;
 }
 
+export interface Popup {
+  /** The headline first. */
+  lines: string[];
+  buttons: { label: string; target?: Target }[];
+}
+
 /** What the mock window holds during a step. */
 interface Contents {
   session: string;
@@ -42,7 +48,7 @@ interface Contents {
   /** What the person has typed and not yet sent. */
   draft: string | null;
   status: Status;
-  popup: string | null;
+  popup: Popup | null;
   slot: string | null;
   picker: string | null;
   quota: number | null;
@@ -89,6 +95,7 @@ const ping = (text: string): Line => ({ who: 'ping', text });
 const status = (state: Status['state'], size: string, extra: Partial<Status> = {}): Status => ({ state, size, left: null, note: null, ...extra });
 
 const SAVED_SLOT = 'Saved 14:07, 142K tokens, 310 MB';
+const SAVE_POPUP: Popup = { lines: ['Save this for when you come back?'], buttons: [{ label: 'Save', target: 'save' }, { label: 'Not now' }] };
 const WORK = [you('Move the token check into the middleware.'), agent('Done. The tests pass.')];
 const save = { ...BARE, session: 'refactor-auth', lines: WORK };
 
@@ -105,6 +112,8 @@ const CACHES = [
 const EMPTIED: CacheBar[] = CACHES.map(({ name }) => ({ name, size: '0 tokens', fill: 0 }));
 const OUT_OF_QUOTA = note('You are out of quota until 18:00.');
 const quotaStage = { ...BARE, session: 'refactor-auth' };
+
+const FLUSH_POPUP: Popup = { lines: ['You cannot use these until then. Free them for others?'], buttons: [{ label: 'Flush 3 caches', target: 'flush' }, { label: 'Keep them' }] };
 
 const summary = { ...BARE, session: 'data-import' };
 const LONG_TALK = [you('Now handle the duplicate rows.'), agent('Merged them on import.')];
@@ -126,7 +135,7 @@ const SCRIPT: readonly ScriptScene[] = [
     today: { text: 'A hosted cache cannot be saved. A late return re-reads everything.', link: 'continue', label: 'Continue' },
     steps: [
       { seconds: 3, caption: 'You stop replying, and the cache counts down.', countdown: [60 * MINUTE, 55 * MINUTE], shows: { ...save, status: status('waiting', '142K tokens') } },
-      { seconds: 4, caption: 'After 5 minutes idle, the agent offers to save.', press: 'save', shows: { ...save, popup: 'Save this for when you come back?', status: status('waiting', '142K tokens', { left: 55 * MINUTE }) } },
+      { seconds: 4, caption: 'After 5 minutes idle, the agent offers to save.', press: 'save', shows: { ...save, popup: SAVE_POPUP, status: status('waiting', '142K tokens', { left: 55 * MINUTE }) } },
       { seconds: 4, caption: 'One press keeps what the model has read in a save slot.', shows: { ...save, slot: SAVED_SLOT, status: status('waiting', '142K tokens', { left: 54 * MINUTE }) } },
       { seconds: 3, caption: 'Hours pass. The cache expires and the save stays.', shows: { ...save, slot: SAVED_SLOT, status: status('cold', '0 tokens') } },
       { seconds: 4, caption: 'You come back, and the save loads.', shows: { ...save, slot: SAVED_SLOT, lines: [...WORK, you('Back. Carry on.'), note('0 tokens re-read')], status: status('waiting', '142K tokens', { left: 60 * MINUTE }) } },
@@ -149,7 +158,7 @@ const SCRIPT: readonly ScriptScene[] = [
     today: { text: 'What-if shows the cache your finished sessions left behind.', link: 'replay', label: 'Cache left behind' },
     steps: [
       { seconds: 4, caption: 'Your quota runs out in the middle of the afternoon.', quota: [80, 100], whenFull: OUT_OF_QUOTA, shows: { ...quotaStage, lines: [], status: status('waiting', '620K tokens', { left: 42 * MINUTE }) } },
-      { seconds: 6, caption: 'Three chats still hold caches you cannot use.', press: 'flush', shows: { ...quotaStage, lines: [OUT_OF_QUOTA], quota: 100, caches: CACHES, popup: 'You cannot use these until then. Free them for others?', status: status('waiting', '620K tokens', { left: 41 * MINUTE }) } },
+      { seconds: 6, caption: 'Three chats still hold caches you cannot use.', press: 'flush', shows: { ...quotaStage, lines: [OUT_OF_QUOTA], quota: 100, caches: CACHES, popup: FLUSH_POPUP, status: status('waiting', '620K tokens', { left: 41 * MINUTE }) } },
       { seconds: 4, caption: 'One press hands the memory back.', shows: { ...quotaStage, lines: [OUT_OF_QUOTA, note('Freed 1.1M tokens of provider memory.')], quota: 100, caches: EMPTIED, status: status('cold', '0 tokens') } },
     ],
   },
