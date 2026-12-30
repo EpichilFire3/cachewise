@@ -112,17 +112,23 @@ describe('a window 390 px wide', () => {
     return px(element, ['width', 'inline-size']) > WINDOW && (givenAt(element, ['max-width', 'max-inline-size'], WINDOW) ?? 'none') === 'none';
   }
 
+  /** For each of the first `steps` steps, reached by Next: its caption and the elements wider than the window. */
+  async function widthsByStep(player: Player, steps: number): Promise<{ caption: string; wide: string[] }[]> {
+    const seen: { caption: string; wide: string[] }[] = [];
+    for (let k = 0; k < steps; k += 1) {
+      if (k > 0) await player.pressStep('Next');
+      const wide = elementsIn(player.page.root).filter((e) => isTooWide(e) && isShown(e, WINDOW) && !isHeld(e));
+      seen.push({ caption: player.caption(), wide: wide.map((e) => `${e.nodeName} ${e.getAttribute('class') ?? ''}`) });
+    }
+    return seen;
+  }
+
   // The suite has no layout, so this reads declared widths; the document's own width needs a real browser.
   it.each([{ id: 'thinner' as const }, { id: 'break-preview' as const }, { id: 'cache-budget' as const }])('gives nothing on the screen a width over 390 px in any step of $id', async ({ id }) => {
     const player = await concept(id);
     const captions = SCENES.find((scene) => scene.id === id)?.steps.map(({ caption }) => caption) ?? [];
 
-    const seen: { caption: string; wide: string[] }[] = [];
-    for (const [k] of captions.entries()) {
-      if (k > 0) await player.pressStep('Next');
-      const wide = elementsIn(player.page.root).filter((e) => isTooWide(e) && isShown(e, WINDOW) && !isHeld(e));
-      seen.push({ caption: player.caption(), wide: wide.map((e) => `${e.nodeName} ${e.getAttribute('class') ?? ''}`) });
-    }
+    const seen = await widthsByStep(player, captions.length);
 
     expect(seen).toEqual(captions.map((caption) => ({ caption, wide: [] })));
   });

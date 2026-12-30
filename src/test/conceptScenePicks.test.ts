@@ -127,7 +127,7 @@ describe('the scene list', () => {
     await player.pick('list', 4);
     const after = entries(player);
 
-    expect(before.map((entry, k) => entry !== after[k])).toEqual([false, true, false, false, true, false]);
+    expect(before.map((entry, k) => entry !== after[k])).toEqual([false, true, false, false, true, false, false, false, false]);
   });
 });
 
