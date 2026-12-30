@@ -1,51 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { type SceneId, SCENES, type Stage, stageAt } from '../core/concept';
-import { drawStage, firstStepOf, stageTextAt, stepOf } from './conceptRig';
-import { textIn } from './screens';
+import { drawStage } from './conceptRig';
+import { piecesOf, type Shown, step, stepsOf } from './conceptStepRig';
 
 // Ticket #102, Behaviour 76 to 79: what each scene shows, step by step, and Behaviour 1's three words on the state
 // chip. A step is read at its still, its last moment. Where the ticket says the stage reads a sentence it is looked for
 // on the drawn stage alone; the spec's other sentences may stand on the stage or in the step's caption.
-
-/** Text with no space before a mark of punctuation, which textIn leaves where an element ends. */
-const tidy = (text: string): string => text.replace(/\s+([.,?!%])/g, '$1');
-
-interface Shown {
-  stage: Stage;
-  /** The text of the drawn stage. */
-  text: string;
-  /** Each run of text between two tags of the drawn stage. */
-  pieces: string[];
-  /** The stage's text and the step's caption. */
-  said: string;
-}
-
-/** The steps of a scene, each at its still. */
-function stepsOf(id: SceneId): Shown[] {
-  const scene = SCENES.find((s) => s.id === id);
-  if (scene === undefined) throw new Error(`there is no scene ${id}`);
-  return scene.steps.map(({ caption }, k) => {
-    const { still } = stepOf(firstStepOf(id) + k);
-    const stage = stageAt(id, still - scene.start);
-    const text = tidy(stageTextAt(still));
-    return { stage, text, pieces: piecesOf(drawStage(stage)), said: `${text} ${caption}` };
-  });
-}
-
-function piecesOf(markup: string): string[] {
-  return markup
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .split(/<[^>]*>/)
-    .map(textIn)
-    .filter((piece) => piece !== '');
-}
-
-/** A step of a scene, 1 first; -1 is the last and -2 the one before it. */
-function step(id: SceneId, place: number): Shown {
-  const found = stepsOf(id).at(place > 0 ? place - 1 : place);
-  if (found === undefined) throw new Error(`${id} has no step ${place}`);
-  return found;
-}
 
 describe('the sentences of a scene', () => {
   const scenes: { id: SceneId; sentences: string[] }[] = [

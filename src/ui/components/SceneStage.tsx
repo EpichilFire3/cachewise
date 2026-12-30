@@ -23,7 +23,7 @@ function Mock({ pointer, target, isOn = false, children }: { pointer: Stage['poi
 
 /** The mock agent window at one moment: title bar, transcript and its panels, composer, status bar. */
 export function SceneStage({ stage }: { stage: Stage }) {
-  const { session, lines, draft, status, popup, slot, picker, quota, caches, mode, rows, hasKeepWarmButton, pointer } = stage;
+  const { session, lines, draft, status, popup, slot, picker, quota, caches, budget, mode, rows, hasKeepWarmButton, pointer } = stage;
   return (
     <div className="window">
       <div className="window-title">
@@ -46,6 +46,12 @@ export function SceneStage({ stage }: { stage: Stage }) {
             <div className="mock-bar" aria-hidden="true" style={{ '--fill': quota / 100 } as CSSProperties} />
           </div>
         )}
+        {budget && (
+          <div>
+            <span>{budget.label}</span>
+            <div className="mock-bar" aria-hidden="true" style={{ '--fill': budget.fill } as CSSProperties} />
+          </div>
+        )}
         {caches && (
           <ul className="mock-caches">
             {caches.map((cache) => (
@@ -59,23 +65,15 @@ export function SceneStage({ stage }: { stage: Stage }) {
         )}
         {popup && (
           <div className="mock-popup">
-            <p>{popup}</p>
+            {popup.lines.map((line, i) => (
+              <p key={line}>{i === 0 ? line : <small>{line}</small>}</p>
+            ))}
             <div className="mock-row">
-              {caches ? (
-                <>
-                  <Mock pointer={pointer} target="flush">
-                    Flush 3 caches
-                  </Mock>
-                  <Mock pointer={pointer}>Keep them</Mock>
-                </>
-              ) : (
-                <>
-                  <Mock pointer={pointer} target="save">
-                    Save
-                  </Mock>
-                  <Mock pointer={pointer}>Not now</Mock>
-                </>
-              )}
+              {popup.buttons.map(({ label, target }) => (
+                <Mock key={label} pointer={pointer} target={target}>
+                  {label}
+                </Mock>
+              ))}
             </div>
           </div>
         )}

@@ -127,7 +127,7 @@ describe('the scene list', () => {
     await player.pick('list', 4);
     const after = entries(player);
 
-    expect(before.map((entry, k) => entry !== after[k])).toEqual([false, true, false, false, true, false]);
+    expect(before.map((entry, k) => entry !== after[k])).toEqual([false, true, false, false, true, false, false, false, false]);
   });
 });
 
@@ -173,6 +173,9 @@ describe('a mock button pressed by the person', () => {
     { name: 'Keep warm', scene: 'keep-warm' },
     { name: 'Flush 3 caches', scene: 'flush' },
     { name: 'Auto', scene: 'auto' },
+    // Ticket #109, Failure 4.
+    { name: 'Add it', scene: 'break-preview' },
+    { name: 'Not now', scene: 'break-preview' },
   ];
 
   it.each(buttons)('changes nothing: $name', async ({ name, scene }) => {

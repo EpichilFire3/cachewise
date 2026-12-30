@@ -5,9 +5,10 @@ import { restoreStorage } from './displayModeRig';
 import { removeTempDirs } from './jsonl';
 
 // Ticket #102, Behaviour 73: "The player plays on open, from the scene its address names, else from the first. A
-// scene lasts 12 to 20 seconds in 3 to 5 steps, then the next begins. After the sixth it stops and Play reads
-// Replay. While the player has focus, Space toggles play and the left and right arrow keys step." The screen is
-// mounted on the fake page of conceptRig.ts, and the step it is on is read from the caption it shows.
+// scene lasts 12 to 20 seconds in 3 to 5 steps, then the next begins. While the player has focus, Space toggles play
+// and the left and right arrow keys step." Ticket #109, Behaviour 1: "After the ninth scene the player stops and Play
+// reads Replay." The screen is mounted on the fake page of conceptRig.ts, and the step it is on is read from the
+// caption it shows.
 
 const open: Player[] = [];
 
@@ -31,7 +32,7 @@ afterEach(async () => {
   await removeTempDirs();
 });
 
-/** A whole run is up to 2,400 drawn frames. */
+/** A whole run is about 2,940 drawn frames. */
 const LONG = 90_000;
 
 /** Longer than the longest scene, so longer than any step: a player that plays changes its caption in this time. */
@@ -50,10 +51,10 @@ async function captionsOnKeys(player: Player, keys: string[]): Promise<string[]>
 }
 
 /** The scene of the run's last step. */
-const SIXTH = stepOf(STEPS.length - 1).scene;
+const NINTH =stepOf(STEPS.length - 1).scene;
 
 describe('playing on open', () => {
-  it('shows every step of the six scenes in order, then stops and reads Replay', async () => {
+  it('shows every step of the nine scenes in order, then stops and reads Replay', async () => {
     const player = await concept();
 
     const readings = await player.run(TOTAL_MS + 2_000);
@@ -86,8 +87,8 @@ describe('playing on open', () => {
     expect({ opened, next: changesOf([opened, ...readings.map((r) => r.caption)])[1] }).toEqual({ opened: captionOf(first), next: captionOf(first + 1) });
   });
 
-  it('stays stopped after the sixth scene', async () => {
-    const player = await concept({ scene: SIXTH });
+  it('stays stopped after the ninth scene', async () => {
+    const player = await concept({ scene: NINTH });
     await player.run(PAST_A_STEP);
 
     const after = await player.run(PAST_A_STEP);
@@ -96,7 +97,7 @@ describe('playing on open', () => {
   });
 
   it('plays from the first scene again when Replay is pressed', async () => {
-    const player = await concept({ scene: SIXTH });
+    const player = await concept({ scene: NINTH });
     await player.run(PAST_A_STEP);
     await player.pressPlay();
 

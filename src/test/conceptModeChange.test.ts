@@ -61,7 +61,7 @@ describe('a player opened with stills only', () => {
     expect(await captionsAfter(player)).toEqual([captionOf(0)]);
   });
 
-  it.each(MODES)('moves one step on each Next, through all six scenes, with $what', async ({ on }) => {
+  it.each(MODES)('moves one step on each Next, through all nine scenes, with $what', async ({ on }) => {
     const player = await concept(on);
 
     expect(await captionsOnNext(player, STEPS.length - 1)).toEqual(STEPS.map((step) => step.caption));
