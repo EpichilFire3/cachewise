@@ -1,40 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type Scene, type SceneId, SCENES, type Stage, stageAt } from '../core/concept';
-import { drawStage, firstStepOf, FRAME, stageTextAt, stepOf } from './conceptRig';
+import { type SceneId, stageAt } from '../core/concept';
+import { drawStage, FRAME } from './conceptRig';
+import { sceneOf, type Shown, step } from './conceptStepRig';
 import { textIn } from './screens';
 
 // Ticket #109, what the stage shows step by step: Behaviour 4 and 5 (Ping-free history), 6 (Thinner), 8 and 9 (Break
 // preview) and 11 (Cache budget). A step is read at its still, its last moment, unless the case is about a change during
 // the step.
-
-/** Text with no space before a mark of punctuation, which textIn leaves where an element ends. */
-const tidy = (text: string): string => text.replace(/\s+([.,?!%])/g, '$1');
-
-function sceneOf(id: SceneId): Scene {
-  const scene = SCENES.find((s) => s.id === id);
-  if (scene === undefined) throw new Error(`there is no scene ${id}`);
-  return scene;
-}
-
-interface Shown {
-  stage: Stage;
-  /** The text of the drawn stage. */
-  text: string;
-  /** Each run of text between two tags of the drawn stage. */
-  pieces: string[];
-}
-
-/** A step of a scene at its still, 1 first; -1 is the last. */
-function step(id: SceneId, place: number): Shown {
-  const scene = sceneOf(id);
-  const { still } = stepOf(firstStepOf(id) + (place > 0 ? place - 1 : scene.steps.length + place));
-  const stage = stageAt(id, still - scene.start);
-  const pieces = drawStage(stage)
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .split(/<[^>]*>/)
-    .map(textIn);
-  return { stage, text: tidy(stageTextAt(still)), pieces };
-}
 
 /** The first and last moment of a step, 1 first, in milliseconds into its scene. */
 function spanOf(id: SceneId, place: number): { first: number; last: number } {
@@ -73,17 +45,12 @@ describe('Ping-free history', () => {
     });
   });
 
-  it('folds the pings in the step where the message is sent', () => {
+  // That the pings fold in this same step is read in conceptSceneSteps.test.ts.
+  it('sends the message at its third step', () => {
     const message = draftOf(step('clean-history', 2));
     const third = step('clean-history', 3);
 
-    expect({ sent: saidByPerson(third).includes(message), shown: third.text.includes(message), draft: draftOf(third), pings: pings(third), folded: third.text.includes('4 pings removed') }).toEqual({
-      sent: true,
-      shown: true,
-      draft: '',
-      pings: [],
-      folded: true,
-    });
+    expect({ sent: saidByPerson(third).includes(message), shown: third.text.includes(message), draft: draftOf(third) }).toEqual({ sent: true, shown: true, draft: '' });
   });
 
   it('says at its last step that the pings never enter the history', () => {
@@ -151,7 +118,12 @@ describe('Break preview', () => {
     const second = step('break-preview', 2);
     const lines = ['Adding this tool breaks the cache: ~$0.77 extra', 'Next message: ~$0.80 with it, ~$0.03 without.'];
 
-    expect({ lines: second.stage.popup?.lines, undrawn: lines.filter((line) => !second.text.includes(line)), buttons: buttonsIn(second) }).toEqual({ lines, undrawn: [], buttons: BUTTONS });
+    expect({
+      lines: second.stage.popup?.lines,
+      undrawn: lines.filter((line) => !second.text.includes(line)),
+      labels: second.stage.popup?.buttons.map(({ label }) => label),
+      buttons: buttonsIn(second),
+    }).toEqual({ lines, undrawn: [], labels: BUTTONS, buttons: BUTTONS });
   });
 
   it('presses Not now, and no other button, in its third step', () => {

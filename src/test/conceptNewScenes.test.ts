@@ -2,16 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type SceneId, SCENES } from '../core/concept';
 import { type AppPlayer, firstStepOf, openApp, openConcept, type Player, type SceneControls, sceneControlsIn, stepOf } from './conceptRig';
 import { pixels } from './controlRig';
-import { settle } from './detailsRig';
 import { restoreStorage } from './displayModeRig';
-import { clickOn, elementsIn, FakeElement } from './fakePage';
+import { elementsIn, FakeElement } from './fakePage';
 import { removeTempDirs } from './jsonl';
-import { textIn } from './screens';
-import { attrOf } from './theme';
 import { givenAt, isShown } from './widthRig';
 
-// Ticket #109, the screen around the three new scenes: Behaviour 2 (their addresses), 7, 10 and 12 (their Today lines),
-// Failure 3 (a window 390 px wide) and 4 (the mock buttons of Break preview are drawings).
+// Ticket #109, the screen around the three new scenes: Behaviour 2 (their addresses) and Failure 3 (a window 390 px
+// wide). Their Today lines are read in conceptPage.test.ts, and Break preview's mock buttons in conceptScenePicks.test.ts.
 
 const open: Player[] = [];
 
@@ -51,45 +48,6 @@ describe('a new scene picked by the person', () => {
     await player.pick(from, place);
 
     expect({ hash: player.hash(), caption: player.caption() }).toEqual({ hash, caption: stepOf(firstStepOf(id)).caption });
-  });
-});
-
-describe('the Today line', () => {
-  /** The spec words the link's label for Cache budget alone; an empty label asks only that the link has a text. */
-  const rows: { id: SceneId; today: string; href: string; label: string }[] = [
-    { id: 'thinner', today: 'A late return re-reads the whole conversation, old test output included.', href: '#/continue', label: '' },
-    { id: 'break-preview', today: 'cachewise names what broke a cache only after it happens.', href: '#/sessions', label: '' },
-    { id: 'cache-budget', today: 'Nothing limits this today. What-if shows what was left behind.', href: '#/replay', label: 'Cache left behind' },
-  ];
-
-  it.each(rows)('says once under $id what happens today', async ({ id, today }) => {
-    const text = (await concept(id)).text();
-
-    expect({ lines: text.split('Today:').length - 1, said: text.includes(`Today: ${today}`) }).toEqual({ lines: 1, said: true });
-  });
-
-  it.each(rows)('links the Today line of $id to $href', async ({ id, href, label }) => {
-    const markup = (await concept(id)).page.markup();
-    const link = /<a\b[^>]*>[\s\S]*?<\/a>/.exec(markup.slice(markup.indexOf('Today:')))?.[0] ?? '';
-
-    // An address may go on to a section of its screen, as the older Today lines' links may.
-    expect({ href: attrOf(link, 'href')?.slice(0, href.length), named: textIn(link) !== '', labelled: textIn(link).includes(label) }).toEqual({ href, named: true, labelled: true });
-  });
-});
-
-describe('the mock buttons of Break preview', () => {
-  it.each([{ name: 'Add it' }, { name: 'Not now' }])('changes nothing when the person presses $name', async ({ name }) => {
-    const player = await app('#/concept/break-preview');
-    await player.pressStep('Next');
-    const button = elementsIn(player.page.root).findLast((e) => e.textContent.trim() === name);
-    if (button === undefined) throw new Error(`the second step draws no button ${name}`);
-    const state = (): object => ({ markup: player.page.markup(), hash: player.hash() });
-    const before = state();
-
-    clickOn(button);
-    await settle();
-
-    expect(state()).toEqual(before);
   });
 });
 

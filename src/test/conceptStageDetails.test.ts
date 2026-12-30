@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Scene, type SceneId, SCENES, stageAt, stepIndexAt } from '../core/concept';
+import { type SceneId, stageAt, stepIndexAt } from '../core/concept';
 import { drawStage, FRAME, openConcept, type Player, stageTextAt } from './conceptRig';
+import { sceneOf } from './conceptStepRig';
 import { chainAt, elementsNamed, valueAt } from './controlRig';
 import { restoreStorage } from './displayModeRig';
 import { textIn } from './screens';
@@ -18,12 +19,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-
-function sceneOf(id: SceneId): Scene {
-  const scene = SCENES.find((s) => s.id === id);
-  if (scene === undefined) throw new Error(`there is no scene ${id}`);
-  return scene;
-}
 
 describe('Free your caches', () => {
   const OUT = 'You are out of quota until 18:00.';

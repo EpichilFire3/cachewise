@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readRepoFile } from './theme';
 
-// Ticket #109, Behaviour 13: the four documents say the concept has nine scenes, the design document lists the three new
-// scene addresses, and the glossary defines the three new terms. The documents are read as text; the wording around the
-// markers is the writer's.
+// Ticket #109, Behaviour 13: the four documents say the concept has nine scenes, and the design document lists the three
+// new scene addresses. The three new glossary terms are read in conceptDocs.test.ts. The documents are read as text; the
+// wording around the markers is the writer's.
 
 /** A document on one line, without the marks of emphasis and code. */
 const plain = (path: string): string => readRepoFile(path).replace(/[*_`]/g, '').replace(/\s+/g, ' ');
@@ -35,14 +35,5 @@ describe('the design document', () => {
 
   it.each([{ address: 'thinner' }, { address: 'break-preview' }, { address: 'cache-budget' }])('lists the scene address $address', ({ address }) => {
     expect(about).toMatch(new RegExp(`(?<![\\w-])${address}(?![\\w-])`));
-  });
-});
-
-describe('the glossary', () => {
-  const glossary = readRepoFile('../../docs/CONTEXT.md');
-
-  // An entry is a line that opens with the term, as conceptDocs.test.ts reads one.
-  it.each([{ term: 'Thin copy' }, { term: 'Break preview' }, { term: 'Cache budget' }])('has an entry for $term', ({ term }) => {
-    expect(glossary).toMatch(new RegExp(`^[#|*\\s-]*${term}(?:\\.?\\*\\*|\\s*[:|(]|\\s+-|\\s*$)`, 'im'));
   });
 });

@@ -25,30 +25,23 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-/** The nine scenes in the order they play (ticket #109, Behaviour 1). */
-const SCENE_ROWS: { id: SceneId; title: string }[] = [
-  { id: 'save', title: 'Save on idle' },
-  { id: 'keep-warm', title: 'Keep warm until' },
-  { id: 'flush', title: 'Free your caches' },
-  { id: 'auto-flush', title: 'Flush on summary' },
-  { id: 'auto', title: 'Auto mode' },
-  { id: 'clean-history', title: 'Ping-free history' },
-  { id: 'thinner', title: 'Thinner' },
-  { id: 'break-preview', title: 'Break preview' },
-  { id: 'cache-budget', title: 'Cache budget' },
+/**
+ * The nine scenes in the order they play (ticket #109, Behaviour 1), each with its Today line and where that links to.
+ * The spec words the link's label for Cache budget alone; the others need only have a text.
+ */
+const SCENE_ROWS: { id: SceneId; title: string; today: string; href: string; label?: string }[] = [
+  { id: 'save', title: 'Save on idle', today: 'A hosted cache cannot be saved. A late return re-reads everything.', href: '#/continue' },
+  { id: 'keep-warm', title: 'Keep warm until', today: 'What-if prices what pings would have cost. Nothing sends them.', href: '#/replay' },
+  { id: 'flush', title: 'Free your caches', today: 'What-if shows the cache your finished sessions left behind.', href: '#/replay' },
+  { id: 'auto-flush', title: 'Flush on summary', today: 'After a summary, the old cache sits until it expires.', href: '#/replay' },
+  { id: 'auto', title: 'Auto mode', today: 'What-if finds the best setting from your history. You set it by hand.', href: '#/replay' },
+  { id: 'clean-history', title: 'Ping-free history', today: 'A ping sent today would stay in the conversation for good.', href: '#/replay' },
+  { id: 'thinner', title: 'Thinner', today: 'A late return re-reads the whole conversation, old test output included.', href: '#/continue' },
+  { id: 'break-preview', title: 'Break preview', today: 'cachewise names what broke a cache only after it happens.', href: '#/sessions' },
+  { id: 'cache-budget', title: 'Cache budget', today: 'Nothing limits this today. What-if shows what was left behind.', href: '#/replay', label: 'Cache left behind' },
 ];
 
 const TITLES = SCENE_ROWS.map(({ title }) => title);
-
-/** The Today lines of ticket #102's six scenes. */
-const TODAY_ROWS: { id: SceneId; today: string; href: string }[] = [
-  { id: 'save', today: 'A hosted cache cannot be saved. A late return re-reads everything.', href: '#/continue' },
-  { id: 'keep-warm', today: 'What-if prices what pings would have cost. Nothing sends them.', href: '#/replay' },
-  { id: 'flush', today: 'What-if shows the cache your finished sessions left behind.', href: '#/replay' },
-  { id: 'auto-flush', today: 'After a summary, the old cache sits until it expires.', href: '#/replay' },
-  { id: 'auto', today: 'What-if finds the best setting from your history. You set it by hand.', href: '#/replay' },
-  { id: 'clean-history', today: 'A ping sent today would stay in the conversation for good.', href: '#/replay' },
-];
 
 const occurrences = (text: string, words: string): number => text.split(words).length - 1;
 
@@ -133,16 +126,16 @@ describe('what stands with a scene', () => {
     expect(occurrences(`${before} ${after}`, title)).toBeGreaterThanOrEqual(2);
   });
 
-  it.each(TODAY_ROWS)('is one Today line under the stage: $id', async ({ id, today }) => {
+  it.each(SCENE_ROWS)('is one Today line under the stage: $id', async ({ id, today }) => {
     const { before, after } = aroundStage(await concept(id), id);
 
     expect({ lines: occurrences(`${before} ${after}`, 'Today:'), said: after.includes(`Today: ${today}`) }).toEqual({ lines: 1, said: true });
   });
 
-  it.each(TODAY_ROWS)('has a link in its Today line to $href: $id', async ({ id, href }) => {
+  it.each(SCENE_ROWS)('has a link in its Today line to $href: $id', async ({ id, href, label = '' }) => {
     const markup = (await concept(id)).page.markup();
     const link = /<a\b[^>]*>[\s\S]*?<\/a>/.exec(markup.slice(markup.indexOf('Today:')))?.[0] ?? '';
 
-    expect({ href: attrOf(link, 'href')?.slice(0, href.length), named: textIn(link) !== '' }).toEqual({ href, named: true });
+    expect({ href: attrOf(link, 'href')?.slice(0, href.length), named: textIn(link) !== '', labelled: textIn(link).includes(label) }).toEqual({ href, named: true, labelled: true });
   });
 });

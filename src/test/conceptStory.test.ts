@@ -3,7 +3,7 @@ import { momentAt, SCENE_IDS, SCENES, type Stage, stageAt, stepIndexAt, STILLS, 
 
 // Ticket #102, the scenes as core gives them: Behaviour 71 (a drawn pointer moves to mock buttons and presses them),
 // 73 (a scene lasts 12 to 20 seconds in 3 to 5 steps, then the next begins) and 74 (each step has a still). Ticket #109:
-// Behaviour 1 (nine scenes in order) and 8 (the popup of Break preview). A step runs from its first moment up to, and
+// Behaviour 1 (nine scenes in order) and 8 (the pointer presses Not now). A step runs from its first moment up to, and
 // not including, the next one's. Times are milliseconds.
 
 const NAMED = SCENES.map((scene) => ({ id: scene.id, scene }));
@@ -60,18 +60,6 @@ describe('the stills', () => {
 function film(): Stage[] {
   return SCENES.flatMap(({ id, length }) => Array.from({ length: length / 50 }, (_, k) => stageAt(id, k * 50)));
 }
-
-describe('the popup of Break preview', () => {
-  it('holds the extra cost, the next message with and without the tool, and its two buttons', () => {
-    const steps = SCENES.find(({ id }) => id === 'break-preview')?.steps ?? [];
-    const popups = steps.map(({ start }) => stageAt('break-preview', start).popup).map((popup) => popup && { lines: popup.lines, buttons: popup.buttons.map(({ label }) => label) });
-
-    expect(popups).toContainEqual({
-      lines: ['Adding this tool breaks the cache: ~$0.77 extra', 'Next message: ~$0.80 with it, ~$0.03 without.'],
-      buttons: ['Add it', 'Not now'],
-    });
-  });
-});
 
 describe('the drawn pointer', () => {
   it('presses each of the five mock buttons', () => {

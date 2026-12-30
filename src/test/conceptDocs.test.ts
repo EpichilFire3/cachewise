@@ -67,7 +67,17 @@ describe('the architecture document', () => {
 });
 
 describe('the glossary', () => {
-  const terms: { term: string }[] = [{ term: 'Save' }, { term: 'Flush' }, { term: 'Keep warm' }, { term: 'Concept' }, { term: 'Scene' }];
+  // The last three are ticket #109's (Behaviour 13).
+  const terms: { term: string }[] = [
+    { term: 'Save' },
+    { term: 'Flush' },
+    { term: 'Keep warm' },
+    { term: 'Concept' },
+    { term: 'Scene' },
+    { term: 'Thin copy' },
+    { term: 'Break preview' },
+    { term: 'Cache budget' },
+  ];
 
   // An entry is a line that opens with the term, as a heading, in bold, in a list or in a table.
   it.each(terms)('has an entry for $term', ({ term }) => {
