@@ -242,7 +242,7 @@ const SCRIPT: readonly ScriptScene[] = [
   {
     id: 'cache-budget',
     title: 'Cache budget',
-    today: { text: 'Nothing limits this today. What-if shows what was left behind.', link: 'replay', label: 'Cache left behind' },
+    today: { text: 'There is no limit to set. What-if shows what was left behind.', link: 'replay', label: 'Cache left behind' },
     steps: [
       { seconds: 4, caption: 'Three chats all want to stay warm.', shows: { ...budgeted, caches: WANTED, status: status('waiting', '320K tokens', { left: 40 * MINUTE }) } },
       { seconds: 4, caption: 'The budget is one number for all your chats.', shows: { ...budgeted, caches: WANTED, budget: { label: 'Cache budget: 690K wanted, 500K allowed', fill: 1 }, status: status('waiting', '320K tokens', { left: 40 * MINUTE }) } },

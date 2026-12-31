@@ -38,7 +38,7 @@ const SCENE_ROWS: { id: SceneId; title: string; today: string; href: string; lab
   { id: 'clean-history', title: 'Ping-free history', today: 'A ping sent today would stay in the conversation for good.', href: '#/replay' },
   { id: 'thinner', title: 'Thinner', today: 'A late return re-reads the whole conversation, old test output included.', href: '#/continue' },
   { id: 'break-preview', title: 'Break preview', today: 'cachewise names what broke a cache only after it happens.', href: '#/sessions' },
-  { id: 'cache-budget', title: 'Cache budget', today: 'Nothing limits this today. What-if shows what was left behind.', href: '#/replay', label: 'Cache left behind' },
+  { id: 'cache-budget', title: 'Cache budget', today: 'There is no limit to set. What-if shows what was left behind.', href: '#/replay', label: 'Cache left behind' },
 ];
 
 const TITLES = SCENE_ROWS.map(({ title }) => title);
